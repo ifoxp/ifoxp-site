@@ -35,6 +35,7 @@
   <a class="rail-mark" href="#top"><span>if</span></a>
   <ol class="rail-list">
     <li><a href="#work" data-rail="work"><i></i><span>{{navWork}}</span></a></li>
+    <li><a href="#skills" data-rail="skills"><i></i><span>{{navSkills}}</span></a></li>
     <li><a href="#notes" data-rail="notes"><i></i><span>{{navNotes}}</span></a></li>
     <li><a href="#about" data-rail="about"><i></i><span>{{navAbout}}</span></a></li>
     <li><a href="#contact" data-rail="contact"><i></i><span>{{navContact}}</span></a></li>
@@ -59,10 +60,7 @@
       <p class="opening-eyebrow">{{handle}} · {{jobTitle}}</p>
       <h1 class="opening-name">{{nameFirst}} <em>{{nameSecond}}</em></h1>
       <p class="opening-lede">{{lede}}</p>
-      <div class="opening-meta">
-        <button type="button" id="track-again" class="pill">{{trackAgain}}</button>
-        <span class="opening-caption">{{trackCaption}}</span>
-      </div>
+      <p class="opening-caption">{{trackCaption}}</p>
     </div>
     <div class="opening-scroll" aria-hidden="true"><span></span></div>
   </header>
@@ -70,6 +68,14 @@
   <section id="work" class="band-group" aria-labelledby="work-h">
     <h2 id="work-h" class="band-heading">{{sectionProjects}}</h2>
 {{projectBands}}
+  </section>
+
+  <section id="skills" class="skills" aria-labelledby="skills-h">
+    <h2 id="skills-h" class="band-heading">{{sectionSkills}}</h2>
+    <p class="skills-intro">{{skillsIntro}}</p>
+    <div class="skills-grid">
+{{skillGroups}}
+    </div>
   </section>
 
   <section id="notes" class="notes-section" aria-labelledby="notes-h">
@@ -147,7 +153,7 @@
       if (a) a.classList.toggle('is-current', e.isIntersecting);
     });
   }, { rootMargin: '-45% 0px -45% 0px' });
-  ['work', 'notes', 'about', 'contact'].forEach(function (id) {
+  ['work', 'skills', 'notes', 'about', 'contact'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) io.observe(el);
   });

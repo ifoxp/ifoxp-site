@@ -83,5 +83,19 @@
   "aboutStackTitle": "Tools",
   "aboutStack": "C# and Unity for games. Python wherever thinking is required: RL, automation, bots. JavaScript without frameworks when weight matters. Java for server-side plugins.",
   "aboutHobby": "3D modelling in Blender. Still filling up — for now it is a way to rest from code rather than a second trade.",
-  "contactLine": "Get in touch if there is something worth discussing — work, a project, or just an interesting question."
+  "contactLine": "Get in touch if there is something worth discussing — work, a project, or just an interesting question.",
+  "sectionSkills": "Stack",
+  "skillsIntro": "What I actually use, with an honest level beside each. The list is shorter than it could be: a few tools I can discuss in depth beat twenty logos.",
+  "skills.lang": "Languages",
+  "skills.tools": "Infrastructure",
+  "skills.domains": "Domains",
+  "level.daily": "Daily",
+  "level.regular": "Regular",
+  "level.used": "Used, know the limits",
+  "navSkills": "Stack",
+  "noteGroup.systems": "Systems and hardware",
+  "noteGroup.security": "Security",
+  "noteGroup.learning": "Agents and learning",
+  "noteGroup.design": "Interface",
+  "noteGroup.protocol": "Protocols and data"
 }

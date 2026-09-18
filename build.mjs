@@ -58,6 +58,7 @@ const template = read(join(SRC, 'template.html'));
 const { projects } = readJson(join(SRC, 'data', 'projects.json'));
 const { profiles } = readJson(join(SRC, 'data', 'profiles.json'));
 const { notes } = readJson(join(SRC, 'data', 'notes.json'));
+const { groups: skillGroups } = readJson(join(SRC, 'data', 'skills.json'));
 
 const localeFiles = readdirSync(join(SRC, 'i18n')).filter((f) => f.endsWith('.json'));
 if (localeFiles.length === 0) fail('no locale files found in src/i18n');
@@ -89,6 +90,11 @@ for (const l of locales) {
     if (!l[key]) fail(`locale "${l.locale}" has no description for project "${p.id}" (expected key "${key}")`);
   }
   for (const n of notes) {
+    if (n.group) {
+      const key = `noteGroup.${n.group}`;
+      if (!l[key]) fail(`locale "${l.locale}" is missing "${key}"`);
+      continue;
+    }
     for (const part of ['title', 'body']) {
       const key = `notes.${n.id}.${part}`;
       if (!l[key]) fail(`locale "${l.locale}" is missing "${key}"`);
@@ -130,6 +136,11 @@ function renderBands(items, loc) {
       const viz = p.viz
         ? `<div class="band-viz" aria-hidden="true"><canvas data-viz="${esc(p.viz)}"></canvas></div>`
         : '';
+      // The regenerate control belongs to the project whose algorithm draws
+      // the opening track, not to the hero where it had no context.
+      const extra = p.id === 'airacing'
+        ? `\n          <button type="button" id="track-again" class="pill">${esc(loc.trackAgain)}</button>`
+        : '';
       const n = String(i + 1).padStart(2, '0');
       return [
         `    <article class="band${i % 2 ? ' band-alt' : ''}">`,
@@ -138,7 +149,7 @@ function renderBands(items, loc) {
         `          <span class="band-num">${n}</span>`,
         `          <h3 class="band-name">${title}</h3>`,
         `          <span class="band-stack">${esc(p.tag)}</span>`,
-        `          <p class="band-desc">${desc}</p>`,
+        `          <p class="band-desc">${desc}</p>${extra}`,
         '        </div>',
         `        ${viz}`,
         '      </div>',
@@ -158,6 +169,11 @@ function renderBands(items, loc) {
 function renderNotes(loc) {
   return notes
     .map((n) => {
+      // An entry carrying only a group renders a heading, which is what keeps
+      // twenty disclosures from reading as one undifferentiated wall.
+      if (n.group) {
+        return `        <h3 class="note-group-head">${esc(loc['noteGroup.' + n.group])}</h3>`;
+      }
       const title = esc(loc[`notes.${n.id}.title`]);
       const body = loc[`notes.${n.id}.body`];
       // The demo is decorative — the prose beside it already makes the point,
@@ -173,6 +189,38 @@ function renderNotes(loc) {
         '          </summary>',
         `          <p>${body}</p>${demo}`,
         '        </details>',
+      ].join('\n');
+    })
+    .join('\n');
+}
+
+/**
+ * Skills grouped with an honest level beside each, rather than a wall of
+ * logos: a list of forty technologies says nothing, while "Python, daily,
+ * RL and automation" is a claim someone can ask about.
+ */
+function renderSkills(loc) {
+  return skillGroups
+    .map((g) => {
+      const items = g.items
+        .map((it) => {
+          const note = it.note && it.note[loc.locale] ? it.note[loc.locale] : '';
+          return [
+            '          <li class="skill">',
+            `            <span class="skill-name">${esc(it.n)}</span>`,
+            `            <span class="skill-level" data-lvl="${esc(it.lvl)}">${esc(loc['level.' + it.lvl])}</span>`,
+            note ? `            <span class="skill-note">${esc(note)}</span>` : '',
+            '          </li>',
+          ].filter(Boolean).join('\n');
+        })
+        .join('\n');
+      return [
+        '      <div class="skill-group">',
+        `        <h3 class="skill-head">${esc(loc['skills.' + g.id])}</h3>`,
+        '        <ul class="skill-list">',
+        items,
+        '        </ul>',
+        '      </div>',
       ].join('\n');
     })
     .join('\n');
@@ -240,6 +288,7 @@ function renderPage(loc) {
     jsonld: renderJsonLd(loc),
     projectBands: renderBands(projects, loc),
     noteItems: renderNotes(loc),
+    skillGroups: renderSkills(loc),
     contactLinks: renderContact(),
   };
 
@@ -349,7 +398,7 @@ copyFileSync(join(SRC, 'assets', 'viz.js'), join(OUT, 'viz.js'));
 
 const built = locales.map((l) => l.locale).join(', ');
 console.log(`Built ${locales.length} locale(s): ${built}`);
-console.log(`Projects: ${projects.length}, notes: ${notes.length}, profiles linked: ${livedProfiles.length}`);
+console.log(`Projects: ${projects.length}, notes: ${notes.filter((n) => !n.group).length}, profiles linked: ${livedProfiles.length}`);
 if (livedProfiles.length < profiles.length) {
   const omitted = profiles.filter((p) => !p.url).map((p) => p.key).join(', ');
   console.log(`Omitted from sameAs (no URL yet): ${omitted}`);

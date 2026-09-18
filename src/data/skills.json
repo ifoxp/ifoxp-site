@@ -1,0 +1,139 @@
+{
+  "groups": [
+    {
+      "id": "lang",
+      "items": [
+        {
+          "n": "Python",
+          "lvl": "daily",
+          "note": {
+            "uk": "RL, автоматизація, бекенди",
+            "en": "RL, automation, backends"
+          }
+        },
+        {
+          "n": "C#",
+          "lvl": "daily",
+          "note": {
+            "uk": "Unity, десктоп",
+            "en": "Unity, desktop"
+          }
+        },
+        {
+          "n": "JavaScript",
+          "lvl": "regular",
+          "note": {
+            "uk": "без фреймворків, коли важлива вага",
+            "en": "no frameworks when weight matters"
+          }
+        },
+        {
+          "n": "Java",
+          "lvl": "regular",
+          "note": {
+            "uk": "серверні плагіни",
+            "en": "server plugins"
+          }
+        },
+        {
+          "n": "C++",
+          "lvl": "used",
+          "note": {
+            "uk": "навчальні й десктопні утиліти",
+            "en": "coursework and desktop utilities"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "items": [
+        {
+          "n": "Docker",
+          "lvl": "daily",
+          "note": {
+            "uk": "усе своє живе в контейнерах",
+            "en": "everything I run is containerised"
+          }
+        },
+        {
+          "n": "Linux",
+          "lvl": "daily",
+          "note": {
+            "uk": "Proxmox, LXC, systemd",
+            "en": "Proxmox, LXC, systemd"
+          }
+        },
+        {
+          "n": "Cloudflare",
+          "lvl": "regular",
+          "note": {
+            "uk": "тунелі, DNS, Zero Trust",
+            "en": "tunnels, DNS, Zero Trust"
+          }
+        },
+        {
+          "n": "nginx",
+          "lvl": "regular",
+          "note": {
+            "uk": "проксі, TLS, кеш",
+            "en": "proxy, TLS, caching"
+          }
+        },
+        {
+          "n": "SQLite",
+          "lvl": "regular",
+          "note": {
+            "uk": "там, де не треба більше",
+            "en": "where nothing bigger is needed"
+          }
+        },
+        {
+          "n": "Git",
+          "lvl": "daily",
+          "note": {
+            "uk": "",
+            "en": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "domains",
+      "items": [
+        {
+          "n": "Reinforcement learning",
+          "lvl": "regular",
+          "note": {
+            "uk": "PPO, Gymnasium, Stable-Baselines3",
+            "en": "PPO, Gymnasium, Stable-Baselines3"
+          }
+        },
+        {
+          "n": "LLM",
+          "lvl": "daily",
+          "note": {
+            "uk": "агенти, tool use, оцінка вартості",
+            "en": "agents, tool use, cost accounting"
+          }
+        },
+        {
+          "n": "Unity",
+          "lvl": "regular",
+          "note": {
+            "uk": "дві випущені гри, два джеми",
+            "en": "two shipped games, two jams"
+          }
+        },
+        {
+          "n": "Telegram API",
+          "lvl": "regular",
+          "note": {
+            "uk": "боти, Mini Apps, Business API",
+            "en": "bots, Mini Apps, Business API"
+          }
+        }
+      ]
+    }
+  ]
+}

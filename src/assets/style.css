@@ -24,7 +24,7 @@
   --s5: 32px; --s6: 48px; --s7: 64px; --s8: 96px; --s9: 144px;
 
   --measure: 60ch;
-  --rail-w: 104px;
+  --rail-w: 64px;
   --edge: var(--s4);
 }
 
@@ -105,32 +105,56 @@ body {
 
 .rail-list {
   list-style: none; margin: 0; padding: 0;
-  display: flex; flex-direction: column; gap: var(--s4);
-  align-items: flex-start;
+  display: flex; flex-direction: column; gap: var(--s2);
+  align-items: center;
 }
 
 .rail-list a {
-  display: flex; align-items: center; gap: var(--s2);
+  display: grid;
+  place-items: center;
+  width: 34px; height: 34px;
+  border-radius: 6px;
   text-decoration: none;
   color: var(--label);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  transition: color 160ms ease;
-  white-space: nowrap;
+  transition: color 160ms ease, background-color 160ms ease;
+  position: relative;
 }
+
+/* The label is a tooltip on hover rather than permanent text: at rail width
+   any readable size would either clip or force the rail wide enough to eat
+   the page. */
+.rail-list span {
+  position: absolute;
+  left: calc(100% + 10px);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--raised);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 6px 10px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  z-index: 2;
+}
+
+.rail-list a:hover span,
+.rail-list a:focus-visible span { opacity: 1; transform: translateX(0); }
 
 .rail-list i {
   flex: none;
-  width: 5px; height: 5px; border-radius: 50%;
+  width: 6px; height: 6px; border-radius: 50%;
   background: var(--line);
   transition: background-color 160ms ease, transform 160ms ease;
 }
 
-.rail-list a:hover { color: var(--fg); }
+.rail-list a:hover { color: var(--fg); background: var(--surface); }
 .rail-list a.is-current { color: var(--accent); }
-.rail-list a.is-current i { background: var(--accent); transform: scale(1.6); }
+.rail-list a.is-current i { background: var(--accent); transform: scale(1.7); }
 
 .rail-end { display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
 
@@ -176,7 +200,13 @@ body {
   }
   .rail-mark { display: none; }
   .rail-list { flex-direction: row; gap: var(--s3); flex: 1; justify-content: space-around; }
-  .rail-list a { flex-direction: column; font-size: 8.5px; gap: 3px; letter-spacing: 0.06em; }
+  .rail-list a { width: auto; height: auto; padding: 6px 4px; }
+  .rail-list span {
+    position: static; opacity: 1; transform: none; background: none;
+    border: 0; padding: 0; font-size: 8.5px; letter-spacing: 0.05em;
+    margin-top: 3px;
+  }
+  .rail-list a { display: flex; flex-direction: column; align-items: center; }
   .rail-end { flex-direction: row; gap: var(--s2); margin-left: var(--s3); }
 }
 
@@ -720,3 +750,114 @@ img { max-width: 100%; height: auto; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ======================================================================
+   SKILLS — grouped, with an honest level beside each
+   ====================================================================== */
+
+.skills {
+  padding: var(--s9) var(--edge) 0;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+@media (min-width: 900px) { .skills { padding-inline: var(--s7); } }
+
+.skills .band-heading { padding: 0; }
+
+.skills-intro {
+  margin: 0 0 var(--s7);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--body);
+  max-width: 56ch;
+}
+
+.skills-grid {
+  display: grid;
+  gap: var(--s7);
+}
+
+@media (min-width: 760px) {
+  .skills-grid { grid-template-columns: repeat(3, 1fr); gap: var(--s6); }
+}
+
+.skill-head {
+  margin: 0 0 var(--s4);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--hairline);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.skill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+
+.skill {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+}
+
+.skill-name {
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--head);
+}
+
+/* The level is a claim someone can ask about, so it is marked plainly:
+   filled for daily use, outlined below that. */
+.skill-level {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 100px;
+  border: 1px solid var(--border);
+  color: var(--label);
+  white-space: nowrap;
+}
+
+.skill-level[data-lvl="daily"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.skill-level[data-lvl="regular"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.skill-note {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--body);
+}
+
+/* ======================================================================
+   NOTES — grouped so the section is scannable, not a wall
+   ====================================================================== */
+
+.note-group-head {
+  grid-column: 1 / -1;
+  margin: var(--s7) 0 var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--hairline);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.note-group-head:first-child { margin-top: 0; }

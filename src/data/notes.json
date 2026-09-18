@@ -1,22 +1,8 @@
 {
-  "_comment": "Technical decisions worth explaining, each rendered as a collapsible entry. This is the section that works for closed-source work: it describes a decision and its reasoning without showing any code or naming a client. Keep each one to a problem, a decision, and why the obvious alternative was worse. Order is deliberate — the first three are the strongest. A note may carry a 'demo' key naming a canvas demonstration; the script animates it only while the note is open.",
+  "_comment": "Technical decisions worth explaining, each rendered as a collapsible entry. This is the section that works for closed-source work: it describes a decision and its reasoning without showing any code or naming a client. Keep each one to a problem, a decision, and why the obvious alternative was worse. Order is deliberate — the first three are the strongest. A note may carry a 'demo' key naming a canvas demonstration; the script animates it only while the note is open. An entry with only a 'group' key renders a heading rather than a note, which breaks twenty disclosures into readable sections.",
   "notes": [
     {
-      "id": "linter",
-      "tag": "CSS · tooling"
-    },
-    {
-      "id": "pepper",
-      "tag": "Cryptography"
-    },
-    {
-      "id": "reward",
-      "tag": "Reinforcement learning",
-      "demo": "rays"
-    },
-    {
-      "id": "manifest",
-      "tag": "Protocol design"
+      "group": "systems"
     },
     {
       "id": "lanaddr",
@@ -28,36 +14,55 @@
       "demo": "hysteresis"
     },
     {
-      "id": "combo",
-      "tag": "Input handling"
-    },
-    {
       "id": "threads",
       "tag": "Concurrency"
-    },
-    {
-      "id": "origin",
-      "tag": "Browser security"
     },
     {
       "id": "timezone",
       "tag": "Dates and time"
     },
     {
-      "id": "cascade",
-      "tag": "Cost engineering"
+      "group": "security"
+    },
+    {
+      "id": "pepper",
+      "tag": "Cryptography"
+    },
+    {
+      "id": "origin",
+      "tag": "Browser security"
+    },
+    {
+      "group": "learning"
+    },
+    {
+      "id": "reward",
+      "tag": "Reinforcement learning",
+      "demo": "rays"
     },
     {
       "id": "saturation",
       "tag": "LLM agents"
     },
     {
-      "id": "deeplink",
-      "tag": "Schema evolution"
+      "id": "elo",
+      "tag": "Ranking algorithms",
+      "demo": "elo"
     },
     {
-      "id": "merge",
-      "tag": "Data modelling"
+      "id": "toolresult",
+      "tag": "LLM tool use"
+    },
+    {
+      "id": "cascade",
+      "tag": "Cost engineering"
+    },
+    {
+      "group": "design"
+    },
+    {
+      "id": "linter",
+      "tag": "CSS · tooling"
     },
     {
       "id": "grid",
@@ -69,13 +74,23 @@
       "tag": "Design systems"
     },
     {
-      "id": "elo",
-      "tag": "Ranking algorithms",
-      "demo": "elo"
+      "group": "protocol"
     },
     {
-      "id": "toolresult",
-      "tag": "LLM tool use"
+      "id": "manifest",
+      "tag": "Protocol design"
+    },
+    {
+      "id": "combo",
+      "tag": "Input handling"
+    },
+    {
+      "id": "deeplink",
+      "tag": "Schema evolution"
+    },
+    {
+      "id": "merge",
+      "tag": "Data modelling"
     },
     {
       "id": "contact",
