@@ -40,6 +40,7 @@ function esc(s) {
 const template = read(join(SRC, 'template.html'));
 const { projects, hobby } = readJson(join(SRC, 'data', 'projects.json'));
 const { profiles } = readJson(join(SRC, 'data', 'profiles.json'));
+const { notes } = readJson(join(SRC, 'data', 'notes.json'));
 
 const localeFiles = readdirSync(join(SRC, 'i18n')).filter((f) => f.endsWith('.json'));
 if (localeFiles.length === 0) fail('no locale files found in src/i18n');
@@ -69,6 +70,12 @@ for (const l of locales) {
   for (const p of [...projects, ...hobby]) {
     const key = `projects.${p.id}.desc`;
     if (!l[key]) fail(`locale "${l.locale}" has no description for project "${p.id}" (expected key "${key}")`);
+  }
+  for (const n of notes) {
+    for (const part of ['title', 'body']) {
+      const key = `notes.${n.id}.${part}`;
+      if (!l[key]) fail(`locale "${l.locale}" is missing "${key}"`);
+    }
   }
 }
 
@@ -105,6 +112,31 @@ function renderRows(items, loc) {
         `          <span class="tag">${esc(p.tag)}</span>`,
         `          <p>${desc}</p>`,
         '        </li>',
+      ].join('\n');
+    })
+    .join('\n');
+}
+
+/**
+ * Notes render as native <details>. That keeps them keyboard-accessible and
+ * findable by the browser's own search with no JavaScript, and it means the
+ * section reads as a list of questions rather than sixteen paragraphs nobody
+ * scrolls through. The body allows <code> from the locale files, so it is
+ * inserted unescaped — these strings are ours, not user input.
+ */
+function renderNotes(loc) {
+  return notes
+    .map((n) => {
+      const title = esc(loc[`notes.${n.id}.title`]);
+      const body = loc[`notes.${n.id}.body`];
+      return [
+        `        <details class="note" id="note-${esc(n.id)}">`,
+        '          <summary>',
+        `            <span class="note-title">${title}</span>`,
+        `            <span class="note-tag">${esc(n.tag)}</span>`,
+        '          </summary>',
+        `          <p>${body}</p>`,
+        '        </details>',
       ].join('\n');
     })
     .join('\n');
@@ -172,6 +204,7 @@ function renderPage(loc) {
     jsonld: renderJsonLd(loc),
     projectRows: renderRows(projects, loc),
     hobbyRows: renderRows(hobby, loc),
+    noteItems: renderNotes(loc),
     contactLinks: renderContact(),
   };
 
@@ -272,6 +305,7 @@ writeFileSync(
   `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
 );
 copyFileSync(join(SRC, 'assets', 'style.css'), join(OUT, 'style.css'));
+copyFileSync(join(SRC, 'assets', 'favicon.svg'), join(OUT, 'favicon.svg'));
 
 const built = locales.map((l) => l.locale).join(', ');
 console.log(`Built ${locales.length} locale(s): ${built}`);

@@ -1,0 +1,21 @@
+{
+  "_comment": "Technical decisions worth explaining, each rendered as a collapsible entry. This is the section that works for closed-source work: it describes a decision and its reasoning without showing any code or naming a client. Keep each one to a problem, a decision, and why the obvious alternative was worse. Order is deliberate — the first three are the strongest.",
+  "notes": [
+    { "id": "linter", "tag": "CSS · tooling" },
+    { "id": "pepper", "tag": "Cryptography" },
+    { "id": "reward", "tag": "Reinforcement learning" },
+    { "id": "manifest", "tag": "Protocol design" },
+    { "id": "lanaddr", "tag": "Networking" },
+    { "id": "hysteresis", "tag": "Hardware control" },
+    { "id": "combo", "tag": "Input handling" },
+    { "id": "threads", "tag": "Concurrency" },
+    { "id": "origin", "tag": "Browser security" },
+    { "id": "timezone", "tag": "Dates and time" },
+    { "id": "cascade", "tag": "Cost engineering" },
+    { "id": "saturation", "tag": "LLM agents" },
+    { "id": "deeplink", "tag": "Schema evolution" },
+    { "id": "merge", "tag": "Data modelling" },
+    { "id": "grid", "tag": "Layout" },
+    { "id": "nocolor", "tag": "Design systems" }
+  ]
+}
