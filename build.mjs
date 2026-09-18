@@ -9,6 +9,7 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +37,22 @@ function esc(s) {
 }
 
 // --- load -----------------------------------------------------------------
+
+/**
+ * Assets are published under a content hash. Cloudflare caches by URL, so an
+ * asset whose bytes changed needs a different address — otherwise the edge
+ * keeps serving the previous file for up to an hour after a deploy, which is
+ * indistinguishable from the change never having worked.
+ */
+function fingerprint(name) {
+  const body = read(join(SRC, 'assets', name));
+  const hash = createHash('sha256').update(body).digest('hex').slice(0, 8);
+  const dot = name.lastIndexOf('.');
+  return { from: name, to: `${name.slice(0, dot)}.${hash}${name.slice(dot)}`, body };
+}
+
+const assets = ['style.css', 'track.js', 'viz.js', 'demos.js'].map(fingerprint);
+const assetMap = Object.fromEntries(assets.map((a) => [a.from, a.to]));
 
 const template = read(join(SRC, 'template.html'));
 const { projects } = readJson(join(SRC, 'data', 'projects.json'));
@@ -226,7 +243,11 @@ function renderPage(loc) {
     contactLinks: renderContact(),
   };
 
-  let html = template.replace(/\{\{(\w+)\}\}/g, (match, key) => {
+  let html = template;
+  for (const [from, to] of Object.entries(assetMap)) {
+    html = html.split(`/${from}`).join(`/${to}`);
+  }
+  html = html.replace(/\{\{(\w+)\}\}/g, (match, key) => {
     if (!(key in values)) fail(`template uses {{${key}}}, which no locale or computed value provides`);
     return values[key];
   });
@@ -322,11 +343,8 @@ writeFileSync(
   join(OUT, 'robots.txt'),
   `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
 );
-copyFileSync(join(SRC, 'assets', 'style.css'), join(OUT, 'style.css'));
+for (const a of assets) writeFileSync(join(OUT, a.to), a.body);
 copyFileSync(join(SRC, 'assets', 'favicon.svg'), join(OUT, 'favicon.svg'));
-copyFileSync(join(SRC, 'assets', 'track.js'), join(OUT, 'track.js'));
-copyFileSync(join(SRC, 'assets', 'demos.js'), join(OUT, 'demos.js'));
-copyFileSync(join(SRC, 'assets', 'viz.js'), join(OUT, 'viz.js'));
 copyFileSync(join(SRC, 'assets', 'viz.js'), join(OUT, 'viz.js'));
 
 const built = locales.map((l) => l.locale).join(', ');

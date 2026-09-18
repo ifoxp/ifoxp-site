@@ -41,8 +41,8 @@
     var pts = [];
     for (var i = 0; i < count; i++) {
       var base = (i / count) * Math.PI * 2;
-      var angle = base + (rng() - 0.5) * (Math.PI * 2 / count) * 0.9;
-      var r = radius * (0.52 + rng() * 0.48);
+      var angle = base + (rng() - 0.5) * (Math.PI * 2 / count) * 0.55;
+      var r = radius * (0.72 + rng() * 0.28);
       pts.push([Math.cos(angle) * r, Math.sin(angle) * r]);
     }
     return pts;
@@ -191,7 +191,7 @@
 
   function build(seed) {
     var rng = makeRng(seed);
-    var pts = samplePoints(rng, 13, 420);
+    var pts = samplePoints(rng, 11, 420);
     var edges = buildEdges(pts);
     var adj = primMst(pts, edges);
     var cycle = treeToCycle(adj);
@@ -202,7 +202,7 @@
       edges: edges,
       mst: adj,
       loop: loop,
-      smooth: smoothLoop(loop, 14),
+      smooth: smoothLoop(smoothLoop(loop, 8), 6),
       stage: 0,
       progress: 0,
       started: 0

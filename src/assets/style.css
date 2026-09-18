@@ -24,7 +24,7 @@
   --s5: 32px; --s6: 48px; --s7: 64px; --s8: 96px; --s9: 144px;
 
   --measure: 60ch;
-  --rail-w: 74px;
+  --rail-w: 104px;
   --edge: var(--s4);
 }
 
@@ -105,22 +105,24 @@ body {
 
 .rail-list {
   list-style: none; margin: 0; padding: 0;
-  display: flex; flex-direction: column; gap: var(--s5);
+  display: flex; flex-direction: column; gap: var(--s4);
+  align-items: flex-start;
 }
 
 .rail-list a {
-  display: flex; flex-direction: column; align-items: center; gap: var(--s2);
+  display: flex; align-items: center; gap: var(--s2);
   text-decoration: none;
   color: var(--label);
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  writing-mode: vertical-rl;
   transition: color 160ms ease;
+  white-space: nowrap;
 }
 
 .rail-list i {
-  writing-mode: horizontal-tb;
+  flex: none;
   width: 5px; height: 5px; border-radius: 50%;
   background: var(--line);
   transition: background-color 160ms ease, transform 160ms ease;
@@ -166,15 +168,16 @@ body {
     flex-direction: row;
     top: auto; right: 0;
     width: 100%; height: auto;
-    padding: var(--s2) var(--s4);
+    align-items: center;
+    padding: var(--s2) var(--s3);
     padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px));
     border-right: 0;
     border-top: 1px solid var(--hairline);
   }
   .rail-mark { display: none; }
-  .rail-list { flex-direction: row; gap: var(--s4); }
-  .rail-list a { writing-mode: horizontal-tb; font-size: 9px; gap: var(--s1); }
-  .rail-end { flex-direction: row; }
+  .rail-list { flex-direction: row; gap: var(--s3); flex: 1; justify-content: space-around; }
+  .rail-list a { flex-direction: column; font-size: 8.5px; gap: 3px; letter-spacing: 0.06em; }
+  .rail-end { flex-direction: row; gap: var(--s2); margin-left: var(--s3); }
 }
 
 .page { padding-left: 0; }
@@ -187,34 +190,50 @@ body {
 
 .opening {
   position: relative;
-  min-height: 100svh;
   display: flex;
-  align-items: center;
-  padding: var(--s8) var(--edge) var(--s8);
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--s7) var(--edge) var(--s8);
   overflow: hidden;
+}
+
+@media (min-width: 900px) {
+  .opening { min-height: 100svh; flex-direction: row; align-items: center; }
 }
 
 @media (min-width: 900px) { .opening { padding-inline: var(--s8); } }
 
 .opening-canvas {
-  position: absolute;
-  inset: 0;
+  position: relative;
   display: grid;
   place-items: center;
   pointer-events: none;
-  opacity: 0.4;
+  margin-bottom: var(--s6);
+  opacity: 0.85;
 }
 
 @media (min-width: 900px) {
+  /* On desktop it sits beside the text rather than under it, so the two
+     never overlap at any width. */
   .opening-canvas {
-    left: auto; right: 0; width: 56%;
-    opacity: 0.75;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 42%;
+    margin: 0;
+    opacity: 0.55;
   }
 }
 
-.opening-canvas canvas { width: min(100%, 560px); aspect-ratio: 1; }
+.opening-canvas canvas { width: min(100%, 320px); aspect-ratio: 1; }
+@media (min-width: 900px) { .opening-canvas canvas { width: min(100%, 520px); } }
 
 .opening-inner { position: relative; z-index: 1; max-width: 640px; }
+
+@media (min-width: 900px) {
+  /* The text keeps a hard share of the row so the artwork can never run
+     under a line of prose, at any width. */
+  .opening-inner { width: 58%; max-width: 660px; }
+}
 
 .opening-eyebrow {
   margin: 0 0 var(--s4);
@@ -289,13 +308,14 @@ body {
 }
 
 .opening-scroll {
+  display: none !important;
   position: absolute;
   left: var(--edge); bottom: var(--s6);
   width: 1px; height: 56px;
   background: linear-gradient(var(--line), transparent);
   overflow: hidden;
 }
-@media (min-width: 900px) { .opening-scroll { left: var(--s8); } }
+@media (min-width: 900px) { .opening-scroll { display: block; left: var(--s7); } }
 
 .opening-scroll span {
   position: absolute; top: 0; left: 0;
@@ -325,11 +345,13 @@ body {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--label);
-  margin: 0 0 var(--s7);
+  margin: 0 0 var(--s5);
   padding: 0 var(--edge);
+  max-width: 1280px;
+  margin-inline: auto;
 }
 
-@media (min-width: 900px) { .band-heading { padding-inline: var(--s8); } }
+@media (min-width: 900px) { .band-heading { padding-inline: var(--s7); } }
 
 .band-group { padding-block: var(--s8) 0; }
 
@@ -340,16 +362,16 @@ body {
   display: grid;
   gap: var(--s5);
   padding: var(--s7) var(--edge);
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 
 @media (min-width: 900px) {
   .band-inner {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
     align-items: center;
     gap: var(--s8);
-    padding: var(--s8);
+    padding: var(--s8) var(--s7);
   }
   /* Alternating sides give the scroll a rhythm instead of six identical rows. */
   .band-alt .band-inner { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
@@ -447,13 +469,13 @@ body {
 
 .notes-section { padding-block: var(--s9) 0; }
 
-.notes-head { padding: 0 var(--edge); max-width: 1200px; margin: 0 auto; }
-@media (min-width: 900px) { .notes-head { padding-inline: var(--s8); } }
+.notes-head { padding: 0 var(--edge); max-width: 1280px; margin: 0 auto; }
+@media (min-width: 900px) { .notes-head { padding-inline: var(--s7); } }
 
 .notes-head .band-heading { padding: 0; }
 
 .notes-intro {
-  margin: calc(var(--s7) * -1 + var(--s3)) 0 var(--s7);
+  margin: 0 0 var(--s7);
   font-size: 15px;
   line-height: 1.7;
   color: var(--body);
@@ -461,7 +483,7 @@ body {
 }
 
 .notes-grid {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 var(--edge);
   display: grid;
@@ -471,7 +493,7 @@ body {
 
 @media (min-width: 900px) {
   .notes-grid {
-    padding-inline: var(--s8);
+    padding-inline: var(--s7);
     grid-template-columns: 1fr 1fr;
     column-gap: var(--s8);
   }
@@ -570,11 +592,11 @@ body {
 
 .about {
   padding: var(--s9) var(--edge) 0;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 
-@media (min-width: 900px) { .about { padding-inline: var(--s8); } }
+@media (min-width: 900px) { .about { padding-inline: var(--s7); } }
 
 .about .band-heading { padding: 0; }
 
@@ -624,11 +646,11 @@ body {
 
 .contact {
   padding: var(--s9) var(--edge) var(--s7);
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 
-@media (min-width: 900px) { .contact { padding-inline: var(--s8); } }
+@media (min-width: 900px) { .contact { padding-inline: var(--s7); } }
 
 .contact .band-heading { padding: 0; }
 

@@ -123,19 +123,21 @@
         line = col('--line', '#3a4250'),
         body = col('--body', '#a8afba');
 
-    // A corner of track
-    var cx = w * 0.5, cy = h * 0.5;
+    // A corner of track. The radius is derived from the smaller side and the
+    // stroke width is included, so the band never clips at any canvas size.
+    var cx = w * 0.5, cy = h * 0.52;
+    var band = 14;
+    var r = Math.max(24, Math.min(w, h) * 0.5 - band - 10);
     ctx.strokeStyle = line;
-    ctx.lineWidth = 16;
+    ctx.lineWidth = band;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx + 30, cy, Math.min(w, h) * 0.34, Math.PI * 0.6, Math.PI * 1.75);
+    ctx.arc(cx, cy, r, Math.PI * 0.62, Math.PI * 1.78);
     ctx.stroke();
 
     var phase = t * 0.0009;
-    var pos = Math.PI * 0.75 + Math.sin(phase) * 0.5;
-    var r = Math.min(w, h) * 0.34;
-    var px = cx + 30 + Math.cos(pos) * r;
+    var pos = Math.PI * 0.95 + Math.sin(phase) * 0.42;
+    var px = cx + Math.cos(pos) * r;
     var py = cy + Math.sin(pos) * r;
     var heading = pos + Math.PI / 2;
 
@@ -144,7 +146,7 @@
     ctx.lineCap = 'butt';
     for (var i = 0; i < angles.length; i++) {
       var a = heading + angles[i] * Math.PI / 180;
-      var reach = 20 + 34 * Math.abs(Math.cos(angles[i] * Math.PI / 180));
+      var reach = 14 + Math.min(30, r * 0.32) * Math.abs(Math.cos(angles[i] * Math.PI / 180));
       ctx.strokeStyle = Math.abs(angles[i]) >= 110 ? accent : body;
       ctx.globalAlpha = Math.abs(angles[i]) >= 110 ? 0.55 : 0.3;
       ctx.beginPath();
