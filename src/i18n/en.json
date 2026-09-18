@@ -9,23 +9,23 @@
   "handle": "@ifoxp",
 
   "title": "Chekaliuk Dmytro (@ifoxp) — Developer",
-  "description": "Portfolio of Chekaliuk Dmytro (@ifoxp), a C# and Python developer. Game development, procedural generation, bots and automation.",
+  "description": "Portfolio of Chekaliuk Dmytro (@ifoxp), a developer working in C#, Python, JavaScript and Java. Reinforcement learning, self-hosted infrastructure, game development, bots and automation.",
 
   "tagline": "Portfolio · 2026",
   "jobTitle": "Software Developer",
 
-  "lede": "<b>Developer. C# and Python.</b> Game development, procedural generation, bots and automation. Currently doing a master's degree while working as a developer.",
+  "lede": "<b>Developer. C#, Python, JavaScript, Java.</b> Currently doing a master's degree while working as a developer. I like the parts of a system that are load-bearing but invisible: the reasoning behind a threshold, the failure that made a rule necessary, the check that stops it happening twice.",
 
   "sectionProjects": "Projects",
   "sectionHobby": "Beyond code",
   "sectionContact": "Contact",
 
-  "projects.spacerog.desc": "A roguelike set in space — procedural levels, so no two runs match.",
-  "projects.trollchess.desc": "Chess where the rules change mid-game.",
-  "projects.procgen.desc": "Material I use to teach procedural generation.",
-  "projects.magika.desc": "Experiments with game mechanics in C#.",
-  "projects.rlfarmbot.desc": "A bot built on reinforcement learning.",
-  "projects.ukrainegamedev.desc": "Material about the Ukrainian game development community.",
+  "projects.homelab.desc": "A control panel for a home server, federating three machines behind one domain. Around 33,000 lines, 445 tests, no third-party dependencies — the Python standard library and vanilla JS, with no build step. It holds a zero-knowledge password vault and a linter that catches layout bugs by arithmetic, because the server has no browser to render in. Source is private.",
+  "projects.airacing.desc": "A PPO agent learning to drive a procedurally generated track, live, while the game keeps rendering. Training runs on a background thread with parallel environments in separate processes. Each of the eighteen sensor rays has a stated reason for its angle, and the action space was cut from 132 to 44 after watching what the agent actually stumbles onto.",
+  "projects.pccontrol.desc": "Controlling a PC from a phone. The app hardcodes nothing: it fetches the list of available commands from the server and builds its own interface, so a new capability never needs an app release. The certificate is pinned by fingerprint delivered in the pairing QR, and device tokens are stored only as hashes.",
+  "projects.magicplugin.desc": "Gesture-driven magic for Minecraft servers. A vanilla client never sends WASD, so movement is reconstructed from the events a server can actually observe. Combo resolution is deferred by five ticks, so a longer sequence is not swallowed by a shorter one that shares its opening.",
+  "projects.alexa.desc": "A Windows voice assistant with seventeen hot-pluggable skills. The model calls a separate speech tool alongside the real command, so the assistant starts talking before the action has finished running. Plugins install their own dependencies on first load.",
+  "projects.hellrunner.desc": "A 3D parkour game built for a game jam. Rewind time and the run you just made stays behind as a clone replaying your moves. The level fills up with earlier versions of you, and finishing it means beating them.",
 
   "projects.blender.desc": "Models and renders. This section is still filling up.",
 

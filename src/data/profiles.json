@@ -1,5 +1,5 @@
 {
-  "_comment": "Profile URLs used for schema.org sameAs and the contact row. An account that does not exist yet must be left out entirely rather than pointed at a placeholder: a dead sameAs link weakens the whole Person block. Set 'url' to null to omit an entry.",
+  "_comment": "Profile URLs used for schema.org sameAs and the contact row. An account that does not exist yet must be left out entirely rather than pointed at a placeholder: a dead sameAs link weakens the whole Person block. Set 'url' to null to omit an entry. Entries with 'sameAs': false appear in the contact row but not in the structured data — used for handles that have no canonical public profile URL, such as Discord.",
   "profiles": [
     {
       "key": "github",
@@ -9,7 +9,13 @@
     {
       "key": "telegram",
       "label": "Telegram",
-      "url": null
+      "url": "https://t.me/ifoxp"
+    },
+    {
+      "key": "discord",
+      "label": "Discord · ifoxp",
+      "url": "https://discord.com/users/ifoxp",
+      "sameAs": false
     },
     {
       "key": "linkedin",

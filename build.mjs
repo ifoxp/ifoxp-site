@@ -83,14 +83,21 @@ const livedProfiles = profiles.filter((p) => {
 });
 if (livedProfiles.length === 0) fail('no profile URLs set in src/data/profiles.json');
 
+// Some handles have no canonical public profile page — Discord being the
+// example. They belong in the contact row, but putting them in sameAs would
+// assert an identity link at a URL that does not resolve.
+const sameAsProfiles = livedProfiles.filter((p) => p.sameAs !== false);
+
 // --- render ---------------------------------------------------------------
 
 function renderRows(items, loc) {
   return items
     .map((p) => {
       const desc = esc(loc[`projects.${p.id}.desc`]);
+      // rel="me" asserts "this is also me" and belongs on profile links, not
+      // on a link to a repository.
       const title = p.url
-        ? `<a href="${esc(p.url)}" rel="me noopener">${esc(p.name)}</a>`
+        ? `<a href="${esc(p.url)}" rel="noopener">${esc(p.name)}</a>`
         : esc(p.name);
       return [
         '        <li class="row">',
@@ -137,8 +144,16 @@ function renderJsonLd(loc) {
       url: `${ORIGIN}/${loc.locale}/`,
       jobTitle: loc.jobTitle,
       knowsLanguage: locales.map((l) => l.locale),
-      knowsAbout: ['C#', 'Python', 'Game development', 'Procedural generation'],
-      sameAs: livedProfiles.map((p) => p.url),
+      knowsAbout: [
+        'C#',
+        'Python',
+        'JavaScript',
+        'Java',
+        'Reinforcement learning',
+        'Game development',
+        'Self-hosted infrastructure',
+      ],
+      sameAs: sameAsProfiles.map((p) => p.url),
     },
     null,
     2
