@@ -59,5 +59,7 @@
   "notes.grid.body": "A standard twelve-column grid cannot split a row twenty to eighty: twenty percent of twelve is 2.4 columns. Rounding eats the precision and blocks stop lining up. In the laptop band the grid switches to sixty columns — sixty divides by twenty exactly, so every five percent is precisely three columns. The markup does not change and the classes stay the same; only the widths are recomputed. The threshold is not a round number by accident: a 14-inch laptop at 125% scaling reports about 1093 CSS pixels and was falling into the tablet band.",
   "notes.nocolor.title": "Normal has no colour",
   "notes.nocolor.body": "Mark healthy states green and the screen fills with twenty green patches — at which point the one red patch stops being noticeable. So the colour of a normal state equals the colour of the text, and colour appears only where something is wrong. Hierarchy is carried by form instead: outlined against filled, a two-pixel rule against three. That reads peripherally, in sunlight, and to someone colourblind. The destructive button is filled rather than outlined precisely because an outlined button is easy to hit in passing, while a solid block of the screen's only colour makes the hand stop.",
-  "themeToggle": "Switch theme"
+  "themeToggle": "Switch theme",
+  "trackCaption": "Generated just now: points → graph → spanning tree → a loop with its crossings pulled out → a smoothed curve. The same chain ai_racing uses.",
+  "trackAgain": "Again"
 }

@@ -1,21 +1,72 @@
 {
-  "_comment": "Technical decisions worth explaining, each rendered as a collapsible entry. This is the section that works for closed-source work: it describes a decision and its reasoning without showing any code or naming a client. Keep each one to a problem, a decision, and why the obvious alternative was worse. Order is deliberate — the first three are the strongest.",
+  "_comment": "Technical decisions worth explaining, each rendered as a collapsible entry. This is the section that works for closed-source work: it describes a decision and its reasoning without showing any code or naming a client. Keep each one to a problem, a decision, and why the obvious alternative was worse. Order is deliberate — the first three are the strongest. A note may carry a 'demo' key naming a canvas demonstration; the script animates it only while the note is open.",
   "notes": [
-    { "id": "linter", "tag": "CSS · tooling" },
-    { "id": "pepper", "tag": "Cryptography" },
-    { "id": "reward", "tag": "Reinforcement learning" },
-    { "id": "manifest", "tag": "Protocol design" },
-    { "id": "lanaddr", "tag": "Networking" },
-    { "id": "hysteresis", "tag": "Hardware control" },
-    { "id": "combo", "tag": "Input handling" },
-    { "id": "threads", "tag": "Concurrency" },
-    { "id": "origin", "tag": "Browser security" },
-    { "id": "timezone", "tag": "Dates and time" },
-    { "id": "cascade", "tag": "Cost engineering" },
-    { "id": "saturation", "tag": "LLM agents" },
-    { "id": "deeplink", "tag": "Schema evolution" },
-    { "id": "merge", "tag": "Data modelling" },
-    { "id": "grid", "tag": "Layout" },
-    { "id": "nocolor", "tag": "Design systems" }
+    {
+      "id": "linter",
+      "tag": "CSS · tooling"
+    },
+    {
+      "id": "pepper",
+      "tag": "Cryptography"
+    },
+    {
+      "id": "reward",
+      "tag": "Reinforcement learning",
+      "demo": "rays"
+    },
+    {
+      "id": "manifest",
+      "tag": "Protocol design"
+    },
+    {
+      "id": "lanaddr",
+      "tag": "Networking"
+    },
+    {
+      "id": "hysteresis",
+      "tag": "Hardware control",
+      "demo": "hysteresis"
+    },
+    {
+      "id": "combo",
+      "tag": "Input handling"
+    },
+    {
+      "id": "threads",
+      "tag": "Concurrency"
+    },
+    {
+      "id": "origin",
+      "tag": "Browser security"
+    },
+    {
+      "id": "timezone",
+      "tag": "Dates and time"
+    },
+    {
+      "id": "cascade",
+      "tag": "Cost engineering"
+    },
+    {
+      "id": "saturation",
+      "tag": "LLM agents"
+    },
+    {
+      "id": "deeplink",
+      "tag": "Schema evolution"
+    },
+    {
+      "id": "merge",
+      "tag": "Data modelling"
+    },
+    {
+      "id": "grid",
+      "tag": "Layout",
+      "demo": "grid"
+    },
+    {
+      "id": "nocolor",
+      "tag": "Design systems"
+    }
   ]
 }

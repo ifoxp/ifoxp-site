@@ -195,12 +195,90 @@ body {
 
 /* --- hero --------------------------------------------------------------- */
 
+/* The canvas sits behind the name rather than beside it, so the page opens on
+   one composed image instead of two columns competing. On a phone it sits
+   above the text, where it reads as an illustration. */
 .hero {
+  position: relative;
   padding-block: var(--s7) var(--s8);
 }
 
 @media (min-width: 720px) {
   .hero { padding-block: var(--s8) calc(var(--s8) + var(--s5)); }
+}
+
+.hero-canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 340px;
+  margin: 0 auto var(--s6);
+  opacity: 0.9;
+}
+
+.hero-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-text { position: relative; z-index: 1; }
+
+@media (min-width: 900px) {
+  .hero-canvas {
+    position: absolute;
+    right: calc(var(--s6) * -1);
+    top: var(--s5);
+    width: 460px;
+    max-width: 46%;
+    margin: 0;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  /* Keeps the name clear of the artwork at the width where they would
+     otherwise overlap. */
+  .hero-text { max-width: 62%; }
+}
+
+@media (min-width: 1100px) {
+  .hero-canvas { width: 520px; right: calc(var(--s8) * -1); }
+}
+
+.hero-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin: var(--s5) 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--label);
+  max-width: 52ch;
+}
+
+@media (min-width: 900px) {
+  .hero-note { margin-left: var(--rail); }
+}
+
+.ghost-btn {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+  white-space: nowrap;
+}
+
+.ghost-btn:hover,
+.ghost-btn:focus-visible {
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 /* The name is the one loud element on the page. It is capped below the
@@ -446,6 +524,28 @@ body {
 
 @media (min-width: 900px) {
   .note > p { padding-left: var(--s4); border-left: 2px solid var(--line); }
+}
+
+/* A demo sits under the prose it illustrates, at a fixed height so opening a
+   note does not shift the page as the canvas sizes itself. */
+.note-demo {
+  margin: 0 0 var(--s5);
+  height: 120px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+  max-width: 440px;
+}
+
+@media (min-width: 900px) {
+  .note-demo { margin-left: var(--s4); }
+}
+
+.note-demo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .note code {

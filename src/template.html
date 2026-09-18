@@ -45,8 +45,19 @@
 
   <main id="main">
     <div class="hero">
-      <h1 class="name">{{nameFirst}}<span class="soft">{{nameSecond}}</span></h1>
-      <p class="lede">{{lede}}</p>
+      <!-- The canvas is decorative: everything it conveys is also stated in
+           the caption and the notes, so a reader without it loses nothing. -->
+      <div class="hero-canvas" aria-hidden="true">
+        <canvas id="track"></canvas>
+      </div>
+      <div class="hero-text">
+        <h1 class="name">{{nameFirst}}<span class="soft">{{nameSecond}}</span></h1>
+        <p class="lede">{{lede}}</p>
+        <p class="hero-note">
+          <span>{{trackCaption}}</span>
+          <button type="button" id="track-again" class="ghost-btn">{{trackAgain}}</button>
+        </p>
+      </div>
     </div>
 
     <section class="section" id="projects">
@@ -104,5 +115,7 @@
   });
 })();
 </script>
+<script src="/track.js" defer></script>
+<script src="/demos.js" defer></script>
 </body>
 </html>

@@ -134,13 +134,18 @@ function renderNotes(loc) {
     .map((n) => {
       const title = esc(loc[`notes.${n.id}.title`]);
       const body = loc[`notes.${n.id}.body`];
+      // The demo is decorative — the prose beside it already makes the point,
+      // so it is hidden from assistive technology rather than described.
+      const demo = n.demo
+        ? `\n          <div class="note-demo" aria-hidden="true"><canvas data-demo="${esc(n.demo)}"></canvas></div>`
+        : '';
       return [
         `        <details class="note" id="note-${esc(n.id)}">`,
         '          <summary>',
         `            <span class="note-title">${title}</span>`,
         `            <span class="note-tag">${esc(n.tag)}</span>`,
         '          </summary>',
-        `          <p>${body}</p>`,
+        `          <p>${body}</p>${demo}`,
         '        </details>',
       ].join('\n');
     })
@@ -311,6 +316,8 @@ writeFileSync(
 );
 copyFileSync(join(SRC, 'assets', 'style.css'), join(OUT, 'style.css'));
 copyFileSync(join(SRC, 'assets', 'favicon.svg'), join(OUT, 'favicon.svg'));
+copyFileSync(join(SRC, 'assets', 'track.js'), join(OUT, 'track.js'));
+copyFileSync(join(SRC, 'assets', 'demos.js'), join(OUT, 'demos.js'));
 
 const built = locales.map((l) => l.locale).join(', ');
 console.log(`Built ${locales.length} locale(s): ${built}`);
