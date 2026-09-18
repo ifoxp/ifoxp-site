@@ -24,7 +24,6 @@
   --s5: 32px; --s6: 48px; --s7: 64px; --s8: 96px; --s9: 144px;
 
   --measure: 60ch;
-  --rail-w: 64px;
   --edge: var(--s4);
 }
 
@@ -68,104 +67,51 @@ body {
 .skip:focus { left: 0; }
 
 /* ======================================================================
-   RAIL — vertical on desktop, a bottom strip on a phone
+   TOPBAR — quiet, just language and theme
    ====================================================================== */
 
-.rail {
+.topbar {
   position: fixed;
   z-index: 50;
-  left: 0; top: 0; bottom: 0;
-  width: var(--rail-w);
-  display: none;
-  flex-direction: column;
+  top: 0; left: 0; right: 0;
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-block: var(--s5);
-  border-right: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--ink) 88%, transparent);
-  backdrop-filter: blur(8px);
+  padding: var(--s3) var(--edge);
+  background: color-mix(in srgb, var(--ink) 82%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms ease;
 }
 
-@media (min-width: 900px) { .rail { display: flex; } }
+@media (min-width: 900px) { .topbar { padding-inline: var(--s7); } }
 
-.rail-mark {
+.topbar-mark {
   font-family: Archivo, sans-serif;
   font-weight: 900;
-  font-size: 17px;
+  font-size: 15px;
   letter-spacing: -0.04em;
   color: var(--head);
   text-decoration: none;
-  width: 34px; height: 34px;
+  width: 30px; height: 30px;
   display: grid; place-items: center;
   border: 1.5px solid var(--head);
   border-radius: 5px;
   transition: color 160ms ease, border-color 160ms ease;
 }
-.rail-mark:hover { color: var(--accent); border-color: var(--accent); }
+.topbar-mark:hover { color: var(--accent); border-color: var(--accent); }
 
-.rail-list {
-  list-style: none; margin: 0; padding: 0;
-  display: flex; flex-direction: column; gap: var(--s2);
-  align-items: center;
-}
+.topbar-end { display: flex; align-items: center; gap: var(--s3); }
 
-.rail-list a {
-  display: grid;
-  place-items: center;
-  width: 34px; height: 34px;
-  border-radius: 6px;
-  text-decoration: none;
-  color: var(--label);
-  transition: color 160ms ease, background-color 160ms ease;
-  position: relative;
-}
-
-/* The label is a tooltip on hover rather than permanent text: at rail width
-   any readable size would either clip or force the rail wide enough to eat
-   the page. */
-.rail-list span {
-  position: absolute;
-  left: calc(100% + 10px);
+.topbar-lang {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  background: var(--raised);
-  border: 1px solid var(--hairline);
-  border-radius: 4px;
-  padding: 6px 10px;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-4px);
-  transition: opacity 160ms ease, transform 160ms ease;
-  z-index: 2;
-}
-
-.rail-list a:hover span,
-.rail-list a:focus-visible span { opacity: 1; transform: translateX(0); }
-
-.rail-list i {
-  flex: none;
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--line);
-  transition: background-color 160ms ease, transform 160ms ease;
-}
-
-.rail-list a:hover { color: var(--fg); background: var(--surface); }
-.rail-list a.is-current { color: var(--accent); }
-.rail-list a.is-current i { background: var(--accent); transform: scale(1.7); }
-
-.rail-end { display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
-
-.rail-lang {
-  font-size: 10px; letter-spacing: 0.14em; font-weight: 600;
+  font-size: 10px; letter-spacing: 0.14em; font-weight: 500;
   color: var(--label); text-decoration: none;
   transition: color 160ms ease;
 }
-.rail-lang:hover { color: var(--accent); }
+.topbar-lang:hover { color: var(--accent); }
 
-.rail-theme {
+.topbar-theme {
   width: 30px; height: 30px; padding: 0;
   display: grid; place-items: center;
   background: transparent; color: var(--label);
@@ -173,7 +119,7 @@ body {
   cursor: pointer;
   transition: color 160ms ease, border-color 160ms ease;
 }
-.rail-theme:hover { color: var(--accent); border-color: var(--accent); }
+.topbar-theme:hover { color: var(--accent); border-color: var(--accent); }
 
 .icon-moon { display: none; }
 :root[data-theme="dark"] .icon-sun { display: none; }
@@ -185,34 +131,7 @@ body {
   :root[data-theme="dark"] .icon-moon { display: inline; }
 }
 
-/* Phone: the rail becomes a bottom bar within thumb reach. */
-@media (max-width: 899px) {
-  .rail {
-    display: flex;
-    flex-direction: row;
-    top: auto; right: 0;
-    width: 100%; height: auto;
-    align-items: center;
-    padding: var(--s2) var(--s3);
-    padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px));
-    border-right: 0;
-    border-top: 1px solid var(--hairline);
-  }
-  .rail-mark { display: none; }
-  .rail-list { flex-direction: row; gap: var(--s3); flex: 1; justify-content: space-around; }
-  .rail-list a { width: auto; height: auto; padding: 6px 4px; }
-  .rail-list span {
-    position: static; opacity: 1; transform: none; background: none;
-    border: 0; padding: 0; font-size: 8.5px; letter-spacing: 0.05em;
-    margin-top: 3px;
-  }
-  .rail-list a { display: flex; flex-direction: column; align-items: center; }
-  .rail-end { flex-direction: row; gap: var(--s2); margin-left: var(--s3); }
-}
-
 .page { padding-left: 0; }
-@media (min-width: 900px) { .page { padding-left: var(--rail-w); } }
-@media (max-width: 899px) { .page { padding-bottom: 72px; } }
 
 /* ======================================================================
    OPENING — full viewport, track behind the name
@@ -861,3 +780,59 @@ img { max-width: 100%; height: auto; }
 }
 
 .note-group-head:first-child { margin-top: 0; }
+
+/* ======================================================================
+   ABOUT STATS — counted up once when they scroll into view
+   ====================================================================== */
+
+.about-stats {
+  display: grid;
+  gap: var(--s5);
+  margin: 0 0 var(--s8);
+  padding: var(--s6) 0;
+  border-block: 1px solid var(--hairline);
+}
+
+@media (min-width: 620px) {
+  .about-stats { grid-template-columns: repeat(3, 1fr); gap: var(--s6); }
+}
+
+.about-stats div { display: flex; flex-direction: column-reverse; gap: var(--s2); }
+
+.about-stats dd {
+  margin: 0;
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.about-stats dt {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+/* The opening no longer holds the canvas, so it needs its own breathing
+   room rather than inheriting the old full-viewport rules. */
+.opening { padding-top: calc(var(--s8) + var(--s6)); }
+
+@media (min-width: 900px) {
+  .opening { min-height: 88svh; }
+  .opening-inner { width: 100%; max-width: 720px; }
+}
+
+/* Every note now carries a demo, so it needs a consistent frame. */
+.note-demo {
+  margin: 0 0 var(--s5);
+  height: 116px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}

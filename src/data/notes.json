@@ -6,7 +6,8 @@
     },
     {
       "id": "lanaddr",
-      "tag": "Networking"
+      "tag": "Networking",
+      "demo": "lanaddr"
     },
     {
       "id": "hysteresis",
@@ -15,22 +16,26 @@
     },
     {
       "id": "threads",
-      "tag": "Concurrency"
+      "tag": "Concurrency",
+      "demo": "threads"
     },
     {
       "id": "timezone",
-      "tag": "Dates and time"
+      "tag": "Dates and time",
+      "demo": "timezone"
     },
     {
       "group": "security"
     },
     {
       "id": "pepper",
-      "tag": "Cryptography"
+      "tag": "Cryptography",
+      "demo": "pepper"
     },
     {
       "id": "origin",
-      "tag": "Browser security"
+      "tag": "Browser security",
+      "demo": "origin"
     },
     {
       "group": "learning"
@@ -42,7 +47,8 @@
     },
     {
       "id": "saturation",
-      "tag": "LLM agents"
+      "tag": "LLM agents",
+      "demo": "saturation"
     },
     {
       "id": "elo",
@@ -51,18 +57,21 @@
     },
     {
       "id": "toolresult",
-      "tag": "LLM tool use"
+      "tag": "LLM tool use",
+      "demo": "toolresult"
     },
     {
       "id": "cascade",
-      "tag": "Cost engineering"
+      "tag": "Cost engineering",
+      "demo": "ladder"
     },
     {
       "group": "design"
     },
     {
       "id": "linter",
-      "tag": "CSS · tooling"
+      "tag": "CSS · tooling",
+      "demo": "linter"
     },
     {
       "id": "grid",
@@ -71,26 +80,31 @@
     },
     {
       "id": "nocolor",
-      "tag": "Design systems"
+      "tag": "Design systems",
+      "demo": "nocolor"
     },
     {
       "group": "protocol"
     },
     {
       "id": "manifest",
-      "tag": "Protocol design"
+      "tag": "Protocol design",
+      "demo": "manifest"
     },
     {
       "id": "combo",
-      "tag": "Input handling"
+      "tag": "Input handling",
+      "demo": "combo"
     },
     {
       "id": "deeplink",
-      "tag": "Schema evolution"
+      "tag": "Schema evolution",
+      "demo": "deeplink"
     },
     {
       "id": "merge",
-      "tag": "Data modelling"
+      "tag": "Data modelling",
+      "demo": "merge"
     },
     {
       "id": "contact",
@@ -99,7 +113,8 @@
     },
     {
       "id": "sheet",
-      "tag": "Rendering"
+      "tag": "Rendering",
+      "demo": "sheet"
     }
   ]
 }

@@ -59,7 +59,7 @@
   "notes.nocolor.title": "Normal has no colour",
   "notes.nocolor.body": "Mark healthy states green and the screen fills with twenty green patches — at which point the one red patch stops being noticeable. So the colour of a normal state equals the colour of the text, and colour appears only where something is wrong. Hierarchy is carried by form instead: outlined against filled, a two-pixel rule against three. That reads peripherally, in sunlight, and to someone colourblind. The destructive button is filled rather than outlined precisely because an outlined button is easy to hit in passing, while a solid block of the screen's only colour makes the hand stop.",
   "themeToggle": "Switch theme",
-  "trackCaption": "Generated just now: points → graph → spanning tree → a loop with its crossings pulled out → a smoothed curve. The same chain ai_racing uses.",
+  "trackCaption": "The track beside this is generated right now by that same chain: points → graph → spanning tree → a loop with its crossings removed → a smoothed curve.",
   "trackAgain": "Again",
   "notes.elo.title": "Comparing similar hypotheses beats comparing random ones",
   "notes.elo.body": "To rank dozens of hypotheses they are paired off under an Elo system. The naive approach picks pairs at random, but then most duels teach you nothing: between an obviously strong and an obviously weak entry the result is predictable. So pairs are drawn from a similarity graph built in an earlier stage, which means near-neighbours meet, where the difference is genuinely unclear. The K-factor is not constant either — it rises when either contestant is already near the top, so the leaders separate quickly while the middle stays stable.",
@@ -87,8 +87,6 @@
   "sectionSkills": "Stack",
   "skillsIntro": "What I actually use, with an honest level beside each. The list is shorter than it could be: a few tools I can discuss in depth beat twenty logos.",
   "skills.lang": "Languages",
-  "skills.tools": "Infrastructure",
-  "skills.domains": "Domains",
   "level.daily": "Daily",
   "level.regular": "Regular",
   "level.used": "Used, know the limits",
@@ -97,5 +95,11 @@
   "noteGroup.security": "Security",
   "noteGroup.learning": "Agents and learning",
   "noteGroup.design": "Interface",
-  "noteGroup.protocol": "Protocols and data"
+  "noteGroup.protocol": "Protocols and data",
+  "skills.ai": "AI and learning",
+  "skills.infra": "Infrastructure",
+  "skills.product": "Platforms",
+  "statLines": "lines in the home panel",
+  "statTests": "tests covering it",
+  "statProjects": "public repositories"
 }

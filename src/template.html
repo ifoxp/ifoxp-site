@@ -29,20 +29,11 @@
 <body>
 <a class="skip" href="#work">{{skipToContent}}</a>
 
-<!-- A fixed rail rather than a top bar: it keeps your position visible the
-     whole way down, and on a phone it becomes a bottom strip a thumb reaches. -->
-<nav class="rail" aria-label="{{navLabel}}">
-  <a class="rail-mark" href="#top"><span>if</span></a>
-  <ol class="rail-list">
-    <li><a href="#work" data-rail="work"><i></i><span>{{navWork}}</span></a></li>
-    <li><a href="#skills" data-rail="skills"><i></i><span>{{navSkills}}</span></a></li>
-    <li><a href="#notes" data-rail="notes"><i></i><span>{{navNotes}}</span></a></li>
-    <li><a href="#about" data-rail="about"><i></i><span>{{navAbout}}</span></a></li>
-    <li><a href="#contact" data-rail="contact"><i></i><span>{{navContact}}</span></a></li>
-  </ol>
-  <div class="rail-end">
-    <a class="rail-lang" href="{{otherLocaleHref}}" hreflang="{{otherLocale}}">{{otherLocaleShort}}</a>
-    <button type="button" id="theme-toggle" class="rail-theme" aria-label="{{themeToggle}}" title="{{themeToggle}}">
+<header class="topbar">
+  <a class="topbar-mark" href="#top">if</a>
+  <div class="topbar-end">
+    <a class="topbar-lang" href="{{otherLocaleHref}}" hreflang="{{otherLocale}}">{{otherLocaleShort}}</a>
+    <button type="button" id="theme-toggle" class="topbar-theme" aria-label="{{themeToggle}}" title="{{themeToggle}}">
       <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false">
         <path class="icon-sun" d="M10 3.2v-2M10 18.8v-2M16.8 10h2M1.2 10h2M14.8 5.2l1.4-1.4M3.8 16.2l1.4-1.4M14.8 14.8l1.4 1.4M3.8 3.8l1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
         <circle class="icon-sun" cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6" fill="none"/>
@@ -50,7 +41,7 @@
       </svg>
     </button>
   </div>
-</nav>
+</header>
 
 <main class="page" id="top">
 
@@ -60,7 +51,6 @@
       <p class="opening-eyebrow">{{handle}} · {{jobTitle}}</p>
       <h1 class="opening-name">{{nameFirst}} <em>{{nameSecond}}</em></h1>
       <p class="opening-lede">{{lede}}</p>
-      <p class="opening-caption">{{trackCaption}}</p>
     </div>
     <div class="opening-scroll" aria-hidden="true"><span></span></div>
   </header>
@@ -92,6 +82,11 @@
     <h2 id="about-h" class="band-heading">{{sectionAbout}}</h2>
     <div class="about-grid">
       <p class="about-lead">{{aboutLead}}</p>
+      <dl class="about-stats">
+        <div><dt>{{statLines}}</dt><dd><span data-count="33000">0</span></dd></div>
+        <div><dt>{{statTests}}</dt><dd><span data-count="445">0</span></dd></div>
+        <div><dt>{{statProjects}}</dt><dd><span data-count="20">0</span></dd></div>
+      </dl>
       <div class="about-cols">
         <div>
           <h3 class="about-sub">{{aboutNowTitle}}</h3>
@@ -141,22 +136,61 @@
   });
 })();
 
-// Marks the rail entry for whichever section currently fills the viewport.
+
+// Notes sit in a two-column grid, so a row is a pair. Opening one opens its
+// partner and closes the previous pair — otherwise a reader ends up with a
+// ragged column of half-open rows.
 (function () {
-  var links = [].slice.call(document.querySelectorAll('[data-rail]'));
-  if (!links.length || !('IntersectionObserver' in window)) return;
-  var byId = {};
-  links.forEach(function (a) { byId[a.getAttribute('data-rail')] = a; });
+  var notes = [].slice.call(document.querySelectorAll('.note'));
+  if (!notes.length) return;
+  var guard = false;
+
+  function partnerOf(el) {
+    var i = notes.indexOf(el);
+    if (i === -1) return null;
+    // Pairs are laid out in document order within each group heading.
+    return (i % 2 === 0) ? notes[i + 1] : notes[i - 1];
+  }
+
+  notes.forEach(function (n) {
+    n.addEventListener('toggle', function () {
+      if (guard) return;
+      guard = true;
+      var mate = partnerOf(n);
+      if (mate) mate.open = n.open;
+      if (n.open) {
+        notes.forEach(function (o) {
+          if (o !== n && o !== mate) o.open = false;
+        });
+      }
+      guard = false;
+    });
+  });
+})();
+
+// The about section counts up once, when it first comes into view.
+(function () {
+  var els = [].slice.call(document.querySelectorAll('[data-count]'));
+  if (!els.length || !('IntersectionObserver' in window)) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.forEach(function (e) { e.textContent = e.getAttribute('data-count'); });
+    return;
+  }
   var io = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
-      var a = byId[e.target.id];
-      if (a) a.classList.toggle('is-current', e.isIntersecting);
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      var to = parseInt(e.target.getAttribute('data-count'), 10) || 0;
+      var start = performance.now(), dur = 1100;
+      (function step(now) {
+        var k = Math.min(1, (now - start) / dur);
+        var eased = 1 - Math.pow(1 - k, 3);
+        e.target.textContent = Math.round(to * eased).toLocaleString();
+        if (k < 1) requestAnimationFrame(step);
+      })(start);
     });
-  }, { rootMargin: '-45% 0px -45% 0px' });
-  ['work', 'skills', 'notes', 'about', 'contact'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) io.observe(el);
-  });
+  }, { rootMargin: '-15% 0px' });
+  els.forEach(function (e) { e.textContent = '0'; io.observe(e); });
 })();
 </script>
 <script src="/track.js" defer></script>

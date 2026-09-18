@@ -14,7 +14,7 @@
 (function () {
   'use strict';
 
-  var canvas = document.getElementById('track');
+  var canvas = document.querySelector('canvas[data-viz="track"]');
   if (!canvas || !canvas.getContext) return;
   var ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -305,8 +305,8 @@
     if (stage >= 4) {
       // The finished line is drawn twice: a wide translucent pass underneath
       // gives it a glow without needing a shadow, which is far cheaper.
-      ctx.globalAlpha = 0.18;
-      drawPath(state.smooth, local, accent, 9, true);
+      ctx.globalAlpha = 0.16;
+      drawPath(state.smooth, local, accent, 11, true);
       ctx.globalAlpha = 1;
       drawPath(state.smooth, local, accent, 2.2, true);
     }
@@ -317,7 +317,7 @@
       // Settle on the finished track.
       clear();
       drawPoints(0.25);
-      ctx.globalAlpha = 0.18;
+      ctx.globalAlpha = 0.16;
       drawPath(state.smooth, 1, accent, 9, true);
       ctx.globalAlpha = 1;
       drawPath(state.smooth, 1, accent, 2.2, true);
@@ -332,7 +332,7 @@
       clear();
       drawPoints(0.25);
       var accent = readColour('--accent', '#cf9463');
-      ctx.globalAlpha = 0.18;
+      ctx.globalAlpha = 0.16;
       drawPath(state.smooth, 1, accent, 9, true);
       ctx.globalAlpha = 1;
       drawPath(state.smooth, 1, accent, 2.2, true);

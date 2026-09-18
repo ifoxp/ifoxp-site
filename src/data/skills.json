@@ -1,4 +1,5 @@
 {
+  "_comment": "Grouped with an honest level, because a wall of forty logos proves nothing. Some entries come from work whose code is not public — they are listed because the experience is real even when the repository cannot be shown.",
   "groups": [
     {
       "id": "lang",
@@ -7,53 +8,114 @@
           "n": "Python",
           "lvl": "daily",
           "note": {
-            "uk": "RL, автоматизація, бекенди",
-            "en": "RL, automation, backends"
+            "uk": "RL, бекенди, автоматизація",
+            "en": "RL, backends, automation"
           }
         },
         {
           "n": "C#",
           "lvl": "daily",
           "note": {
-            "uk": "Unity, десктоп",
-            "en": "Unity, desktop"
+            "uk": "Unity, .NET, десктоп",
+            "en": "Unity, .NET, desktop"
           }
         },
         {
           "n": "JavaScript",
-          "lvl": "regular",
+          "lvl": "daily",
           "note": {
-            "uk": "без фреймворків, коли важлива вага",
-            "en": "no frameworks when weight matters"
+            "uk": "ваніль і Node, без фреймворків коли важлива вага",
+            "en": "vanilla and Node, no frameworks when weight matters"
           }
         },
         {
           "n": "Java",
           "lvl": "regular",
           "note": {
-            "uk": "серверні плагіни",
-            "en": "server plugins"
+            "uk": "серверні плагіни, Gradle",
+            "en": "server plugins, Gradle"
+          }
+        },
+        {
+          "n": "SQL",
+          "lvl": "regular",
+          "note": {
+            "uk": "SQLite, MSSQL",
+            "en": "SQLite, MSSQL"
           }
         },
         {
           "n": "C++",
           "lvl": "used",
           "note": {
-            "uk": "навчальні й десктопні утиліти",
-            "en": "coursework and desktop utilities"
+            "uk": "десктопні утиліти",
+            "en": "desktop utilities"
           }
         }
       ]
     },
     {
-      "id": "tools",
+      "id": "ai",
+      "items": [
+        {
+          "n": "LLM-агенти",
+          "lvl": "daily",
+          "note": {
+            "uk": "tool use, оркестрація, облік вартості",
+            "en": "tool use, orchestration, cost accounting"
+          }
+        },
+        {
+          "n": "Claude · GPT · Gemini",
+          "lvl": "daily",
+          "note": {
+            "uk": "через LiteLLM-проксі, порівняння під задачу",
+            "en": "behind a LiteLLM proxy, compared per task"
+          }
+        },
+        {
+          "n": "RAG",
+          "lvl": "regular",
+          "note": {
+            "uk": "пошук по документах, Open WebUI",
+            "en": "document retrieval, Open WebUI"
+          }
+        },
+        {
+          "n": "Reinforcement learning",
+          "lvl": "regular",
+          "note": {
+            "uk": "PPO, Gymnasium, Stable-Baselines3",
+            "en": "PPO, Gymnasium, Stable-Baselines3"
+          }
+        },
+        {
+          "n": "PyTorch",
+          "lvl": "regular",
+          "note": {
+            "uk": "навчання й інференс",
+            "en": "training and inference"
+          }
+        },
+        {
+          "n": "OpenCV",
+          "lvl": "used",
+          "note": {
+            "uk": "розпізнавання на екрані",
+            "en": "on-screen recognition"
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra",
       "items": [
         {
           "n": "Docker",
           "lvl": "daily",
           "note": {
-            "uk": "усе своє живе в контейнерах",
-            "en": "everything I run is containerised"
+            "uk": "compose, багатоетапні збірки",
+            "en": "compose, multi-stage builds"
           }
         },
         {
@@ -65,14 +127,6 @@
           }
         },
         {
-          "n": "Cloudflare",
-          "lvl": "regular",
-          "note": {
-            "uk": "тунелі, DNS, Zero Trust",
-            "en": "tunnels, DNS, Zero Trust"
-          }
-        },
-        {
           "n": "nginx",
           "lvl": "regular",
           "note": {
@@ -81,56 +135,72 @@
           }
         },
         {
-          "n": "SQLite",
+          "n": "Cloudflare",
           "lvl": "regular",
           "note": {
-            "uk": "там, де не треба більше",
-            "en": "where nothing bigger is needed"
+            "uk": "тунелі, DNS, Zero Trust, Workers",
+            "en": "tunnels, DNS, Zero Trust, Workers"
           }
         },
         {
-          "n": "Git",
+          "n": "Git · CI",
           "lvl": "daily",
           "note": {
-            "uk": "",
-            "en": ""
+            "uk": "GitHub і GitLab",
+            "en": "GitHub and GitLab"
+          }
+        },
+        {
+          "n": "Terraform",
+          "lvl": "used",
+          "note": {
+            "uk": "інфраструктура кодом",
+            "en": "infrastructure as code"
           }
         }
       ]
     },
     {
-      "id": "domains",
+      "id": "product",
       "items": [
-        {
-          "n": "Reinforcement learning",
-          "lvl": "regular",
-          "note": {
-            "uk": "PPO, Gymnasium, Stable-Baselines3",
-            "en": "PPO, Gymnasium, Stable-Baselines3"
-          }
-        },
-        {
-          "n": "LLM",
-          "lvl": "daily",
-          "note": {
-            "uk": "агенти, tool use, оцінка вартості",
-            "en": "agents, tool use, cost accounting"
-          }
-        },
         {
           "n": "Unity",
           "lvl": "regular",
           "note": {
-            "uk": "дві випущені гри, два джеми",
-            "en": "two shipped games, two jams"
+            "uk": "дві випущені гри, реклама й IAP",
+            "en": "two shipped games, ads and IAP"
           }
         },
         {
           "n": "Telegram API",
-          "lvl": "regular",
+          "lvl": "daily",
           "note": {
             "uk": "боти, Mini Apps, Business API",
             "en": "bots, Mini Apps, Business API"
+          }
+        },
+        {
+          "n": "REST · WebSocket",
+          "lvl": "daily",
+          "note": {
+            "uk": "свої API й інтеграції",
+            "en": "own APIs and integrations"
+          }
+        },
+        {
+          "n": "Google API",
+          "lvl": "regular",
+          "note": {
+            "uk": "Sheets, OAuth, Apps Script",
+            "en": "Sheets, OAuth, Apps Script"
+          }
+        },
+        {
+          "n": "Blender",
+          "lvl": "used",
+          "note": {
+            "uk": "моделі та рендери",
+            "en": "models and renders"
           }
         }
       ]
