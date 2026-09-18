@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="{{locale}}" dir="{{dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+{{hreflang}}
+<meta property="og:type" content="profile">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:locale" content="{{ogLocale}}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{{jsonld}}</script>
+</head>
+<body>
+<a class="skip" href="#main">{{skipToContent}}</a>
+<div class="wrap">
+  <header class="top">
+    <span>{{handle}}</span>
+    <span><a href="{{otherLocaleHref}}" hreflang="{{otherLocale}}">{{otherLocaleName}}</a> · {{tagline}}</span>
+  </header>
+
+  <main id="main" class="stack">
+    <div>
+      <h1 class="name">{{nameFirst}}<span class="soft">{{nameSecond}}</span></h1>
+      <div class="offset">
+        <p class="lede">{{lede}}</p>
+      </div>
+    </div>
+
+    <section>
+      <h2 class="label">{{sectionProjects}}</h2>
+      <ul class="rows">
+{{projectRows}}
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="label">{{sectionHobby}}</h2>
+      <ul class="rows">
+{{hobbyRows}}
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="label">{{sectionContact}}</h2>
+      <div class="links">
+{{contactLinks}}
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>{{nameFull}}</span>
+    <span>{{handle}} · ifoxp.top</span>
+  </footer>
+</div>
+</body>
+</html>

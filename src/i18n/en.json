@@ -1,0 +1,35 @@
+{
+  "locale": "en",
+  "dir": "ltr",
+  "name": "Chekaliuk Dmytro",
+  "nameFull": "Chekaliuk Dmytro",
+  "nameLatin": "Chekaliuk Dmytro",
+  "nameFirst": "Chekaliuk",
+  "nameSecond": "Dmytro",
+  "handle": "@ifoxp",
+
+  "title": "Chekaliuk Dmytro (@ifoxp) — Developer",
+  "description": "Portfolio of Chekaliuk Dmytro (@ifoxp), a C# and Python developer. Game development, procedural generation, bots and automation.",
+
+  "tagline": "Portfolio · 2026",
+  "jobTitle": "Software Developer",
+
+  "lede": "<b>Developer. C# and Python.</b> Game development, procedural generation, bots and automation. Currently doing a master's degree while working as a developer.",
+
+  "sectionProjects": "Projects",
+  "sectionHobby": "Beyond code",
+  "sectionContact": "Contact",
+
+  "projects.spacerog.desc": "A roguelike set in space — procedural levels, so no two runs match.",
+  "projects.trollchess.desc": "Chess where the rules change mid-game.",
+  "projects.procgen.desc": "Material I use to teach procedural generation.",
+  "projects.magika.desc": "Experiments with game mechanics in C#.",
+  "projects.rlfarmbot.desc": "A bot built on reinforcement learning.",
+  "projects.ukrainegamedev.desc": "Material about the Ukrainian game development community.",
+
+  "projects.blender.desc": "Models and renders. This section is still filling up.",
+
+  "otherLocaleName": "Українська",
+  "otherLocaleHref": "/uk/",
+  "skipToContent": "Skip to content"
+}

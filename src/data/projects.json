@@ -1,0 +1,49 @@
+{
+  "_comment": "Locale-independent project facts. Descriptions live in the locale files under the key projects.<id>.desc, so a project is added here once and described in each language. Six maximum on the front page: the GitHub account holds 21 repositories, and showing all of them signals no curation.",
+  "projects": [
+    {
+      "id": "spacerog",
+      "name": "SpaceRog",
+      "tag": "C#",
+      "url": "https://github.com/ifoxp/SpaceRog"
+    },
+    {
+      "id": "trollchess",
+      "name": "TrollChess",
+      "tag": "C#",
+      "url": "https://github.com/ifoxp/TrollChess"
+    },
+    {
+      "id": "procgen",
+      "name": "Procedural-generation",
+      "tag": "C#",
+      "url": "https://github.com/ifoxp/Procedural-generation"
+    },
+    {
+      "id": "magika",
+      "name": "Magika",
+      "tag": "C#",
+      "url": "https://github.com/ifoxp/Magika"
+    },
+    {
+      "id": "rlfarmbot",
+      "name": "RL_Farm_Bot",
+      "tag": "Python",
+      "url": "https://github.com/ifoxp/RL_Farm_Bot"
+    },
+    {
+      "id": "ukrainegamedev",
+      "name": "UkraineGameDev",
+      "tag": "HTML",
+      "url": "https://github.com/ifoxp/UkraineGameDev"
+    }
+  ],
+  "hobby": [
+    {
+      "id": "blender",
+      "name": "3D",
+      "tag": "Blender",
+      "url": null
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+# Deployment stack: the static site plus its Cloudflare Tunnel. Nothing is
+# published on the host - the tunnel dials out to Cloudflare, so no inbound
+# firewall rule is needed. Both services restart unless-stopped so the site
+# survives a reboot with no manual step.
+#
+# This mirrors how random-site and page-host are already deployed.
+services:
+  app:
+    build: .
+    image: ifoxp-site:latest
+    container_name: ifoxp-site-app
+    restart: unless-stopped
+    # No published ports: the tunnel reaches the app over the internal
+    # network, so nothing is exposed on the host.
+    expose:
+      - '8080'
+    networks:
+      - site-net
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: ifoxp-site-tunnel
+    restart: unless-stopped
+    # Token-based tunnel: create it in the Cloudflare dashboard following
+    # CLOUDFLARE-SETUP.md, then put the token in .env as TUNNEL_TOKEN.
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - site-net
+
+networks:
+  site-net:
+    driver: bridge

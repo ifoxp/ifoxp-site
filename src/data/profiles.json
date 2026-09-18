@@ -1,0 +1,25 @@
+{
+  "_comment": "Profile URLs used for schema.org sameAs and the contact row. An account that does not exist yet must be left out entirely rather than pointed at a placeholder: a dead sameAs link weakens the whole Person block. Set 'url' to null to omit an entry.",
+  "profiles": [
+    {
+      "key": "github",
+      "label": "GitHub",
+      "url": "https://github.com/ifoxp"
+    },
+    {
+      "key": "telegram",
+      "label": "Telegram",
+      "url": null
+    },
+    {
+      "key": "linkedin",
+      "label": "LinkedIn",
+      "url": null
+    },
+    {
+      "key": "instagram",
+      "label": "Instagram",
+      "url": null
+    }
+  ]
+}

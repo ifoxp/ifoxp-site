@@ -1,0 +1,35 @@
+{
+  "locale": "uk",
+  "dir": "ltr",
+  "name": "Чекалюк Дмитро",
+  "nameFull": "Чекалюк Дмитро Ігорович",
+  "nameLatin": "Chekaliuk Dmytro",
+  "nameFirst": "Чекалюк",
+  "nameSecond": "Дмитро",
+  "handle": "@ifoxp",
+
+  "title": "Чекалюк Дмитро (@ifoxp) — розробник",
+  "description": "Портфоліо Чекалюка Дмитра (@ifoxp) — розробника на C# та Python. Гейм-дев, процедурна генерація, боти й автоматизація.",
+
+  "tagline": "Портфоліо · 2026",
+  "jobTitle": "Розробник",
+
+  "lede": "<b>Розробник. C# та Python.</b> Гейм-дев, процедурна генерація, боти й автоматизація. Зараз навчаюсь у магістратурі та паралельно працюю розробником.",
+
+  "sectionProjects": "Проєкти",
+  "sectionHobby": "Поза кодом",
+  "sectionContact": "Зв'язок",
+
+  "projects.spacerog.desc": "Рогалик у космічному сетингу — процедурні рівні, кожен забіг новий.",
+  "projects.trollchess.desc": "Шахи, у яких правила змінюються просто під час партії.",
+  "projects.procgen.desc": "Матеріали, якими пояснюю процедурну генерацію іншим.",
+  "projects.magika.desc": "Експерименти з ігровими механіками на C#.",
+  "projects.rlfarmbot.desc": "Бот на навчанні з підкріпленням.",
+  "projects.ukrainegamedev.desc": "Матеріали про українську гейм-дев спільноту.",
+
+  "projects.blender.desc": "Моделі та рендери. Розділ наповнюється.",
+
+  "otherLocaleName": "English",
+  "otherLocaleHref": "/en/",
+  "skipToContent": "Перейти до вмісту"
+}
