@@ -106,10 +106,15 @@ function renderRows(items, loc) {
       const title = p.url
         ? `<a href="${esc(p.url)}" rel="noopener">${esc(p.name)}</a>`
         : esc(p.name);
+      // The name and its tag share a wrapper so they can occupy one grid
+      // column together, which is what gives the list a single left edge to
+      // read down instead of three ragged ones.
       return [
         '        <li class="row">',
-        `          <h3>${title}</h3>`,
-        `          <span class="tag">${esc(p.tag)}</span>`,
+        '          <div class="row-head">',
+        `            <h3>${title}</h3>`,
+        `            <span class="tag">${esc(p.tag)}</span>`,
+        '          </div>',
         `          <p>${desc}</p>`,
         '        </li>',
       ].join('\n');

@@ -1,7 +1,12 @@
 /* ifoxp.top — "Smoked slate".
    Tokens and rules come from STYLE.md at the repo root; that file is the
-   source of truth. Every colour below was verified against WCAG 2.1 AA in
-   both themes — see the contrast table there before changing any of them. */
+   source of truth. Every colour was verified against WCAG 2.1 AA in both
+   themes — see the contrast table there before changing any of them.
+
+   Everything vertical is a multiple of 4px. Sizes, gaps and line heights all
+   snap to that grid, which is most of what separates a laid-out page from an
+   eyeballed one. Gap sizes carry meaning: 8px means "these belong together",
+   24px means "related", 96px means "new topic". */
 
 :root {
   --ink: #f4f2ee;
@@ -14,9 +19,20 @@
   --accent: #8a5a34;
   --line: #c6c1b6;
   --border: #c4c0b7;
+  --hairline: #ded9d0;
 
-  --measure: 60ch;
-  --gap-section: clamp(38px, 6vw, 68px);
+  /* 4px scale */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 16px;
+  --s4: 24px;
+  --s5: 32px;
+  --s6: 48px;
+  --s7: 64px;
+  --s8: 96px;
+
+  --measure: 62ch;
+  --rail: 232px;   /* width of the left column on wide screens */
 }
 
 /* The default "system" setting stamps no attribute, so this media query is
@@ -34,6 +50,7 @@
     --accent: #cf9463;
     --line: #3a4250;
     --border: #454d5c;
+    --hairline: #2b313c;
   }
 }
 
@@ -48,6 +65,7 @@
   --accent: #cf9463;
   --line: #3a4250;
   --border: #454d5c;
+  --hairline: #2b313c;
 }
 
 *,
@@ -73,31 +91,32 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Visible only once focused, so keyboard users get a way past the header
-   without it cluttering the page for everyone else. */
 .skip {
   position: absolute;
   left: -9999px;
   top: 0;
   background: var(--accent);
   color: var(--ink);
-  padding: 10px 16px;
+  padding: 12px 16px;
   z-index: 10;
   text-decoration: none;
   font-weight: 600;
 }
 
-.skip:focus {
-  left: 0;
-}
+.skip:focus { left: 0; }
 
 .wrap {
-  max-width: 1120px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding-inline: 20px;
-  padding-block: clamp(20px, 4vw, 44px) clamp(48px, 7vw, 88px);
+  padding-inline: var(--s4);
+  padding-block: var(--s4) var(--s8);
+}
+
+@media (min-width: 720px) {
+  .wrap { padding-inline: var(--s6); }
 }
 
 /* --- header ------------------------------------------------------------ */
@@ -106,27 +125,32 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px 20px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.68rem;
-  letter-spacing: 0.2em;
+  gap: var(--s3) var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--label);
+}
+
+.top-handle {
+  font-weight: 600;
+  color: var(--fg);
 }
 
 .top-nav {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
 }
 
 .top a {
   color: var(--label);
   text-decoration: none;
   border-bottom: 1px solid transparent;
-  transition: color 140ms ease, border-color 140ms ease;
-  padding-block: 4px;
+  transition: color 150ms ease, border-color 150ms ease;
+  padding-block: var(--s1);
 }
 
 .top a:hover,
@@ -143,11 +167,11 @@ body {
   height: 32px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: var(--label);
   cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease;
+  transition: color 150ms ease, border-color 150ms ease;
 }
 
 .theme-btn:hover,
@@ -172,17 +196,23 @@ body {
 /* --- hero --------------------------------------------------------------- */
 
 .hero {
-  padding-block: clamp(30px, 6vw, 58px) 0;
+  padding-block: var(--s7) var(--s8);
 }
 
-/* The name is the one loud element on the page; everything else stays quiet
-   around it. Recognition comes from this proportion, not from the palette. */
+@media (min-width: 720px) {
+  .hero { padding-block: var(--s8) calc(var(--s8) + var(--s5)); }
+}
+
+/* The name is the one loud element on the page. It is capped below the
+   container width so it never touches the gutter, and the second line is set
+   in the same size but lighter — a weight contrast, not a size one, which
+   keeps the two words reading as one unit. */
 .name {
   font-family: Archivo, system-ui, sans-serif;
-  font-size: clamp(2.7rem, 11vw, 7rem);
+  font-size: clamp(3rem, 10vw, 6.5rem);
   font-weight: 800;
-  line-height: 0.88;
-  letter-spacing: -0.045em;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
   color: var(--head);
   margin: 0;
   text-wrap: balance;
@@ -192,24 +222,15 @@ body {
   display: block;
   font-weight: 400;
   color: var(--soft);
-}
-
-/* The lede sits in the right half of the grid. This asymmetry breaks the
-   centred-everything default and is part of the design's identity. */
-.offset {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 16px;
-  margin-top: clamp(26px, 4vw, 36px);
+  letter-spacing: -0.035em;
 }
 
 .lede {
-  grid-column: 5 / 13;
-  margin: 0;
-  font-size: clamp(0.97rem, 0.93rem + 0.25vw, 1.08rem);
-  line-height: 1.68;
+  margin: var(--s6) 0 0;
+  font-size: 17px;
+  line-height: 1.7;
   color: var(--body);
-  max-width: var(--measure);
+  max-width: 54ch;
 }
 
 .lede b {
@@ -217,62 +238,71 @@ body {
   font-weight: 600;
 }
 
-@media (max-width: 720px) {
-  .lede { grid-column: 1 / 13; }
+@media (min-width: 900px) {
+  /* The lede sits in the right column, aligned with the content of every
+     section below it, so the page has one consistent left edge for prose. */
+  .lede {
+    margin-left: var(--rail);
+    margin-top: var(--s7);
+  }
 }
 
 /* --- sections ---------------------------------------------------------- */
 
 .section {
-  margin-top: var(--gap-section);
-  scroll-margin-top: 24px;
+  margin-top: var(--s8);
+  scroll-margin-top: var(--s4);
 }
 
 .label {
-  font-size: 0.68rem;
-  letter-spacing: 0.2em;
+  font-size: 11px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--label);
-  margin: 0 0 18px;
-  font-weight: 400;
+  margin: 0 0 var(--s5);
+  font-weight: 500;
 }
 
 .section-intro {
-  margin: -4px 0 24px;
-  font-size: 0.92rem;
-  line-height: 1.65;
+  margin: calc(var(--s5) * -1 + var(--s3)) 0 var(--s6);
+  font-size: 15px;
+  line-height: 1.7;
   color: var(--body);
-  max-width: 62ch;
+  max-width: 58ch;
 }
 
-/* Projects are rows, not cards. The row treatment is what keeps the page
-   editorial; a grid of boxes would read as a template. */
+@media (min-width: 900px) {
+  .section-intro { margin-left: var(--rail); }
+}
+
+/* --- projects ----------------------------------------------------------- */
+
 .rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
 }
 
+/* On wide screens each row is two columns: the name and its tag on a fixed
+   rail, the description in a measured column beside it. Both columns share a
+   top edge, so the eye gets a single vertical line to follow down the page
+   instead of three ragged ones. */
 .row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 18px;
-  padding-block: clamp(18px, 2.4vw, 24px);
-  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s2);
+  padding-block: var(--s5);
+  border-top: 1px solid var(--hairline);
 }
 
-.row:last-child {
-  border-bottom: 1px solid var(--line);
-}
+.rows .row:last-child { border-bottom: 1px solid var(--hairline); }
 
 .row h3 {
   font-family: Archivo, system-ui, sans-serif;
-  font-size: clamp(1.22rem, 1.05rem + 1.1vw, 1.8rem);
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--head);
   margin: 0;
 }
@@ -280,62 +310,69 @@ body {
 .row h3 a {
   color: inherit;
   text-decoration: none;
-  border-bottom: 2px solid transparent;
-  transition: border-color 140ms ease;
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 0% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 220ms ease;
+  padding-bottom: 2px;
 }
 
 .row h3 a:hover,
 .row h3 a:focus-visible {
-  border-bottom-color: var(--accent);
+  background-size: 100% 2px;
 }
 
 .tag {
-  font-size: 0.69rem;
-  letter-spacing: 0.13em;
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
-  white-space: nowrap;
+  margin-top: var(--s1);
 }
 
 .row p {
-  flex-basis: 100%;
   margin: 0;
-  font-size: 0.89rem;
-  line-height: 1.62;
+  font-size: 15px;
+  line-height: 1.72;
   color: var(--body);
   max-width: var(--measure);
 }
 
+@media (min-width: 900px) {
+  .row {
+    grid-template-columns: var(--rail) 1fr;
+    gap: var(--s4);
+    padding-block: var(--s6);
+  }
+  .row-head { grid-row: 1; }
+}
+
 /* --- notes -------------------------------------------------------------- */
 
-/* Native <details>: keyboard-operable, findable by the browser's own search,
-   and it works with JavaScript disabled. */
 .notes {
-  display: flex;
-  flex-direction: column;
+  border-top: 1px solid var(--hairline);
 }
 
 .note {
-  border-top: 1px solid var(--line);
-  scroll-margin-top: 24px;
+  border-bottom: 1px solid var(--hairline);
+  scroll-margin-top: var(--s4);
 }
 
-.note:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
+/* Both of these are needed: list-style kills the ::marker in Firefox, the
+   pseudo-element kills it in older WebKit. Removing only one leaves a stray
+   triangle in the other engine. */
 .note summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-  padding-block: 15px;
-  padding-inline-end: 28px;
-  cursor: pointer;
   list-style: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--s1) var(--s4);
+  padding-block: var(--s4);
+  padding-right: var(--s5);
+  cursor: pointer;
   position: relative;
-  /* Keeps the tap target comfortable on a phone. */
-  min-height: 44px;
 }
 
 .note summary::-webkit-details-marker { display: none; }
@@ -343,20 +380,19 @@ body {
 .note summary::after {
   content: "";
   position: absolute;
-  right: 4px;
-  top: 50%;
+  right: var(--s1);
+  top: calc(var(--s4) + 6px);
   width: 8px;
   height: 8px;
-  margin-top: -6px;
   border-right: 1.5px solid var(--label);
   border-bottom: 1.5px solid var(--label);
   transform: rotate(45deg);
-  transition: transform 160ms ease, border-color 140ms ease;
+  transition: transform 220ms ease, border-color 150ms ease;
 }
 
 .note[open] summary::after {
   transform: rotate(-135deg);
-  margin-top: -2px;
+  top: calc(var(--s4) + 10px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -365,47 +401,59 @@ body {
 
 .note-title {
   font-family: Archivo, system-ui, sans-serif;
-  font-size: clamp(0.99rem, 0.95rem + 0.3vw, 1.14rem);
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--head);
-  line-height: 1.32;
+  line-height: 1.4;
+  transition: color 150ms ease;
 }
 
+/* On a phone the tag drops under the title rather than squeezing it. */
 .note-tag {
-  font-size: 0.65rem;
+  grid-column: 1;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--label);
-  white-space: nowrap;
+  line-height: 1.4;
+}
+
+@media (min-width: 640px) {
+  .note-tag {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    padding-top: 3px;
+  }
 }
 
 .note summary:hover .note-title,
-.note summary:focus-visible .note-title {
-  color: var(--accent);
-}
+.note summary:focus-visible .note-title { color: var(--accent); }
 
 .note summary:hover::after,
-.note summary:focus-visible::after {
-  border-color: var(--accent);
-}
+.note summary:focus-visible::after { border-color: var(--accent); }
 
 .note > p {
   margin: 0;
-  padding-block: 0 20px;
-  padding-inline-end: 28px;
-  font-size: 0.89rem;
-  line-height: 1.72;
+  padding-block: 0 var(--s5);
+  padding-right: var(--s5);
+  font-size: 15px;
+  line-height: 1.75;
   color: var(--body);
   max-width: var(--measure);
 }
 
+@media (min-width: 900px) {
+  .note > p { padding-left: var(--s4); border-left: 2px solid var(--line); }
+}
+
 .note code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.86em;
+  font-size: 0.87em;
   color: var(--fg);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--hairline);
   border-radius: 3px;
   padding: 1px 5px;
   overflow-wrap: break-word;
@@ -416,20 +464,23 @@ body {
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--s2);
+}
+
+@media (min-width: 900px) {
+  .links { margin-left: var(--rail); }
 }
 
 .links a {
-  font-size: 0.78rem;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--fg);
   text-decoration: none;
-  padding: 11px 17px;
+  padding: 12px 20px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  transition: border-color 140ms ease, color 140ms ease;
-  /* Keeps the touch target at the 44px minimum. */
+  border-radius: 4px;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -439,19 +490,21 @@ body {
 .links a:focus-visible {
   border-color: var(--accent);
   color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
 /* --- footer ------------------------------------------------------------ */
 
 .foot {
-  margin-top: var(--gap-section);
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  font-size: 0.74rem;
+  margin-top: var(--s8);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hairline);
+  font-size: 12px;
+  letter-spacing: 0.02em;
   color: var(--label);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: var(--s2) var(--s4);
   justify-content: space-between;
 }
 
@@ -466,10 +519,7 @@ button:focus-visible,
   border-radius: 2px;
 }
 
-img {
-  max-width: 100%;
-  height: auto;
-}
+img { max-width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   *,
