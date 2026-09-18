@@ -24,7 +24,13 @@
   --s5: 32px; --s6: 48px; --s7: 64px; --s8: 96px; --s9: 144px;
 
   --measure: 60ch;
+  --page-max: 1180px;
+}
+
+@media (min-width: 900px) {
+  :root { --gutter: var(--s6); }
   --edge: var(--s4);
+  --gutter: var(--s4);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -84,7 +90,7 @@ body {
   transition: border-color 200ms ease;
 }
 
-@media (min-width: 900px) { .topbar { padding-inline: var(--s7); } }
+@media (min-width: 900px) { .topbar { padding-inline: var(--gutter); max-width: var(--page-max); margin: 0 auto; left: 0; right: 0; } }
 
 .topbar-mark {
   font-family: Archivo, sans-serif;
@@ -142,15 +148,15 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: var(--s7) var(--edge) var(--s8);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--s7) var(--gutter) var(--s8);
   overflow: hidden;
 }
 
-@media (min-width: 900px) {
-  .opening { min-height: 100svh; flex-direction: row; align-items: center; }
-}
+@media (min-width: 900px) { .opening { min-height: 100svh; } }
 
-@media (min-width: 900px) { .opening { padding-inline: var(--s8); } }
+
 
 .opening-canvas {
   position: relative;
@@ -287,6 +293,8 @@ body {
    BANDS — one project per band, visual side alternating
    ====================================================================== */
 
+/* One shared measure so every section starts at the same left edge: the
+   heading, the prose and the hero all line up down the page. */
 .band-heading {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
@@ -295,12 +303,13 @@ body {
   text-transform: uppercase;
   color: var(--label);
   margin: 0 0 var(--s5);
-  padding: 0 var(--edge);
-  max-width: 1280px;
+  padding: 0 var(--gutter);
+  max-width: var(--page-max);
   margin-inline: auto;
 }
 
-@media (min-width: 900px) { .band-heading { padding-inline: var(--s7); } }
+@media (min-width: 900px) { /* One shared measure so every section starts at the same left edge: the
+   heading, the prose and the hero all line up down the page. */
 
 .band-group { padding-block: var(--s8) 0; }
 
@@ -310,8 +319,8 @@ body {
 .band-inner {
   display: grid;
   gap: var(--s5);
-  padding: var(--s7) var(--edge);
-  max-width: 1280px;
+  padding: var(--s7) var(--gutter);
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
@@ -320,7 +329,7 @@ body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
     align-items: center;
     gap: var(--s8);
-    padding: var(--s8) var(--s7);
+    padding: var(--s8) var(--gutter);
   }
   /* Alternating sides give the scroll a rhythm instead of six identical rows. */
   .band-alt .band-inner { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
@@ -418,10 +427,11 @@ body {
 
 .notes-section { padding-block: var(--s9) 0; }
 
-.notes-head { padding: 0 var(--edge); max-width: 1280px; margin: 0 auto; }
-@media (min-width: 900px) { .notes-head { padding-inline: var(--s7); } }
+.notes-head { padding: 0 var(--gutter); max-width: var(--page-max); margin: 0 auto; }
 
-.notes-head .band-heading { padding: 0; }
+.notes-head /* One shared measure so every section starts at the same left edge: the
+   heading, the prose and the hero all line up down the page. */
+.band-heading { padding: 0; }
 
 .notes-intro {
   margin: 0 0 var(--s7);
@@ -432,9 +442,9 @@ body {
 }
 
 .notes-grid {
-  max-width: 1280px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: 0 var(--edge);
+  padding: 0 var(--gutter);
   display: grid;
   gap: 0;
   border-top: 1px solid var(--hairline);
@@ -540,14 +550,15 @@ body {
    ====================================================================== */
 
 .about {
-  padding: var(--s9) var(--edge) 0;
-  max-width: 1280px;
+  padding: var(--s9) var(--gutter) 0;
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
-@media (min-width: 900px) { .about { padding-inline: var(--s7); } }
 
-.about .band-heading { padding: 0; }
+.about /* One shared measure so every section starts at the same left edge: the
+   heading, the prose and the hero all line up down the page. */
+.band-heading { padding: 0; }
 
 .about-grid { display: grid; }
 
@@ -594,14 +605,15 @@ body {
    ====================================================================== */
 
 .contact {
-  padding: var(--s9) var(--edge) var(--s7);
-  max-width: 1280px;
+  padding: var(--s9) var(--gutter) var(--s7);
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
-@media (min-width: 900px) { .contact { padding-inline: var(--s7); } }
 
-.contact .band-heading { padding: 0; }
+.contact /* One shared measure so every section starts at the same left edge: the
+   heading, the prose and the hero all line up down the page. */
+.band-heading { padding: 0; }
 
 .contact-line {
   margin: 0 0 var(--s6);
@@ -675,14 +687,15 @@ img { max-width: 100%; height: auto; }
    ====================================================================== */
 
 .skills {
-  padding: var(--s9) var(--edge) 0;
-  max-width: 1280px;
+  padding: var(--s9) var(--gutter) 0;
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
-@media (min-width: 900px) { .skills { padding-inline: var(--s7); } }
 
-.skills .band-heading { padding: 0; }
+.skills /* One shared measure so every section starts at the same left edge: the
+   heading, the prose and the hero all line up down the page. */
+.band-heading { padding: 0; }
 
 .skills-intro {
   margin: 0 0 var(--s7);

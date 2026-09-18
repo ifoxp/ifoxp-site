@@ -156,13 +156,10 @@
     n.addEventListener('toggle', function () {
       if (guard) return;
       guard = true;
+      // The partner in the same row follows, but nothing else closes: a
+      // reader comparing two entries should not lose the first one.
       var mate = partnerOf(n);
       if (mate) mate.open = n.open;
-      if (n.open) {
-        notes.forEach(function (o) {
-          if (o !== n && o !== mate) o.open = false;
-        });
-      }
       guard = false;
     });
   });

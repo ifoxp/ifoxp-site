@@ -282,6 +282,9 @@
   // seconds, which is long enough to read as a process and short enough that
   // nobody waits for it.
   var STAGES = [700, 900, 800, 700, 1400];
+var HOLD_MS = 2000;
+var seed = (Date.now() % 100000) | 0;
+var rafId = null;
 
   function frame(now) {
     if (!state.started) state.started = now;
@@ -311,22 +314,35 @@
       drawPath(state.smooth, local, accent, 2.2, true);
     }
 
-    if (elapsed < acc + STAGES[STAGES.length - 1]) {
-      requestAnimationFrame(frame);
+    var total = 0;
+    for (var s2 = 0; s2 < STAGES.length; s2++) total += STAGES[s2];
+
+    if (elapsed < total) {
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    // The finished track rests for HOLD_MS, then a new seed restarts the
+    // chain: the algorithm is the subject, not any one track.
+    clear();
+    drawPoints(0.25);
+    ctx.globalAlpha = 0.16;
+    drawPath(state.smooth, 1, accent, 11, true);
+    ctx.globalAlpha = 1;
+    drawPath(state.smooth, 1, accent, 2.2, true);
+
+    if (elapsed > total + HOLD_MS) {
+      seed = (seed * 7919 + 13) % 999983;
+      run(seed);
     } else {
-      // Settle on the finished track.
-      clear();
-      drawPoints(0.25);
-      ctx.globalAlpha = 0.16;
-      drawPath(state.smooth, 1, accent, 9, true);
-      ctx.globalAlpha = 1;
-      drawPath(state.smooth, 1, accent, 2.2, true);
+      rafId = requestAnimationFrame(frame);
     }
   }
 
-  function run(seed) {
+  function run(s0) {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
     resize();
-    state = build(seed);
+    state = build(s0);
     if (reduced.matches) {
       // Reduced motion still gets the result, just without the build-up.
       clear();
@@ -338,10 +354,9 @@
       drawPath(state.smooth, 1, accent, 2.2, true);
       return;
     }
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   }
 
-  var seed = (Date.now() % 100000) | 0;
   run(seed);
 
   var btn = document.getElementById('track-again');
