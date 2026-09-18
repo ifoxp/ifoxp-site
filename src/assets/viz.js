@@ -428,3 +428,96 @@
     for (var i = 0; i < live.length; i++) live[i].fn(live[i].canvas, performance.now());
   });
 })();
+
+/* =====================================================================
+   HERO — a quiet field that reacts to the pointer.
+   Not another algorithm: the opening needs presence, not a second
+   demonstration, so this is atmosphere that responds and nothing more.
+   ===================================================================== */
+(function () {
+  var canvas = document.getElementById('hero-field');
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var pts = [], W = 0, H = 0, dpr = 1;
+  var mouse = { x: -999, y: -999 };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var r = canvas.getBoundingClientRect();
+    W = Math.max(r.width, 1); H = Math.max(r.height, 1);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.min(54, Math.round((W * H) / 7000));
+    pts = [];
+    for (var i = 0; i < n; i++) {
+      pts.push({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.14, vy: (Math.random() - 0.5) * 0.14
+      });
+    }
+  }
+
+  function draw() {
+    var cs = getComputedStyle(document.documentElement);
+    var accent = cs.getPropertyValue('--accent').trim() || '#cf9463';
+    var line = cs.getPropertyValue('--line').trim() || '#3a4250';
+    ctx.clearRect(0, 0, W, H);
+
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+
+      // Points near the pointer drift towards it, so the field acknowledges
+      // the cursor without chasing it.
+      var dx = mouse.x - p.x, dy = mouse.y - p.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 140 && d > 1) { p.x += (dx / d) * 0.45; p.y += (dy / d) * 0.45; }
+
+      for (var j = i + 1; j < pts.length; j++) {
+        var q = pts[j];
+        var ddx = p.x - q.x, ddy = p.y - q.y;
+        var dd = Math.sqrt(ddx * ddx + ddy * ddy);
+        if (dd > 108) continue;
+        ctx.strokeStyle = line;
+        ctx.globalAlpha = (1 - dd / 108) * 0.5;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+
+      var near = d < 140;
+      ctx.fillStyle = near ? accent : line;
+      ctx.globalAlpha = near ? 0.9 : 0.55;
+      ctx.beginPath(); ctx.arc(p.x, p.y, near ? 2.4 : 1.7, 0, 6.284); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  resize();
+  draw();
+  if (reduce.matches) return;
+
+  var raf;
+  function loop() { draw(); raf = requestAnimationFrame(loop); }
+  loop();
+
+  canvas.parentElement.addEventListener('pointermove', function (e) {
+    var r = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+  });
+  canvas.parentElement.addEventListener('pointerleave', function () {
+    mouse.x = -999; mouse.y = -999;
+  });
+
+  var rt;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt); rt = setTimeout(function () { resize(); }, 160);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { cancelAnimationFrame(raf); } else { loop(); }
+  });
+})();
