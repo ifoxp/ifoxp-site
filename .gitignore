@@ -1,3 +1,11 @@
 dist/
 node_modules/
 .env
+
+# Terraform state holds the tokens and the tunnel secret in cleartext.
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+crash.log
