@@ -1,49 +1,47 @@
 {
-  "_comment": "Locale-independent project facts. Descriptions live in the locale files under the key projects.<id>.desc, so a project is added here once and described in each language. Six on the front page, chosen rather than complete: the GitHub account holds twenty-odd repositories, and listing all of them would signal no judgement. A null url renders the entry without a link — used for work whose code cannot be published.",
+  "_comment": "Locale-independent project facts. Descriptions live in the locale files under the key projects.<id>.desc, so a project is added here once and described in each language. Six bands on the page, chosen rather than complete: the GitHub account holds twenty-odd repositories, and listing all of them would signal no judgement. A null url renders the entry without a link — used for work whose code cannot be published. A 'viz' key names the canvas animation that shows the project's core mechanism; the drawing lives in viz.js.",
   "projects": [
     {
       "id": "homelab",
       "name": "Home server panel",
       "tag": "Python · JS",
-      "url": null
+      "url": null,
+      "viz": "homelab"
     },
     {
       "id": "airacing",
       "name": "ai_racing",
       "tag": "Python · PPO",
-      "url": "https://github.com/ifoxp/ai_racing"
+      "url": "https://github.com/ifoxp/ai_racing",
+      "viz": "racing"
     },
     {
       "id": "pccontrol",
       "name": "PcControlle",
       "tag": "Python · Android",
-      "url": "https://github.com/ifoxp/PcControlle"
+      "url": "https://github.com/ifoxp/PcControlle",
+      "viz": "manifest"
     },
     {
       "id": "magicplugin",
       "name": "MagicPlugin",
       "tag": "Java",
-      "url": "https://github.com/ifoxp/MagicPlagins"
+      "url": "https://github.com/ifoxp/MagicPlagins",
+      "viz": "combo"
     },
     {
       "id": "alexa",
       "name": "Alex",
       "tag": "Python · C#",
-      "url": "https://github.com/ifoxp/Alexa"
+      "url": "https://github.com/ifoxp/Alexa",
+      "viz": "assistant"
     },
     {
       "id": "hellrunner",
       "name": "HellRunner",
       "tag": "Unity · C#",
-      "url": "https://github.com/ifoxp/GameJam2025June"
-    }
-  ],
-  "hobby": [
-    {
-      "id": "blender",
-      "name": "3D",
-      "tag": "Blender",
-      "url": null
+      "url": "https://github.com/ifoxp/GameJam2025June",
+      "viz": "clones"
     }
   ]
 }

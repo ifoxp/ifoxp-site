@@ -1,16 +1,15 @@
-/* ifoxp.top — "Smoked slate".
-   Tokens and rules come from STYLE.md at the repo root; that file is the
-   source of truth. Every colour was verified against WCAG 2.1 AA in both
-   themes — see the contrast table there before changing any of them.
+/* ifoxp.top
+   The palette is the only thing carried over from the previous design; the
+   structure, rhythm and composition are new. Colour tokens and the contrast
+   table live in STYLE.md at the repo root.
 
-   Everything vertical is a multiple of 4px. Sizes, gaps and line heights all
-   snap to that grid, which is most of what separates a laid-out page from an
-   eyeballed one. Gap sizes carry meaning: 8px means "these belong together",
-   24px means "related", 96px means "new topic". */
+   Everything vertical is a multiple of 4px. Gap sizes carry meaning: 8px
+   means "these belong together", 96px means "new topic". */
 
 :root {
   --ink: #f4f2ee;
   --surface: #fffdf9;
+  --raised: #ffffff;
   --head: #161a21;
   --fg: #22262e;
   --body: #4a515c;
@@ -21,67 +20,34 @@
   --border: #c4c0b7;
   --hairline: #ded9d0;
 
-  /* 4px scale */
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 16px;
-  --s4: 24px;
-  --s5: 32px;
-  --s6: 48px;
-  --s7: 64px;
-  --s8: 96px;
+  --s1: 4px;  --s2: 8px;  --s3: 16px; --s4: 24px;
+  --s5: 32px; --s6: 48px; --s7: 64px; --s8: 96px; --s9: 144px;
 
-  --measure: 62ch;
-  --rail: 232px;   /* width of the left column on wide screens */
+  --measure: 60ch;
+  --rail-w: 74px;
+  --edge: var(--s4);
 }
 
-/* The default "system" setting stamps no attribute, so this media query is
-   the only thing separating light from dark for most visitors. Guarding it
-   with :not([data-theme="light"]) lets an explicit light choice win. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ink: #1c2028;
-    --surface: #22262f;
-    --head: #e9ecef;
-    --fg: #dfe2e6;
-    --body: #a8afba;
-    --soft: #8c94a1;
-    --label: #909aa6;
-    --accent: #cf9463;
-    --line: #3a4250;
-    --border: #454d5c;
-    --hairline: #2b313c;
+    --ink: #1c2028; --surface: #22262f; --raised: #272c36;
+    --head: #e9ecef; --fg: #dfe2e6; --body: #a8afba;
+    --soft: #8c94a1; --label: #909aa6; --accent: #cf9463;
+    --line: #3a4250; --border: #454d5c; --hairline: #2b313c;
   }
 }
 
 :root[data-theme="dark"] {
-  --ink: #1c2028;
-  --surface: #22262f;
-  --head: #e9ecef;
-  --fg: #dfe2e6;
-  --body: #a8afba;
-  --soft: #8c94a1;
-  --label: #909aa6;
-  --accent: #cf9463;
-  --line: #3a4250;
-  --border: #454d5c;
-  --hairline: #2b313c;
+  --ink: #1c2028; --surface: #22262f; --raised: #272c36;
+  --head: #e9ecef; --fg: #dfe2e6; --body: #a8afba;
+  --soft: #8c94a1; --label: #909aa6; --accent: #cf9463;
+  --line: #3a4250; --border: #454d5c; --hairline: #2b313c;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
-html {
-  -webkit-text-size-adjust: 100%;
-  scroll-behavior: smooth;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-}
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 body {
   margin: 0;
@@ -91,101 +57,101 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
 .skip {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  background: var(--accent);
-  color: var(--ink);
-  padding: 12px 16px;
-  z-index: 10;
-  text-decoration: none;
-  font-weight: 600;
+  position: absolute; left: -9999px; top: 0; z-index: 60;
+  background: var(--accent); color: var(--ink);
+  padding: 12px 16px; text-decoration: none; font-weight: 600;
 }
-
 .skip:focus { left: 0; }
 
-.wrap {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding-inline: var(--s4);
-  padding-block: var(--s4) var(--s8);
-}
+/* ======================================================================
+   RAIL — vertical on desktop, a bottom strip on a phone
+   ====================================================================== */
 
-@media (min-width: 720px) {
-  .wrap { padding-inline: var(--s6); }
-}
-
-/* --- header ------------------------------------------------------------ */
-
-.top {
-  display: flex;
+.rail {
+  position: fixed;
+  z-index: 50;
+  left: 0; top: 0; bottom: 0;
+  width: var(--rail-w);
+  display: none;
+  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  gap: var(--s3) var(--s4);
-  padding-bottom: var(--s3);
-  border-bottom: 1px solid var(--hairline);
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--label);
+  padding-block: var(--s5);
+  border-right: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+  backdrop-filter: blur(8px);
 }
 
-.top-handle {
-  font-weight: 600;
-  color: var(--fg);
-}
+@media (min-width: 900px) { .rail { display: flex; } }
 
-.top-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-}
-
-.top a {
-  color: var(--label);
+.rail-mark {
+  font-family: Archivo, sans-serif;
+  font-weight: 900;
+  font-size: 17px;
+  letter-spacing: -0.04em;
+  color: var(--head);
   text-decoration: none;
-  border-bottom: 1px solid transparent;
-  transition: color 150ms ease, border-color 150ms ease;
-  padding-block: var(--s1);
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--head);
+  border-radius: 5px;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.rail-mark:hover { color: var(--accent); border-color: var(--accent); }
+
+.rail-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: var(--s5);
 }
 
-.top a:hover,
-.top a:focus-visible {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-
-.theme-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: transparent;
+.rail-list a {
+  display: flex; flex-direction: column; align-items: center; gap: var(--s2);
+  text-decoration: none;
   color: var(--label);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transition: color 160ms ease;
+}
+
+.rail-list i {
+  writing-mode: horizontal-tb;
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--line);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.rail-list a:hover { color: var(--fg); }
+.rail-list a.is-current { color: var(--accent); }
+.rail-list a.is-current i { background: var(--accent); transform: scale(1.6); }
+
+.rail-end { display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
+
+.rail-lang {
+  font-size: 10px; letter-spacing: 0.14em; font-weight: 600;
+  color: var(--label); text-decoration: none;
+  transition: color 160ms ease;
+}
+.rail-lang:hover { color: var(--accent); }
+
+.rail-theme {
+  width: 30px; height: 30px; padding: 0;
+  display: grid; place-items: center;
+  background: transparent; color: var(--label);
+  border: 1px solid var(--border); border-radius: 4px;
   cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition: color 160ms ease, border-color 160ms ease;
 }
+.rail-theme:hover { color: var(--accent); border-color: var(--accent); }
 
-.theme-btn:hover,
-.theme-btn:focus-visible {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-/* Show the icon for the theme you would switch *to*, so the control reads as
-   an action rather than a status. */
 .icon-moon { display: none; }
 :root[data-theme="dark"] .icon-sun { display: none; }
 :root[data-theme="dark"] .icon-moon { display: inline; }
-
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .icon-sun { display: none; }
   :root:not([data-theme="light"]) .icon-moon { display: inline; }
@@ -193,262 +159,333 @@ body {
   :root[data-theme="dark"] .icon-moon { display: inline; }
 }
 
-/* --- hero --------------------------------------------------------------- */
-
-/* The canvas sits behind the name rather than beside it, so the page opens on
-   one composed image instead of two columns competing. On a phone it sits
-   above the text, where it reads as an illustration. */
-.hero {
-  position: relative;
-  padding-block: var(--s7) var(--s8);
-}
-
-@media (min-width: 720px) {
-  .hero { padding-block: var(--s8) calc(var(--s8) + var(--s5)); }
-}
-
-.hero-canvas {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  max-width: 340px;
-  margin: 0 auto var(--s6);
-  opacity: 0.9;
-}
-
-.hero-canvas canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.hero-text { position: relative; z-index: 1; }
-
-@media (min-width: 900px) {
-  .hero-canvas {
-    position: absolute;
-    right: calc(var(--s6) * -1);
-    top: var(--s5);
-    width: 460px;
-    max-width: 46%;
-    margin: 0;
-    opacity: 0.85;
-    pointer-events: none;
+/* Phone: the rail becomes a bottom bar within thumb reach. */
+@media (max-width: 899px) {
+  .rail {
+    display: flex;
+    flex-direction: row;
+    top: auto; right: 0;
+    width: 100%; height: auto;
+    padding: var(--s2) var(--s4);
+    padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px));
+    border-right: 0;
+    border-top: 1px solid var(--hairline);
   }
-  /* Keeps the name clear of the artwork at the width where they would
-     otherwise overlap. */
-  .hero-text { max-width: 62%; }
+  .rail-mark { display: none; }
+  .rail-list { flex-direction: row; gap: var(--s4); }
+  .rail-list a { writing-mode: horizontal-tb; font-size: 9px; gap: var(--s1); }
+  .rail-end { flex-direction: row; }
 }
 
-@media (min-width: 1100px) {
-  .hero-canvas { width: 520px; right: calc(var(--s8) * -1); }
-}
+.page { padding-left: 0; }
+@media (min-width: 900px) { .page { padding-left: var(--rail-w); } }
+@media (max-width: 899px) { .page { padding-bottom: 72px; } }
 
-.hero-note {
+/* ======================================================================
+   OPENING — full viewport, track behind the name
+   ====================================================================== */
+
+.opening {
+  position: relative;
+  min-height: 100svh;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2) var(--s3);
-  margin: var(--s5) 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--label);
-  max-width: 52ch;
+  padding: var(--s8) var(--edge) var(--s8);
+  overflow: hidden;
+}
+
+@media (min-width: 900px) { .opening { padding-inline: var(--s8); } }
+
+.opening-canvas {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0.4;
 }
 
 @media (min-width: 900px) {
-  .hero-note { margin-left: var(--rail); }
+  .opening-canvas {
+    left: auto; right: 0; width: 56%;
+    opacity: 0.75;
+  }
 }
 
-.ghost-btn {
-  font: inherit;
+.opening-canvas canvas { width: min(100%, 560px); aspect-ratio: 1; }
+
+.opening-inner { position: relative; z-index: 1; max-width: 640px; }
+
+.opening-eyebrow {
+  margin: 0 0 var(--s4);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--accent);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 7px 14px;
-  cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
-  white-space: nowrap;
 }
 
-.ghost-btn:hover,
-.ghost-btn:focus-visible {
-  border-color: var(--accent);
-  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-/* The name is the one loud element on the page. It is capped below the
-   container width so it never touches the gutter, and the second line is set
-   in the same size but lighter — a weight contrast, not a size one, which
-   keeps the two words reading as one unit. */
-.name {
+.opening-name {
   font-family: Archivo, system-ui, sans-serif;
-  font-size: clamp(3rem, 10vw, 6.5rem);
-  font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: -0.04em;
+  font-size: clamp(3.2rem, 11vw, 7.5rem);
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: -0.05em;
   color: var(--head);
   margin: 0;
   text-wrap: balance;
 }
 
-.name .soft {
+.opening-name em {
   display: block;
-  font-weight: 400;
+  font-style: normal;
+  font-weight: 300;
   color: var(--soft);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
 }
 
-.lede {
+.opening-lede {
   margin: var(--s6) 0 0;
-  font-size: 17px;
+  font-size: clamp(16px, 1.3vw, 18px);
   line-height: 1.7;
   color: var(--body);
-  max-width: 54ch;
+  max-width: 48ch;
 }
 
-.lede b {
-  color: var(--fg);
-  font-weight: 600;
+.opening-lede b { color: var(--fg); font-weight: 600; }
+
+.opening-meta {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s6);
 }
 
-@media (min-width: 900px) {
-  /* The lede sits in the right column, aligned with the content of every
-     section below it, so the page has one consistent left edge for prose. */
-  .lede {
-    margin-left: var(--rail);
-    margin-top: var(--s7);
-  }
-}
-
-/* --- sections ---------------------------------------------------------- */
-
-.section {
-  margin-top: var(--s8);
-  scroll-margin-top: var(--s4);
-}
-
-.label {
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+.opening-caption {
+  font-size: 11.5px;
+  line-height: 1.6;
   color: var(--label);
-  margin: 0 0 var(--s5);
-  font-weight: 500;
+  max-width: 42ch;
 }
 
-.section-intro {
-  margin: calc(var(--s5) * -1 + var(--s3)) 0 var(--s6);
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--body);
-  max-width: 58ch;
-}
-
-@media (min-width: 900px) {
-  .section-intro { margin-left: var(--rail); }
-}
-
-/* --- projects ----------------------------------------------------------- */
-
-.rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-/* On wide screens each row is two columns: the name and its tag on a fixed
-   rail, the description in a measured column beside it. Both columns share a
-   top edge, so the eye gets a single vertical line to follow down the page
-   instead of three ragged ones. */
-.row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--s2);
-  padding-block: var(--s5);
-  border-top: 1px solid var(--hairline);
-}
-
-.rows .row:last-child { border-bottom: 1px solid var(--hairline); }
-
-.row h3 {
-  font-family: Archivo, system-ui, sans-serif;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  color: var(--head);
-  margin: 0;
-}
-
-.row h3 a {
-  color: inherit;
-  text-decoration: none;
-  background-image: linear-gradient(var(--accent), var(--accent));
-  background-size: 0% 2px;
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  transition: background-size 220ms ease;
-  padding-bottom: 2px;
-}
-
-.row h3 a:hover,
-.row h3 a:focus-visible {
-  background-size: 100% 2px;
-}
-
-.tag {
-  display: block;
-  font-size: 11px;
+.pill {
+  font: inherit;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
-  margin-top: var(--s1);
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: 100px;
+  padding: 9px 18px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
-.row p {
+.pill:hover, .pill:focus-visible {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.opening-scroll {
+  position: absolute;
+  left: var(--edge); bottom: var(--s6);
+  width: 1px; height: 56px;
+  background: linear-gradient(var(--line), transparent);
+  overflow: hidden;
+}
+@media (min-width: 900px) { .opening-scroll { left: var(--s8); } }
+
+.opening-scroll span {
+  position: absolute; top: 0; left: 0;
+  width: 1px; height: 18px;
+  background: var(--accent);
+  animation: drop 2.4s ease-in-out infinite;
+}
+
+@keyframes drop {
+  0% { transform: translateY(-20px); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(56px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-scroll span { animation: none; opacity: 0.6; }
+}
+
+/* ======================================================================
+   BANDS — one project per band, visual side alternating
+   ====================================================================== */
+
+.band-heading {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--label);
+  margin: 0 0 var(--s7);
+  padding: 0 var(--edge);
+}
+
+@media (min-width: 900px) { .band-heading { padding-inline: var(--s8); } }
+
+.band-group { padding-block: var(--s8) 0; }
+
+.band { border-top: 1px solid var(--hairline); }
+.band:last-child { border-bottom: 1px solid var(--hairline); }
+
+.band-inner {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s7) var(--edge);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (min-width: 900px) {
+  .band-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    align-items: center;
+    gap: var(--s8);
+    padding: var(--s8);
+  }
+  /* Alternating sides give the scroll a rhythm instead of six identical rows. */
+  .band-alt .band-inner { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
+  .band-alt .band-text { order: 2; }
+  .band-alt .band-viz { order: 1; }
+}
+
+.band-num {
+  display: block;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+  margin-bottom: var(--s3);
+}
+
+.band-name {
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  color: var(--head);
+  margin: 0 0 var(--s3);
+}
+
+.band-name a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.band-name a svg {
+  flex: none;
+  color: var(--accent);
+  transform: translateY(-2px);
+  transition: transform 200ms ease;
+}
+
+.band-name a:hover svg,
+.band-name a:focus-visible svg { transform: translate(3px, -5px); }
+
+.band-name a:hover, .band-name a:focus-visible { color: var(--accent); }
+
+.band-private {
+  display: inline-block;
+  margin-left: var(--s3);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 4px 10px;
+  transform: translateY(-6px);
+}
+
+.band-stack {
+  display: block;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+  margin-bottom: var(--s4);
+}
+
+.band-desc {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.72;
+  font-size: 15.5px;
+  line-height: 1.75;
   color: var(--body);
   max-width: var(--measure);
 }
 
-@media (min-width: 900px) {
-  .row {
-    grid-template-columns: var(--rail) 1fr;
-    gap: var(--s4);
-    padding-block: var(--s6);
-  }
-  .row-head { grid-row: 1; }
+.band-viz {
+  height: 200px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
 }
 
-/* --- notes -------------------------------------------------------------- */
+.band-viz canvas { display: block; width: 100%; height: 100%; }
 
-.notes {
+@media (min-width: 900px) { .band-viz { height: 240px; } }
+
+/* ======================================================================
+   NOTES — a two-column grid of disclosures
+   ====================================================================== */
+
+.notes-section { padding-block: var(--s9) 0; }
+
+.notes-head { padding: 0 var(--edge); max-width: 1200px; margin: 0 auto; }
+@media (min-width: 900px) { .notes-head { padding-inline: var(--s8); } }
+
+.notes-head .band-heading { padding: 0; }
+
+.notes-intro {
+  margin: calc(var(--s7) * -1 + var(--s3)) 0 var(--s7);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--body);
+  max-width: 56ch;
+}
+
+.notes-grid {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--edge);
+  display: grid;
+  gap: 0;
   border-top: 1px solid var(--hairline);
 }
 
-.note {
-  border-bottom: 1px solid var(--hairline);
-  scroll-margin-top: var(--s4);
+@media (min-width: 900px) {
+  .notes-grid {
+    padding-inline: var(--s8);
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--s8);
+  }
 }
 
-/* Both of these are needed: list-style kills the ::marker in Firefox, the
-   pseudo-element kills it in older WebKit. Removing only one leaves a stray
-   triangle in the other engine. */
+.note { border-bottom: 1px solid var(--hairline); }
+
 .note summary {
   list-style: none;
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: start;
   gap: var(--s1) var(--s4);
-  padding-block: var(--s4);
-  padding-right: var(--s5);
+  padding: var(--s4) var(--s5) var(--s4) 0;
   cursor: pointer;
   position: relative;
 }
@@ -458,99 +495,56 @@ body {
 .note summary::after {
   content: "";
   position: absolute;
-  right: var(--s1);
-  top: calc(var(--s4) + 6px);
-  width: 8px;
-  height: 8px;
+  right: var(--s1); top: calc(var(--s4) + 7px);
+  width: 8px; height: 8px;
   border-right: 1.5px solid var(--label);
   border-bottom: 1.5px solid var(--label);
   transform: rotate(45deg);
-  transition: transform 220ms ease, border-color 150ms ease;
+  transition: transform 240ms ease, border-color 160ms ease;
 }
 
-.note[open] summary::after {
-  transform: rotate(-135deg);
-  top: calc(var(--s4) + 10px);
-}
+.note[open] summary::after { transform: rotate(-135deg); top: calc(var(--s4) + 11px); }
 
-@media (prefers-reduced-motion: reduce) {
-  .note summary::after { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .note summary::after { transition: none; } }
 
 .note-title {
   font-family: Archivo, system-ui, sans-serif;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--head);
-  line-height: 1.4;
-  transition: color 150ms ease;
+  line-height: 1.42;
+  transition: color 160ms ease;
 }
 
-/* On a phone the tag drops under the title rather than squeezing it. */
 .note-tag {
   grid-column: 1;
-  font-size: 11px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--label);
-  line-height: 1.4;
 }
 
-@media (min-width: 640px) {
-  .note-tag {
-    grid-column: 2;
-    grid-row: 1;
-    text-align: right;
-    padding-top: 3px;
-  }
+@media (min-width: 620px) {
+  .note-tag { grid-column: 2; grid-row: 1; text-align: right; padding-top: 3px; }
 }
 
 .note summary:hover .note-title,
 .note summary:focus-visible .note-title { color: var(--accent); }
-
-.note summary:hover::after,
-.note summary:focus-visible::after { border-color: var(--accent); }
+.note summary:hover::after { border-color: var(--accent); }
 
 .note > p {
   margin: 0;
-  padding-block: 0 var(--s5);
-  padding-right: var(--s5);
-  font-size: 15px;
-  line-height: 1.75;
+  padding: 0 var(--s5) var(--s5) 0;
+  font-size: 14.5px;
+  line-height: 1.78;
   color: var(--body);
-  max-width: var(--measure);
-}
-
-@media (min-width: 900px) {
-  .note > p { padding-left: var(--s4); border-left: 2px solid var(--line); }
-}
-
-/* A demo sits under the prose it illustrates, at a fixed height so opening a
-   note does not shift the page as the canvas sizes itself. */
-.note-demo {
-  margin: 0 0 var(--s5);
-  height: 120px;
-  border: 1px solid var(--hairline);
-  border-radius: 4px;
-  background: var(--surface);
-  overflow: hidden;
-  max-width: 440px;
-}
-
-@media (min-width: 900px) {
-  .note-demo { margin-left: var(--s4); }
-}
-
-.note-demo canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .note code {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.87em;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.86em;
   color: var(--fg);
   background: var(--surface);
   border: 1px solid var(--hairline);
@@ -559,48 +553,127 @@ body {
   overflow-wrap: break-word;
 }
 
-/* --- contact ----------------------------------------------------------- */
-
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
+.note-demo {
+  margin: 0 0 var(--s5);
+  height: 120px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
 }
 
-@media (min-width: 900px) {
-  .links { margin-left: var(--rail); }
+.note-demo canvas { display: block; width: 100%; height: 100%; }
+
+/* ======================================================================
+   ABOUT
+   ====================================================================== */
+
+.about {
+  padding: var(--s9) var(--edge) 0;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
-.links a {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+@media (min-width: 900px) { .about { padding-inline: var(--s8); } }
+
+.about .band-heading { padding: 0; }
+
+.about-grid { display: grid; }
+
+.about-lead {
+  margin: 0 0 var(--s8);
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: clamp(1.25rem, 2.6vw, 1.9rem);
+  font-weight: 500;
+  line-height: 1.38;
+  letter-spacing: -0.025em;
+  color: var(--head);
+  max-width: 34ch;
+  text-wrap: balance;
+}
+
+.about-cols {
+  display: grid;
+  gap: var(--s6);
+}
+
+@media (min-width: 760px) {
+  .about-cols { grid-template-columns: repeat(3, 1fr); gap: var(--s6); }
+}
+
+.about-sub {
+  margin: 0 0 var(--s3);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.about-cols p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--body);
+}
+
+/* ======================================================================
+   CONTACT
+   ====================================================================== */
+
+.contact {
+  padding: var(--s9) var(--edge) var(--s7);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (min-width: 900px) { .contact { padding-inline: var(--s8); } }
+
+.contact .band-heading { padding: 0; }
+
+.contact-line {
+  margin: 0 0 var(--s6);
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: clamp(1.2rem, 2.4vw, 1.7rem);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  color: var(--head);
+  max-width: 30ch;
+  text-wrap: balance;
+}
+
+.contact-links { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+.contact-links a {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--fg);
   text-decoration: none;
-  padding: 12px 20px;
+  padding: 14px 22px;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  border-radius: 100px;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
 }
 
-.links a:hover,
-.links a:focus-visible {
+.contact-links a:hover,
+.contact-links a:focus-visible {
   border-color: var(--accent);
   color: var(--accent);
-  background-color: color-mix(in srgb, var(--accent) 7%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
-
-/* --- footer ------------------------------------------------------------ */
 
 .foot {
   margin-top: var(--s8);
   padding-top: var(--s4);
   border-top: 1px solid var(--hairline);
-  font-size: 12px;
-  letter-spacing: 0.02em;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
   color: var(--label);
   display: flex;
   flex-wrap: wrap;
@@ -608,12 +681,9 @@ body {
   justify-content: space-between;
 }
 
-/* --- shared ------------------------------------------------------------ */
+/* ====================================================================== */
 
-a:focus-visible,
-summary:focus-visible,
-button:focus-visible,
-.skip:focus-visible {
+a:focus-visible, summary:focus-visible, button:focus-visible, .skip:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
@@ -622,9 +692,7 @@ button:focus-visible,
 img { max-width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

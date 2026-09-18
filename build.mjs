@@ -38,7 +38,7 @@ function esc(s) {
 // --- load -----------------------------------------------------------------
 
 const template = read(join(SRC, 'template.html'));
-const { projects, hobby } = readJson(join(SRC, 'data', 'projects.json'));
+const { projects } = readJson(join(SRC, 'data', 'projects.json'));
 const { profiles } = readJson(join(SRC, 'data', 'profiles.json'));
 const { notes } = readJson(join(SRC, 'data', 'notes.json'));
 
@@ -67,7 +67,7 @@ if (missing.length) fail(`locale key mismatch\n  ${missing.join('\n  ')}`);
 
 // Each project needs a description in every locale.
 for (const l of locales) {
-  for (const p of [...projects, ...hobby]) {
+  for (const p of projects) {
     const key = `projects.${p.id}.desc`;
     if (!l[key]) fail(`locale "${l.locale}" has no description for project "${p.id}" (expected key "${key}")`);
   }
@@ -97,26 +97,35 @@ const sameAsProfiles = livedProfiles.filter((p) => p.sameAs !== false);
 
 // --- render ---------------------------------------------------------------
 
-function renderRows(items, loc) {
+/**
+ * Each project is a full-width band: an index number, the name, the stack,
+ * the description, and a canvas showing the one mechanism that makes it
+ * interesting. Bands alternate which side the visual sits on, so scrolling
+ * has a rhythm instead of six identical rows.
+ */
+function renderBands(items, loc) {
   return items
-    .map((p) => {
+    .map((p, i) => {
       const desc = esc(loc[`projects.${p.id}.desc`]);
-      // rel="me" asserts "this is also me" and belongs on profile links, not
-      // on a link to a repository.
       const title = p.url
-        ? `<a href="${esc(p.url)}" rel="noopener">${esc(p.name)}</a>`
-        : esc(p.name);
-      // The name and its tag share a wrapper so they can occupy one grid
-      // column together, which is what gives the list a single left edge to
-      // read down instead of three ragged ones.
+        ? `<a href="${esc(p.url)}" rel="noopener">${esc(p.name)}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 9L9 3M9 3H4.5M9 3v4.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></a>`
+        : `${esc(p.name)}<span class="band-private">${esc(loc.privateLabel)}</span>`;
+      const viz = p.viz
+        ? `<div class="band-viz" aria-hidden="true"><canvas data-viz="${esc(p.viz)}"></canvas></div>`
+        : '';
+      const n = String(i + 1).padStart(2, '0');
       return [
-        '        <li class="row">',
-        '          <div class="row-head">',
-        `            <h3>${title}</h3>`,
-        `            <span class="tag">${esc(p.tag)}</span>`,
-        '          </div>',
-        `          <p>${desc}</p>`,
-        '        </li>',
+        `    <article class="band${i % 2 ? ' band-alt' : ''}">`,
+        '      <div class="band-inner">',
+        '        <div class="band-text">',
+        `          <span class="band-num">${n}</span>`,
+        `          <h3 class="band-name">${title}</h3>`,
+        `          <span class="band-stack">${esc(p.tag)}</span>`,
+        `          <p class="band-desc">${desc}</p>`,
+        '        </div>',
+        `        ${viz}`,
+        '      </div>',
+        '    </article>',
       ].join('\n');
     })
     .join('\n');
@@ -212,8 +221,7 @@ function renderPage(loc) {
     otherLocale: other.locale,
     hreflang: renderHreflang(loc.locale),
     jsonld: renderJsonLd(loc),
-    projectRows: renderRows(projects, loc),
-    hobbyRows: renderRows(hobby, loc),
+    projectBands: renderBands(projects, loc),
     noteItems: renderNotes(loc),
     contactLinks: renderContact(),
   };
@@ -318,10 +326,12 @@ copyFileSync(join(SRC, 'assets', 'style.css'), join(OUT, 'style.css'));
 copyFileSync(join(SRC, 'assets', 'favicon.svg'), join(OUT, 'favicon.svg'));
 copyFileSync(join(SRC, 'assets', 'track.js'), join(OUT, 'track.js'));
 copyFileSync(join(SRC, 'assets', 'demos.js'), join(OUT, 'demos.js'));
+copyFileSync(join(SRC, 'assets', 'viz.js'), join(OUT, 'viz.js'));
+copyFileSync(join(SRC, 'assets', 'viz.js'), join(OUT, 'viz.js'));
 
 const built = locales.map((l) => l.locale).join(', ');
 console.log(`Built ${locales.length} locale(s): ${built}`);
-console.log(`Projects: ${projects.length}, hobby: ${hobby.length}, profiles linked: ${livedProfiles.length}`);
+console.log(`Projects: ${projects.length}, notes: ${notes.length}, profiles linked: ${livedProfiles.length}`);
 if (livedProfiles.length < profiles.length) {
   const omitted = profiles.filter((p) => !p.url).map((p) => p.key).join(', ');
   console.log(`Omitted from sameAs (no URL yet): ${omitted}`);

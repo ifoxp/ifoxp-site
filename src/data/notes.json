@@ -67,6 +67,24 @@
     {
       "id": "nocolor",
       "tag": "Design systems"
+    },
+    {
+      "id": "elo",
+      "tag": "Ranking algorithms",
+      "demo": "elo"
+    },
+    {
+      "id": "toolresult",
+      "tag": "LLM tool use"
+    },
+    {
+      "id": "contact",
+      "tag": "Data resolution",
+      "demo": "cascade"
+    },
+    {
+      "id": "sheet",
+      "tag": "Rendering"
     }
   ]
 }

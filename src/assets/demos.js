@@ -152,7 +152,104 @@
     };
   }
 
-  var BUILDERS = { hysteresis: hysteresis, rays: rays, grid: grid };
+  /* ------------------------------------------------------------------
+     Elo pairing: random duels settle slowly because most are foregone
+     conclusions; pairing near-neighbours separates the field faster.
+     ------------------------------------------------------------------ */
+  function elo(canvas) {
+    var t = 0;
+    var N = 10;
+    var randomPool = [], neighbourPool = [];
+    for (var i = 0; i < N; i++) { randomPool.push(1200); neighbourPool.push(1200); }
+    var truth = [];
+    for (var j = 0; j < N; j++) truth.push(j / (N - 1));
+
+    function duel(pool, a, b, k) {
+      var exp = 1 / (1 + Math.pow(10, (pool[b] - pool[a]) / 400));
+      var win = truth[a] > truth[b] ? 1 : 0;
+      pool[a] += k * (win - exp);
+      pool[b] += k * ((1 - win) - (1 - exp));
+    }
+
+    return function step() {
+      var g = setup(canvas);
+      if (!g) return;
+      var ctx = g.ctx, w = g.w, h = g.h;
+      t++;
+
+      if (t % 4 === 0) {
+        var a = Math.floor(Math.random() * N), b = Math.floor(Math.random() * N);
+        if (a !== b) duel(randomPool, a, b, 24);
+        // Neighbour pairing: sort by current rating, duel adjacent entries.
+        var order = neighbourPool.map(function (v, i) { return i; })
+          .sort(function (x, y) { return neighbourPool[y] - neighbourPool[x]; });
+        var p = Math.floor(Math.random() * (N - 1));
+        var elite = neighbourPool[order[p]] > 1260 || neighbourPool[order[p + 1]] > 1260;
+        duel(neighbourPool, order[p], order[p + 1], elite ? 40 : 24);
+      }
+      if (t > 900) { t = 0; for (var r = 0; r < N; r++) { randomPool[r] = 1200; neighbourPool[r] = 1200; } }
+
+      ctx.clearRect(0, 0, w, h);
+      function bars(pool, y, c, lbl) {
+        ctx.fillStyle = colour('--label', '#909aa6');
+        ctx.font = '9px ui-monospace, monospace';
+        ctx.fillText(lbl, 2, y - 6);
+        var bw = (w - 8) / N;
+        for (var i = 0; i < N; i++) {
+          var v = Math.max(0, Math.min(1, (pool[i] - 1100) / 220));
+          ctx.fillStyle = c;
+          ctx.globalAlpha = 0.35 + v * 0.55;
+          ctx.fillRect(4 + i * bw, y + 30 - v * 30, bw - 3, v * 30 + 1);
+          ctx.globalAlpha = 1;
+        }
+      }
+      bars(randomPool, 14, colour('--line', '#3a4250'), 'random pairs');
+      bars(neighbourPool, 76, colour('--accent', '#cf9463'), 'near-neighbour pairs');
+    };
+  }
+
+  /* ------------------------------------------------------------------
+     The resolution cascade: each tier is tried in turn, and the answer
+     carries how much it should be trusted.
+     ------------------------------------------------------------------ */
+  function cascade(canvas) {
+    var t = 0;
+    var tiers = ['local table', 'last message', 'live API call', 'synthetic id'];
+    var conf = ['high', 'medium', 'low', 'lowest'];
+
+    return function step() {
+      var g = setup(canvas);
+      if (!g) return;
+      var ctx = g.ctx, w = g.w, h = g.h;
+      t += 1;
+      var cycle = (t / 260) % 1;
+      var reached = Math.min(tiers.length - 1, Math.floor(cycle * 6));
+
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < tiers.length; i++) {
+        var y = 10 + i * 27;
+        var done = i < reached, active = i === reached;
+        ctx.strokeStyle = active ? colour('--accent', '#cf9463') : colour('--line', '#3a4250');
+        ctx.globalAlpha = done ? 0.4 : 1;
+        ctx.lineWidth = active ? 1.6 : 1;
+        ctx.strokeRect(4, y, w - 60, 20);
+        ctx.fillStyle = active ? colour('--accent', '#cf9463') : colour('--body', '#a8afba');
+        ctx.font = '9px ui-monospace, monospace';
+        ctx.fillText(tiers[i], 10, y + 14);
+        ctx.fillStyle = colour('--label', '#909aa6');
+        ctx.fillText(conf[i], w - 50, y + 14);
+        ctx.globalAlpha = 1;
+      }
+    };
+  }
+
+  var BUILDERS = {
+    hysteresis: hysteresis,
+    rays: rays,
+    grid: grid,
+    elo: elo,
+    cascade: cascade
+  };
 
   var active = [];
 
