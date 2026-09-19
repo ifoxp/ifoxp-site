@@ -503,10 +503,28 @@ body {
 
 .note > p {
   margin: 0;
-  padding: 0 var(--s5) var(--s5) 0;
+  padding: 0 var(--s5) var(--s4) 0;
   font-size: 14.5px;
   line-height: 1.78;
   color: var(--body);
+}
+
+/* An open note spans the full width so its demonstration has room to be
+   read: at half a column these were postage stamps. */
+@media (min-width: 900px) {
+  .note[open] { grid-column: 1 / -1; }
+  .note[open] > p {
+    float: left;
+    width: 46%;
+    padding-right: var(--s6);
+  }
+  .note[open] .note-demo {
+    float: right;
+    width: 50%;
+    height: 230px;
+    margin-bottom: var(--s5);
+  }
+  .note[open]::after { content: ""; display: block; clear: both; }
 }
 
 .note code {
@@ -829,7 +847,7 @@ img { max-width: 100%; height: auto; }
 /* Every note now carries a demo, so it needs a consistent frame. */
 .note-demo {
   margin: 0 0 var(--s5);
-  height: 116px;
+  height: 190px;
   border: 1px solid var(--hairline);
   border-radius: 4px;
   background: var(--surface);
