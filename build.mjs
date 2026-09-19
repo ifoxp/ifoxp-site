@@ -175,11 +175,9 @@ function renderBands(items, loc) {
       const viz = p.viz
         ? `<div class="band-viz" aria-hidden="true"><canvas data-viz="${esc(p.viz)}"></canvas></div>`
         : '';
-      // The regenerate control belongs to the project whose algorithm draws
-      // the opening track, not to the hero where it had no context.
-      const extra = p.id === 'airacing'
-        ? `\n          <button type="button" id="track-again" class="pill">${esc(loc.trackAgain)}</button>`
-        : '';
+      // No regenerate button: the track loops on its own, so a control that
+      // does the same thing only invites the question of what it does.
+      const extra = '';
       const n = String(i + 1).padStart(2, '0');
       return [
         `    <article class="band${i % 2 ? ' band-alt' : ''}">`,

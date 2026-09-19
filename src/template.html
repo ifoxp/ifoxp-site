@@ -137,30 +137,15 @@
 })();
 
 
-// Notes sit in a two-column grid, so a row is a pair. Opening one opens its
-// partner and closes the previous pair — otherwise a reader ends up with a
-// ragged column of half-open rows.
+// One note open at a time: opening another closes the previous one, so the
+// grid never ends up with a ragged column of half-open rows.
 (function () {
   var notes = [].slice.call(document.querySelectorAll('.note'));
   if (!notes.length) return;
-  var guard = false;
-
-  function partnerOf(el) {
-    var i = notes.indexOf(el);
-    if (i === -1) return null;
-    // Pairs are laid out in document order within each group heading.
-    return (i % 2 === 0) ? notes[i + 1] : notes[i - 1];
-  }
-
   notes.forEach(function (n) {
     n.addEventListener('toggle', function () {
-      if (guard) return;
-      guard = true;
-      // The partner in the same row follows, but nothing else closes: a
-      // reader comparing two entries should not lose the first one.
-      var mate = partnerOf(n);
-      if (mate) mate.open = n.open;
-      guard = false;
+      if (!n.open) return;
+      notes.forEach(function (o) { if (o !== n) o.open = false; });
     });
   });
 })();
