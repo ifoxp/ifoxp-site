@@ -51,6 +51,45 @@ function fingerprint(name) {
   return { from: name, to: `${name.slice(0, dot)}.${hash}${name.slice(dot)}`, body };
 }
 
+/**
+ * An unbalanced brace in CSS is the worst kind of bug: the browser reports
+ * nothing, silently discards the rest of the block, and the damage only shows
+ * up at one viewport width. This caught a @media that swallowed two thirds of
+ * the stylesheet, so it runs before anything is published.
+ */
+function checkCss(name) {
+  const css = read(join(SRC, 'assets', name));
+  const stack = [];
+  const lines = css.split('\n');
+  lines.forEach((line, i) => {
+    for (const ch of line) {
+      if (ch === '{') stack.push(i + 1);
+      else if (ch === '}') {
+        if (!stack.length) fail(`${name}: stray closing brace at line ${i + 1}`);
+        stack.pop();
+      }
+    }
+  });
+  if (stack.length) {
+    fail(`${name}: unclosed block opened at line ${stack[0]} — the rest of the file is trapped inside it`);
+  }
+  // A custom property outside any selector is dropped along with its block.
+  let depth = 0;
+  lines.forEach((line, i) => {
+    if (depth === 0 && /^\s*--[a-z0-9-]+\s*:/.test(line)) {
+      fail(`${name}: custom property outside a selector at line ${i + 1}`);
+    }
+    depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+  });
+  // Every variable used must be declared somewhere.
+  const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
+  const declared = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+  const missing = [...used].filter((v) => !declared.has(v));
+  if (missing.length) fail(`${name}: undeclared variables ${missing.join(', ')}`);
+}
+
+checkCss('style.css');
+
 const assets = ['style.css', 'track.js', 'viz.js', 'demos.js'].map(fingerprint);
 const assetMap = Object.fromEntries(assets.map((a) => [a.from, a.to]));
 
