@@ -344,14 +344,21 @@
           ctx.lineWidth = 2 - r * 0.5;
           ctx.beginPath(); ctx.arc(targetX, targetY, rq * (38 + r * 16), 0, 6.284); ctx.stroke();
         }
-        // sparks
-        for (var sk = 0; sk < 14; sk++) {
-          var ang = (sk / 14) * 6.284 + bq * 0.6;
-          var dist2 = bq * 52;
+        // Sparks fly at varied speeds and angles: an even ring reads as a
+        // cog, scatter reads as an impact.
+        for (var sk = 0; sk < 16; sk++) {
+          var jitter = Math.sin(sk * 12.9898) * 43758.5453;
+          jitter = jitter - Math.floor(jitter);
+          var ang = (sk / 16) * 6.284 + jitter * 0.5;
+          var speed = 0.55 + jitter * 0.9;
+          var dist2 = bq * 60 * speed;
+          var fade = Math.max(0, 1 - bq * (0.8 + jitter * 0.7));
           ctx.fillStyle = A;
-          ctx.globalAlpha = (1 - bq) * 0.9;
+          ctx.globalAlpha = fade * 0.95;
+          var sx2 = targetX + Math.cos(ang) * dist2;
+          var sy2 = targetY + Math.sin(ang) * dist2 + bq * bq * 14;
           ctx.beginPath();
-          ctx.arc(targetX + Math.cos(ang) * dist2, targetY + Math.sin(ang) * dist2, 2.4 * (1 - bq * 0.5), 0, 6.284);
+          ctx.arc(sx2, sy2, (1.2 + jitter * 1.6) * fade, 0, 6.284);
           ctx.fill();
         }
         // a bright core that collapses, so the burst reads as an impact
