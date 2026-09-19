@@ -25,12 +25,12 @@
 
   --measure: 60ch;
   --page-max: 1180px;
+  --edge: var(--s4);
+  --gutter: var(--s4);
 }
 
 @media (min-width: 900px) {
   :root { --gutter: var(--s6); }
-  --edge: var(--s4);
-  --gutter: var(--s4);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -150,37 +150,23 @@ body {
   justify-content: center;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--s7) var(--gutter) var(--s8);
+  padding: var(--s8) var(--gutter) var(--s7);
   overflow: hidden;
+  min-height: auto;
 }
 
-@media (min-width: 900px) { .opening { min-height: 100svh; } }
-
-
-
-.opening-canvas {
-  position: relative;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  margin-bottom: var(--s6);
-  opacity: 0.85;
+@media (min-width: 900px) {
+  .opening { min-height: 100svh; padding-block: var(--s8) var(--s8); }
 }
+
+
 
 @media (min-width: 900px) {
   /* On desktop it sits beside the text rather than under it, so the two
      never overlap at any width. */
-  .opening-canvas {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: 42%;
-    margin: 0;
-    opacity: 0.55;
   }
-}
 
-.opening-canvas canvas { width: min(100%, 320px); aspect-ratio: 1; }
-@media (min-width: 900px) { .opening-canvas canvas { width: min(100%, 520px); } }
+@media (min-width: 900px) {  }
 
 .opening-inner { position: relative; z-index: 1; max-width: 640px; }
 
@@ -308,7 +294,7 @@ body {
   margin-inline: auto;
 }
 
-@media (min-width: 900px) { /* One shared measure so every section starts at the same left edge: the
+/* One shared measure so every section starts at the same left edge: the
    heading, the prose and the hero all line up down the page. */
 
 .band-group { padding-block: var(--s8) 0; }
@@ -857,7 +843,8 @@ img { max-width: 100%; height: auto; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.55;
+  opacity: 0.32;
+  z-index: 0;
 }
 
 .opening-field canvas { width: 100%; height: 100%; display: block; }
