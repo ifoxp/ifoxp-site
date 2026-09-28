@@ -277,7 +277,10 @@ function renderHreflang(current) {
     (l) =>
       `<link rel="alternate" hreflang="${l.locale}" href="${ORIGIN}/${l.locale}/">`
   );
-  lines.push(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}/">`);
+  // x-default points at the English page rather than the root: the root is
+  // now a 302 language chooser, and pointing hreflang at a redirect is what
+  // Search Console objects to.
+  lines.push(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}/en/">`);
   return lines.join('\n');
 }
 
@@ -363,7 +366,7 @@ function renderRoot() {
 <title>Chekaliuk Dmytro (@ifoxp)</title>
 <meta name="description" content="Portfolio of Chekaliuk Dmytro (@ifoxp), a C# and Python developer.">
 ${renderHreflang()}
-<link rel="canonical" href="${ORIGIN}/">
+<meta name="robots" content="noindex, follow">
 <link rel="stylesheet" href="/style.css">
 <script>
   // Progressive enhancement only: the links below work without this.
@@ -399,7 +402,7 @@ function renderSitemap() {
       return `  <url>
     <loc>${ORIGIN}/${l.locale}/</loc>
 ${alts}
-    <xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/en/"/>
   </url>`;
     })
     .join('\n');
