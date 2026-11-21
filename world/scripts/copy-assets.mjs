@@ -10,3 +10,7 @@ if (existsSync(artOut)) {
     cpSync(`${artOut}/${f}`, `${scenesOut}/${f}`);
   }
 }
+
+// detect-gpu's benchmark tables are self-hosted, so tier detection works
+// without a third-party request.
+cpSync('node_modules/detect-gpu/dist/benchmarks', 'public/detect-gpu', { recursive: true });

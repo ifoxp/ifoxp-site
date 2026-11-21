@@ -15,3 +15,4 @@ world/node_modules/
 world/dist/
 world/public/scenes/
 preview/
+world/public/detect-gpu/
