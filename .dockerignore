@@ -4,4 +4,11 @@ dist
 .env
 infra
 docs
-*.md
+README.md
+STYLE.md
+CLOUDFLARE-SETUP.md
+AllInfoProjects
+art
+world/node_modules
+preview
+.superpowers

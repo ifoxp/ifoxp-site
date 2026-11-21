@@ -9,3 +9,9 @@ node_modules/
 *.tfvars
 crash.log
 AllInfoProjects/
+.superpowers/
+art/out/
+world/node_modules/
+world/dist/
+world/public/scenes/
+preview/
