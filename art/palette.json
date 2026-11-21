@@ -1,7 +1,46 @@
 {
-  "sky": { "top": "#5c7d92", "horizon": "#c9c2b1", "below": "#b9ab93" },
-  "test": { "ground": "#7c9a5c", "rock": "#6e5240", "accent": "#e39561", "emit": "#ffd9b0", "trim": "#2c3238" },
-  "systems": { "ground": "#2b333b", "rock": "#3a3f47", "accent": "#e7a54b", "emit": "#5fe3d4", "trim": "#1a1f25" },
-  "ai": { "ground": "#86b06a", "rock": "#8a6b52", "accent": "#2e86c1", "emit": "#ffe3a8", "trim": "#eef1f0" },
-  "games": { "ground": "#6f8f4d", "rock": "#5b4a6b", "accent": "#f08a3c", "emit": "#b88cff", "trim": "#3b2a4a" }
+  "sky": {
+    "top": "#5c7d92",
+    "horizon": "#c9c2b1",
+    "below": "#b9ab93"
+  },
+  "test": {
+    "ground": "#7c9a5c",
+    "rock": "#6e5240",
+    "accent": "#e39561",
+    "emit": "#ffd9b0",
+    "trim": "#2c3238"
+  },
+  "systems": {
+    "ground": "#2b333b",
+    "rock": "#3a3f47",
+    "accent": "#e7a54b",
+    "emit": "#5fe3d4",
+    "trim": "#1a1f25"
+  },
+  "ai": {
+    "ground": "#86b06a",
+    "rock": "#8a6b52",
+    "accent": "#2e86c1",
+    "emit": "#ffe3a8",
+    "trim": "#eef1f0"
+  },
+  "games": {
+    "ground": "#6f8f4d",
+    "rock": "#5b4a6b",
+    "accent": "#f08a3c",
+    "emit": "#b88cff",
+    "trim": "#3b2a4a",
+    "trunk": "#6b4a33",
+    "leaf_a": "#f08a3c",
+    "leaf_b": "#8a5cc7",
+    "stone": "#7a6a8e",
+    "core": "#120c18",
+    "track": "#3a3440",
+    "line": "#f3e9d2",
+    "gold": "#e8b84a",
+    "car_a": "#e2463a",
+    "car_b": "#3ab0e2",
+    "car_c": "#f2d03b"
+  }
 }

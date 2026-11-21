@@ -9,5 +9,5 @@ if [ "${1:-}" = "--version-check" ]; then
   exec docker run --rm "$IMAGE" blender --version
 fi
 script="$1"; shift
-exec docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w/art "$IMAGE" \
+exec docker run --rm --cpus=8 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w/art "$IMAGE" nice -n 15 \
   blender -b --factory-startup -noaudio -P "$script" "$@"

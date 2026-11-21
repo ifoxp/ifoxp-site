@@ -10,7 +10,7 @@ import os
 
 import bpy
 
-ANIMATED = ("spin_", "pick_", "emit_")
+ANIMATED = ("spin_", "pick_", "emit_", "car_")
 
 
 def bake_island(collection, out_png, size=2048, samples=64):
@@ -20,7 +20,7 @@ def bake_island(collection, out_png, size=2048, samples=64):
         if o.name.startswith("pick_"):
             o.hide_render = True
     static = [o for o in meshes if not o.name.startswith(ANIMATED)]
-    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_"))]
+    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "car_"))]
     if not static:
         raise ValueError(f"collection {collection.name} has no static meshes")
 

@@ -23,3 +23,11 @@ test('the overview stays inside its phone budget', () => {
   const prims = json.meshes.reduce((n, m) => n + m.primitives.length, 0);
   assert.ok(prims <= 120, `${prims} primitives`);
 });
+
+test('the Games island has its runes, portal, sparks, track path and cars', () => {
+  const all = names(glb().json);
+  const n = new Set(all);
+  for (const x of ['emit_games_1', 'emit_games_2', 'sparks_games']) assert.ok(n.has(x), x);
+  assert.ok(all.filter((x) => x.startsWith('path_track_')).length >= 12, 'track path points');
+  assert.ok(all.filter((x) => x.startsWith('car_track_')).length >= 2, 'cars on the track');
+});
