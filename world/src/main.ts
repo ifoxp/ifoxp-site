@@ -1,10 +1,11 @@
-import { PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
+import { CanvasTexture, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { getGPUTier } from 'detect-gpu';
 import { LoopGate } from './loop';
 import { loadScene } from './loader';
 import { FpsGovernor, initialTier, settingsFor, tierOverride, type Tier } from './quality';
 import { createLabels, type LabelText } from './labels';
 import { buildOverview } from './overview';
+import { createPost } from './post';
 import { createPicker } from './picking';
 import type { IslandId } from './roles';
 import { palette } from './palette';
@@ -43,6 +44,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     let settings = settingsFor(tier);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
     const scene = new Scene();
+    scene.background = skyTexture();
     const camera = new PerspectiveCamera(42, 1, 0.5, 600);
     const still = new URLSearchParams(location.search).has('still');
     const rig = new CameraRig(camera, still);
@@ -51,6 +53,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     const overview = buildOverview(world, palette, settings);
     scene.add(overview.root);
 
+    let post = createPost(renderer, scene, camera, settings);
     const pointer = { x: 0, y: 0 };
     root.addEventListener('pointermove', (e) => {
       const r = root.getBoundingClientRect();
@@ -95,6 +98,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       const w = root.clientWidth || 1;
       const h = root.clientHeight || 1;
       renderer.setSize(w, h, false);
+      post.setSize(w, h);
       rig.setAspect(w / h);
     };
     resize();
@@ -117,6 +121,8 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
           current = next;
           settings = settingsFor(next);
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
+          post.dispose();
+          post = createPost(renderer, scene, camera, settings);
           resize();
         }
       }
@@ -130,13 +136,31 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       }
       if (was === 'flying' && rig.state === 'idle') labels.setVisible(true);
       labels.update(camera, root.clientWidth, root.clientHeight);
-      renderer.render(scene, camera);
+      post.render(dt);
     });
     root.classList.add('world--running');
     return 'running';
   } catch (e) {
     return fail(e);
   }
+}
+
+/** The sky as a vertical gradient texture, so post-processing sees it too. */
+function skyTexture(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 2;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#4f6f86');
+  gr.addColorStop(0.38, '#93a9b4');
+  gr.addColorStop(0.62, palette.sky.horizon);
+  gr.addColorStop(1, palette.sky.below);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 2, 512);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
 }
 
 async function chooseTier(): Promise<Tier> {
