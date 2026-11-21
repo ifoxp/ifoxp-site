@@ -1,0 +1,25 @@
+{
+  "name": "ifoxp-world",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prebuild": "node scripts/copy-assets.mjs",
+    "dev": "node scripts/copy-assets.mjs && vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "detect-gpu": "5.0.57",
+    "gsap": "3.12.5",
+    "postprocessing": "6.36.4",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "jsdom": "25.0.1",
+    "playwright-core": "1.64.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.11",
+    "vitest": "2.1.8"
+  }
+}

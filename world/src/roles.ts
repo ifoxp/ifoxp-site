@@ -1,0 +1,37 @@
+/**
+ * Object names are the contract between the Blender scripts and this bundle:
+ * art says what a thing is by naming it, code decides how it behaves.
+ * See the role table in docs/superpowers/plans/2026-11-21-world-overview.md.
+ */
+export type IslandId = 'systems' | 'ai' | 'games';
+
+export type Role =
+  | { kind: 'island' | 'pick' | 'anchor' | 'emit' | 'sparks'; island: IslandId }
+  | { kind: 'spin'; axis: 'x' | 'y' | 'z'; rps: number }
+  | { kind: 'path'; path: string; index: number }
+  | { kind: 'bridge'; a: IslandId; b: IslandId };
+
+const ISLANDS: readonly string[] = ['systems', 'ai', 'games'];
+const isIsland = (s: string): s is IslandId => ISLANDS.includes(s);
+
+export function parseRole(rawName: string): Role | null {
+  // Blender's duplicate suffix is always three digits (.001); a spin speed has
+  // at most two decimals, so `spin_z_0.25.001` stays unambiguous.
+  let m: RegExpMatchArray | null = rawName.match(/^spin_([xyz])_(\d+(?:\.\d{1,2})?)(?:\.\d{3})?$/);
+  if (m) return { kind: 'spin', axis: m[1] as 'x' | 'y' | 'z', rps: Number(m[2]) };
+  const name = rawName.replace(/\.\d{3}$/, '');
+
+  if ((m = name.match(/^(island|pick|anchor|sparks)_([a-z]+)$/)) && isIsland(m[2])) {
+    return { kind: m[1] as 'island' | 'pick' | 'anchor' | 'sparks', island: m[2] };
+  }
+  if ((m = name.match(/^emit_([a-z]+)_\d+$/)) && isIsland(m[1])) {
+    return { kind: 'emit', island: m[1] };
+  }
+  if ((m = name.match(/^path_([a-z][a-z0-9_]*?)_(\d+)$/))) {
+    return { kind: 'path', path: m[1], index: Number(m[2]) };
+  }
+  if ((m = name.match(/^bridge_([a-z]+)_([a-z]+)$/)) && isIsland(m[1]) && isIsland(m[2])) {
+    return { kind: 'bridge', a: m[1], b: m[2] };
+  }
+  return null;
+}
