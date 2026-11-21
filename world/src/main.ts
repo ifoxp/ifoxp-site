@@ -3,11 +3,21 @@ import { getGPUTier } from 'detect-gpu';
 import { LoopGate } from './loop';
 import { loadScene } from './loader';
 import { FpsGovernor, initialTier, settingsFor, tierOverride, type Tier } from './quality';
+import { createLabels, type LabelText } from './labels';
 import { buildOverview } from './overview';
+import { createPicker } from './picking';
+import type { IslandId } from './roles';
 import { palette } from './palette';
 import { CameraRig } from './rig';
 
 const SCENE_URL = './scenes/overview.glb';
+
+// Ukrainian copy for the preview; the content plan moves it into locale files.
+const LABELS: Record<IslandId, LabelText> = {
+  systems: { title: 'Системи', line: 'Складне, доведене до релізу' },
+  ai: { title: 'ШІ в бізнесі · Kness Group', line: 'Інженерія й агенти в енергетиці' },
+  games: { title: 'Ігри й творчість', line: 'Моди, ШІ, що вчиться, гейм-джеми' },
+};
 
 /**
  * Starts the world inside root. Anything that goes wrong leaves the poster
@@ -49,6 +59,38 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     });
     root.addEventListener('pointerleave', () => { pointer.x = 0; pointer.y = 0; });
 
+    const picks = Object.fromEntries(
+      (Object.keys(overview.islands) as IslandId[]).map((id) => [id, overview.islands[id].pick]),
+    ) as Record<IslandId, import('three').Mesh>;
+    const anchors = Object.fromEntries(
+      (Object.keys(overview.islands) as IslandId[]).map((id) => [id, overview.islands[id].anchor]),
+    ) as Record<IslandId, import('three').Object3D>;
+    const card = root.querySelector<HTMLElement>('.world-card');
+    let arriving: IslandId | null = null;
+    const select = (id: IslandId) => {
+      const h = overview.islands[id];
+      h.pick.geometry.computeBoundingSphere();
+      const radius = (h.pick.geometry.boundingSphere?.radius ?? 7) * 0.9;
+      const position = h.root.getWorldPosition(new (camera.position.constructor as typeof import('three').Vector3)());
+      if (rig.flyTo(id, { position, radius })) {
+        arriving = id;
+        overview.setHover(null);
+        labels.setVisible(false);
+      }
+    };
+    const labels = createLabels(root.querySelector<HTMLElement>('.world-labels')!, anchors, LABELS, {
+      select,
+      hover: (id) => { if (rig.state === 'idle') overview.setHover(id); },
+    });
+    createPicker(camera, picks, canvas, {
+      hover: (id) => { if (rig.state === 'idle') overview.setHover(id); },
+      select: (id) => { if (rig.state === 'idle') select(id); },
+    });
+    card?.querySelector('button')?.addEventListener('click', () => {
+      card.hidden = true;
+      if (rig.flyTo('overview')) arriving = null;
+    });
+
     const resize = () => {
       const w = root.clientWidth || 1;
       const h = root.clientHeight || 1;
@@ -79,7 +121,15 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
         }
       }
       overview.update(t, dt);
-      rig.update(t, pointer);
+      const was = rig.state;
+      rig.update(t, rig.state === 'idle' ? pointer : { x: 0, y: 0 });
+      if (was === 'flying' && rig.state === 'focused' && arriving && card) {
+        card.querySelector('[data-island]')!.textContent = LABELS[arriving].title;
+        card.hidden = false;
+        root.dispatchEvent(new CustomEvent('world:island', { detail: { id: arriving } }));
+      }
+      if (was === 'flying' && rig.state === 'idle') labels.setVisible(true);
+      labels.update(camera, root.clientWidth, root.clientHeight);
       renderer.render(scene, camera);
     });
     root.classList.add('world--running');

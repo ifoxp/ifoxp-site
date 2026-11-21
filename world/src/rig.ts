@@ -1,4 +1,5 @@
-import { type PerspectiveCamera } from 'three';
+import { Vector3, type PerspectiveCamera } from 'three';
+import type { IslandId } from './roles';
 
 export interface Framing {
   distance: number;
@@ -28,14 +29,69 @@ const DRIFT_PERIOD = 40;
 const PARALLAX_AZ = 0.08;
 const PARALLAX_Y = 1.5;
 const EASE = 0.05;
+const FLIGHT_S = 1.6;
+const STILL_FLIGHT_S = 0.3;
 
-/** The overview camera: a slow idle drift plus a little pointer parallax. */
+const easeInOut = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+
+interface Flight {
+  target: IslandId | 'overview';
+  fromPos: Vector3;
+  fromLook: Vector3;
+  toPos: Vector3;
+  toLook: Vector3;
+  start: number | null;
+  duration: number;
+}
+
+/**
+ * The overview camera: a slow idle drift plus a little pointer parallax, and
+ * eased flights to an island and back. A flight ignores new targets until it
+ * lands, so the camera never ends up between two islands.
+ */
 export class CameraRig {
+  state: 'idle' | 'flying' | 'focused' = 'idle';
   private f: Framing = framing(16 / 9);
   private az = 0;
   private lift = 0;
+  private flight: Flight | null = null;
+  private readonly look = new Vector3(0, -4, 0);
+  private readonly focusPos = new Vector3();
+  private readonly focusLook = new Vector3();
 
   constructor(private readonly camera: PerspectiveCamera, private readonly still = false) {}
+
+  flyTo(target: IslandId | 'overview', island?: { position: Vector3; radius: number }): boolean {
+    if (this.state === 'flying') return false;
+    if (target === 'overview' && this.state === 'idle') return false;
+    let toPos: Vector3;
+    let toLook: Vector3;
+    if (target === 'overview') {
+      toPos = this.overviewPos();
+      toLook = new Vector3(0, this.f.targetY, 0);
+    } else {
+      if (!island) return false;
+      const dir = this.camera.position.clone().sub(island.position).setY(0).normalize();
+      toPos = island.position.clone().addScaledVector(dir, island.radius * 2.4).add(new Vector3(0, island.radius * 1.15, 0));
+      toLook = island.position.clone().add(new Vector3(0, 0.8, 0));
+    }
+    this.flight = {
+      target,
+      fromPos: this.camera.position.clone(),
+      fromLook: this.look.clone(),
+      toPos,
+      toLook,
+      start: null,
+      duration: this.still ? STILL_FLIGHT_S : FLIGHT_S,
+    };
+    this.state = 'flying';
+    return true;
+  }
+
+  private overviewPos(): Vector3 {
+    const { distance, height } = this.f;
+    return new Vector3(Math.sin(this.az) * distance, height + this.lift, Math.cos(this.az) * distance);
+  }
 
   setAspect(aspect: number): void {
     this.f = framing(aspect);
@@ -45,6 +101,32 @@ export class CameraRig {
   }
 
   update(t: number, pointer: { x: number; y: number }): void {
+    this.camera.up.set(0, 1, 0);
+    if (this.flight) {
+      const fl = this.flight;
+      fl.start ??= t;
+      const k = Math.min(1, (t - fl.start) / fl.duration);
+      const e = easeInOut(k);
+      this.camera.position.lerpVectors(fl.fromPos, fl.toPos, e);
+      this.look.lerpVectors(fl.fromLook, fl.toLook, e);
+      this.camera.lookAt(this.look);
+      if (k >= 1) {
+        this.flight = null;
+        if (fl.target === 'overview') {
+          this.state = 'idle';
+        } else {
+          this.state = 'focused';
+          this.focusPos.copy(fl.toPos);
+          this.focusLook.copy(fl.toLook);
+        }
+      }
+      return;
+    }
+    if (this.state === 'focused') {
+      this.camera.position.copy(this.focusPos);
+      this.camera.lookAt(this.focusLook);
+      return;
+    }
     const drift = this.still ? 0 : DRIFT * Math.sin((2 * Math.PI * t) / DRIFT_PERIOD);
     const targetAz = drift + PARALLAX_AZ * pointer.x;
     const targetLift = -PARALLAX_Y * pointer.y;
@@ -52,7 +134,7 @@ export class CameraRig {
     this.lift += (targetLift - this.lift) * (this.still ? 1 : EASE);
     const { distance, height, targetY } = this.f;
     this.camera.position.set(Math.sin(this.az) * distance, height + this.lift, Math.cos(this.az) * distance);
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(0, targetY, 0);
+    this.look.set(0, targetY, 0);
+    this.camera.lookAt(this.look);
   }
 }

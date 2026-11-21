@@ -20,6 +20,8 @@ export interface Overview {
   root: Object3D;
   islands: Record<IslandId, IslandHandles>;
   update(t: number, dt: number): void;
+  /** Lifts the hovered island and brightens its glowing parts. */
+  setHover(id: IslandId | null): void;
   dispose(): void;
 }
 
@@ -32,6 +34,9 @@ const PULSE: Record<string, string> = {
 };
 const PULSES_PER_PATH = 6;
 const BOB = 0.5;
+const HOVER_LIFT = 0.6;
+const HOVER_GLOW = 0.6;
+const HOVER_RATE = 4; // per second: ~250 ms to settle
 
 /** Turns the loaded glTF into the living overview: materials, motion, clouds. */
 export function buildOverview(scene: Group, palette: Palette, s: Settings): Overview {
@@ -149,13 +154,24 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
 
   const tmp = new Vector3();
   const q = new Quaternion();
+  let hovered: IslandId | null = null;
+  const hover = { systems: 0, ai: 0, games: 0 } as Record<IslandId, number>;
+  let lastT = 0;
   return {
     root,
     islands,
+    setHover(id) {
+      hovered = id;
+    },
     update(t: number) {
+      const dt = Math.max(0, Math.min(0.1, t - lastT));
+      lastT = t;
       (Object.keys(islands) as IslandId[]).forEach((id, k) => {
+        const goal = hovered === id ? 1 : 0;
+        hover[id] += (goal - hover[id]) * Math.min(1, dt * HOVER_RATE * 3);
         const r = islands[id].root;
-        r.position.y = bobBase.get(r)! + Math.sin(t * 0.6 + k * 2.1) * BOB;
+        r.position.y = bobBase.get(r)! + Math.sin(t * 0.6 + k * 2.1) * BOB + hover[id] * HOVER_LIFT;
+        for (const m of islands[id].emissive) m.uniforms.uEmissiveBoost.value = hover[id] * HOVER_GLOW;
       });
       for (const sp of spins) {
         q.setFromAxisAngle(sp.axis, t * sp.rps * Math.PI * 2);

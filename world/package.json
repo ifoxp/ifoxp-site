@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "detect-gpu": "5.0.57",
-    "gsap": "3.12.5",
     "postprocessing": "6.36.4",
     "three": "0.170.0"
   },
