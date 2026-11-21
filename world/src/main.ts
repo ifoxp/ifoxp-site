@@ -1,15 +1,13 @@
-import {
-  Color, Mesh, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer,
-  type MeshStandardMaterial, type Texture,
-} from 'three';
+import { PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { getGPUTier } from 'detect-gpu';
 import { LoopGate } from './loop';
 import { loadScene } from './loader';
 import { FpsGovernor, initialTier, settingsFor, tierOverride, type Tier } from './quality';
-import { createStylizedMaterial } from './material';
+import { buildOverview } from './overview';
 import { palette } from './palette';
+import { CameraRig } from './rig';
 
-const SCENE_URL = './scenes/test_object.glb';
+const SCENE_URL = './scenes/overview.glb';
 
 /**
  * Starts the world inside root. Anything that goes wrong leaves the poster
@@ -29,29 +27,37 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
   if (!gl) return fail('WebGL 2 is unavailable');
 
   try {
-    const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true });
+    const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true });
     renderer.outputColorSpace = SRGBColorSpace;
+    renderer.setClearColor(0x000000, 0);
     let settings = settingsFor(tier);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
     const scene = new Scene();
-    scene.background = new Color(palette.sky.horizon);
-    const camera = new PerspectiveCamera(42, 1, 0.1, 500);
-    camera.position.set(7, 5.5, 7);
-    camera.lookAt(0, 0.6, 0);
+    const camera = new PerspectiveCamera(42, 1, 0.5, 600);
+    const still = new URLSearchParams(location.search).has('still');
+    const rig = new CameraRig(camera, still);
 
     const world = await loadScene(SCENE_URL);
-    applyStylized(world);
-    scene.add(world);
+    const overview = buildOverview(world, palette, settings);
+    scene.add(overview.root);
+
+    const pointer = { x: 0, y: 0 };
+    root.addEventListener('pointermove', (e) => {
+      const r = root.getBoundingClientRect();
+      pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      pointer.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+    });
+    root.addEventListener('pointerleave', () => { pointer.x = 0; pointer.y = 0; });
 
     const resize = () => {
       const w = root.clientWidth || 1;
       const h = root.clientHeight || 1;
       renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      rig.setAspect(w / h);
     };
     resize();
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
     const gate = new LoopGate();
     document.addEventListener('visibilitychange', () => { gate.visible = !document.hidden; });
     new IntersectionObserver(([e]) => { gate.onScreen = e.isIntersecting; }).observe(root);
@@ -59,7 +65,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     let current: Tier = tier;
     let prev = 0;
     renderer.setAnimationLoop((now) => {
-      const t = gate.elapsed(now);
+      const t = still ? 4 : gate.elapsed(now);
       if (!gate.shouldRender()) return;
       const dt = Math.min(t - prev, 0.1);
       prev = t;
@@ -72,6 +78,8 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
           resize();
         }
       }
+      overview.update(t, dt);
+      rig.update(t, pointer);
       renderer.render(scene, camera);
     });
     root.classList.add('world--running');
@@ -91,15 +99,4 @@ async function chooseTier(): Promise<Tier> {
   } catch {
     return initialTier(null, reduced);
   }
-}
-
-/** Swaps the exported PBR materials for the shared stylized one. */
-export function applyStylized(root: Scene | import('three').Object3D): void {
-  root.traverse((o) => {
-    const mesh = o as Mesh;
-    if (!mesh.isMesh) return;
-    const map = (mesh.material as MeshStandardMaterial).map as Texture | null;
-    if (!map) return;
-    mesh.material = createStylizedMaterial(map, { fogColor: new Color(palette.sky.horizon) });
-  });
 }

@@ -9,6 +9,7 @@ export type Role =
   | { kind: 'island' | 'pick' | 'anchor' | 'emit' | 'sparks'; island: IslandId }
   | { kind: 'spin'; axis: 'x' | 'y' | 'z'; rps: number }
   | { kind: 'path'; path: string; index: number }
+  | { kind: 'car'; path: string; index: number }
   | { kind: 'bridge'; a: IslandId; b: IslandId };
 
 const ISLANDS: readonly string[] = ['systems', 'ai', 'games'];
@@ -26,6 +27,9 @@ export function parseRole(rawName: string): Role | null {
   }
   if ((m = name.match(/^emit_([a-z]+)_\d+$/)) && isIsland(m[1])) {
     return { kind: 'emit', island: m[1] };
+  }
+  if ((m = name.match(/^car_([a-z][a-z0-9_]*?)_(\d+)$/))) {
+    return { kind: 'car', path: m[1], index: Number(m[2]) };
   }
   if ((m = name.match(/^path_([a-z][a-z0-9_]*?)_(\d+)$/))) {
     return { kind: 'path', path: m[1], index: Number(m[2]) };

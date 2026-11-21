@@ -1,0 +1,199 @@
+import {
+  Color, Group, Object3D, Quaternion, Vector3,
+  type Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture,
+} from 'three';
+import { Billboards } from './fx/billboards';
+import { pointsAlong, threeAxis } from './fx/paths';
+import { createStylizedMaterial } from './material';
+import type { Palette } from './palette';
+import type { Settings } from './quality';
+import { parseRole, type IslandId } from './roles';
+
+export interface IslandHandles {
+  root: Object3D;
+  pick: Mesh;
+  anchor: Object3D;
+  emissive: ShaderMaterial[];
+}
+
+export interface Overview {
+  root: Object3D;
+  islands: Record<IslandId, IslandHandles>;
+  update(t: number, dt: number): void;
+  dispose(): void;
+}
+
+// Pulse colours per path, chosen to match each island's light.
+const PULSE: Record<string, string> = {
+  powerline: '#fff1c4',
+  trace_a: '#ffb24a',
+  trace_b: '#ffb24a',
+  beam: '#7ff2e6',
+};
+const PULSES_PER_PATH = 6;
+const BOB = 0.5;
+
+/** Turns the loaded glTF into the living overview: materials, motion, clouds. */
+export function buildOverview(scene: Group, palette: Palette, s: Settings): Overview {
+  const fogColor = new Color(palette.sky.horizon);
+  const islands = {} as Record<IslandId, IslandHandles>;
+  const spins: { obj: Object3D; axis: Vector3; rps: number; base: Quaternion }[] = [];
+  const paths = new Map<string, { parent: Object3D; points: { i: number; p: Vector3 }[] }>();
+  const cars: { obj: Object3D; path: string; index: number }[] = [];
+  let sparksAt: { parent: Object3D; centre: Vector3 } | null = null;
+  const disposables: { dispose(): void }[] = [];
+
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (mesh.isMesh) {
+      const map = (mesh.material as MeshStandardMaterial).map as Texture | null;
+      if (map) {
+        const mat = createStylizedMaterial(map, { fogColor, fogNear: 75, fogFar: 200 });
+        mesh.material = mat;
+        disposables.push(mat);
+      }
+    }
+    const role = parseRole(o.name);
+    if (!role) return;
+    switch (role.kind) {
+      case 'island':
+        islands[role.island] = { ...(islands[role.island] ?? {}), root: o } as IslandHandles;
+        break;
+      case 'pick':
+        o.visible = false;
+        islands[role.island] = { ...(islands[role.island] ?? {}), pick: o as Mesh } as IslandHandles;
+        break;
+      case 'anchor':
+        islands[role.island] = { ...(islands[role.island] ?? {}), anchor: o } as IslandHandles;
+        break;
+      case 'spin':
+        spins.push({ obj: o, axis: threeAxis(role.axis), rps: role.rps, base: o.quaternion.clone() });
+        break;
+      case 'path': {
+        const entry = paths.get(role.path) ?? { parent: o.parent!, points: [] };
+        entry.points.push({ i: role.index, p: o.position.clone() });
+        paths.set(role.path, entry);
+        break;
+      }
+      case 'car':
+        cars.push({ obj: o, path: role.path, index: role.index });
+        break;
+      case 'sparks':
+        sparksAt = { parent: o.parent!, centre: o.position.clone() };
+        break;
+      default:
+        break;
+    }
+  });
+
+  // emissive materials, gathered after the material swap
+  scene.traverse((o) => {
+    const role = parseRole(o.name);
+    if (role?.kind === 'emit' && (o as Mesh).isMesh) {
+      const h = islands[role.island];
+      (h.emissive ??= []).push((o as Mesh).material as ShaderMaterial);
+    }
+  });
+  for (const id of Object.keys(islands) as IslandId[]) islands[id].emissive ??= [];
+
+  const polylines = new Map<string, { parent: Object3D; pts: Vector3[] }>();
+  for (const [name, e] of paths) {
+    polylines.set(name, { parent: e.parent, pts: e.points.sort((a, b) => a.i - b.i).map((x) => x.p) });
+  }
+
+  // energy pulses: one billboard set per parent island, all its paths together
+  const pulseSets: { bb: Billboards; items: { pts: Vector3[]; offset: number; speed: number }[] }[] = [];
+  const byParent = new Map<Object3D, string[]>();
+  for (const [name, pl] of polylines) {
+    if (!(name in PULSE)) continue;
+    byParent.set(pl.parent, [...(byParent.get(pl.parent) ?? []), name]);
+  }
+  for (const [parent, names] of byParent) {
+    const items: { pts: Vector3[]; offset: number; speed: number }[] = [];
+    const bb = new Billboards(names.length * PULSES_PER_PATH, { additive: true });
+    names.forEach((name) => {
+      const pts = polylines.get(name)!.pts;
+      for (let k = 0; k < PULSES_PER_PATH; k++) {
+        bb.color(items.length, new Color(PULSE[name]));
+        items.push({ pts, offset: k / PULSES_PER_PATH, speed: name === 'beam' ? 0.45 : 0.12 });
+      }
+    });
+    parent.add(bb.mesh);
+    pulseSets.push({ bb, items });
+  }
+
+  // sparks orbiting the portal
+  let sparks: Billboards | null = null;
+  if (sparksAt && s.sparks > 0) {
+    sparks = new Billboards(s.sparks, { additive: true });
+    const violet = new Color('#b88cff');
+    const amber = new Color('#ffcf8a');
+    for (let i = 0; i < s.sparks; i++) sparks.color(i, i % 3 ? violet : amber);
+    (sparksAt as { parent: Object3D }).parent.add(sparks.mesh);
+  }
+
+  // a sea of clouds under the islands
+  const clouds = new Billboards(s.clouds, { additive: false, opacity: 0.55 });
+  const cloudSeeds: { x: number; z: number; y: number; size: number; speed: number }[] = [];
+  for (let i = 0; i < s.clouds; i++) {
+    const a = i * 2.39996;
+    const r = 6 + ((i * 7.3) % 46);
+    cloudSeeds.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: -15 - (i % 4) * 1.6, size: 10 + (i % 5) * 3.5, speed: 0.15 + (i % 3) * 0.08 });
+  }
+  const root = new Group();
+  root.add(scene);
+  root.add(clouds.mesh);
+
+  const bobBase = new Map<Object3D, number>();
+  (Object.keys(islands) as IslandId[]).forEach((id) => bobBase.set(islands[id].root, islands[id].root.position.y));
+
+  const tmp = new Vector3();
+  const q = new Quaternion();
+  return {
+    root,
+    islands,
+    update(t: number) {
+      (Object.keys(islands) as IslandId[]).forEach((id, k) => {
+        const r = islands[id].root;
+        r.position.y = bobBase.get(r)! + Math.sin(t * 0.6 + k * 2.1) * BOB;
+      });
+      for (const sp of spins) {
+        q.setFromAxisAngle(sp.axis, t * sp.rps * Math.PI * 2);
+        sp.obj.quaternion.copy(sp.base).multiply(q);
+      }
+      for (const c of cars) {
+        const pl = polylines.get(c.path);
+        if (!pl) continue;
+        const u = t * 0.06 + c.index / 3;
+        pointsAlong(pl.pts, u, c.obj.position);
+        pointsAlong(pl.pts, u + 0.01, tmp);
+        c.obj.lookAt(c.obj.parent!.localToWorld(tmp.clone()));
+      }
+      for (const set of pulseSets) {
+        set.items.forEach((it, i) => {
+          const u = t * it.speed + it.offset;
+          set.bb.set(i, pointsAlong(it.pts, u, tmp), 0.55 + 0.25 * Math.sin(t * 6 + i));
+        });
+        set.bb.commit();
+      }
+      if (sparks && sparksAt) {
+        const c = (sparksAt as { centre: Vector3 }).centre;
+        for (let i = 0; i < sparks.mesh.count; i++) {
+          const a = t * (0.8 + (i % 7) * 0.05) + i * 0.7;
+          const rr = 1.8 + (i % 5) * 0.25;
+          tmp.set(c.x + Math.cos(a) * rr, c.y + Math.sin(a * 1.3 + i) * 0.7, c.z + Math.sin(a) * rr * 0.5);
+          sparks.set(i, tmp, 0.18 + (i % 4) * 0.05);
+        }
+        sparks.commit();
+      }
+      cloudSeeds.forEach((c, i) => {
+        tmp.set(c.x + Math.sin(t * 0.02 * c.speed + i) * 4, c.y, c.z + t * c.speed * 0.2 % 8);
+        clouds.set(i, tmp, c.size);
+      });
+      clouds.commit();
+    },
+    dispose() {
+      disposables.forEach((d) => d.dispose());
+    },
+  };
+}

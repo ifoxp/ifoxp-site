@@ -1,0 +1,22 @@
+import { Vector3 } from 'three';
+
+/** A point a fraction u of the way along a polyline; u wraps, so loops loop. */
+export function pointsAlong(points: Vector3[], u: number, out = new Vector3()): Vector3 {
+  const n = points.length - 1;
+  const w = ((u % 1) + 1) % 1;
+  const f = w * n;
+  const i = Math.min(Math.floor(f), n - 1);
+  return out.lerpVectors(points[i], points[i + 1], f - i);
+}
+
+/**
+ * Blender is Z-up and glTF is Y-up; the exporter converts every node, so a
+ * mesh's Blender local axis ends up as a different local axis here.
+ */
+export function threeAxis(blenderAxis: 'x' | 'y' | 'z'): Vector3 {
+  switch (blenderAxis) {
+    case 'x': return new Vector3(1, 0, 0);
+    case 'y': return new Vector3(0, 0, -1);
+    case 'z': return new Vector3(0, 1, 0);
+  }
+}
