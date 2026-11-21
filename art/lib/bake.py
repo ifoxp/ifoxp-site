@@ -40,6 +40,13 @@ def bake_island(collection, out_png, size=2048, samples=64):
     return joined
 
 
+def bake_each(objects, out_stem, size=512, samples=64):
+    """Bakes objects one by one, keeping their names (bridges, props that the
+    world bundle must find by name)."""
+    for o in objects:
+        _bake_object(o, f"{out_stem}_{o.name}.png", size, samples)
+
+
 def _bake_object(obj, out_png, size, samples):
     scene = bpy.context.scene
     view_layer = bpy.context.view_layer
