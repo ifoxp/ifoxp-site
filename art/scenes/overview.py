@@ -21,6 +21,13 @@ ISLANDS = {
     "games": (6.8, 90, 1.6, 37, games),
 }
 CIRCLE = 15.0
+# Each island is baked under its own time of day: one sun direction for the
+# whole world, but its strength and colour, and the sky, change per bake.
+LIGHTING = {
+    "systems": {"sun": 0.35, "sun_colour": (0.6, 0.72, 1.0), "sky": "night_sky", "sky_strength": 0.45},
+    "ai": {"sun": 3.2, "sun_colour": (1.0, 0.97, 0.92), "sky": "day_sky", "sky_strength": 1.0},
+    "games": {"sun": 1.5, "sun_colour": (1.0, 0.6, 0.38), "sky": "dusk_sky", "sky_strength": 0.75},
+}
 # The browser's default overview camera uses the same numbers (world/src/rig.ts):
 # 62 m away, 22 m up, looking 4 m below the origin, 42 degree vertical field of
 # view. The rocks hang about 12 m below their tops, so the target sits low.
@@ -89,11 +96,23 @@ def build(only=None):
     _bridges()
 
     for island in ISLANDS:
+        _light_for(island)
         bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=64)
+    _light_for("ai")
     bake.bake_each(list(bpy.data.collections["bridges"].objects), "out/overview", size=512)
 
     export.glb("out/overview.glb")
     stage.preview("out/overview.png", location=CAMERA, target=TARGET, size=(1600, 900))
+
+
+def _light_for(island):
+    cfg = LIGHTING[island]
+    sun = bpy.data.objects["sun"].data
+    sun.energy = cfg["sun"]
+    sun.color = cfg["sun_colour"]
+    bg = bpy.context.scene.world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = palette.srgb_to_linear(palette.load()[island][cfg["sky"]])
+    bg.inputs["Strength"].default_value = cfg["sky_strength"]
 
 
 def _bridges():

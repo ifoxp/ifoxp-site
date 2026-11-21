@@ -38,3 +38,11 @@ test('the AI-in-business island has turbines, lit windows and a power line', () 
   assert.ok(all.includes('emit_ai_1'), 'emit_ai_1');
   assert.ok(all.filter((x) => x.startsWith('path_powerline_')).length >= 12, 'power line path');
 });
+
+test('the Systems island has glowing monoliths, traces, a data beam and a night car', () => {
+  const all = names(glb().json);
+  assert.ok(all.filter((x) => x.startsWith('emit_systems_')).length >= 4, 'monolith strips');
+  for (const p of ['trace_a', 'trace_b', 'beam', 'nightcar']) {
+    assert.ok(all.filter((x) => x.startsWith(`path_${p}_`)).length >= 8, `path_${p}`);
+  }
+});
