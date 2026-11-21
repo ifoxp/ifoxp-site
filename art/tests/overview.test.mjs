@@ -31,3 +31,10 @@ test('the Games island has its runes, portal, sparks, track path and cars', () =
   assert.ok(all.filter((x) => x.startsWith('path_track_')).length >= 12, 'track path points');
   assert.ok(all.filter((x) => x.startsWith('car_track_')).length >= 2, 'cars on the track');
 });
+
+test('the AI-in-business island has turbines, lit windows and a power line', () => {
+  const all = names(glb().json);
+  assert.ok(all.filter((x) => /^spin_z_/.test(x)).length >= 2, 'turbine rotors');
+  assert.ok(all.includes('emit_ai_1'), 'emit_ai_1');
+  assert.ok(all.filter((x) => x.startsWith('path_powerline_')).length >= 12, 'power line path');
+});

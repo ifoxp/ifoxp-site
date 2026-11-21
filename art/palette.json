@@ -23,7 +23,19 @@
     "rock": "#8a6b52",
     "accent": "#2e86c1",
     "emit": "#ffe3a8",
-    "trim": "#eef1f0"
+    "trim": "#eef1f0",
+    "terrace": "#9cc07c",
+    "panel_frame": "#c9cfd3",
+    "cells": "#1f4f8a",
+    "building": "#eef1f0",
+    "roof": "#5b6770",
+    "glass": "#2e86c1",
+    "wagon_a": "#e39561",
+    "wagon_b": "#2e86c1",
+    "pylon": "#b8c0c6",
+    "wire": "#3b4248",
+    "turbine": "#f4f6f6",
+    "path": "#d9cfb8"
   },
   "games": {
     "ground": "#6f8f4d",
