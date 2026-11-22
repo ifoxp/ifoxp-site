@@ -128,6 +128,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     // inside an island: its own scene, the guided tour and the case panel
     let session: IslandSession | null = null;
     let guide: ReturnType<typeof foxGuide> = null;
+    let focusAt: import('three').Vector3 | null = null;
     let entering: AbortController | null = null;
     // leaving is an idempotent reset: whatever state we are in (loading, gliding,
     // a failed load showing the list), everything inside-island goes away
@@ -190,7 +191,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
             },
           };
         },
-        onStop: (at) => guide?.onStop(at),
+        onStop: (at) => { guide?.onStop(at); focusAt = at.clone(); post.focus?.(at); },
         onProgress: (f) => { if (status) status.textContent = `${Math.round(f * 100)}%`; },
       }, mine.signal);
       if (entering !== mine) { result?.leave(); return; }  // the visitor left meanwhile
@@ -206,6 +207,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       post.dispose();
       post = createPost(renderer, scene, camera, settings, { island });
       post.setSize(root.clientWidth || 1, root.clientHeight || 1);
+      if (island && focusAt) post.focus?.(focusAt);
     };
     const resize = () => {
       const w = root.clientWidth || 1;
@@ -248,6 +250,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
           post.dispose();
           post = createPost(renderer, scene, camera, settings, { island: !!session });
+          if (session && focusAt) post.focus?.(focusAt);  // a new composer keeps the focus
           overview.applySettings(settings);  // e.g. no grass on a device that cannot keep up
           resize();
         }

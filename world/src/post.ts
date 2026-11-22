@@ -3,11 +3,13 @@ import {
   type Camera, type Scene, type WebGLRenderer,
 } from 'three';
 import {
-  BloomEffect, EffectComposer, EffectPass, RenderPass, TiltShiftEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
+  BloomEffect, DepthOfFieldEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import type { Settings } from './quality';
 
 export interface Post {
+  /** Inside an island: keep this world point sharp. */
+  focus?(at: import('three').Vector3): void;
   render(dt: number): void;
   setSize(w: number, h: number): void;
   dispose(): void;
@@ -19,10 +21,10 @@ export interface Post {
  * bloom only where the tier allows, at half resolution, catching just the
  * glowing parts: strips, windows, pulses, sparks, the portal.
  */
-/** The passes a frame goes through: none without bloom; tilt-shift only inside an island. */
+/** The passes a frame goes through: none without bloom; depth of field only inside an island. */
 export function postEffects(s: Settings, opts: { island: boolean }): string[] {
   if (!s.bloom) return [];
-  return ['bloom', 'vignette', ...(opts.island ? ['tilt'] : []), 'tonemap'];
+  return ['bloom', 'vignette', ...(opts.island ? ['dof'] : []), 'tonemap'];
 }
 
 export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera, s: Settings, opts = { island: false }): Post {
@@ -48,12 +50,17 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
   // darker corners pull the eye in (the overview has no tilt-shift: its islands
   // fill the frame top to bottom, so it blurred them)
   const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.55 });
-  // inside an island the camera is close: a miniature's soft top and bottom edges
-  const tilt = names.includes('tilt') ? [new TiltShiftEffect({ focusArea: 0.6, feather: 0.3, resolutionScale: 0.5 })] : [];
-  composer.addPass(new EffectPass(camera, bloom, vignette, ...tilt, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+  // inside an island: real depth of field, focused on the stop (focus()); nearer and
+  // farther things soften with their distance from it, not by screen region
+  const dof = names.includes('dof')
+    ? new DepthOfFieldEffect(camera, { worldFocusRange: 3.5, bokehScale: 6, resolutionScale: 0.5 })
+    : null;
+  if (dof) composer.addPass(new EffectPass(camera, dof));
+  composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
   return {
     render: (dt) => composer.render(dt),
     setSize: (w, h) => composer.setSize(w, h, false),
     dispose: () => composer.dispose(),
+    focus: (at) => { if (dof) dof.target = at.clone(); },
   };
 }

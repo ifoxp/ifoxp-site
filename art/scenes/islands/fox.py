@@ -88,7 +88,7 @@ def _ear(side, orange, cream, dark):
     outer = _cone("ear_o", 0.11, 0.24, orange, squash=(1.0, 0.45))
     inner = _cone("ear_i", 0.07, 0.17, cream, squash=(1.0, 0.3), at=(0, -0.022, 0.01))
     tip = _cone("ear_t", 0.04, 0.07, dark, squash=(1.0, 0.45), at=(0, 0, 0.17))
-    ear = _join([outer, inner, tip], f"ear_{side}")
+    ear = _join([outer, inner, tip], "fox_ear_mesh_" + ("l" if side < 0 else "r"))  # fox_: kept out of the island bake
     ear.rotation_euler = (math.radians(-6), math.radians(14 * side), 0)
     return ear
 

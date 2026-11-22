@@ -20,7 +20,7 @@ test('the tour path is a loop of at least 24 points', () => {
 
 test('the fox has four legs, a tail and a head', () => {
   const n = new Set(names(glb().json));
-  for (const p of ['fox', 'fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br', 'fox_tail', 'fox_head']) assert.ok(n.has(p), p);
+  for (const p of ['fox', 'fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br', 'fox_tail', 'fox_head', 'fox_ear_mesh_l', 'fox_ear_mesh_r']) assert.ok(n.has(p), p);
 });
 
 test('the interior stays inside 6 MB and 150 primitives', () => {

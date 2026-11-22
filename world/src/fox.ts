@@ -3,7 +3,7 @@ import { Vector3, type Object3D } from 'three';
 const SPEED = 4.5;        // m/s along the flight
 const LIFT = 1.6;         // extra height at the top of the arc, plus a share of the distance
 const BOB = 0.08;         // hover bob, metres
-const CAST_S = 1.6;       // how long the magic lasts after landing
+const CAST_S = 2.4;       // how long the magic lasts after landing
 
 /**
  * The fox guide flies by magic: it floats with a gentle bob, flies to each
@@ -13,7 +13,8 @@ const CAST_S = 1.6;       // how long the magic lasts after landing
  * from the scene by name (art/scenes/islands/fox.py).
  */
 export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): void } = {}): {
-  flyTo(target: Vector3): void;
+  /** Fly to `dest`; on arrival turn to face `look` (the project) if given. */
+  flyTo(dest: Vector3, look?: Vector3): void;
   update(t: number, dt: number): void;
   readonly moving: boolean;
   /** 0 when idle, else how far through its cast (0..1]. */
@@ -25,7 +26,7 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
   const paws = ['fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br'].map(part);
   const home = node.position.clone();   // where it hovers when not flying
   let from = home.clone(), to = home.clone(), u = 1, length = 0;
-  let cast = 0, target: Vector3 | null = null;
+  let cast = 0, target: Vector3 | null = null, look: Vector3 | null = null;
   const tmp = new Vector3(), prev = new Vector3();
 
   const arc = (k: number, out: Vector3) => {
@@ -38,7 +39,8 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
   return {
     get moving() { return u < 1; },
     get casting() { return cast > 0 ? Math.min(1, cast / CAST_S) : 0; },
-    flyTo(dest) {
+    flyTo(dest, at) {
+      look = at ? at.clone() : null;
       from = home.clone();
       to = dest.clone();
       length = from.distanceTo(to);
@@ -53,12 +55,19 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
         u = Math.min(1, u + (dt * SPEED) / Math.max(1, length * 1.2));
         arc(u, home);
         tmp.subVectors(home, prev);
-        if (tmp.lengthSq() > 1e-8) node.rotation.y = Math.atan2(-tmp.x, -tmp.z);  // nose (-z) into the flight
+        // the nose is three's +z (Blender's -y after the glTF axis change)
+        if (tmp.lengthSq() > 1e-8) node.rotation.y = Math.atan2(tmp.x, tmp.z);
         node.rotation.x = Math.max(-0.35, Math.min(0.35, -tmp.y / Math.max(dt, 1e-3) * 0.08));
         if (u >= 1) { cast = 1e-6; node.rotation.x = 0; if (target) opts.onArrive?.(target); }
       } else if (cast > 0) {
         cast += dt;
         if (cast > CAST_S) cast = 0;
+      }
+      if (u >= 1 && look) {  // perched: turn to face the project, smoothly
+        const want = Math.atan2(look.x - home.x, look.z - home.z);
+        let d = want - node.rotation.y;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        node.rotation.y += d * Math.min(1, dt * 6);
       }
       // float: the hover bob rides on top of the flight
       node.position.copy(home);
