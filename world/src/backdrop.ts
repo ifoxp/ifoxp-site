@@ -5,8 +5,8 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Billboards, glowTexture } from './fx/billboards';
 
-export type IsletKind = 'cottage' | 'crystal' | 'beacon' | 'falls' | 'ruins' | 'grove';
-const KINDS: IsletKind[] = ['cottage', 'crystal', 'beacon', 'falls', 'ruins', 'grove'];
+export type IsletKind = 'cottage' | 'crystal' | 'beacon' | 'falls' | 'ruins' | 'grove' | 'windmill' | 'village' | 'arch';
+const KINDS: IsletKind[] = ['cottage', 'crystal', 'beacon', 'falls', 'ruins', 'grove', 'windmill', 'village', 'arch'];
 
 interface Light { at: Vector3; colour: Color; size: number; blink: number; phase: number; isle?: number }
 
@@ -43,14 +43,26 @@ function islet(kind: IsletKind, size: number, rnd: () => number, haze: Color, fa
     g.computeBoundingBox();
     parts.push(shade(g, bottom, top, g.boundingBox!.min.y, g.boundingBox!.max.y));
   };
-  // the rock: a main cone hanging down and two smaller ones beside it
-  for (let k = 0; k < 3; k++) {
-    const s = k === 0 ? size : size * (0.45 + rnd() * 0.2);
-    const cone = new ConeGeometry(s, s * (1.6 + rnd() * 0.8), 6 + k, 1).rotateX(Math.PI);
-    cone.translate(k === 0 ? 0 : (k === 1 ? -1 : 1) * size * 0.55, -s * 0.9, (rnd() - 0.5) * size * 0.5);
-    add(cone, rockBot, rockTop);
+  // the rock: strata stepping inwards as they go down, each ring jittered, then a
+  // ragged point; lighter at the top where the moon reaches
+  const levels = 5;
+  for (let k = 0; k < levels; k++) {
+    const r0 = size * (1 - k / levels) ** 0.9, r1 = size * (1 - (k + 1) / levels) ** 0.9 * 0.95 + size * 0.05;
+    const h = size * (0.32 + rnd() * 0.12);
+    const ring = new CylinderGeometry(r0 * (0.95 + rnd() * 0.08), r1, h, 7 + (k % 3), 1);
+    ring.rotateY(rnd() * Math.PI);
+    ring.translate((rnd() - 0.5) * size * 0.08, -h / 2 - k * size * 0.36, (rnd() - 0.5) * size * 0.08);
+    const shade_ = 1 - k / levels;
+    add(ring, rockBot.clone().lerp(rockTop, shade_ * 0.6), rockBot.clone().lerp(rockTop, shade_));
   }
-  add(new CylinderGeometry(size * 1.04, size * 0.98, size * 0.16, 8), moss.clone().multiplyScalar(0.7), moss);
+  const tip = new ConeGeometry(size * 0.25, size * 0.9, 6).rotateX(Math.PI).translate(0, -levels * size * 0.36 - size * 0.3, 0);
+  add(tip, rockBot, rockBot.clone().lerp(rockTop, 0.2));
+  for (let k = 0; k < 2; k++) {  // a hanging crag off the side
+    const c = new ConeGeometry(size * 0.3, size * 1.2, 5).rotateX(Math.PI);
+    c.translate((k ? 1 : -1) * size * 0.7, -size * 0.9, (rnd() - 0.5) * size * 0.4);
+    add(c, rockBot, rockTop.clone().multiplyScalar(0.8));
+  }
+  add(new CylinderGeometry(size * 1.04, size * 0.98, size * 0.16, 9), moss.clone().multiplyScalar(0.7), moss);
   const top = size * 0.08;
   const warm = new Color('#ffb860');
 
@@ -110,6 +122,32 @@ function islet(kind: IsletKind, size: number, rnd: () => number, haze: Color, fa
       }
       break;
     }
+    case 'windmill': {
+      add(new CylinderGeometry(size * 0.14, size * 0.2, size * 1.1, 8).translate(0, top + size * 0.55, 0), new Color('#4a3a40'), new Color('#8a7068'));
+      add(new ConeGeometry(size * 0.2, size * 0.25, 8).translate(0, top + size * 1.22, 0), new Color('#3a2a30'), new Color('#6a4048'));
+      for (let k = 0; k < 4; k++) {
+        const blade = new BoxGeometry(size * 0.08, size * 0.75, size * 0.02).translate(0, size * 0.37, 0).rotateZ(k * Math.PI / 2 + 0.3);
+        add(blade.translate(0, top + size * 1.0, size * 0.22), new Color('#6a6070'), new Color('#b0a8b8'));
+      }
+      lights.push({ at: new Vector3(0, top + size * 0.5, size * 0.21), colour: warm, size: size * 0.4, blink: 0, phase: 0 });
+      break;
+    }
+    case 'village': {
+      for (let k = 0; k < 3; k++) {
+        const w = size * (0.3 + rnd() * 0.12), x = (k - 1) * size * 0.55, z = (rnd() - 0.5) * size * 0.5;
+        add(new BoxGeometry(w, w * 0.8, w).translate(x, top + w * 0.4, z), new Color('#3a2f3a'), new Color('#5a4656'));
+        add(new ConeGeometry(w * 0.75, w * 0.45, 4).rotateY(Math.PI / 4).translate(x, top + w * 1.02, z), new Color('#3a2240'), new Color('#6a3454'));
+        lights.push({ at: new Vector3(x, top + w * 0.4, z + w * 0.51), colour: warm, size: size * 0.32, blink: 0, phase: 0 });
+      }
+      break;
+    }
+    case 'arch': {
+      const stone = [new Color('#2e3450'), new Color('#5e6688')] as const;
+      for (const sx of [-1, 1]) add(new BoxGeometry(size * 0.18, size * 1.1, size * 0.22).translate(sx * size * 0.42, top + size * 0.55, 0), ...stone);
+      add(new BoxGeometry(size * 1.1, size * 0.18, size * 0.24).translate(0, top + size * 1.15, 0), ...stone);
+      lights.push({ at: new Vector3(0, top + size * 0.6, 0), colour: new Color('#7fd8ff'), size: size * 1.1, blink: 0.5, phase: rnd() * 6 });
+      break;
+    }
   }
   return { geometry: mergeGeometries(parts)!, lights };
 }
@@ -127,13 +165,14 @@ export function buildBackdrop(hazeHex: string, moon: [string, string] = ['#3a4a8
   const material = new MeshBasicMaterial({ vertexColors: true, fog: false, side: 2 });
   const islets: { kind: IsletKind; at: Vector3; m: Mesh; y: number; phase: number }[] = [];
   const lights: Light[] = [];
-  const order = [...KINDS, ...KINDS, 'cottage', 'crystal'] as IsletKind[];
+  const order = [...KINDS, ...KINDS] as IsletKind[];
   for (let i = 0; i < order.length; i++) {
     const a = -Math.PI * (0.06 + 0.88 * (i / (order.length - 1))) + (rnd() - 0.5) * 0.1;
-    const dist = 95 + rnd() * 80;
-    const size = 1.8 + rnd() * 3.0;
-    const far = (dist - 95) / 80;
-    const { geometry, lights: own } = islet(order[(i * 5) % order.length], size, rnd, haze, far);
+    const dist = 88 + rnd() * 80;
+    const size = 2.2 + rnd() * 3.2;
+    const far = (dist - 88) / 80;
+    const kind = order[(i * 7) % order.length];
+    const { geometry, lights: own } = islet(kind, size, rnd, haze, far);
     const m = new Mesh(geometry, material);
     const y = -14 + rnd() * 18;
     const at = new Vector3(Math.cos(a) * dist, y, Math.sin(a) * dist);
@@ -141,7 +180,7 @@ export function buildBackdrop(hazeHex: string, moon: [string, string] = ['#3a4a8
     m.rotation.y = rnd() * Math.PI * 2;
     m.updateMatrix();
     group.add(m);
-    islets.push({ kind: order[(i * 5) % order.length], at, m, y, phase: rnd() * 6.28 });
+    islets.push({ kind, at, m, y, phase: rnd() * 6.28 });
     for (const l of own) lights.push({ ...l, at: l.at.clone().applyMatrix4(m.matrix), isle: i });
   }
 

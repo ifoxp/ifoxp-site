@@ -63,7 +63,8 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
     # its own image, as wide as it is long
     stem, ext = os.path.splitext(out_png)
     for o in solos:
-        _bake([o], [f"{stem}_{o.name}{ext}"], (2048, 64), max(256, samples), keep_uv=True)
+        size_ = tuple(o["solo_size"]) if "solo_size" in o else (2048, 64)
+        _bake([o], [f"{stem}_{o.name}{ext}"], size_, max(256, samples), keep_uv=True)
     for o in hidden:
         o.hide_render = False
 

@@ -241,7 +241,7 @@ def _underside(r, rnd, ctx, root):
             wob = 1 + 0.05 * noise.noise(Vector((math.cos(a) * 2.1, math.sin(a) * 2.1, k * 0.9))) if k else 1
             ring.append((base * wob * math.cos(a), base * wob * math.sin(a), z))
         rings.append(ring)
-    mats = [ctx.mat("contour"), ctx.mat("strata_a"), ctx.mat("strata_b"), ctx.mat("strata_c")]
+    mats = [ctx.mat("contour"), _sandstone(ctx, "strata_a"), _sandstone(ctx, "strata_b"), _sandstone(ctx, "strata_c")]
     prev = None
     for k, ring in enumerate(rings):
         top = [bm.verts.new(p) for p in ring]
@@ -260,13 +260,27 @@ def _underside(r, rnd, ctx, root):
         f = bm.faces.new((prev[(s + 1) % segs], prev[s], centre))
         f.material_index = 3
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new("ai_underside")
+    # its own light-map strip (it bakes alone, at a resolution worthy of its size):
+    # u goes round, v runs down the profile (in from the rim plus down)
+    z_top = rings[0][0][2]
+    uv = bm.loops.layers.uv.new("lightmap")
+    span = r + abs(prev[0].co.z - z_top) + 0.6
+    for f in bm.faces:
+        angs = [math.atan2(l.vert.co.y, l.vert.co.x) for l in f.loops]
+        ref = angs[0]
+        for l, a in zip(f.loops, angs):
+            a = a + 2 * math.pi if a - ref < -math.pi else (a - 2 * math.pi if a - ref > math.pi else a)
+            rho = math.hypot(l.vert.co.x, l.vert.co.y)
+            v = ((r - rho) + (z_top - l.vert.co.z)) / span
+            l[uv].uv = (min(0.999, max(0.001, (a + math.pi) / (2 * math.pi) * 0.98 + 0.01)), 0.02 + 0.96 * v)
+    me = bpy.data.meshes.new("solo_ai_underside")
     bm.to_mesh(me)
     bm.free()
     for m in mats:
         me.materials.append(m)
-    under = bpy.data.objects.new("ai_underside", me)
+    under = bpy.data.objects.new("solo_ai_underside", me)
     bpy.context.collection.objects.link(under)
+    under["solo_size"] = (2048, 512)
     under.parent = root
 
     cells = []
@@ -319,6 +333,29 @@ def _flows(root, ctx, core):
     glow = shapes._join(cables, (0, 0, 0), "emit_ai_9")
     roles.name(glow, "emit_ai_9")
     glow.parent = root
+
+
+def _sandstone(ctx, swatch):
+    """A strata colour with fine sediment bands along the height and a little
+    grain, baked into the underside's own strip."""
+    from lib import palette
+    mat = ctx.mat(swatch).copy()
+    mat.name = f"ai_{swatch}_sandstone"
+    nt = mat.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.bands_direction = "Z"
+    wave.inputs["Scale"].default_value = 1.6
+    wave.inputs["Distortion"].default_value = 3.0
+    wave.inputs["Detail"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    base = palette.srgb_to_linear(palette.load()["ai"][swatch])
+    ramp.color_ramp.elements[0].color = tuple(c * 0.72 for c in base[:3]) + (1,)
+    ramp.color_ramp.elements[1].color = tuple(min(1.0, c * 1.12) for c in base[:3]) + (1,)
+    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    return mat
 
 
 def _erp_bridge(root, ctx):

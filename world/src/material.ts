@@ -175,7 +175,7 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
           vec3 an = abs(n);
           vec2 q = (an.y > 0.5 ? vLocal.xz : (an.x > 0.5 ? vLocal.zy : vLocal.xy)) / cell;
           if (pat > 7.5) albedo = pcbOver(albedo, q * 2.0, perPixel * 2.0);
-          else if (pat > 0.5) albedo *= mix(1.0, pattern(pat, q, id), 1.0 - smoothstep(0.07, 0.14, perPixel));
+          else if (pat > 0.5) albedo *= mix(1.0, pattern(pat, q, id), 1.0 - smoothstep(0.1, 0.2, perPixel));
           // a bevel: tops catch light along their edges, sides along their top lip
           // (y is up here: glTF turns Blender's z-up into y-up)
           vec3 f = fract(vLocal / cell);
