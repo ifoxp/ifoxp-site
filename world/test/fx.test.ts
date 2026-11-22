@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
-import { carProgress, pointsAlong, threeAxis } from '../src/fx/paths';
+import { Object3D, Vector3 } from 'three';
+import { carProgress, placeCar, pointsAlong, threeAxis } from '../src/fx/paths';
 import { parseRole } from '../src/roles';
 
 describe('pointsAlong', () => {
@@ -42,5 +42,29 @@ describe('carProgress', () => {
   });
   it('keeps the night car on its slow cruise', () => {
     expect(carProgress('nightcar', 0, 10) - carProgress('nightcar', 0, 0)).toBeCloseTo(0.6, 5);
+  });
+});
+
+describe('placeCar', () => {
+  // a straight run along +x whose track is banked 30 degrees towards +z
+  const pts = [new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(2, 0, 0)];
+  const bank = new Vector3(0, Math.cos(Math.PI / 6), Math.sin(Math.PI / 6));
+  const ups = [bank, bank, bank];
+
+  it('puts the car on the line, nose along it', () => {
+    const car = new Object3D();
+    new Object3D().add(car);
+    placeCar(car, pts, ups, 0.25);
+    expect(car.position.x).toBeCloseTo(0.5);
+    const nose = new Vector3(0, 0, 1).applyQuaternion(car.quaternion);
+    expect(nose.x).toBeCloseTo(1);
+  });
+
+  it('leans the car with the banked deck, so it sits on it instead of in it', () => {
+    const car = new Object3D();
+    new Object3D().add(car);
+    placeCar(car, pts, ups, 0.25);
+    const up = new Vector3(0, 1, 0).applyQuaternion(car.quaternion);
+    expect(up.dot(bank)).toBeCloseTo(1);
   });
 });

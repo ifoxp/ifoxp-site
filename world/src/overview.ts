@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { Billboards, glowTexture } from './fx/billboards';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { closedLoop, pointsAlong, threeAxis, carProgress } from './fx/paths';
+import { closedLoop, pointsAlong, threeAxis, carProgress, placeCar } from './fx/paths';
 import { createGrass, grassSpots } from './fx/grass';
 import { createOutlineMaterial, createStylizedMaterial } from './material';
 import type { Palette } from './palette';
@@ -136,7 +136,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   const fogColor = new Color(palette.sky.horizon);
   const islands = {} as Record<IslandId, IslandHandles>;
   const spins: { obj: Object3D; axis: Vector3; rps: number; base: Quaternion }[] = [];
-  const paths = new Map<string, { parent: Object3D; points: { i: number; p: Vector3 }[] }>();
+  const paths = new Map<string, { parent: Object3D; points: { i: number; p: Vector3; up: Vector3 }[] }>();
   const cars: { obj: Object3D; path: string; index: number }[] = [];
   let sparksAt: { parent: Object3D; centre: Vector3 } | null = null;
   const disposables: { dispose(): void }[] = [];
@@ -172,7 +172,8 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
         break;
       case 'path': {
         const entry = paths.get(role.path) ?? { parent: o.parent!, points: [] };
-        entry.points.push({ i: role.index, p: o.position.clone() });
+        // a path point's +y is the deck's up there (banked track); plain paths keep +y up
+        entry.points.push({ i: role.index, p: o.position.clone(), up: new Vector3(0, 1, 0).applyQuaternion(o.quaternion) });
         paths.set(role.path, entry);
         break;
       }
@@ -215,11 +216,15 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   });
   for (const id of Object.keys(islands) as IslandId[]) islands[id].emissive ??= [];
 
-  const polylines = new Map<string, { parent: Object3D; pts: Vector3[] }>();
+  const polylines = new Map<string, { parent: Object3D; pts: Vector3[]; ups: Vector3[] }>();
   const carPaths = new Set(cars.map((c) => c.path));
   for (const [name, e] of paths) {
-    const pts = e.points.sort((a, b) => a.i - b.i).map((x) => x.p);
-    polylines.set(name, { parent: e.parent, pts: carPaths.has(name) ? closedLoop(pts) : pts });
+    const sorted = e.points.sort((a, b) => a.i - b.i);
+    const pts = sorted.map((x) => x.p);
+    const ups = sorted.map((x) => x.up);
+    const closed = carPaths.has(name) ? closedLoop(pts) : pts;
+    // ups stay in step with the points, whatever their own values
+    polylines.set(name, { parent: e.parent, pts: closed, ups: closed.length > ups.length ? [...ups, ups[0]] : ups });
   }
 
   // energy pulses: one billboard set per parent island, all its paths together
@@ -345,10 +350,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
       for (const c of cars) {
         const pl = polylines.get(c.path);
         if (!pl) continue;
-        const u = carProgress(c.path, c.index, t);
-        pointsAlong(pl.pts, u, c.obj.position);
-        pointsAlong(pl.pts, u + 0.01, tmp);
-        c.obj.lookAt(c.obj.parent!.localToWorld(tmp.clone()));
+        placeCar(c.obj, pl.pts, pl.ups, carProgress(c.path, c.index, t));
       }
       for (const set of pulseSets) {
         set.items.forEach((it, i) => {

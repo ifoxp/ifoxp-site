@@ -12,7 +12,7 @@ import math
 import random
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from lib import roles, shapes, terrain, voxel
 from scenes.islands import games_kit as kit
@@ -406,12 +406,29 @@ def _sky_track_mesh(pts, frames, ctx):
             f = bm.faces.new((r0[k], r0[(k + 1) % m], r1[(k + 1) % m], r1[k]))
             f.material_index = profile[k][2]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new("games_skytrack")
+    # strip UVs for its own bake: u runs along the track, v round the profile
+    where = {v: (i, k) for i, ring in enumerate(rings) for k, v in enumerate(ring)}
+    lengths = [0.0]
+    for k in range(m):
+        a_, b_ = profile[k], profile[(k + 1) % m]
+        lengths.append(lengths[-1] + math.hypot(b_[0] - a_[0], b_[1] - a_[1]))
+    uv = bm.loops.layers.uv.new("lightmap")
+    for f in bm.faces:
+        idx = [where[l.vert] for l in f.loops]
+        ring_ids = {i for i, _ in idx}
+        wraps = ring_ids == {0, n - 1}
+        prof = {k for _, k in idx}
+        wrapk = prof == {0, m - 1}
+        for l, (i, k) in zip(f.loops, idx):
+            u = (n if (wraps and i == 0) else i) / n
+            v = lengths[m if (wrapk and k == 0) else k] / lengths[-1]
+            l[uv].uv = (u, 0.04 + 0.92 * v)
+    me = bpy.data.meshes.new("solo_games_track")
     bm.to_mesh(me)
     bm.free()
     me.materials.append(ctx.mat("hw_deck"))
     me.materials.append(ctx.mat("hw_wall"))
-    obj = bpy.data.objects.new("games_skytrack", me)
+    obj = bpy.data.objects.new("solo_games_track", me)
     bpy.context.collection.objects.link(obj)
     return obj
 
@@ -441,7 +458,11 @@ def _track(root, ctx):
         bpy.context.collection.objects.link(e)
         roles.name(e, f"path_track_{n:03d}")
         e.parent = root
-        e.location = p + up * 0.01
+        # the point's local z is the deck's up: the runtime leans the cars with it
+        up = side.cross(t).normalized()
+        side = t.cross(up).normalized()
+        e.rotation_euler = Matrix((side, t, up)).transposed().to_euler()
+        e.location = p + up * 0.04  # the car's origin sits at its chassis, above the wheels
     for k, colour in enumerate(("car_a", "car_b", "car_c")):
         car = kit.car(colour, name=f"car_track_{k}")
         roles.name(car, f"car_track_{k}")

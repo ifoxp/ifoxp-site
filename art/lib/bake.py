@@ -14,7 +14,7 @@ from mathutils import Matrix
 
 from lib import stage
 
-ANIMATED = ("spin_", "pick_", "emit_", "flow_", "car_")
+ANIMATED = ("spin_", "pick_", "emit_", "flow_", "car_", "solo_")
 
 
 def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
@@ -28,6 +28,7 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
             o.hide_render = True
     static = [o for o in meshes if not o.name.startswith(ANIMATED)]
     moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "flow_", "car_"))]
+    solos = [o for o in meshes if o.name.startswith("solo_")]  # gathered before the join frees the rest
     if not static:
         raise ValueError(f"collection {collection.name} has no static meshes")
 
@@ -57,6 +58,12 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
     for o in hidden:
         o.hide_render = True
     _bake([joined], [out_png], size, samples, light_only=blocks)
+    # solo parts: long thin static meshes (the sky track) that would get a few
+    # noisy texels in the shared atlas; each brings its own strip UVs and gets
+    # its own image, as wide as it is long
+    stem, ext = os.path.splitext(out_png)
+    for o in solos:
+        _bake([o], [f"{stem}_{o.name}{ext}"], (2048, 64), max(256, samples), keep_uv=True)
     for o in hidden:
         o.hide_render = False
 
@@ -130,7 +137,7 @@ def _halve(img):
     img.pixels.foreach_set(px.ravel())
 
 
-def _bake(objs, out_pngs, size, samples, light_only=False):
+def _bake(objs, out_pngs, size, samples, light_only=False, keep_uv=False):
     """One Cycles bake for several objects, each into its own image.
 
     Every bake call makes Cycles prepare the whole scene again, which costs
@@ -144,18 +151,20 @@ def _bake(objs, out_pngs, size, samples, light_only=False):
         me = obj.data
         if me.users > 1:
             obj.data = me = me.copy()
-        while me.uv_layers:
-            me.uv_layers.remove(me.uv_layers[0])
-        me.uv_layers.new(name="lightmap")
-        bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
-        view_layer.objects.active = obj
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
-        bpy.ops.object.mode_set(mode="OBJECT")
+        if not keep_uv:
+            while me.uv_layers:
+                me.uv_layers.remove(me.uv_layers[0])
+            me.uv_layers.new(name="lightmap")
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            view_layer.objects.active = obj
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+            bpy.ops.object.mode_set(mode="OBJECT")
 
-        img = bpy.data.images.new(f"bake_{obj.name}", size, size, alpha=False, float_buffer=light_only)
+        w, h = size if isinstance(size, tuple) else (size, size)
+        img = bpy.data.images.new(f"bake_{obj.name}", w, h, alpha=False, float_buffer=light_only)
         for slot in obj.material_slots:
             if slot.material is None:
                 continue
