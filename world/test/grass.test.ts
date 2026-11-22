@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry } from 'three';
-import { grassSpots } from '../src/fx/grass';
+import { grassSpots, lightSampler } from '../src/fx/grass';
 
 // three triangles: grass facing up (y = 1), stone facing up, grass on a wall
 function field(): BufferGeometry {
@@ -16,6 +16,8 @@ function field(): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('color', new BufferAttribute(new Float32Array(col), 4));
+  // the grass triangle's light-map uvs span the left half of the map
+  g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0.5, 0, 0.5, 0, 0.5, 1, 1, 0, 1, 1, 1, 1, 1, 1]), 2));
   return g;
 }
 
@@ -25,7 +27,7 @@ describe('grassSpots', () => {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const spots = grassSpots(field(), 50, rnd);
     expect(spots).toHaveLength(50);
-    for (const p of spots) {
+    for (const { p } of spots) {
       expect(p.y).toBeCloseTo(1);
       expect(p.x).toBeGreaterThanOrEqual(0);
       expect(p.x).toBeLessThanOrEqual(1);
@@ -44,5 +46,23 @@ describe('grassSpots', () => {
     const col = g.getAttribute('color') as BufferAttribute;
     for (let i = 0; i < col.count; i++) col.setW(i, (3 * 16 + 7) / 255);
     expect(grassSpots(g, 10, Math.random)).toEqual([]);
+  });
+});
+
+describe('grass light', () => {
+  it('carries each tuft\'s light-map position, so it can be lit like the ground under it', () => {
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const { uv } of grassSpots(field(), 20, rnd)) {
+      expect(uv!.x).toBeGreaterThanOrEqual(0);
+      expect(uv!.x).toBeLessThanOrEqual(0.5);
+    }
+  });
+  it('reads the light map back: a black texel is no light, a white one is twice white', () => {
+    // 2 x 1 pixels: black, white
+    const data = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]);
+    const at = lightSampler(data, 2, 1);
+    expect(at(0.25, 0.5).r).toBeCloseTo(0);
+    expect(at(0.75, 0.5).r).toBeCloseTo(2);
   });
 });

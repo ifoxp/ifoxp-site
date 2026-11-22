@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3,
+  BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 
 const GRASS_PATTERN = 1; // art/lib/voxel.py PATTERNS
@@ -9,15 +9,19 @@ const GRASS_PATTERN = 1; // art/lib/voxel.py PATTERNS
  * sky, weighted by area. The face's pattern comes from the block code the
  * bake writes into the vertex colour's alpha (see material.ts).
  */
-export function grassSpots(geometry: BufferGeometry, count: number, rnd: () => number): Vector3[] {
+export interface GrassSpot { p: Vector3; uv: Vector2 | null }
+
+export function grassSpots(geometry: BufferGeometry, count: number, rnd: () => number): GrassSpot[] {
   const pos = geometry.getAttribute('position');
   const col = geometry.getAttribute('color');
+  const uvs = geometry.getAttribute('uv');
   if (!pos || !col || col.itemSize < 4) return [];
   const index = geometry.getIndex();
   const tris = index ? index.count / 3 : pos.count / 3;
   const vi = (t: number, k: number) => (index ? index.getX(t * 3 + k) : t * 3 + k);
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3(), e = new Vector3();
-  const faces: { a: Vector3; b: Vector3; c: Vector3; upTo: number }[] = [];
+  const faces: { a: Vector3; b: Vector3; c: Vector3; ua?: Vector2; ub?: Vector2; uc?: Vector2; upTo: number }[] = [];
+  const uvAt = (i: number) => (uvs ? new Vector2(uvs.getX(i), uvs.getY(i)) : undefined);
   let total = 0;
   for (let t = 0; t < tris; t++) {
     const k = Math.round(col.getW(vi(t, 0)) * 255);
@@ -30,16 +34,20 @@ export function grassSpots(geometry: BufferGeometry, count: number, rnd: () => n
     const area = n.length() / 2;
     if (area <= 0 || n.y / (2 * area) < 0.9) continue;
     total += area;
-    faces.push({ a: a.clone(), b: b.clone(), c: c.clone(), upTo: total });
+    faces.push({ a: a.clone(), b: b.clone(), c: c.clone(), ua: uvAt(vi(t, 0)), ub: uvAt(vi(t, 1)), uc: uvAt(vi(t, 2)), upTo: total });
   }
   if (!faces.length) return [];
-  const out: Vector3[] = [];
+  const out: GrassSpot[] = [];
   for (let i = 0; i < count; i++) {
     const r = rnd() * total;
     const f = faces.find((x) => x.upTo >= r) ?? faces[faces.length - 1];
     let u = rnd(), v = rnd();
     if (u + v > 1) { u = 1 - u; v = 1 - v; }
-    out.push(f.a.clone().addScaledVector(e.subVectors(f.b, f.a), u).addScaledVector(n.subVectors(f.c, f.a), v));
+    const p = f.a.clone().addScaledVector(e.subVectors(f.b, f.a), u).addScaledVector(n.subVectors(f.c, f.a), v);
+    const uv = f.ua && f.ub && f.uc
+      ? f.ua.clone().multiplyScalar(1 - u - v).addScaledVector(f.ub, u).addScaledVector(f.uc, v)
+      : null;
+    out.push({ p, uv });
   }
   return out;
 }
@@ -67,8 +75,28 @@ function tuftGeometry(): BufferGeometry {
   return g;
 }
 
-/** Grass tufts swaying in the wind, all in one draw call. */
-export function createGrass(spots: Vector3[], rnd: () => number): { mesh: InstancedMesh; update(t: number): void } {
+/**
+ * Reads a light map's pixels back as light: the bake stores half the light in
+ * sRGB (art/lib/bake.py), so a white texel is twice white in linear terms.
+ */
+export function lightSampler(data: Uint8ClampedArray, w: number, h: number): (u: number, v: number) => Color {
+  const lin = (c: number) => Math.pow(c / 255, 2.2) * 2;
+  return (u, v) => {
+    const x = Math.min(w - 1, Math.max(0, Math.floor(u * w)));
+    const y = Math.min(h - 1, Math.max(0, Math.floor(v * h)));
+    const i = (y * w + x) * 4;
+    return new Color(lin(data[i]), lin(data[i + 1]), lin(data[i + 2]));
+  };
+}
+
+/**
+ * Grass tufts swaying in the wind, all in one draw call. With a light
+ * sampler each tuft takes the baked light of the ground it grows from, so
+ * grass darkens in shadow and at night, and warms by a lantern.
+ */
+export function createGrass(
+  spots: GrassSpot[], rnd: () => number, light?: (u: number, v: number) => Color,
+): { mesh: InstancedMesh; update(t: number): void } {
   const material = new ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexColors: true,
@@ -78,6 +106,9 @@ export function createGrass(spots: Vector3[], rnd: () => number): { mesh: Instan
       varying vec3 vCol;
       void main() {
         vCol = color;
+        #ifdef USE_INSTANCING_COLOR
+        vCol *= instanceColor;
+        #endif
         vec4 world = instanceMatrix * vec4(position, 1.0);
         float sway = sin(uTime * 1.8 + world.x * 0.9 + world.z * 0.6) * 0.06 + sin(uTime * 3.1 + world.z) * 0.02;
         world.x += sway * position.y * 5.0;
@@ -93,7 +124,8 @@ export function createGrass(spots: Vector3[], rnd: () => number): { mesh: Instan
   });
   const mesh = new InstancedMesh(tuftGeometry(), material, spots.length);
   const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), up = new Vector3(0, 1, 0);
-  spots.forEach((p, i) => {
+  spots.forEach(({ p, uv }, i) => {
+    if (light) mesh.setColorAt(i, uv ? light(uv.x, uv.y) : new Color(1, 1, 1));
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     s.setScalar(0.45 + rnd() * 0.45);  // a lawn, not reeds: cars and props stay in view
     mesh.setMatrixAt(i, m.compose(p, q, s));

@@ -5,7 +5,7 @@ import {
 import { Billboards, glowTexture } from './fx/billboards';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { closedLoop, pointsAlong, threeAxis, carProgress, placeCar } from './fx/paths';
-import { createGrass, grassSpots } from './fx/grass';
+import { createGrass, grassSpots, lightSampler } from './fx/grass';
 import { createOutlineMaterial, createStylizedMaterial } from './material';
 import type { Palette } from './palette';
 import type { Settings } from './quality';
@@ -129,6 +129,24 @@ function cloudPuffGeometry() {
 export function cloudOffset(i: number, t: number, out = new Vector3()): Vector3 {
   const a = 0.011 + (i % 5) * 0.002;
   return out.set(Math.sin(t * a + i) * 5, Math.sin(t * a * 0.7 + i * 1.7) * 0.6, Math.cos(t * a * 0.8 + i * 0.9) * 5);
+}
+
+/** The baked light map's pixels, read once at a quarter size (enough for grass). */
+function lightOf(map: Texture | null): ((u: number, v: number) => Color) | undefined {
+  const img = map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+  if (!img?.width || typeof document === 'undefined') return undefined;
+  const w = Math.max(1, img.width >> 2), h = Math.max(1, img.height >> 2);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) return undefined;
+  g.drawImage(img, 0, 0, w, h);
+  try {
+    return lightSampler(g.getImageData(0, 0, w, h).data, w, h);
+  } catch {
+    return undefined;  // a tainted canvas: grass keeps its own colour
+  }
 }
 
 /** Turns the loaded glTF into the living overview: materials, motion, clouds. */
@@ -267,7 +285,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     const m = o as Mesh;
     if (!m.isMesh || !('BLOCKS' in ((m.material as ShaderMaterial).defines ?? {}))) return;  // BLOCKS is ''
     if (s.grass > 0) {
-      grass = createGrass(grassSpots(m.geometry, s.grass, rnd), rnd);
+      grass = createGrass(grassSpots(m.geometry, s.grass, rnd), rnd, lightOf((m.material as ShaderMaterial).uniforms.map.value));
       m.add(grass.mesh);
       disposables.push(grass.mesh.geometry, grass.mesh.material as ShaderMaterial);
     }

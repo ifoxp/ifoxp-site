@@ -52,9 +52,12 @@ class Ctx:
 # mood for every island, and the sun's azimuth. Without --mood each island
 # keeps its own time of day (LIGHTING).
 MOODS = {
-    "day": {"sun": 3.2, "sun_colour": (1.0, 0.97, 0.92), "elevation": 42, "sky": "#8fb8e0", "sky_strength": 1.0},
-    "dusk": {"sun": 1.4, "sun_colour": (1.0, 0.6, 0.38), "elevation": 18, "sky": "#5a4470", "sky_strength": 0.6},
-    "night": {"sun": 0.45, "sun_colour": (0.55, 0.66, 1.0), "elevation": 38, "sky": "#1c2244", "sky_strength": 0.35},
+    # fill: how much of the Games island's own fill lights stays on; low, so the sun's direction shows
+    "day": {"sun": 4.0, "sun_colour": (1.0, 0.97, 0.92), "elevation": 42, "sky": "#8fb8e0", "sky_strength": 0.6, "fill": 0.25},
+    "dusk": {"sun": 1.8, "sun_colour": (1.0, 0.6, 0.38), "elevation": 18, "sky": "#5a4470", "sky_strength": 0.4, "fill": 0.3},
+    # the moon: cool and faint, just enough to read the forms; the rest is the islands' own lights
+    "night": {"sun": 0.35, "sun_colour": (0.55, 0.66, 1.0), "elevation": 38, "sky": "#1c2244", "sky_strength": 0.22,
+              "fill": 0.12},
 }
 
 
@@ -119,6 +122,11 @@ def build(only=None, samples=64, mood=None, sun_az=135):
             builder.build(root, ctx)
 
     _bridges()
+    if mood:
+        for light in (o for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("games_")):
+            light.data.energy *= MOODS[mood]["fill"]
+    if mood == "night":
+        _night_lights()
 
     for island in ISLANDS:
         _light_for(island, mood)
@@ -137,6 +145,59 @@ def build(only=None, samples=64, mood=None, sun_az=135):
         c = island_centre(only)
         stage.preview(f"out/close_{only}.png", location=c + Vector((-6.0, -19.0, 7.0)), target=c + Vector((0, 0, -1.0)),
                       size=(1280, 760))
+
+
+def _emission(mat):
+    """(strength, linear rgb) a material glows with, or (0, None)."""
+    if mat is None:
+        return 0.0, None
+    if "emit" in mat:  # a block material (lib/voxel.py)
+        return float(mat["emit"]), list(mat["albedo"])
+    bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.use_nodes else None
+    if bsdf is None:
+        return 0.0, None
+    strength = bsdf.inputs["Emission Strength"].default_value
+    socket = bsdf.inputs["Emission Color"]
+    rgb = list(socket.default_value)[:3] if not socket.is_linked else [0.62, 0.42, 1.0]
+    return strength, rgb
+
+
+def _night_lights(cell=2.0, factor=30.0, cap=400.0):
+    """At night an island is lit by its own lights: every patch of glowing
+    surface (gathered on a 2 m grid) gets a point light of its colour, as
+    strong as its area times its glow. The glowing parts stop casting
+    shadows, so a lamp inside a lantern lights the path, not its own box."""
+    from mathutils import Vector
+
+    patches = {}
+    for obj in [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("emit_", "flow_"))]:
+        obj.visible_shadow = False
+        mw = obj.matrix_world
+        for poly in obj.data.polygons:
+            slot = obj.material_slots[poly.material_index] if obj.material_slots else None
+            strength, rgb = _emission(slot.material if slot else None)
+            if strength <= 0:
+                continue
+            centre = mw @ poly.center
+            area = poly.area * mw.to_scale().x ** 2
+            key = tuple(int(c // cell) for c in centre)
+            p = patches.setdefault(key, {"area": 0.0, "at": Vector(), "rgb": Vector(), "power": 0.0})
+            p["area"] += area
+            p["at"] += centre * area
+            p["rgb"] += Vector(rgb) * area * strength
+            p["power"] += area * strength
+    for n, p in enumerate(patches.values()):
+        if p["area"] <= 0:
+            continue
+        data = bpy.data.lights.new(f"night_{n}", "POINT")
+        data.energy = min(cap, max(8.0, p["power"] * factor))
+        rgb = p["rgb"] / max(1e-6, max(p["rgb"]))
+        data.color = tuple(rgb)
+        data.shadow_soft_size = 0.25
+        lamp = bpy.data.objects.new(f"night_{n}", data)
+        bpy.context.scene.collection.objects.link(lamp)
+        lamp.location = p["at"] / p["area"]
+    print(f"night lights: {len(patches)}")
 
 
 def _light_for(island, mood=None):
