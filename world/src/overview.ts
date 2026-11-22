@@ -50,7 +50,7 @@ const HOVER_RATE = 4; // per second: ~250 ms to settle
  * The world beyond the three islands: far-off floating rocks fading into the
  * haze and a low sun, so the sky is a place and not an empty backdrop.
  */
-function buildBackdrop(palette: Palette): { group: Group; update(t: number): void } {
+function buildBackdrop(palette: Palette, glow: [string, string]): { group: Group; update(t: number): void } {
   const group = new Group();
   const haze = new Color(palette.sky.horizon);
   const rocks: { m: Group; y: number; phase: number }[] = [];
@@ -83,8 +83,8 @@ function buildBackdrop(palette: Palette): { group: Group; update(t: number): voi
     rocks.push({ m: g, y, phase: rnd() * 6.28 });
   }
   const sun = new Billboards(2, { additive: true, opacity: 0.8, texture: glowTexture(256) });
-  sun.color(0, new Color('#ffb98a'));
-  sun.color(1, new Color('#fff1dc'));
+  sun.color(0, new Color(glow[0]));
+  sun.color(1, new Color(glow[1]));
   // the glow sits toward the baked sun, lowered so it stays in the frame
   const sunAt = new Vector3(-118, 30, -128);
   sun.set(0, sunAt, 130);
@@ -132,7 +132,7 @@ export function cloudOffset(i: number, t: number, out = new Vector3()): Vector3 
 }
 
 /** Turns the loaded glTF into the living overview: materials, motion, clouds. */
-export function buildOverview(scene: Group, palette: Palette, s: Settings, opts: { cloudTint?: string } = {}): Overview {
+export function buildOverview(scene: Group, palette: Palette, s: Settings, opts: { cloudTint?: string; sunGlow?: [string, string] } = {}): Overview {
   const fogColor = new Color(palette.sky.horizon);
   const islands = {} as Record<IslandId, IslandHandles>;
   const spins: { obj: Object3D; axis: Vector3; rps: number; base: Quaternion }[] = [];
@@ -300,7 +300,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   const root = new Group();
   root.add(scene);
   root.add(clouds);
-  const backdrop = buildBackdrop(palette);
+  const backdrop = buildBackdrop(palette, opts.sunGlow ?? ['#ffb98a', '#fff1dc']);
   root.add(backdrop.group);
 
   // soft shadows of the islands on the cloud sea

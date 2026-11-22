@@ -65,7 +65,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       loaderBar?.style.setProperty('--p', f.toFixed(3));
       if (loaderPct) loaderPct.textContent = `збираю світ… ${Math.round(f * 100)}%`;
     });
-    const overview = buildOverview(world, { ...palette, sky: { ...palette.sky, horizon: look.haze } }, settings, { cloudTint: look.clouds });
+    const overview = buildOverview(world, { ...palette, sky: { ...palette.sky, horizon: look.haze } }, settings, { cloudTint: look.clouds, sunGlow: look.glow });
     scene.add(overview.root);
 
     let post = createPost(renderer, scene, camera, settings);

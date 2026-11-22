@@ -36,15 +36,21 @@
     .world-card[hidden] { display: none; }
     /* temporary: the lighting picker, until the owner chooses the world's light */
     .world-lightpicker {
-      position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: grid; gap: 6px;
-      font: 600 12px system-ui, sans-serif;
+      position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; max-width: calc(100% - 20px);
+      padding: 8px 10px; border-radius: 6px; background: rgba(12,17,22,.72); color: #eef1f3;
+      font: 600 11px system-ui, sans-serif; backdrop-filter: blur(4px);
     }
-    .world-lightpicker div { display: flex; flex-wrap: wrap; gap: 4px; }
-    .world-lightpicker a {
-      padding: 5px 9px; border-radius: 4px; color: #eef1f3; text-decoration: none;
-      background: rgba(12,17,22,.6); border: 1px solid rgba(238,241,243,.2);
+    .world-lightpicker p { margin: 0 0 6px; font-size: 12px; }
+    .world-lightpicker-grid { display: grid; grid-template-columns: auto repeat(4, auto); gap: 4px 6px; align-items: center; }
+    .world-lightpicker-grid > span:not(.world-lightpicker-cell) { color: #a8b3bc; font-weight: 500; max-width: 74px; line-height: 1.2; }
+    .world-lightpicker-cell { display: flex; gap: 2px; }
+    .world-lightpicker a, .world-lightpicker button {
+      padding: 4px 7px; border-radius: 4px; color: #eef1f3; text-decoration: none; font: inherit; cursor: pointer;
+      background: rgba(238,241,243,.08); border: 1px solid rgba(238,241,243,.2);
     }
-    .world-lightpicker a[aria-current] { background: #e39561; color: #0c1116; }
+    .world-lightpicker a[aria-current] { background: #e39561; color: #0c1116; border-color: #e39561; }
+    .world-lightpicker-cell.is-out a { opacity: .35; text-decoration: line-through; }
+    .world-lightpicker-cell.is-out button { background: #b3405a; border-color: #b3405a; }
     /* the loading screen: a little island of blocks assembling itself while the world downloads */
     .world-loader {
       position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;
