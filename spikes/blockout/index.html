@@ -89,10 +89,10 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); }
 
 /* ---------- review mode: pin a stretch of the intro by its time ---------- */
 .review-btn { position: fixed; z-index: 12; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--edge); background: var(--glass); color: var(--ink); font: 500 13px/1 var(--f-body); cursor: pointer; backdrop-filter: blur(6px); }
-html.review .review-btn, html.review .skip { display: none; }
+html.reviewing .review-btn, html.reviewing .skip { display: none; }
 .review { position: fixed; z-index: 13; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: min(920px, calc(100% - 24px));
   display: none; gap: 10px; padding: 14px 16px; border-radius: 8px; border: 1px solid var(--edge); background: rgba(8, 11, 16, .82); backdrop-filter: blur(8px); font-size: 14px; }
-html.review .review { display: grid; }
+html.reviewing .review { display: grid; }
 .review .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .review button { padding: 8px 11px; border-radius: 6px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .06); color: var(--ink); font: 500 13px/1 var(--f-body); cursor: pointer; }
 .review button:hover { border-color: var(--gold); }
@@ -234,7 +234,7 @@ html.review .review { display: grid; }
     root.classList.remove('intro-on'); scrollTo({ top: 0, behavior: 'instant' });
     show(); preload();
   };
-  intro.addEventListener('ended', () => { if (!root.classList.contains('review')) arrive(); }); intro.addEventListener('error', arrive);
+  intro.addEventListener('ended', () => { if (!root.classList.contains('reviewing')) arrive(); }); intro.addEventListener('error', arrive);
   document.getElementById('skip').addEventListener('click', () => { if (intro.readyState >= 1) arrive(); else intro.addEventListener('loadedmetadata', arrive, { once: true }); });
   intro.play().catch(() => setTimeout(arrive, 300));
 
@@ -305,13 +305,13 @@ html.review .review { display: grid; }
     else if (mIn !== null) $('rvText').textContent = `Початок: ${fmt(mIn)} (${beatAt(mIn)}). Тепер постав кінець.`;
   };
   function openReview() {
-    root.classList.add('review', 'intro-on'); hide(); current = target = 0; mark();
+    root.classList.add('reviewing', 'intro-on'); hide(); current = target = 0; mark();
     vids[1 - front].classList.remove('on'); intro.classList.add('on'); front = 0;
     intro.src.endsWith('intro.mp4') || (intro.src = 'intro.mp4');
     intro.currentTime = 0; intro.pause(); scrollTo({ top: 0, behavior: 'instant' }); paint();
     if (intro.duration) $('rvSeek').max = intro.duration;
   }
-  function closeReview() { root.classList.remove('review'); intro.pause(); arrive(); }
+  function closeReview() { root.classList.remove('reviewing'); intro.pause(); arrive(); }
   $('reviewOpen').addEventListener('click', openReview);
   $('rvClose').addEventListener('click', closeReview);
   $('rvPlay').addEventListener('click', () => { intro.paused ? intro.play() : intro.pause(); });
@@ -324,9 +324,9 @@ html.review .review { display: grid; }
     try { await navigator.clipboard.writeText(text); $('rvText').textContent = 'Скопійовано: ' + text; }
     catch { const r = document.createRange(); r.selectNodeContents($('rvText')); $('rvText').textContent = text; getSelection().removeAllRanges(); getSelection().addRange(r); }
   });
-  ['timeupdate', 'seeked', 'play', 'pause', 'loadedmetadata'].forEach((ev) => intro.addEventListener(ev, () => { if (root.classList.contains('review')) { if (intro.duration) $('rvSeek').max = intro.duration; paint(); } }));
+  ['timeupdate', 'seeked', 'play', 'pause', 'loadedmetadata'].forEach((ev) => intro.addEventListener(ev, () => { if (root.classList.contains('reviewing')) { if (intro.duration) $('rvSeek').max = intro.duration; paint(); } }));
   addEventListener('keydown', (e) => {
-    if (!root.classList.contains('review')) return;
+    if (!root.classList.contains('reviewing')) return;
     if (e.code === 'Space') { e.preventDefault(); intro.paused ? intro.play() : intro.pause(); }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); intro.pause(); intro.currentTime = Math.max(0, intro.currentTime + (e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / FPS)); }
   });
