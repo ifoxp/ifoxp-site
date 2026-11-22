@@ -16,6 +16,7 @@ import { createPanel } from './panel';
 import { foxGuide } from './guide';
 import { projectsOf } from './content';
 import { projectFromUrl } from './tour';
+import { nearestIsland, wheelIntent } from './zoom';
 import { LOOKS, MOOD } from './look';
 
 // A page can point at another copy of the scene (the private preview serves
@@ -87,7 +88,9 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     ) as Record<IslandId, import('three').Object3D>;
     const card = root.querySelector<HTMLElement>('.world-card');
     let arriving: IslandId | null = null;
-    const select = (id: IslandId) => {
+    let peeking = false;  // flown close by the wheel: a look, not an entry
+    const select = (id: IslandId, peek = false) => {
+      peeking = peek;
       const h = overview.islands[id];
       const radius = islandRadius(h.pick) * 0.9;
       const position = h.root.getWorldPosition(new (camera.position.constructor as typeof import('three').Vector3)());
@@ -123,7 +126,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     createPicker(camera, picks, canvas, {
       wasDrag: () => moved > 6,
       hover: (id) => { if (rig.state === 'idle') overview.setHover(id); },
-      select: (id) => { if (rig.state === 'idle') select(id); },
+      select: (id) => { if (rig.state === 'idle') select(id); else if (peeking && rig.state === 'focused' && arriving === id) arrive(id); },
     });
     // inside an island: its own scene, the guided tour and the case panel
     let session: IslandSession | null = null;
@@ -236,6 +239,38 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       post.setSize(root.clientWidth || 1, root.clientHeight || 1);
       if (island && focusAt) post.focus?.(focusAt);
     };
+    // after a wheel look, enter the island we are close to (as a click would have)
+    const arrive = (id: IslandId) => {
+      peeking = false;
+      if (id === 'ai') void enter('ai');
+      else if (card) {
+        card.querySelector('p')!.innerHTML = 'Острів <b data-island></b> відкриється на наступному етапі.';
+        card.querySelector('[data-island]')!.textContent = LABELS[id].title;
+        card.hidden = false;
+        card.querySelector('button')?.focus();
+      }
+    };
+    let wheelLock = 0;
+    canvas.addEventListener('wheel', (e) => {
+      if (session || entering) return;
+      e.preventDefault();
+      if (performance.now() < wheelLock) return;
+      const intent = wheelIntent({ state: rig.state, peeking }, e.deltaY);
+      if (!intent) return;
+      wheelLock = performance.now() + 700;
+      if (intent === 'peek') {
+        const r = canvas.getBoundingClientRect();
+        const ndc = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -(((e.clientY - r.top) / r.height) * 2 - 1) };
+        const at = {} as Record<IslandId, { x: number; y: number }>;
+        for (const id of Object.keys(overview.islands) as IslandId[]) {
+          const p = overview.islands[id].root.getWorldPosition(new (camera.position.constructor as typeof import('three').Vector3)()).project(camera);
+          at[id] = { x: p.x, y: p.y };
+        }
+        select(nearestIsland(ndc, at), true);
+      } else if (intent === 'enter' && arriving) arrive(arriving);
+      else if (intent === 'out') { peeking = false; backToIslands(); }
+    }, { passive: false });
+
     const resize = () => {
       const w = root.clientWidth || 1;
       const h = root.clientHeight || 1;
@@ -290,7 +325,9 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       }
       const was = rig.state;
       rig.update(t, rig.state === 'idle' ? pointer : { x: 0, y: 0 });
-      if (was === 'flying' && rig.state === 'focused' && arriving === 'ai' && !session && !entering) {
+      if (was === 'flying' && rig.state === 'focused' && peeking) {
+        // a look from the wheel: stay close; scrolling again enters, scrolling out goes back
+      } else if (was === 'flying' && rig.state === 'focused' && arriving === 'ai' && !session && !entering) {
         void enter('ai');
       } else if (was === 'flying' && rig.state === 'focused' && arriving && arriving !== 'ai' && card) {
         card.querySelector('p')!.innerHTML = 'Острів <b data-island></b> відкриється на наступному етапі.';
