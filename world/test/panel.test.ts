@@ -69,6 +69,16 @@ describe('createPanel', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     expect(nav.next).toHaveBeenCalledTimes(1);  // a hidden panel does not steer
   });
+  it('puts the tour controls above the story, and folds the story away', () => {
+    const { root, panel } = setup();
+    panel.show(P, 'uk', { index: 0, total: 10 });
+    const nav = root.querySelector('.case-nav')!;
+    const story = root.querySelector('details.case-more')!;
+    expect(story).not.toBeNull();
+    expect(story.hasAttribute('open')).toBe(false);
+    expect(nav.compareDocumentPosition(story) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(story.querySelector('.case-body')).not.toBeNull();
+  });
   it('focus moves into the panel when a project opens', () => {
     const { root, panel } = setup();
     panel.show(P, 'uk', { index: 0, total: 10 });

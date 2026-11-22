@@ -6,9 +6,9 @@ import type { Lang, Project } from './content';
  * bottom sheet on tall ones (CSS in index.html). Arrow keys move through the
  * tour and Escape goes back to the islands while the panel is open.
  */
-const UI: Record<Lang, { next: string; prev: string; back: string; role: string; stack: string; all: string }> = {
-  uk: { next: 'Далі →', prev: '← Назад', back: 'До островів', role: 'Роль', stack: 'Стек', all: 'Проєкти острова' },
-  en: { next: 'Next →', prev: '← Back', back: 'To the islands', role: 'Role', stack: 'Stack', all: "This island's projects" },
+const UI: Record<Lang, { next: string; prev: string; back: string; role: string; stack: string; all: string; more: string }> = {
+  uk: { next: 'Далі →', prev: '← Назад', back: 'До островів', role: 'Роль', stack: 'Стек', all: 'Проєкти острова', more: 'Детальніше' },
+  en: { next: 'Next →', prev: '← Back', back: 'To the islands', role: 'Role', stack: 'Stack', all: "This island's projects", more: 'More' },
 };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -65,8 +65,7 @@ export function createPanel(root: HTMLElement, nav: { next(): void; prev(): void
       <button type="button" data-nav="prev">${UI[lang].prev}</button>
       <span class="case-count">${counter}</span>
       <button type="button" data-nav="next">${UI[lang].next}</button>
-    </nav>
-    <button type="button" class="case-back" data-nav="back">${UI[lang].back}</button>`;
+    </nav>`;
 
   return {
     show(p, lang, pos) {
@@ -79,8 +78,11 @@ export function createPanel(root: HTMLElement, nav: { next(): void; prev(): void
           ${t.role ? `<dt>${UI[lang].role}</dt><dd>${esc(t.role)}</dd>` : ''}
           ${p.stack.length ? `<dt>${UI[lang].stack}</dt><dd>${p.stack.map(esc).join(' · ')}</dd>` : ''}
         </dl>
-        <div class="case-body">${renderMarkdown(t.body)}</div>
-        ${navRow(lang, `${pos.index + 1} / ${pos.total}`)}`;
+        ${navRow(lang, `${pos.index + 1} / ${pos.total}`)}
+        <details class="case-more"><summary>${UI[lang].more}</summary>
+          <div class="case-body">${renderMarkdown(t.body)}</div>
+        </details>
+        <button type="button" class="case-back" data-nav="back">${UI[lang].back}</button>`;
       el.hidden = false;
       el.scrollTop = 0;
       el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });

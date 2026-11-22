@@ -119,7 +119,9 @@ def build(samples):
         o.rotation_euler = (0, 0, math.radians(-90))
     body.parent = root
     _emit(glow, next(n), root)
-    _empty("screen_ai_profile", Vector((p.x, p.y, sc.z)), root, rotation=(tilt, 0, math.radians(-90)), scale=(size[0], 1, size[1]))
+    # the live profile lies on the tilted top: a -y-facing screen turned back by 90 deg - tilt
+    _empty("screen_ai_profile", Vector((p.x, p.y, sc.z + 0.06)), root, rotation=(tilt - math.pi / 2, 0, math.radians(-90)),
+           scale=(size[0], 1, size[1]))
     tips = []
     for k, yy in enumerate((-3.0, 0.0, 3.0)):
         b = _ground(Vector((p.x + 2.6, p.y + yy, 0)))  # inward: behind the table as the camera sees it
@@ -183,7 +185,8 @@ def build(samples):
         focus = _ground(_at(angle, ring)) + Vector((0, 0, 0.8 if i else 2.4))
         _empty(f"stop_{i + 1:02d}_{slug}", focus, root)
 
-    fox.fox(at=loop[36] + Vector((0, 0, 0.04)), parent=root)
+    guide = fox.fox(at=loop[36] + Vector((0, 0, 0.04)), parent=root)
+    guide.scale = (1.8, 1.8, 1.8)  # big enough to read at tour distance
 
     for light in (o for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("ai_")):
         light.data.energy *= overview.NIGHT["fill"]
