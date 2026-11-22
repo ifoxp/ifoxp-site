@@ -139,7 +139,7 @@ def coords(nt, scale):
     nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
     return mp.outputs['Vector']
 
-def snowy_material(name, tex, scale, snow_line, fog_color, fog_density, tint=(1, 1, 1), saturation=0.22, value=0.85):
+def snowy_material(name, tex, scale, snow_line, fog_color, fog_density, tint=(1, 1, 1), saturation=0.22, value=0.85, spread=0.06):
     """A textured surface (rock, bark, wood) that holds snow wherever it is flat enough."""
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
@@ -147,7 +147,7 @@ def snowy_material(name, tex, scale, snow_line, fog_color, fog_density, tint=(1,
     co = coords(nt, scale)
     base = textured_bsdf(nt, co, tex, tint, saturation, value)
     snow = snow_bsdf(nt, co)
-    surf = node(nt, 'ShaderNodeMixShader'); L(snow_cover(nt, co, snow_line), surf.inputs[0])
+    surf = node(nt, 'ShaderNodeMixShader'); L(snow_cover(nt, co, snow_line, spread), surf.inputs[0])
     L(base.outputs[0], surf.inputs[1]); L(snow.outputs[0], surf.inputs[2])
     L(fog_mix(nt, surf.outputs[0], fog_color, fog_density) if fog_density else surf.outputs[0], out.inputs['Surface'])
     return m
@@ -238,7 +238,11 @@ def water_material(FOG=(.66, .72, .8)):
     m = bpy.data.materials.new('water'); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, 30)
-    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Base Color'].default_value = (.035, .075, .075, 1); w.inputs['Roughness'].default_value = .05
+    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Roughness'].default_value = .05
+    shallow = node(nt, 'ShaderNodeAttribute', attribute_name='edge')
+    tint_ = node(nt, 'ShaderNodeMix', data_type='RGBA'); tc_ = [k for k in tint_.inputs if k.type == 'RGBA']
+    tc_[0].default_value = (.02, .16, .22, 1); tc_[1].default_value = (.12, .45, .48, 1)   # deep glacial blue -> turquoise shallows
+    L(shallow.outputs['Fac'], tint_.inputs['Factor']); L([k for k in tint_.outputs if k.type == 'RGBA'][0], w.inputs['Base Color'])
     rip = node(nt, 'ShaderNodeTexNoise', Scale=70.0, Detail=8.0, Roughness=.6); L(co, rip.inputs['Vector'])
     b = node(nt, 'ShaderNodeBump', Strength=.6, Distance=.05); L(rip.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], w.inputs['Normal'])
     ice = node(nt, 'ShaderNodeBsdfPrincipled'); ice.inputs['Base Color'].default_value = (.7, .8, .86, 1); ice.inputs['Roughness'].default_value = .25

@@ -613,7 +613,7 @@ elif MODE == 'art':
     so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
     so.rotation_euler = Vector(tuple(float(v) for v in os.environ.get('SUNV', '-0.010,-0.994,-0.105').split(','))).to_track_quat('-Z', 'Y').to_euler()   # low in the valley notch ahead: backlight, long shadows towards us
     # 6. fog that lies in the valleys and over the water, thin above
-    bpy.ops.mesh.primitive_cube_add(size=1); fog = bpy.context.active_object; fog.scale = (24000, 24000, 900); fog.location = (0, 250, 400)   # the whole world, so haze never has an edge
+    bpy.ops.mesh.primitive_cube_add(size=1); fog = bpy.context.active_object; fog.scale = (24000, 24000, 6000); fog.location = (0, 250, 2900)   # the whole world and every peak, so haze never has an edge
     fmt = bpy.data.materials.new('fog'); fmt.use_nodes = True; ft = fmt.node_tree; ft.nodes.clear(); L = ft.links.new
     fo = node(ft, 'ShaderNodeOutputMaterial'); vol = node(ft, 'ShaderNodeVolumePrincipled')
     vol.inputs['Color'].default_value = (.95, .96, 1, 1); vol.inputs['Anisotropy'].default_value = .7
@@ -659,7 +659,7 @@ elif MODE == 'art':
     r_ = np.hypot(rc_[:, 0], rc_[:, 1] - 250)
     rc_[:, 2] = dem[gy, gx] * float(os.environ.get('DEM_SCALE', 1.35)) * smooth(1600, 3600, r_) - 60 * (1 - smooth(1400, 1700, r_))
     rme_.vertices.foreach_set('co', rc_.ravel()); rme_.update(); rme_.polygons.foreach_set('use_smooth', np.ones(len(rme_.polygons), dtype=bool))
-    rme_.materials.append(snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006))   # rock shows wherever the real slopes steepen
+    rme_.materials.append(snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006, spread=.22))   # a soft snow line on the far slopes   # rock shows wherever the real slopes steepen
     # 7. clouds: a high sheet, broken by noise into wisps and heavier banks over the hills
     bpy.ops.mesh.primitive_plane_add(size=1); cl = bpy.context.active_object; cl.scale = (8000, 8000, 1); cl.location = (0, 2500, 420)
     cm = bpy.data.materials.new('clouds'); cm.use_nodes = True; ct = cm.node_tree; ct.nodes.clear(); L = ct.links.new
