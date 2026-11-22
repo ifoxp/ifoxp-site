@@ -349,3 +349,34 @@ Exact models and their construction, shader code, camera paths, the slot
 layout on each island, sound sources (CC0), file and module layout, the
 content file format details, and the generator choice (extend or replace
 `build.mjs`).
+
+## Addendum 2026-11-22: decisions taken while building the overview
+
+- **Light:** night for the whole world (chosen from twelve baked variants). The
+  "Time of day" row in the island table is superseded; each island keeps its
+  own palette and its own lights.
+- **Island styles as built:** Games — voxel blocks; AI in business · Kness —
+  a night topographic model / digital twin (contour terraces, teal lines, a
+  scan ring), no cubes; Systems — a motherboard on hexagonal basalt columns.
+- **Order of the island interiors:** Kness first (its projects are the
+  strongest in the portfolio), Systems second, Games last. This replaces
+  stage 2's "Games first".
+- **Kness interior, approved design:** entering the island loads its own scene
+  on demand. A guided tour, not free movement: four headline districts round
+  the AI core joined by a glowing path; secondary projects as smaller objects
+  along it; the fox guide runs to whichever stop is chosen; clicking an
+  object (or Next / Back) glides the camera there and opens the project's case
+  panel (recruiter summary, numbers, role, stack, media); "Back to the
+  islands" returns to the overview. Districts:
+  1. AI-agent platform and the corporate AI chat (≈600 users) — the AI core;
+  2. team planning instead of Jira, integrated with the corporate ERP (50
+     people, 4 departments) — an operations centre with a live task board and
+     the ERP bridge with wagons;
+  3. power-line calculations and the AutoCAD plugin (15 engineers / ≈10
+     designers) — a line of pylons and a holographic drafting table where the
+     route profile draws itself;
+  4. calculation-volume generator (4 h → 2 min) — a machine that turns a
+     stack of papers into a finished document.
+- Case-panel texts for work projects are written from the owner's answers,
+  anonymised (only Kness Group is named), and shown to the owner in one batch
+  before they are committed.
