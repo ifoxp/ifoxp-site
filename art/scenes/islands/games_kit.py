@@ -289,17 +289,17 @@ def trophy(place, height_cells, cup_size, at=(0, 0, 0), parent=None, name="troph
     g = voxel.Grid(B)
     g.box(-2, -2, 0, 2, 2, height_cells, 0)
     g.box(-3, -3, 0, 3, 3, 1, 1)
-    ped = _placed(g.mesh(f"{name}_pedestal", [_b("stone_b"), _b("stone")]), at, parent)
+    ped = _placed(g.mesh(f"{name}_pedestal", [_b("stone_b"), _b("stone"), _b("gold")]), at, parent)
 
     gold = _m("gold", emission=0.35)
     lit = _m("gold", emission=2.5)
-    px = 0.13
+    px = 0.1
     dots = []
     for row, line in enumerate(DIGITS[place]):
         for col, ch in enumerate(line):
             if ch == "#":
                 dots.append(shapes.beveled_box(px, px, 0.03, 0.0, lit, "px",
-                                               ((col - 1) * px, -2 * B - 0.015, (height_cells * B) * 0.5 + (2 - row) * px)))
+                                               ((col - 1) * px, -2 * B - 0.015, (height_cells * B) * 0.6 + (2 - row) * px)))
     digit = shapes._join(dots, at, f"{name}_digit")
     cup = _cup(cup_size, gold, f"{name}_cup")
     cup.location = at + Vector((0, 0, height_cells * B))
@@ -350,9 +350,9 @@ def workshop(at=(0, 0, 0), parent=None):
     and a stack of chests at the door."""
     at = Vector(at)
     g = voxel.Grid(B)
-    plank, log, roof, stone, dark, fire, window = range(7)
+    plank, log, roof, stone, dark, fire, window, flower, leaf = range(9)
     mats = [_b("plank"), _b("trunk"), _b("roof"), _b("stone"), _b("core"),
-            _b("swirl_a", emission=6.0), _b("lantern", emission=3.0)]
+            _b("swirl_a", emission=6.0), _b("lantern", emission=3.0), _b("car_a"), _b("leaf_green")]
     g.box(-1, -1, 0, 9, 7, 1, stone)
     g.box(0, 0, 1, 8, 6, 6, plank)
     for i, j in ((0, 0), (7, 0), (0, 5), (7, 5)):
@@ -362,12 +362,27 @@ def workshop(at=(0, 0, 0), parent=None):
         for k in (1, 2, 3):
             g.drop(i, 0, k)
             g.put(i, 1, k, dark)
-    for i in (1, 6):
-        g.put(i, 0, 3, window)
+    for i0 in (1, 5):  # two-pane windows in log frames, flower boxes under them
+        g.box(i0 - 1 if i0 == 1 else i0, 0, 2, i0 + 3 if i0 == 1 else i0 + 2, 1, 5, log)
+        g.box(i0, 0, 3, i0 + 2 if i0 == 1 else i0 + 2, 1, 5, window)
+        for i in range(i0, i0 + 2):
+            g.put(i, -1, 2, leaf)
+            if i % 2:
+                g.put(i, -1, 3, flower)
+    # a short canopy over the door on two brackets
+    g.box(2, -2, 4, 6, 0, 5, roof)
+    for i in (2, 5):
+        g.put(i, -1, 3, log)
     for t in range(4):
         g.box(-1, t - 1, 6 + t, 9, 7 - t, 7 + t, roof)
     g.box(-1, 2, 10, 9, 4, 11, log)
-    g.box(6, 4, 6, 7, 5, 11, stone)
+    # a dormer with a lit window on the front slope
+    g.box(3, 0, 7, 6, 2, 10, plank)
+    g.box(4, 0, 8, 5, 1, 9, window)
+    g.box(2, 0, 10, 7, 2, 11, roof)
+    # a tall stone chimney with embers on top
+    g.box(6, 4, 6, 8, 6, 13, stone)
+    g.box(6, 4, 13, 8, 6, 14, fire)
     # the furnace on the right
     g.box(9, 0, 0, 12, 3, 3, stone)
     g.put(10, 0, 1, fire)
@@ -380,6 +395,27 @@ def workshop(at=(0, 0, 0), parent=None):
         parts.append(shapes.beveled_box(0.42, 0.3, 0.3, 0.02, wood, f"chest{k}", (x, y, z)))
         parts.append(shapes.beveled_box(0.43, 0.04, 0.31, 0.0, band, f"band{k}", (x, y, z + 0.17)))
         parts.append(shapes.beveled_box(0.07, 0.08, 0.02, 0.0, latch, f"latch{k}", (x, y - 0.16, z + 0.12)))
+    # a hanging sign under the porch: a board with a golden gear
+    parts.append(shapes.beveled_box(0.02, 0.14, 0.02, 0.0, _m("anvil"), "chain", (0.4, -0.45, 0.86)))
+    parts.append(shapes.beveled_box(0.4, 0.24, 0.05, 0.02, wood, "sign", (0.4, -0.45, 0.62)))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.08, depth=0.02, location=(0.4, -0.48, 0.74),
+                                        rotation=(math.pi / 2, 0, 0))
+    gear = bpy.context.active_object
+    gear.data.materials.append(_m("gold", emission=1.5))
+    parts.append(gear)
+    # a crafting table and a barrel by the door
+    parts.append(shapes.beveled_box(0.42, 0.42, 0.42, 0.02, wood, "table", (2.3, -0.6, 0)))
+    parts.append(shapes.beveled_box(0.44, 0.04, 0.44, 0.0, _m("plank"), "tabletop", (2.3, -0.6, 0.42)))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.17, depth=0.42, location=(-0.95, -0.4, 0.21))
+    barrel = bpy.context.active_object
+    barrel.data.materials.append(wood)
+    parts.append(barrel)
+    for zz in (0.08, 0.34):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.172, minor_radius=0.015, major_segments=16, minor_segments=4,
+                                         location=(-0.95, -0.4, zz))
+        hoop = bpy.context.active_object
+        hoop.data.materials.append(_m("anvil"))
+        parts.append(hoop)
     iron = _m("anvil")
     parts += [shapes.beveled_box(0.22, 0.08, 0.16, 0.01, iron, "anvil_foot", (1.6, -0.6, 0)),
               shapes.beveled_box(0.1, 0.12, 0.09, 0.0, iron, "anvil_waist", (1.6, -0.6, 0.08)),

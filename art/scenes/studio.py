@@ -98,7 +98,7 @@ PROPS = {
     "components": (_components, (0, 0, 0.4), 5.0),
     "kness": (_kness, (0, -0.4, 1.4), 9.0),
     "lamps": (_lamps, (0, 0, 0.75), 3.2),
-    "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.0), 6.0),
+    "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.4), 8.0),
 }
 VIEWS = ((-90, 14), (-40, 28), (-140, 48))  # (azimuth from +x, elevation), degrees
 
