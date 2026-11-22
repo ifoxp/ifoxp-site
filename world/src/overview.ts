@@ -35,6 +35,9 @@ const PULSE: Record<string, string> = {
   trace_b: '#ffb24a',
   beam: '#7ff2e6',
   link: '#bff6ff',
+  feed: '#7dffb0',
+  data: '#5fe8ff',
+  board: '#5fe8ff',
 };
 const PULSES_PER_PATH = 6;
 // Direction to the sun the islands were baked with (Blender: azimuth 135 deg,
@@ -350,7 +353,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
           const a = t * (0.8 + (i % 7) * 0.05) * (ai ? 0.7 : 1) + i * 0.7;
           if (ai) {
             // agents on tilted orbits round the core
-            const rr = 1.1 + (i % 4) * 0.22, tilt = (i % 3) * 0.9;
+            const rr = 1.9 + (i % 4) * 0.25, tilt = (i % 3) * 0.9;
             tmp.set(Math.cos(a) * rr, Math.sin(a) * rr * Math.sin(tilt), Math.sin(a) * rr * Math.cos(tilt)).add(c);
             set.bb.set(i, tmp, 0.1 + (i % 3) * 0.04);
           } else {

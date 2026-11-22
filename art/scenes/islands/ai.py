@@ -104,7 +104,11 @@ def build(root, ctx):
     _turbines(root, ctx)
     _power_line(root, ctx)
 
-    for name, colour, power, loc in (("ai_moonfill", (0.55, 0.7, 1.0), 300, (0.0, -6.0, 6.0)),):
+    _flows(root, ctx, centre)
+    # a cool rim from the moon side, a teal glow from the energy below, a warm one under the rock
+    for name, colour, power, loc in (("ai_moonfill", (0.55, 0.7, 1.0), 300, (0.0, -6.0, 6.0)),
+                                     ("ai_rim", (0.3, 0.95, 0.9), 350, (7.5, -5.5, 2.0)),
+                                     ("ai_under", (1.0, 0.6, 0.3), 1600, (0.0, -3.0, -12.0))):
         data = bpy.data.lights.new(name, "AREA")
         data.energy, data.color, data.size = power, colour, 6
         light = bpy.data.objects.new(name, data)
@@ -192,7 +196,7 @@ def _contours(r, ctx):
             inner, outer = [], []
             for i in range(m):
                 d = loop[(i + 1) % m] - loop[i - 1]
-                side = Vector((-d.y, d.x)).normalized() * 0.02 if d.length > 1e-6 else Vector((0, 0))
+                side = Vector((-d.y, d.x)).normalized() * 0.03 if d.length > 1e-6 else Vector((0, 0))
                 inner.append(lines.verts.new((loop[i].x - side.x, loop[i].y - side.y, level + 0.008)))
                 outer.append(lines.verts.new((loop[i].x + side.x, loop[i].y + side.y, level + 0.008)))
             for i in range(m):
@@ -205,7 +209,7 @@ def _contours(r, ctx):
             f.normal_flip()
     out = []
     for bm, name, mats in ((land, "ai_land", [ctx.mat("grass"), ctx.mat("contour"), ctx.mat("grass_b")]),
-                           (lines, "emit_ai_3", [ctx.mat("teal", emission=0.8)])):
+                           (lines, "emit_ai_3", [ctx.mat("teal", emission=2.5)])):
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()
@@ -264,8 +268,8 @@ def _underside(r, rnd, ctx, root):
 
     cells = []
     for k in (2, 3, 4, 5):
-        for n in range(3):
-            a = rnd.uniform(-math.pi * 0.95, -math.pi * 0.05)  # on the side the camera sees
+        for n in range(6):  # rows of modules on the side the camera sees
+            a = -math.pi * (0.12 + 0.76 * n / 5) + (k % 2) * 0.06
             ring = rings[k]
             s = int((a % (2 * math.pi)) / (2 * math.pi) * segs)
             p = Vector(ring[s])
@@ -283,6 +287,35 @@ def _underside(r, rnd, ctx, root):
         p0 = Vector(rings[2][int((a % (2 * math.pi)) / (2 * math.pi) * segs)]) + Vector((0, 0, -0.5))
         p1 = Vector(rings[4][int(((a - 0.3) % (2 * math.pi)) / (2 * math.pi) * segs)]) + Vector((0, 0, -0.5))
         shapes.rope(shapes.catenary(p0, p1, 0.9, 10), 0.03, ctx.mat("dark_steel"), name="cable").parent = root
+
+
+def _flows(root, ctx, core):
+    """Where the energy and the data go: a glowing feeder from the substation
+    across the island to the data centre, and data cables from the AI core to
+    the tower and to the capacity board. Pulses run along all three."""
+    def ground_line(pts, steps=40):
+        out = []
+        for a, b in zip(pts, pts[1:]):
+            for i in range(steps):
+                p = a.lerp(b, i / steps)
+                out.append(Vector((p.x, p.y, _height(p.x, p.y) + 0.035)))
+        out.append(Vector((pts[-1].x, pts[-1].y, _height(pts[-1].x, pts[-1].y) + 0.035)))
+        return out
+
+    feed = ground_line([SUBSTATION + Vector((0.9, 0.5, 0)), Vector((-1.6, -1.2, 0)), Vector((0.9, -0.6, 0)),
+                        DC + Vector((-1.2, -0.9, 0))])
+    cables = [shapes.rope(feed, 0.035, ctx.mat("bar_ok", emission=2.0), name="feed")]
+    for i, p in enumerate(feed[::3]):
+        _empty(f"path_feed_{i:02d}", p, root)
+    targets = {"data": HQ + Vector((0.4, -0.5, 3.6)), "board": BOARD + Vector((0, 0, 2.3))}
+    for k, (name, end) in enumerate(targets.items()):
+        span = shapes.catenary(core, end, 0.6, 24)
+        cables.append(shapes.rope(span, 0.02, ctx.mat("holo", emission=2.5), name=name))
+        for i, p in enumerate(span):
+            _empty(f"path_{name}_{i:02d}", p, root)
+    glow = shapes._join(cables, (0, 0, 0), "emit_ai_9")
+    roles.name(glow, "emit_ai_9")
+    glow.parent = root
 
 
 def _erp_bridge(root, ctx):
@@ -315,13 +348,13 @@ def _erp_bridge(root, ctx):
 
 def _solar_field(root, ctx):
     panels = []
-    for row in range(4):
-        for col in range(7):
-            x = -2.4 + col * 0.95
-            y = -3.6 - row * 0.9
+    for row in range(5):
+        for col in range(9):
+            x = -2.5 + col * 0.66
+            y = -3.5 - row * 0.62
             if math.hypot(x, y) > ctx.radius - 0.8:
                 continue
-            panels.append(shapes.solar_panel(0.85, 0.55, 28, ctx.mat("panel_frame"), ctx.mat("cells"),
+            panels.append(shapes.solar_panel(0.6, 0.38, 28, ctx.mat("panel_frame"), ctx.mat("cells"),
                                              location=(x, y, 0.0), name="panel"))
     shapes._join(panels, (0, 0, 0), "ai_solar").parent = root
     leds = [shapes.beveled_box(0.06, 0.06, 0.06, 0.0, ctx.mat("led", emission=4.0), "led", (2.9, -3.6 - k * 0.9, 0.3))

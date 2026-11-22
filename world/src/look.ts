@@ -23,7 +23,7 @@ export const LOOKS: Record<Mood, { sky: [number, string][]; haze: string; clouds
   night: {
     sky: [[0, '#05071a'], [0.4, '#10163a'], [0.68, '#252b5a'], [1, '#353766']],
     haze: '#262b52',
-    clouds: '#5a5f96',
+    clouds: '#3b3f72',
     glow: ['#3a4a8a', '#c9d6ff'],  // a pale moon
   },
 };

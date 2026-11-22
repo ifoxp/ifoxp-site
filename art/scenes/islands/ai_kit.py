@@ -101,22 +101,29 @@ def data_center(at=(0, 0, 0)):
     parts.append(shapes.beveled_box(0.7, 0.1, 0.7, 0.04, dark, "plinth", (0, -0.25, 0.83)))
     glow = [shapes.beveled_box(2.7, 0.04, 0.02, 0.0, teal, "strip", (0, -0.96, 0.5)),
             shapes.beveled_box(0.02, 0.04, 1.6, 0.0, teal, "strip", (-1.51, 0, 0.5))]
-    centre = Vector((0, -0.25, 2.35))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.07, depth=1.3, location=(0, -0.25, 1.55))
+    centre = Vector((0, -0.25, 3.3))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.08, depth=2.4, location=(0, -0.25, 2.1))
     beam = bpy.context.active_object
     beam.data.materials.append(teal)
     glow.append(beam)
-    glow.append(_ico(0.22, 2, _m("holo", emission=4.0), centre, "heart"))
+    glow.append(_ico(0.36, 2, _m("holo", emission=4.0), centre, "heart"))
+    # two orbit rings, tilted, the paths the agents fly
+    for k, tilt in enumerate((0.5, -0.9)):
+        bpy.ops.mesh.primitive_torus_add(major_radius=2.0 + 0.25 * k, minor_radius=0.025, major_segments=48,
+                                         minor_segments=4, location=centre, rotation=(tilt, 0.3 * k, 0))
+        ring = bpy.context.active_object
+        ring.data.materials.append(teal)
+        glow.append(ring)
     # hologram: the edges of an icosphere as thin glowing struts
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.85)
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.5)
     edges = [(e.verts[0].co.copy(), e.verts[1].co.copy()) for e in bm.edges]
     bm.free()
     struts = bmesh.new()
     for a, b in edges:
         d = b - a
-        n = d.orthogonal().normalized() * 0.018
-        m = d.cross(n).normalized() * 0.018
+        n = d.orthogonal().normalized() * 0.026
+        m = d.cross(n).normalized() * 0.026
         ring_a = [struts.verts.new(a + n * math.cos(t) + m * math.sin(t)) for t in (0, 2.1, 4.2)]
         ring_b = [struts.verts.new(b + n * math.cos(t) + m * math.sin(t)) for t in (0, 2.1, 4.2)]
         for i in range(3):
