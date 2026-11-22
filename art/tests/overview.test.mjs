@@ -117,3 +117,12 @@ test('every island bake actually holds light (a broken GPU backend writes black)
     assert.ok(pngMax(`art/out/overview_${id}.png`) > 40, `overview_${id}.png is black`);
   }
 });
+
+test('animated parts keep their pivot: spin_ and car_ nodes are empties holding the mesh', () => {
+  for (const f of ['art/out/overview.glb', 'art/out/island_ai.glb']) {
+    const { json } = readGlb(f);
+    const moving = json.nodes.filter((n) => /^(spin_[xyz]_|car_)/.test(n.name) && !/_mesh$/.test(n.name));
+    assert.ok(moving.length > 0, f);
+    for (const n of moving) assert.equal(n.mesh, undefined, `${f}: ${n.name} carries a mesh, quantization would move its pivot`);
+  }
+});
