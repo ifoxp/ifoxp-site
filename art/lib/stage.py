@@ -2,6 +2,7 @@
 preview render. One sun direction for the whole world keeps the islands
 lit as one place."""
 import math
+import os
 
 import bpy
 from mathutils import Vector
@@ -16,8 +17,22 @@ def empty_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    scene.cycles.device = _device()
     return scene
+
+
+def _device():
+    """GPU when the render node asks for it (ART_DEVICE=CUDA/OPTIX), else CPU."""
+    kind = os.environ.get("ART_DEVICE", "")
+    if kind not in ("CUDA", "OPTIX"):
+        return "CPU"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = kind
+    prefs.get_devices()
+    gpus = [d for d in prefs.devices if d.type == kind]
+    for d in prefs.devices:
+        d.use = d.type == kind
+    return "GPU" if gpus else "CPU"
 
 
 def add_sun(strength=3.0, colour=(1.0, 0.96, 0.9)):

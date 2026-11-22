@@ -1,13 +1,33 @@
 #!/usr/bin/env bash
 # Runs a Blender script headless: art/run.sh <script.py> [-- args...]
-# The repository is mounted at /w; outputs belong to the calling user.
+#
+# When the owner's PC render node answers (ssh host pc-render, RTX 5070),
+# the art folder is copied there, Blender bakes on the GPU, and art/out comes
+# back. Otherwise Blender runs here in Docker, on CPU, capped so a bake does
+# not starve the server's other services. ART_NODE=local forces the server.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IMAGE=ifoxp-art:5.0.1
-docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -q -t "$IMAGE" art >/dev/null
+NODE="${ART_NODE:-pc-render}"
+
 if [ "${1:-}" = "--version-check" ]; then
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -q -t "$IMAGE" art >/dev/null
   exec docker run --rm "$IMAGE" blender --version
 fi
 script="$1"; shift
+
+if [ "$NODE" != "local" ] && ssh -o ConnectTimeout=3 -o BatchMode=yes "$NODE" true 2>/dev/null; then
+  echo "art: baking on $NODE (GPU)" >&2
+  ssh "$NODE" 'mkdir -p ~/ifoxp/art/out'
+  tar -C art --exclude=out --exclude='__pycache__' -cf - . | ssh "$NODE" 'tar -C ~/ifoxp/art -xf -'
+  status=0
+  ssh "$NODE" "cd ~/ifoxp/art && ART_DEVICE=CUDA blender -b --factory-startup -noaudio -P $script $*" || status=$?
+  mkdir -p art/out
+  ssh "$NODE" 'tar -C ~/ifoxp/art/out -cf - .' | tar -C art/out -xf -
+  exit $status
+fi
+
+echo "art: baking on this server (CPU)" >&2
+docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -q -t "$IMAGE" art >/dev/null
 exec docker run --rm --cpus=8 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w/art "$IMAGE" nice -n 15 \
   blender -b --factory-startup -noaudio -P "$script" "$@"

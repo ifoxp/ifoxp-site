@@ -4,9 +4,11 @@ bridges. Run: art/run.sh scenes/overview.py [-- --only games]
 --only rebuilds one island in full and leaves the others as bare rocks, for
 fast iteration on a single island."""
 import math
+import os
 import sys
 
-sys.path.insert(0, "/w/art")
+# the art folder, wherever it was copied: /w/art in Docker, ~/ifoxp/art on the PC
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
@@ -47,8 +49,11 @@ class Ctx:
 
 
 def args():
+    """--only <island> rebuilds one island in full; --samples N sets bake quality."""
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    return argv[argv.index("--only") + 1] if "--only" in argv else None
+    only = argv[argv.index("--only") + 1] if "--only" in argv else None
+    samples = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 64
+    return only, samples
 
 
 def island_centre(island):
@@ -57,7 +62,7 @@ def island_centre(island):
     return Vector((CIRCLE * math.cos(a), CIRCLE * math.sin(a), h))
 
 
-def build(only=None):
+def build(only=None, samples=64):
     stage.empty_scene()
     stage.add_sun()
     stage.set_world()
@@ -97,9 +102,9 @@ def build(only=None):
 
     for island in ISLANDS:
         _light_for(island)
-        bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=64)
+        bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples)
     _light_for("ai")
-    bake.bake_each(list(bpy.data.collections["bridges"].objects), "out/overview", size=512)
+    bake.bake_each(list(bpy.data.collections["bridges"].objects), "out/overview", size=512, samples=samples)
 
     export.glb("out/overview.glb")
     stage.preview("out/overview.png", location=CAMERA, target=TARGET, size=(1600, 900))
@@ -142,4 +147,7 @@ def _bridges():
 
 
 if __name__ == "__main__":
-    build(args())
+    import time
+    started = time.time()
+    build(*args())
+    print(f"overview built in {time.time() - started:.1f} s")

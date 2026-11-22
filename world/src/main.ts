@@ -11,7 +11,10 @@ import type { IslandId } from './roles';
 import { palette } from './palette';
 import { CameraRig } from './rig';
 
-const SCENE_URL = './scenes/overview.glb';
+// A page can point at another copy of the scene (the private preview serves
+// it as glTF JSON, because preview pages refuse .glb files).
+const SCENE_URL =
+  document.querySelector<HTMLMetaElement>('meta[name="world-scene"]')?.content ?? './scenes/overview.glb';
 
 // Ukrainian copy for the preview; the content plan moves it into locale files.
 const LABELS: Record<IslandId, LabelText> = {

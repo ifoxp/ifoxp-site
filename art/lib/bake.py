@@ -7,6 +7,7 @@ each gets its own small bake. The baked image then replaces the palette
 materials, so at runtime a mesh needs only its texture."""
 import math
 import os
+import time
 
 import bpy
 
@@ -32,71 +33,83 @@ def bake_island(collection, out_png, size=2048, samples=64):
         bpy.ops.object.join()
     joined = view_layer.objects.active
     joined.name = f"baked_{collection.name}"
-    _bake_object(joined, out_png, size, samples)
+    _bake([joined], [out_png], size, samples)
 
     stem, ext = os.path.splitext(out_png)
-    for o in moving:
-        _bake_object(o, f"{stem}_{o.name}{ext}", 512, samples)
+    if moving:
+        # small props cover a few dozen pixels on screen; half the samples is plenty
+        _bake(moving, [f"{stem}_{o.name}{ext}" for o in moving], 512, max(64, samples // 2))
     return joined
 
 
 def bake_each(objects, out_stem, size=512, samples=64):
-    """Bakes objects one by one, keeping their names (bridges, props that the
-    world bundle must find by name)."""
-    for o in objects:
-        _bake_object(o, f"{out_stem}_{o.name}.png", size, samples)
+    """Bakes objects that must keep their names (bridges, props the world
+    bundle finds by name), all in one Cycles call."""
+    if objects:
+        _bake(list(objects), [f"{out_stem}_{o.name}.png" for o in objects], size, samples)
 
 
-def _bake_object(obj, out_png, size, samples):
+def _bake(objs, out_pngs, size, samples):
+    """One Cycles bake for several objects, each into its own image.
+
+    Every bake call makes Cycles prepare the whole scene again, which costs
+    seconds; baking twenty small props one by one spent more time preparing
+    than baking. Each object gets its own copies of its materials so that
+    shared palette materials don't point two objects at one image."""
     scene = bpy.context.scene
     view_layer = bpy.context.view_layer
-    me = obj.data
-    if me.users > 1:
-        obj.data = me = me.copy()
+    jobs = []
+    for obj in objs:
+        me = obj.data
+        if me.users > 1:
+            obj.data = me = me.copy()
+        while me.uv_layers:
+            me.uv_layers.remove(me.uv_layers[0])
+        me.uv_layers.new(name="lightmap")
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+        bpy.ops.object.mode_set(mode="OBJECT")
 
-    while me.uv_layers:
-        me.uv_layers.remove(me.uv_layers[0])
-    me.uv_layers.new(name="lightmap")
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    view_layer.objects.active = obj
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    img = bpy.data.images.new(f"bake_{obj.name}", size, size, alpha=False)
-    added = []
-    for slot in obj.material_slots:
-        mat = slot.material
-        if mat is None:
-            continue
-        node = mat.node_tree.nodes.new("ShaderNodeTexImage")
-        node.image = img
-        mat.node_tree.nodes.active = node
-        added.append((mat, node))
+        img = bpy.data.images.new(f"bake_{obj.name}", size, size, alpha=False)
+        for slot in obj.material_slots:
+            if slot.material is None:
+                continue
+            if len(objs) > 1:
+                slot.material = slot.material.copy()
+            node = slot.material.node_tree.nodes.new("ShaderNodeTexImage")
+            node.image = img
+            slot.material.node_tree.nodes.active = node
+        jobs.append((obj, img))
 
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.render.bake.margin = 6
     scene.render.bake.use_clear = True
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objs:
+        obj.select_set(True)
+    view_layer.objects.active = objs[0]
+    started = time.time()
     bpy.ops.object.bake(type="COMBINED")
+    print(f"bake {len(objs)} object(s) from {objs[0].name}: {time.time() - started:.1f} s "
+          f"on {scene.cycles.device}, {size}px, {samples} samples")
 
-    os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
-    img.filepath_raw = out_png
-    img.file_format = "PNG"
-    img.save()
-
-    for mat, node in added:
-        mat.node_tree.nodes.remove(node)
-    baked = bpy.data.materials.new(f"baked_{obj.name}")
-    baked.use_nodes = True
-    nt = baked.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 1.0
-    tex = nt.nodes.new("ShaderNodeTexImage")
-    tex.image = img
-    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    me.materials.clear()
-    me.materials.append(baked)
+    for (obj, img), out_png in zip(jobs, out_pngs):
+        os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
+        img.filepath_raw = out_png
+        img.file_format = "PNG"
+        img.save()
+        baked = bpy.data.materials.new(f"baked_{obj.name}")
+        baked.use_nodes = True
+        nt = baked.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        bsdf.inputs["Roughness"].default_value = 1.0
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        obj.data.materials.clear()
+        obj.data.materials.append(baked)

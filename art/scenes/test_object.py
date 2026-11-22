@@ -1,7 +1,9 @@
 """Pipeline proof: a bevelled box on a plane, baked and exported."""
+import os
 import sys
 
-sys.path.insert(0, "/w/art")
+# the art folder, wherever it was copied: /w/art in Docker, ~/ifoxp/art on the PC
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import bpy  # noqa: E402
 
