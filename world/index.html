@@ -34,6 +34,17 @@
       border-radius: 6px; background: rgba(12,17,22,.78); color: #eef1f3; font: 400 15px/1.5 system-ui, sans-serif;
     }
     .world-card[hidden] { display: none; }
+    /* temporary: the lighting picker, until the owner chooses the world's light */
+    .world-lightpicker {
+      position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: grid; gap: 6px;
+      font: 600 12px system-ui, sans-serif;
+    }
+    .world-lightpicker div { display: flex; flex-wrap: wrap; gap: 4px; }
+    .world-lightpicker a {
+      padding: 5px 9px; border-radius: 4px; color: #eef1f3; text-decoration: none;
+      background: rgba(12,17,22,.6); border: 1px solid rgba(238,241,243,.2);
+    }
+    .world-lightpicker a[aria-current] { background: #e39561; color: #0c1116; }
     /* the loading screen: a little island of blocks assembling itself while the world downloads */
     .world-loader {
       position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;

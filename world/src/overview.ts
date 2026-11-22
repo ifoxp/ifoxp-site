@@ -132,7 +132,7 @@ export function cloudOffset(i: number, t: number, out = new Vector3()): Vector3 
 }
 
 /** Turns the loaded glTF into the living overview: materials, motion, clouds. */
-export function buildOverview(scene: Group, palette: Palette, s: Settings): Overview {
+export function buildOverview(scene: Group, palette: Palette, s: Settings, opts: { cloudTint?: string } = {}): Overview {
   const fogColor = new Color(palette.sky.horizon);
   const islands = {} as Record<IslandId, IslandHandles>;
   const spins: { obj: Object3D; axis: Vector3; rps: number; base: Quaternion }[] = [];
@@ -287,7 +287,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
 
   // a sea of low-poly cloud puffs under the islands: white tops, lilac bellies
   const puff = cloudPuffGeometry();
-  const cloudMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
+  const cloudMat = new MeshBasicMaterial({ vertexColors: true, fog: false, color: new Color(opts.cloudTint ?? '#ffffff') });
   const clouds = new InstancedMesh(puff, cloudMat, Math.max(1, s.clouds));
   clouds.count = s.clouds;
   disposables.push(puff, cloudMat);

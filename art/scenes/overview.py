@@ -48,12 +48,26 @@ class Ctx:
         return palette.material(self.island, swatch, emission)
 
 
+# Lighting variants for choosing the world's light (world/src/look.ts): one
+# mood for every island, and the sun's azimuth. Without --mood each island
+# keeps its own time of day (LIGHTING).
+MOODS = {
+    "day": {"sun": 3.2, "sun_colour": (1.0, 0.97, 0.92), "elevation": 42, "sky": "#8fb8e0", "sky_strength": 1.0},
+    "dusk": {"sun": 1.4, "sun_colour": (1.0, 0.6, 0.38), "elevation": 18, "sky": "#5a4470", "sky_strength": 0.6},
+    "night": {"sun": 0.45, "sun_colour": (0.55, 0.66, 1.0), "elevation": 38, "sky": "#1c2244", "sky_strength": 0.35},
+}
+
+
 def args():
-    """--only <island> rebuilds one island in full; --samples N sets bake quality."""
+    """--only <island> rebuilds one island in full; --samples N sets bake
+    quality; --mood day|dusk|night with --sun <azimuth> bakes a lighting
+    variant into out/overview-<mood>-<sun>.glb."""
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
     samples = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 64
-    return only, samples
+    mood = argv[argv.index("--mood") + 1] if "--mood" in argv else None
+    sun = int(argv[argv.index("--sun") + 1]) if "--sun" in argv else 135
+    return only, samples, mood, sun
 
 
 def island_centre(island):
@@ -62,9 +76,10 @@ def island_centre(island):
     return Vector((CIRCLE * math.cos(a), CIRCLE * math.sin(a), h))
 
 
-def build(only=None, samples=64):
+def build(only=None, samples=64, mood=None, sun_az=135):
     stage.empty_scene()
-    stage.add_sun()
+    m = MOODS.get(mood)
+    stage.add_sun(azimuth=sun_az, elevation=m["elevation"] if m else None)
     stage.set_world()
     scene = bpy.context.scene
 
@@ -106,13 +121,16 @@ def build(only=None, samples=64):
     _bridges()
 
     for island in ISLANDS:
-        _light_for(island)
+        _light_for(island, mood)
         # Games is blocks: light only in the image, the runtime draws the cubes sharp
         bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples,
                          blocks=island == "games")
-    _light_for("ai")
+    _light_for("ai", mood)
     bake.bake_each([o for o in bpy.data.collections["bridges"].objects if o.type == "MESH"], "out/overview", size=512, samples=samples)
 
+    if mood:
+        export.glb(f"out/overview-{mood}-{sun_az}.glb")
+        return
     export.glb("out/overview.glb")
     stage.preview("out/overview.png", location=CAMERA, target=TARGET, size=(1600, 900))
     if only:  # and a close look at the island being worked on
@@ -121,13 +139,14 @@ def build(only=None, samples=64):
                       size=(1280, 760))
 
 
-def _light_for(island):
-    cfg = LIGHTING[island]
+def _light_for(island, mood=None):
+    cfg = MOODS[mood] if mood else LIGHTING[island]
     sun = bpy.data.objects["sun"].data
     sun.energy = cfg["sun"]
     sun.color = cfg["sun_colour"]
     bg = bpy.context.scene.world.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = palette.srgb_to_linear(palette.load()[island][cfg["sky"]])
+    sky = cfg["sky"] if mood else palette.load()[island][cfg["sky"]]
+    bg.inputs["Color"].default_value = palette.srgb_to_linear(sky)
     bg.inputs["Strength"].default_value = cfg["sky_strength"]
 
 

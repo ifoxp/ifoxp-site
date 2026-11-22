@@ -43,16 +43,17 @@ def _device(kind=None):
     return "GPU" if gpus else "CPU"
 
 
-def add_sun(strength=3.0, colour=(1.0, 0.96, 0.9)):
+def add_sun(strength=3.0, colour=(1.0, 0.96, 0.9), azimuth=None, elevation=None):
+    """azimuth / elevation in degrees override the world's shared sun (variants)."""
+    az = math.radians(azimuth) if azimuth is not None else SUN_AZIMUTH
+    el = math.radians(elevation) if elevation is not None else SUN_ELEVATION
     data = bpy.data.lights.new("sun", "SUN")
     data.energy = strength
     data.color = colour
     data.angle = math.radians(4)
     sun = bpy.data.objects.new("sun", data)
     bpy.context.scene.collection.objects.link(sun)
-    d = Vector((math.cos(SUN_ELEVATION) * math.cos(SUN_AZIMUTH),
-                math.cos(SUN_ELEVATION) * math.sin(SUN_AZIMUTH),
-                math.sin(SUN_ELEVATION)))
+    d = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
     sun.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     return sun
 

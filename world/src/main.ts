@@ -11,6 +11,7 @@ import { createPicker } from './picking';
 import type { IslandId } from './roles';
 import { palette } from './palette';
 import { CameraRig } from './rig';
+import { LOOKS, createLightPicker, parseLight, sceneUrlFor } from './look';
 
 // A page can point at another copy of the scene (the private preview serves
 // it as glTF JSON, because preview pages refuse .glb files).
@@ -48,18 +49,23 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     let settings = settingsFor(tier);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
     const scene = new Scene();
-    scene.background = skyTexture();
+    // temporary: ?light=<mood>-<sun> loads one of the lighting variants to compare
+    const light = parseLight(location.search);
+    const look = LOOKS[light?.mood ?? 'dusk'];
+    scene.background = skyTexture(look.sky);
+    root.style.background = `linear-gradient(180deg, ${look.sky.map(([at, c]) => `${c} ${Math.round(at * 100)}%`).join(', ')})`;
+    createLightPicker(root, light);
     const camera = new PerspectiveCamera(42, 1, 0.5, 600);
     const still = new URLSearchParams(location.search).has('still');
     const rig = new CameraRig(camera, still);
 
     const loaderBar = root.querySelector<HTMLElement>('.world-loader');
     const loaderPct = root.querySelector<HTMLElement>('.world-loader-pct');
-    const world = await loadScene(SCENE_URL, undefined, (f) => {
+    const world = await loadScene(light ? sceneUrlFor(SCENE_URL, light) : SCENE_URL, undefined, (f) => {
       loaderBar?.style.setProperty('--p', f.toFixed(3));
       if (loaderPct) loaderPct.textContent = `збираю світ… ${Math.round(f * 100)}%`;
     });
-    const overview = buildOverview(world, palette, settings);
+    const overview = buildOverview(world, { ...palette, sky: { ...palette.sky, horizon: look.haze } }, settings, { cloudTint: look.clouds });
     scene.add(overview.root);
 
     let post = createPost(renderer, scene, camera, settings);
@@ -189,18 +195,13 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
 }
 
 /** The sky as a vertical gradient texture, so post-processing sees it too. */
-function skyTexture(): CanvasTexture {
+function skyTexture(stops: [number, string][]): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 2;
   c.height = 512;
   const g = c.getContext('2d')!;
   const gr = g.createLinearGradient(0, 0, 0, 512);
-  // dusk: deep indigo overhead, violet and rose to a warm horizon, so glowing parts lead
-  gr.addColorStop(0, '#1d1b45');
-  gr.addColorStop(0.34, '#4a3572');
-  gr.addColorStop(0.56, '#b3607e');
-  gr.addColorStop(0.7, '#f0a35e');
-  gr.addColorStop(1, '#e6b08c');
+  for (const [at, colour] of stops) gr.addColorStop(at, colour);
   g.fillStyle = gr;
   g.fillRect(0, 0, 2, 512);
   const tex = new CanvasTexture(c);
