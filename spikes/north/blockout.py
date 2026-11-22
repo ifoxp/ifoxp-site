@@ -29,7 +29,7 @@ COL = {'ground': (.42, .45, .4), 'rock': (.5, .5, .52), 'snow': (.85, .87, .9), 
        'ruin': (.68, .62, .55), 'portal': (.5, .4, .7), 'vine': (.25, .55, .2), 'fire': (1, .5, .1), 'summit': (.9, .8, .4)}
 
 def colour(o, key):
-    o.color = (*COL[key], 1); return o
+    o.color = (*COL[key], 1); o['kind'] = key; return o
 
 def box(size, loc, key, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
@@ -387,6 +387,68 @@ if MODE == 'map':
         cu = bpy.data.curves.new(t, 'FONT'); cu.body = t; cu.size = 14; cu.align_x = 'CENTER'
         o = bpy.data.objects.new(t, cu); o.location = (x, y + 12, 160); o.color = (0, 0, 0, 1); sc.collection.objects.link(o)
     os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, 'map.png'); bpy.ops.render.render(write_still=True)
+elif MODE in ('look_cycles', 'look_eevee'):
+    # step 1 of the art pass: real light, air and surfaces on the blockout's shapes
+    import time
+    from lib import snowy_material, simple_material, snow_on_materials, node
+    FOGC = (.66, .72, .8)
+    mats = {
+        'ground': snowy_material('ground', 'cliff_side', 10, .55, FOGC, 0),
+        'rock': snowy_material('rockm', 'cliff_side', 3, .72, FOGC, 0, tint=(.75, .77, .8)),
+        'house': snowy_material('logs', 'pine_bark', 1.2, .85, FOGC, 0, tint=(.55, .42, .32), saturation=.6, value=.7),
+        'water': simple_material('water', (.02, .05, .06), .04),
+        'tree': simple_material('needles', (.035, .09, .055), .85), 'trunk': simple_material('bark', (.12, .08, .05), .9),
+        'fire': simple_material('fire', (1, .5, .15), .5, (1, .45, .12), 30), 'vine': simple_material('vine', (.08, .2, .06), .8),
+        'moss': snowy_material('mossy', 'cliff_side', 2, .8, FOGC, 0, tint=(.45, .6, .35), saturation=.6),
+    }
+    for k in ('tower', 'bridge', 'ruin', 'summit', 'portal'): mats[k] = mats['rock']
+    snow_on_materials(type('o', (), {'material_slots': [type('s', (), {'material': mats['tree']})()]})(), .25)
+    for o in sc.objects:
+        k = o.get('kind')
+        if k in mats and o.type == 'MESH':
+            o.data.materials.clear(); o.data.materials.append(mats[k])
+    # the sky and a low sun behind the valley, so the air glows and the rays come towards us
+    w = sc.world; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputWorld'); bg = nt.nodes.new('ShaderNodeBackground'); sky = nt.nodes.new('ShaderNodeTexSky')
+    sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_elevation = math.radians(9); sky.sun_rotation = math.radians(20); sky.sun_disc = True
+    sky.altitude = 300; sky.air_density = 1.4; sky.aerosol_density = 2.5
+    nt.links.new(sky.outputs[0], bg.inputs[0]); nt.links.new(bg.outputs[0], out.inputs[0]); bg.inputs[1].default_value = .6
+    for o in [o for o in sc.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
+    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 5; sun.color = (1, .83, .62); sun.angle = math.radians(.6)
+    so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
+    so.rotation_euler = Vector((-.35, -.93, -.16)).to_track_quat('-Z', 'Y').to_euler()
+    # layered fog: dense low in the valley, thin above
+    bpy.ops.mesh.primitive_cube_add(size=1); fog = bpy.context.active_object; fog.scale = (1400, 1400, 260); fog.location = (0, 250, 110)
+    fm = bpy.data.materials.new('fog'); fm.use_nodes = True; ft = fm.node_tree; ft.nodes.clear()
+    fo = ft.nodes.new('ShaderNodeOutputMaterial'); vol = ft.nodes.new('ShaderNodeVolumePrincipled')
+    vol.inputs['Color'].default_value = (.92, .94, .98, 1); vol.inputs['Anisotropy'].default_value = .6
+    geo = ft.nodes.new('ShaderNodeNewGeometry'); sep = ft.nodes.new('ShaderNodeSeparateXYZ'); ft.links.new(geo.outputs['Position'], sep.inputs[0])
+    m1 = ft.nodes.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; m1.inputs[1].default_value = -1 / 28; ft.links.new(sep.outputs['Z'], m1.inputs[0])
+    ex = ft.nodes.new('ShaderNodeMath'); ex.operation = 'EXPONENT'; ft.links.new(m1.outputs[0], ex.inputs[0])
+    nz = ft.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = .012; nz.inputs['Detail'].default_value = 3; ft.links.new(geo.outputs['Position'], nz.inputs['Vector'])
+    m2 = ft.nodes.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; ft.links.new(ex.outputs[0], m2.inputs[0]); ft.links.new(nz.outputs['Fac'], m2.inputs[1])
+    m3 = ft.nodes.new('ShaderNodeMath'); m3.operation = 'MULTIPLY_ADD'; m3.inputs[1].default_value = .012; m3.inputs[2].default_value = .0006; ft.links.new(m2.outputs[0], m3.inputs[0])
+    ft.links.new(m3.outputs[0], vol.inputs['Density']); ft.links.new(vol.outputs[0], fo.inputs['Volume'])
+    fog.data.materials.append(fm)
+    sc.view_settings.view_transform = 'AgX'
+    for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
+        try: sc.view_settings.look = look; break
+        except TypeError: pass
+    sc.view_settings.exposure = -.6
+    q = Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y')
+    cam.location = STATIONS['summit'][0]; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 864
+    if MODE == 'look_cycles':
+        sc.cycles.samples = 96; sc.cycles.max_bounces = 6; sc.cycles.volume_step_rate = 2
+    else:
+        sc.render.engine = 'BLENDER_EEVEE'
+        ee = sc.eevee
+        for attr, val in (('use_raytracing', True), ('volumetric_tile_size', '4'), ('volumetric_samples', 96), ('volumetric_end', 2500.0),
+                          ('use_volumetric_shadows', True), ('taa_render_samples', 64), ('use_shadows', True)):
+            try: setattr(ee, attr, val)
+            except Exception as e: print('eevee setting', attr, e)
+    os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, MODE + '.png')
+    t0 = time.time(); bpy.ops.render.render(write_still=True); print('RENDER TIME', MODE, round(time.time() - t0, 1), 's')
 elif MODE == 'hero':
     q = Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y')
     cam.location = STATIONS['summit'][0]; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q
