@@ -35,7 +35,19 @@
     "window_cyan": "#6ff0e4",
     "road": "#1a1f26",
     "red": "#ff4b3a",
-    "basalt": "#3a4452"
+    "basalt": "#3a4452",
+    "basalt_top": "#353e4c",
+    "basalt_side": "#20252e",
+    "basalt_low": "#171a21",
+    "pcb": "#123328",
+    "chip": "#1b1e24",
+    "pin": "#b8bcc4",
+    "neon_pink": "#ff3fa4",
+    "neon_cyan": "#3ff2ff",
+    "screen_cyan": "#1aa9c4",
+    "amber": "#ffb24a",
+    "led_green": "#5dff8a",
+    "steel": "#7c8590"
   },
   "ai": {
     "ground": "#86b06a",

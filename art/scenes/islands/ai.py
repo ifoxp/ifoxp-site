@@ -180,7 +180,7 @@ def _contours(r, ctx):
     for k in range(1, int(top / STEP) + 1):
         level = k * STEP
         for loop in _loops(grid, n, r, level - 1e-3):
-            loop = _smooth(loop[::2], rounds=1)  # every other point, rounded once: smooth enough, half the vertices
+            loop = _smooth(loop[::4], rounds=1)  # every fourth point, rounded once: still smooth, a quarter of the vertices
             area = sum(a.x * b.y - b.x * a.y for a, b in zip(loop, loop[1:] + loop[:1])) / 2
             if abs(area) < 0.3:
                 continue
