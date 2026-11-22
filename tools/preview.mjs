@@ -1,8 +1,8 @@
 // Turns world/dist into a folder that publishes as a private claude.ai page:
 // the page body without the document wrapper (the publisher adds its own),
 // plus every asset at the same relative path. Usage: node tools/preview.mjs
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 
 const DIST = 'world/dist';
 const OUT = 'preview';
@@ -30,7 +30,10 @@ for (const f of files) {
   if (f.endsWith('.glb')) {
     // preview pages serve only web types: re-pack the glb as glTF JSON with
     // its binary chunk inlined as base64 (same scene, about a third larger)
-    const buf = readFileSync(join(DIST, f));
+    // the site's scenes are meshopt-compressed, and the preview page forbids the
+    // WebAssembly decoder: pack the uncompressed originals from the art pipeline
+    const original = join('art/out', basename(f));
+    const buf = readFileSync(existsSync(original) ? original : join(DIST, f));
     const jsonLen = buf.readUInt32LE(12);
     const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
     const binStart = 20 + jsonLen;

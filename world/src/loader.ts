@@ -65,9 +65,17 @@ export async function loadScene(url: string, signal?: AbortSignal, onProgress?: 
     }
     throw new LoadError(`${url}: ${(e as Error).message}`, 'network');
   }
-  // No meshopt decoder until scenes are actually compressed: it instantiates
-  // WebAssembly on load, which the preview page's security policy forbids.
+  const glb = inlineToGlb(buffer);
   const loader = new GLTFLoader();
+  // The site's scenes are meshopt-compressed (much smaller downloads). The
+  // decoder is fetched only for such a scene: it instantiates WebAssembly,
+  // which the preview page's security policy forbids (its scenes are not
+  // compressed).
+  if (usesMeshopt(glb)) {
+    const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+    await MeshoptDecoder.ready;
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
   // Textures through <img> instead of fetch(): the preview page lets images
   // load from blob: URLs but blocks fetching them, which is what three's
   // default ImageBitmapLoader does in Chrome.
@@ -77,7 +85,7 @@ export async function loadScene(url: string, signal?: AbortSignal, onProgress?: 
   });
   const base = url.slice(0, url.lastIndexOf('/') + 1);
   try {
-    const gltf = await loader.parseAsync(inlineToGlb(buffer), base);
+    const gltf = await loader.parseAsync(glb, base);
     ensureNormals(gltf.scene);
     return gltf.scene;
   } catch (e) {
@@ -122,4 +130,12 @@ export function ensureNormals(root: Object3D): void {
     const m = o as Mesh;
     if (m.isMesh && !m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
   });
+}
+
+/** Whether a glb's JSON names the meshopt compression extension. */
+function usesMeshopt(glb: ArrayBuffer): boolean {
+  const view = new DataView(glb);
+  if (glb.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) return false;
+  const json = new TextDecoder().decode(new Uint8Array(glb, 20, view.getUint32(12, true)));
+  return json.includes('EXT_meshopt_compression');
 }

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
 import { ensureNormals, inlineToGlb, loadScene, readWithProgress } from '../src/loader';
+import { TRI_MESHOPT } from './fixtures/tri_meshopt';
 
 describe('loadScene', () => {
+  it('decodes a scene compressed with meshopt', async () => {
+    const scene = await loadScene(`data:model/gltf-binary;base64,${TRI_MESHOPT}`);
+    const mesh = scene.getObjectByName('tri') as import('three').Mesh;
+    expect(mesh.geometry.getAttribute('position').count).toBe(3);
+  });
   it('reports a missing file as a network error', async () => {
     await expect(loadScene('http://127.0.0.1:9/missing.glb')).rejects.toMatchObject({ cause: 'network' });
   });
