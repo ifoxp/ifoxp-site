@@ -16,7 +16,7 @@ from mathutils import Vector, Quaternion
 MODE = (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['map'])[0]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'blockout')
 FPS, W, H = 30, 1280, 576
-INTRO_S, HOP_S = 18.0, 2.6
+INTRO_S, HOP_S = 20.0, 2.6
 rng = random.Random(4)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -40,76 +40,116 @@ def cyl(r, h, loc, key, verts=12, r2=None):
     else: bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=r2, depth=h, location=loc)
     return colour(bpy.context.active_object, key)
 
-# --- the land: a plateau cut by a gorge (along x), a mountain to the east, the river falling in from the west
-GORGE_Y, GORGE_HALF, FLOOR = 310, 30, -45
-def floor_at(x): return FLOOR + 33 * smooth(-245, -262, x)          # the upper river, above the waterfall
+# --- the land. The summit view looks north: the river comes from a waterfall far to the right, swings
+# into the left of the frame, then back to the right, and passes just right of centre below us into a tunnel.
+K = 0.6   # the layout is drawn at full size and pulled closer, so the flight stays short
+RIVER = K * np.array([(420, 760), (330, 700), (300, 650), (150, 525), (-60, 425), (-120, 330), (-40, 230), (60, 150), (72, 80), (62, 25), (50, -60), (40, -160)], float)
+FALL_Y = 668 * K                                               # the waterfall, on the far right
+def _dense(pl, step=2.0):
+    out = [pl[0]]
+    for p, q in zip(pl[:-1], pl[1:]):
+        n = max(1, int(np.linalg.norm(q - p) / step))
+        out += [p + (q - p) * k / n for k in range(1, n + 1)]
+    return np.array(out)
+RIV = _dense(RIVER)
+def river_d(x, y):
+    """Distance to the river's centre line, and the y of the nearest point on it (for the river's level)."""
+    d = np.full(x.shape, 1e9); ny = np.zeros(x.shape)
+    for k in range(0, len(RIV), 400):
+        seg = RIV[k:k + 400]
+        dd = np.hypot(x[..., None] - seg[:, 0], y[..., None] - seg[:, 1])
+        m = dd.min(-1); arg = dd.argmin(-1); better = m < d
+        d = np.where(better, m, d); ny = np.where(better, seg[arg, 1], ny)
+    return d, ny
+def level(ny): return 45 * smooth(FALL_Y - 4, FALL_Y + 4, ny)   # above the fall the river runs 45 m higher
 def land(x, y):
-    z = 0 * x
-    g = 1 - smooth(GORGE_HALF - 4, GORGE_HALF + 6, np.abs(y - GORGE_Y))
-    z = z * (1 - g) + floor_at(x) * g
-    z += 115 * smooth(230, 400, x) * smooth(260, 120, np.abs(y - 215)) * smooth(GORGE_Y - 30, GORGE_Y - 60, y)   # the mountain we climb
-    z += 260 * smooth(700, 1400, np.hypot(x, y - 250))                                                          # a ring of high ground far off
-    z += fbm(x / 60, y / 60, 3, 2) * 3 * (1 - g)
-    return z
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    d, ny = river_d(x, y)
+    xr_, yr_ = x, y
+    x, y = x / K, y / K                                         # the features below are laid out at full size
+    gorge = smooth(140, 190, y) * smooth(560, 500, y)           # the river runs in a gorge through the middle distance
+    base = 8 + 14 * gorge + fbm(x / 70, y / 70, 3, 2) * 5
+    base += 45 * smooth(640, 700, y) * smooth(120, 260, x)      # the high ground the waterfall drops from
+    base += 80 * smooth(45, 0, np.abs(y + 12)) * smooth(260, 120, np.abs(x - 20))   # the ridge we stand on
+    base += 26 * smooth(90, 25, np.hypot(x + 265, y - 705))                        # the knoll the house sits on, above the wood
+    base += 260 * smooth(800, 1500, np.hypot(x, y - 350))       # a ring of high ground far off
+    w = 12
+    x, y = xr_, yr_
+    wall = level(ny) + np.maximum(0, d - w) * (1.8 * gorge + .25 * (1 - gorge)) + 1.5
+    z = np.minimum(base, wall)
+    return np.where(d < w, level(ny) - 2.5, z)
 
 def terrain():
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=220, y_subdivisions=220, size=1)
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=260, y_subdivisions=260, size=1)
     o = bpy.context.active_object; me = o.data
     co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
-    co[:, 0] = co[:, 0] * 3000 + 150; co[:, 1] = co[:, 1] * 3000 + 250
+    co[:, 0] = co[:, 0] * 2600; co[:, 1] = co[:, 1] * 2600 + 350
     co[:, 2] = land(co[:, 0], co[:, 1])
     me.vertices.foreach_set('co', co.ravel()); me.update()
     return colour(o, 'ground')
 terrain()
 
-# the river, the waterfall and the tunnel under the mountain's shoulder
-box((900, 26, .4), (-250 - 450 + 900 / 2 + 450, GORGE_Y, FLOOR + .5), 'water')
-box((450, 26, .4), (-470, GORGE_Y, floor_at(-500) + .5), 'water')
-box((1.5, 26, 33), (-253, GORGE_Y, FLOOR + 16.5), 'water')                      # the fall
-box((55, 2 * GORGE_HALF + 30, 38), (215, GORGE_Y, FLOOR + 26 + 19), 'rock')     # the tunnel's roof: the river runs under it
+# the river as a ribbon of water following its bed, the waterfall, and the tunnel under our ridge
+def ribbon():
+    verts, faces = [], []
+    for i, (x, y) in enumerate(RIV[::3]):
+        j = min(len(RIV) - 1, i * 3 + 3); dx, dy = RIV[j] - RIV[max(0, i * 3 - 3)]; n = np.array([-dy, dx]) / (np.hypot(dx, dy) + 1e-9)
+        z = float(level(np.array([y]))[0]) - .6
+        verts += [(x + n[0] * 13, y + n[1] * 13, z), (x - n[0] * 13, y - n[1] * 13, z)]
+        if i: faces.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
+    me = bpy.data.meshes.new('river'); me.from_pydata(verts, [], faces); me.update()
+    o = bpy.data.objects.new('river', me); sc.collection.objects.link(o); return colour(o, 'water')
+ribbon()
+box((22, 1.5, 46), (315 * K, FALL_Y, 22), 'water', (0, 0, math.radians(-38)))   # the fall
+box((36, 28, 14), (60 * K, 18 * K, 17), 'rock')                                   # the tunnel's mouth: the ridge over the river
 
-# --- the house the intro starts in (hollow, door to the north)
-HX, HY = 0, 0
-box((9, .4, 4), (HX, HY - 3, 2), 'house'); box((.4, 6, 4), (HX - 4.5, HY, 2), 'house'); box((.4, 6, 4), (HX + 4.5, HY, 2), 'house')
-box((3.4, .4, 4), (HX - 2.8, HY + 3, 2), 'house'); box((3.4, .4, 4), (HX + 2.8, HY + 3, 2), 'house'); box((2.2, .4, 1), (HX, HY + 3, 3.5), 'house')
-box((10, 3.6, .3), (HX, HY - 1.5, 5), 'house', (math.radians(30), 0, 0)); box((10, 3.6, .3), (HX, HY + 1.5, 5), 'house', (math.radians(-30), 0, 0))
-cyl(.6, 2, (HX + 2, HY - 1, 1), 'fire', 8)                                     # the hearth glow inside
+# --- the house the intro starts in: far left, its door facing the wood
+HX, HY, HROT = -265 * K, 705 * K, math.radians(-140)
+hz = float(land(np.array([HX]), np.array([HY]))[0])
+def at_house(lx, ly, lz):
+    c, s_ = math.cos(HROT), math.sin(HROT); return (HX + lx * c - ly * s_, HY + lx * s_ + ly * c, hz + lz)
+for size, loc in [((9, .4, 4), (0, -3, 2)), ((.4, 6, 4), (-4.5, 0, 2)), ((.4, 6, 4), (4.5, 0, 2)), ((3.4, .4, 4), (-2.8, 3, 2)), ((3.4, .4, 4), (2.8, 3, 2)), ((2.2, .4, 1), (0, 3, 3.5))]:
+    box(size, at_house(*loc), 'house', (0, 0, HROT))
+for sgn in (-1, 1): box((10, 3.6, .3), at_house(0, sgn * 1.5, 5), 'house', (sgn * math.radians(-30), 0, HROT))
+cyl(.6, 2, at_house(2, -1, 1), 'fire', 8)
 
-# --- the ruined tower on the near rim, with a window towards us and a way out onto the bridge
-TX, TY, TR = 0, 255, 8
+# --- the ruined tower on the right rim of the gorge; the bridge leaves it westwards over the river
+TX, TY, TR = -62 * K + 8, 372 * K, 8
+tz = float(land(np.array([TX]), np.array([TY]))[0])
+WIN = 40      # the window looks north-north-east, towards the wood the camera comes from
 for i in range(16):
     a = i / 16 * 2 * math.pi; x, y = TX + math.cos(a) * TR, TY + math.sin(a) * TR
-    deg = math.degrees(a) % 360
-    h = 34 + rng.uniform(-8, 6)                                                 # a ruined, ragged top
-    if 255 < deg < 285:                                                        # the window (south side, high)
-        box((3.4, 1.5, 18), (x, y, 9), 'tower', (0, 0, a)); box((3.4, 1.5, h - 27), (x, y, 27 + (h - 27) / 2), 'tower', (0, 0, a)); continue
-    if 75 < deg < 105:                                                         # the way out (north side, low)
-        box((3.4, 1.5, h - 12), (x, y, 12 + (h - 12) / 2), 'tower', (0, 0, a)); continue
-    box((3.4, 1.5, h), (x, y, h / 2), 'tower', (0, 0, a))
-box((15, 15, .6), (TX, TY, 6), 'tower')                                         # the floor the camera skims
-for i in range(9): box((rng.uniform(1, 2.5),) * 3, (TX + rng.uniform(-5, 5), TY + rng.uniform(-5, 5), 6.8), 'ruin')
-for i in range(14):                                                            # vines hanging inside
-    a = rng.uniform(0, 6.28); r = rng.uniform(4, 7); cyl(.12, rng.uniform(6, 14), (TX + math.cos(a) * r, TY + math.sin(a) * r, 22), 'vine', 5)
-cyl(1.4, 1.2, (TX + 3, TY - 2, 7.2), 'fire', 10)                               # the forge (station 3)
+    deg = math.degrees(a) % 360; h = 34 + rng.uniform(-8, 6)
+    if abs(((deg - (90 - 25)) + 180) % 360 - 180) < 16:                                  # the window
+        box((3.4, 1.5, 18), (x, y, tz + 9), 'tower', (0, 0, a)); box((3.4, 1.5, h - 27), (x, y, tz + 27 + (h - 27) / 2), 'tower', (0, 0, a)); continue
+    if abs(((deg - 180) + 180) % 360 - 180) < 16:                                         # the way out, onto the bridge
+        box((3.4, 1.5, h - 12), (x, y, tz + 12 + (h - 12) / 2), 'tower', (0, 0, a)); continue
+    box((3.4, 1.5, h), (x, y, tz + h / 2), 'tower', (0, 0, a))
+box((15, 15, .6), (TX, TY, tz + 6), 'tower')
+for i in range(9): box((rng.uniform(1, 2.5),) * 3, (TX + rng.uniform(-5, 5), TY + rng.uniform(-5, 5), tz + 6.8), 'ruin')
+for i in range(14):
+    a = rng.uniform(0, 6.28); r = rng.uniform(4, 7); cyl(.12, rng.uniform(6, 14), (TX + math.cos(a) * r, TY + math.sin(a) * r, tz + 22), 'vine', 5)
+cyl(1.4, 1.2, (TX + 3, TY - 2, tz + 7.2), 'fire', 10)
+RX_ = float(np.interp(TY, RIVER[::-1, 1], RIVER[::-1, 0]))                                           # the river under the bridge
+for x in np.arange(RX_ - 30, TX - 22, 4): box((4.2, 5, 1), (x, TY, tz + 3), 'bridge')                 # the near end (by the tower) has fallen
+rz = float(level(np.array([TY]))[0])
+for x in (RX_ + 6, RX_ - 7): cyl(2.2, tz + 3 - rz, (x, TY, rz + (tz + 3 - rz) / 2), 'bridge', 10)
+for i in range(6): box((rng.uniform(2, 4),) * 3, (TX - 16 + rng.uniform(-6, 6), TY + rng.uniform(-4, 4), rz + 1.5), 'bridge')
 
-# --- the half-fallen bridge from the tower across the gorge; its near end has collapsed
-for y in np.arange(292, 346, 4): box((5, 4.2, 1), (0, y, 3), 'bridge')
-for y in (296, 316, 334): cyl(2.2, 52, (0, y, FLOOR + 22), 'bridge', 10)
-for i in range(6): box((rng.uniform(2, 4),) * 3, (rng.uniform(-5, 5), 285 + rng.uniform(-4, 4), FLOOR + 1.5), 'bridge')   # fallen pieces
-
-# --- the forest between the house and the tower, cleared along the camera's line
+# --- the wood between the house and the gorge
 def tree(x, y, s=1.0):
     z = float(land(np.array([x]), np.array([y]))[0])
     for o in (cyl(.5 * s, 4 * s, (x, y, z + 2 * s), 'trunk', 6), cyl(3.2 * s, 13 * s, (x, y, z + 10 * s), 'tree', 8, r2=0)):
         if 'FLAT' in globals(): o.data.materials.append(FLAT)
 
-# --- stations: rune stones by the river, ruins by the falls, the portal, the summit
-for i in range(5): box((2.2, 1.6, rng.uniform(3, 5)), (-75 + i * 7, GORGE_Y + 20 + rng.uniform(-2, 2), FLOOR + 2), 'moss', (0, 0, rng.uniform(-.3, .3)))
-for i in range(7): box((3, 3, rng.uniform(5, 16)), (-235 + rng.uniform(-14, 14), GORGE_Y + 48 + rng.uniform(-8, 8), 6), 'ruin', (0, rng.uniform(-.2, .2), 0))
-PX, PY = 150, 425
+# --- stations: rune stones by the river below the gorge, ruins by the falls, the portal, the summit
+for i in range(5): box((2.2, 1.6, rng.uniform(3, 5)), (-95 * K + 14 + i * 6, 262 * K + rng.uniform(-2, 2), level(np.array([262 * K]))[0] + 2), 'moss', (0, 0, rng.uniform(-.3, .3)))
+for i in range(7): box((3, 3, rng.uniform(5, 16)), (250 * K + rng.uniform(-14, 14), 640 * K - 20 + rng.uniform(-10, 10), float(land(np.array([250 * K]), np.array([640 * K - 20]))[0]) + 4), 'ruin', (0, rng.uniform(-.2, .2), 0))
+PX, PY = 190 * K, 300 * K
+pz = float(land(np.array([PX]), np.array([PY]))[0])
 for i in range(10):
-    a = i / 10 * 2 * math.pi; box((2.4, 2.4, 2.4), (PX + math.cos(a) * 7, PY, 8 + math.sin(a) * 7), 'portal', (0, a, 0))
-SX, SY = 352, 222; sz = float(land(np.array([SX]), np.array([SY]))[0])
+    a = i / 10 * 2 * math.pi; box((2.4, 2.4, 2.4), (PX + math.cos(a) * 7, PY, pz + 8 + math.sin(a) * 7), 'portal', (0, a, 0))
+SX, SY = 15 * K, -14 * K; sz = float(land(np.array([SX]), np.array([SY]))[0])
 cyl(6, 2, (SX, SY, sz), 'summit', 10)
 
 # ================================================================ the camera
@@ -125,49 +165,55 @@ def timed(keys, seconds):
     """keys: (x, y, z, speed). Positions along a smooth curve, spaced so each stretch runs at its speed."""
     pts = catmull([k[:3] for k in keys]); per = 40
     spd = np.interp(np.arange(len(pts)) / per, np.arange(len(keys)), [k[3] for k in keys])
+    for _ in range(3): spd = np.convolve(np.pad(spd, 30, mode='edge'), np.ones(61) / 61, mode='valid')   # no sudden changes of pace
     ds = np.linalg.norm(np.diff(pts, axis=0), axis=1); dt = ds / ((spd[:-1] + spd[1:]) / 2)
     t = np.concatenate([[0], np.cumsum(dt)]); t *= seconds / t[-1]
     frames = int(round(seconds * FPS)); ft = np.linspace(0, seconds, frames)
     return np.stack([np.interp(ft, t, pts[:, k]) for k in range(3)], 1)
 
 def orient(pos, look_at=None, blend=None, bank=1.0):
-    """Look ahead along the path; bank into turns like a rider; optionally turn to look at a target at the end."""
-    n = len(pos); rots = []
+    """A camera operator's gaze: it looks well ahead along the path, turns with a lag (filtered both ways,
+    so there is no delay), and banks gently into turns. Optionally it turns to a target at the end."""
+    n = len(pos); ahead = 24
+    fwd = np.array([pos[min(n - 1, i + ahead)] - pos[i] for i in range(n)], float)
     for i in range(n):
-        a = pos[min(n - 1, i + 6)] - pos[i]
-        if np.linalg.norm(a) < 1e-6: a = rots[-1][1] if rots else np.array([0, 1, 0])
-        fwd = a / np.linalg.norm(a)
-        if look_at is not None and blend is not None:
-            w = blend[i]; tgt = np.array(look_at) - pos[i]; tgt /= np.linalg.norm(tgt); fwd = (1 - w) * fwd + w * tgt; fwd /= np.linalg.norm(fwd)
-        # the turn rate in the horizontal plane gives the bank angle
-        b0 = pos[max(0, i - 4)]; b1 = pos[min(n - 1, i + 4)]
-        h0 = math.atan2(*(pos[i] - b0)[:2][::-1]) if np.linalg.norm((pos[i] - b0)[:2]) > 1e-3 else 0
-        h1 = math.atan2(*(b1 - pos[i])[:2][::-1]) if np.linalg.norm((b1 - pos[i])[:2]) > 1e-3 else 0
-        turn = (h1 - h0 + math.pi) % (2 * math.pi) - math.pi
-        roll = max(-.6, min(.6, -turn * 2.2 * bank))
-        if look_at is not None and blend is not None: roll *= (1 - blend[i])
-        q = Vector(fwd).to_track_quat('-Z', 'Y') @ Quaternion((0, 0, 1), roll)
-        rots.append((q, fwd))
-    return [r[0] for r in rots]
+        if np.linalg.norm(fwd[i]) < 1e-6: fwd[i] = fwd[i - 1] if i else (0, 1, 0)
+        fwd[i] /= np.linalg.norm(fwd[i])
+    def filt(a, k=.12):
+        a = a.copy()
+        for i in range(1, len(a)): a[i] = a[i - 1] + (a[i] - a[i - 1]) * k
+        for i in range(len(a) - 2, -1, -1): a[i] = a[i + 1] + (a[i] - a[i + 1]) * k
+        return a
+    fwd = filt(fwd); fwd /= np.linalg.norm(fwd, axis=1)[:, None]
+    if look_at is not None and blend is not None:
+        tgt = np.array(look_at)[None, :] - pos; tgt /= np.linalg.norm(tgt, axis=1)[:, None]
+        w = np.array(blend)[:, None]; fwd = (1 - w) * fwd + w * tgt; fwd /= np.linalg.norm(fwd, axis=1)[:, None]
+    yaw = np.unwrap(np.arctan2(fwd[:, 1], fwd[:, 0]))
+    rate = np.gradient(yaw) * FPS                                        # radians per second
+    roll = filt(np.clip(-rate * .22 * bank, -.32, .32), .06)
+    if blend is not None: roll *= (1 - np.array(blend))
+    return [Vector(f).to_track_quat('-Z', 'Y') @ Quaternion((0, 0, 1), r) for f, r in zip(fwd, roll)]
 
-INTRO = [  # x, y, z, speed (m/s)
-    (0, -1.5, 1.7, 3), (0, 3.5, 1.8, 9), (0, 14, 2.2, 16),                                   # out of the door, a breath of open ground
-    (-3, 28, 2.4, 22), (3.5, 42, 2.6, 24), (-2.5, 56, 2.8, 24), (3.5, 70, 3, 24), (-1.5, 86, 3.4, 24), (2.5, 102, 4.5, 24),  # weaving through the trees
-    (0, 125, 9, 26), (0, 175, 16, 30), (0, 232, 19, 24), (0, 247, 19, 14),                   # out of the wood, up to the tower's window
-    (0, 255, 15, 12), (0, 263, 9, 14),                                                      # inside, down to the way out
-    (0, 275, 5, 18), (0, 287, -14, 24), (-6, 294, -36, 22),                                  # onto the broken bridge, over the edge, down to the river
-    (5, 306, -39, 20), (-5, 322, -40, 20), (12, 326, -40, 22),                              # round the piers
-    (45, 314, -41, 30), (120, 310, -41, 34), (190, 310, -40, 34), (240, 310, -39, 30),       # downstream, into the tunnel and out
-    (285, 300, -18, 26), (312, 266, 48, 22), (336, 238, 92, 16), (SX, SY, sz + 10, 6)]       # up the mountain to the summit
-VIEW = (-40, 300, -10)                                                                     # what the summit looks at: the whole location
+WX, WY = TX + math.cos(math.radians(65)) * TR, TY + math.sin(math.radians(65)) * TR       # the tower's window
+INTRO = [  # x, y, z, speed (m/s): gentle at the start and the end, fast where the land is open
+    (*at_house(0, -1.5, 1.7)[:2], hz + 1.7, 3), (*at_house(0, 3.8, 1.9)[:2], hz + 1.9, 7), (*at_house(0, 15, 2.6)[:2], hz + 2.6, 13),
+    (*at_house(-4, 40, 3)[:2], hz + 3.2, 17), (*at_house(4, 75, 3)[:2], hz + 3.6, 18), (*at_house(-3, 110, 3)[:2], hz + 4.5, 19),
+    (*at_house(2, 150, 3)[:2], hz + 7, 22),
+    (WX + 30, WY + 60, tz + 26, 24), (WX + 9, WY + 18, tz + 22, 15), (WX, WY, tz + 21, 11),                  # over the gorge's rim to the window
+    (TX, TY, tz + 15, 9), (TX - TR - 1, TY, tz + 9, 11), (TX - 16, TY + 2, tz + 6, 15),                         # through the tower and out onto the broken bridge
+    (RX_ + 12, TY + 6, 9, 18), (RX_ + 4, TY + 8, 3, 16), (RX_ - 3, TY - 6, 3, 15), (RX_ - 12, TY - 14, 3, 18),   # down to the water, round the piers
+    *[(x, y, 3.2, 30) for x, y in RIVER[5:9]],                                                                 # downstream
+    (RIVER[9][0], RIVER[9][1], 3.5, 30), (RIVER[10][0], RIVER[10][1], 4, 26),                                 # through the tunnel
+    (RIVER[10][0] - 10, RIVER[10][1] - 40, 22, 20), (SX - 45, SY - 55, sz + 45, 16), (SX - 25, SY - 10, sz + 80, 9), (SX, SY + 12, sz + 85, 2.5)]
+VIEW = (-35, 300, 8)                                                                       # what the summit looks at: the whole location
 
 STATIONS = {   # name: (camera position, look at)
-    'summit': ((SX, SY, sz + 10), VIEW),
-    'stones': ((-40, GORGE_Y + 2, FLOOR + 6), (-62, GORGE_Y + 20, FLOOR + 3)),
-    'tower':  ((TX - 2, TY - 5, 11), (TX + 3, TY - 2, 7)),
-    'falls':  ((-196, GORGE_Y + 36, 10), (-250, GORGE_Y + 8, -22)),
-    'portal': ((PX - 6, PY - 30, 7), (PX, PY, 8)),
-    'house':  ((HX + 10, HY - 22, 6), (HX, HY, 3)),
+    'summit': ((SX, SY + 12, sz + 85), VIEW),
+    'stones': ((-95 * K + 26, 262 * K - 18, 7), (-95 * K + 26, 262 * K, 2.5)),
+    'tower':  ((TX + 2, TY - 4, tz + 11), (TX + 3, TY - 2, tz + 7)),
+    'falls':  ((250 * K - 10, 640 * K - 70, 30), (315 * K, FALL_Y, 20)),
+    'portal': ((PX - 4, PY - 34, pz + 8), (PX, PY, pz + 8)),
+    'house':  (at_house(8, 22, 5), at_house(0, 0, 2.5)),
 }
 ORDER = ['summit', 'stones', 'tower', 'falls', 'portal', 'house']
 
@@ -217,31 +263,38 @@ if MODE == 'map':
 
 # plant the forest (after the camera route is known, so it can keep a corridor open)
 route = timed(INTRO, INTRO_S)
-for i in range(1400):
-    x = rng.uniform(-260, 260); y = rng.uniform(12, 245)
-    if fbm(np.array([x / 70]), np.array([y / 70]), 3, 9)[0] < .42 and abs(x) > 30: continue   # glades and ragged edges
-    if (x / 18) ** 2 + ((y - 255) / 18) ** 2 < 1: continue                    # not inside the tower
-    d = np.min(np.hypot(route[:, 0] - x, route[:, 1] - y) + np.where(route[:, 2] < 12, 0, 50))
-    if d < 2.6 + (0 if y < 110 else 6): continue                                # a corridor: tight in the wood, wider after
+for i in range(3400):
+    x = rng.uniform(-330, 120); y = rng.uniform(250, 520)
+    zz = float(land(np.array([x]), np.array([y]))[0])
+    if zz < 20 or math.hypot(x - HX, y - HY) < 40 or math.hypot(x - TX, y - TY) < 16: continue   # not in the gorge, by the house or the tower
+    if fbm(np.array([x / 60]), np.array([y / 60]), 3, 9)[0] < .4: continue                        # glades
+    d = np.min(np.hypot(route[:, 0] - x, route[:, 1] - y) + np.where(route[:, 2] - zz < 14, 0, 60))
+    if d < 4.5: continue                                                                          # the camera's lane through the wood
     tree(x, y, rng.uniform(.8, 1.3))
-for i in range(500):                                                           # the far bank and the slopes are wooded too
-    x = rng.uniform(-400, 420); y = rng.uniform(350, 700)
-    if math.hypot(x - PX, y - PY) < 25: continue
+for i in range(700):                                                                              # woods elsewhere
+    x = rng.uniform(-500, 500); y = rng.uniform(-80, 700)
+    zz = float(land(np.array([x]), np.array([y]))[0])
+    if zz < 12 or (x - SX) ** 2 + (y - SY) ** 2 < 70 ** 2 or math.hypot(x - PX, y - PY) < 20: continue
+    if fbm(np.array([x / 80]), np.array([y / 80]), 3, 12)[0] < .45: continue
     tree(x, y, rng.uniform(.9, 1.4))
 
 if MODE == 'map':
-    cd.type = 'ORTHO'; cd.ortho_scale = 900; cam.location = (60, 300, 900); cam.rotation_euler = (0, 0, 0)
+    cd.type = 'ORTHO'; cd.ortho_scale = 620; cam.location = (0, 230, 900); cam.rotation_euler = (0, 0, 0)
     sc.render.resolution_x, sc.render.resolution_y = 1400, 1400
     # the route, drawn as a line of small markers
     for p in route[::6]:
         bpy.ops.mesh.primitive_uv_sphere_add(radius=2.2, location=(p[0], p[1], max(p[2], 0) + 60)); colour(bpy.context.active_object, 'fire')
     font = None
-    labels = {'хатина': (HX, HY), 'ліс': (0, 70), 'вежа': (TX, TY), 'міст': (0, 320), 'тунель': (215, 310), 'водоспад': (-253, 310),
-              'камені': (-60, 330), 'руїни': (-235, 360), 'портал': (PX, PY), 'вершина': (SX, SY)}
+    labels = {'хатина': (HX, HY), 'ліс': (-110, 400), 'вежа': (TX, TY), 'міст': (RX_, TY - 14), 'тунель': (60 * K, 18 * K), 'водоспад': (315 * K, FALL_Y),
+              'камені': (-95 * K + 26, 262 * K), 'руїни': (250 * K, 640 * K - 20), 'портал': (PX, PY), 'вершина': (SX, SY)}
     for t, (x, y) in labels.items():
-        cu = bpy.data.curves.new(t, 'FONT'); cu.body = t; cu.size = 22; cu.align_x = 'CENTER'
-        o = bpy.data.objects.new(t, cu); o.location = (x, y + 18, 120); o.color = (0, 0, 0, 1); sc.collection.objects.link(o)
+        cu = bpy.data.curves.new(t, 'FONT'); cu.body = t; cu.size = 14; cu.align_x = 'CENTER'
+        o = bpy.data.objects.new(t, cu); o.location = (x, y + 12, 160); o.color = (0, 0, 0, 1); sc.collection.objects.link(o)
     os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, 'map.png'); bpy.ops.render.render(write_still=True)
+elif MODE == 'hero':
+    q = Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y')
+    cam.location = STATIONS['summit'][0]; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q
+    os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, 'hero.png'); bpy.ops.render.render(write_still=True)
 elif MODE == 'intro':
     n = len(route); blend = [max(0, (i - (n - 75)) / 75) for i in range(n)]; blend = [b * b * (3 - 2 * b) for b in blend]
     shoot(route, orient(route, VIEW, blend), os.path.join(OUT, 'intro'))

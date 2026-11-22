@@ -29,6 +29,7 @@ a { color: inherit; }
 .film { position: fixed; inset: 0; z-index: 0; background: #9fb2c4; overflow: hidden; }
 .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .film video.on { opacity: 1; }
+.film.dissolve video { transition: opacity .45s ease; }   /* a far jump cross-fades instead of flying every leg */
 .badge { position: fixed; z-index: 12; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); translate: -50% 0; font: 500 12px/1 var(--f-body); letter-spacing: .06em; padding: 7px 12px; border-radius: 999px; background: rgba(255, 196, 107, .9); color: #241405; }
 .skip { position: fixed; z-index: 12; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; border-radius: 999px; border: 1px solid var(--edge); background: var(--glass); color: var(--ink); font: 500 14px/1 var(--f-body); cursor: pointer; backdrop-filter: blur(6px); }
 html:not(.intro-on) .skip { display: none; }
@@ -53,7 +54,7 @@ html.intro-on .dots { opacity: 0; }
 
 /* ---------- stations ---------- */
 main { position: relative; z-index: 2; }
-.station { height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; align-items: end; padding: 90px max(24px, env(safe-area-inset-right, 0px)) 56px max(24px, env(safe-area-inset-left, 0px)); }
+.station { height: 100svh; scroll-snap-align: start; display: grid; align-items: end; padding: 90px max(24px, env(safe-area-inset-right, 0px)) 56px max(24px, env(safe-area-inset-left, 0px)); }
 .panel {
   width: min(760px, 100%); max-height: calc(100svh - 150px); overflow: auto;
   padding: 26px 28px; border-radius: 6px; border: 1px solid var(--edge);
@@ -213,22 +214,34 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); }
     }
   }
   const once = (el, ev) => new Promise((r) => el.addEventListener(ev, r, { once: true }));
-  async function fly(name, rate) {
+  const film = document.querySelector('.film');
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pace = () => (Math.abs(target - current) > 1 ? 2.5 : 1);   // hurry when the reader is already further on
+  vids.forEach((v) => v.addEventListener('timeupdate', () => { if (busy && !v.paused) v.playbackRate = pace(); }));
+  async function fly(name) {
     const back = vids[1 - front];
-    back.src = urls[name] || `${name}.mp4`; back.playbackRate = rate;
+    back.src = urls[name] || `${name}.mp4`; back.playbackRate = pace();
     await once(back, 'loadeddata');
     back.classList.add('on'); vids[front].classList.remove('on'); front = 1 - front;  // the clip's first frame is exactly the frame we stopped on
     back.play().catch(() => {}); await once(back, 'ended');
   }
+  async function dissolve(t) {   // a far jump: cross-fade straight to that station's view
+    const back = vids[1 - front];
+    const n = t < ORDER.length - 1 ? `${ORDER[t]}-${ORDER[t + 1]}` : `${ORDER[t]}-${ORDER[t - 1]}`;
+    back.src = urls[n] || `${n}.mp4`; await once(back, 'loadeddata'); back.pause(); back.currentTime = 0;
+    film.classList.add('dissolve'); back.classList.add('on'); vids[front].classList.remove('on'); front = 1 - front;
+    await sleep(460); film.classList.remove('dissolve');
+  }
   async function run() {
     if (busy) return; busy = true; hide();
     while (current !== target) {
+      if (Math.abs(target - current) >= 3) { await dissolve(target); current = target; mark(); break; }
       const next = current + Math.sign(target - current);
-      const far = Math.abs(target - current) > 1;
-      await fly(`${ORDER[current]}-${ORDER[next]}`, far ? 2 : 1);
+      await fly(`${ORDER[current]}-${ORDER[next]}`);
       current = next; mark();
     }
-    busy = false; show();
+    busy = false;
+    if (current !== target) run(); else show();
   }
   const show = () => { sections.forEach((s, i) => s.classList.toggle('here', i === current)); mark(); };
   const hide = () => sections.forEach((s) => s.classList.remove('here'));
