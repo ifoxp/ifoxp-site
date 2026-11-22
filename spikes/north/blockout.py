@@ -86,10 +86,10 @@ def land(x, y):
     x, y = x / K, y / K                                         # the features below are laid out at full size
     gorge = smooth(140, 190, y) * smooth(560, 500, y)           # the river runs in a gorge through the middle distance
     base = 8 + 14 * gorge + fbm(x / 70, y / 70, 3, 2) * 5
-    base += 45 * smooth(600, 730, y) * smooth(110, 280, x)      # the high ground the waterfall drops from
+    base += 45 * smooth(600, 730, y) * smooth(110, 280, x) * smooth(760, 480, x)   # the high ground the waterfall drops from, only near the fall
     base += 80 * smooth(45, 0, np.abs(y + 12)) * smooth(260, 120, np.abs(x - 20))   # the ridge we stand on
     base += 26 * smooth(90, 25, np.hypot(x + 265, y - 705))                        # the knoll the house sits on, above the wood
-    base += 40 * smooth(800, 1500, np.hypot(x, y - 350))        # the land rises a little far off; the ranges beyond do the rest
+    base += 15 * smooth(800, 1500, np.hypot(x, y - 350))        # the land rises a little far off; the ranges beyond do the rest
     w = 12
     x, y = xr_, yr_
     t = d - w; lv = level(ny)
@@ -526,6 +526,37 @@ elif MODE == 'art':
             sc.collection.objects.link(o_); placed_c += 1
     print('cliffs placed', placed_c)
     if os.environ.get('CHECK'): collisions(route, 'intro+cliffs')
+    fir_objs = append_objects('fir_tree_01', ['fir_tree_01_a_LOD1', 'fir_tree_01_b_LOD1', 'fir_tree_01_a_LOD2', 'fir_tree_01_b_LOD2'])
+    for o_ in fir_objs.values(): _snow(o_, .3)
+    def larch_of(mesh):
+        me_ = mesh.copy()
+        for i_, m_ in enumerate(me_.materials):
+            if m_ and 'twig' in m_.name:
+                g_ = m_.copy(); t_ = g_.node_tree
+                pb = next(n_ for n_ in t_.nodes if n_.type == 'BSDF_PRINCIPLED'); src = pb.inputs['Base Color'].links[0].from_socket
+                mx_ = t_.nodes.new('ShaderNodeMix'); mx_.data_type = 'RGBA'; mx_.blend_type = 'COLOR'; mx_.inputs['Factor'].default_value = .9
+                cin = [k for k in mx_.inputs if k.type == 'RGBA']; t_.links.new(src, cin[0]); cin[1].default_value = (1.0, .7, .16, 1)   # gold, not rust
+                t_.links.new([k for k in mx_.outputs if k.type == 'RGBA'][0], pb.inputs['Base Color']); me_.materials[i_] = g_
+        return me_
+    near_m = [fir_objs['fir_tree_01_a_LOD1'].data, fir_objs['fir_tree_01_b_LOD1'].data]
+    far_m = [fir_objs['fir_tree_01_a_LOD2'].data, fir_objs['fir_tree_01_b_LOD2'].data]
+    near_l, far_l = [larch_of(m_) for m_ in near_m], [larch_of(m_) for m_ in far_m]
+    rt_ = random.Random(31); swapped = 0
+    for o_ in [o_ for o_ in sc.objects if o_.get('kind') in ('tree', 'trunk')]:
+        if o_.get('kind') == 'trunk': bpy.data.objects.remove(o_); continue
+        x_, y_, z_ = o_.location; s_ = o_.scale.x
+        clump = float(fbm(np.array([x_ / 35]), np.array([y_ / 35]), 3, 57)[0])
+        if clump < .44 and float(np.min(np.hypot(route[:, 0] - x_, route[:, 1] - y_))) > 12 and rt_.random() < .7:
+            bpy.data.objects.remove(o_); continue                     # loners go: the wood stands in clumps with ragged edges
+        s_ *= .75 + (clump - .4) * 1.6
+        dr = float(river_d(np.array([x_]), np.array([y_]))[0][0])
+        golden = (dr < 70 and rt_.random() < .45) or (math.hypot(x_ - HX, y_ - HY) < 80 and rt_.random() < .5) or rt_.random() < .1
+        close = float(np.min(np.hypot(route[:, 0] - x_, route[:, 1] - y_))) < 60
+        pool = (near_l if golden else near_m) if close else (far_l if golden else far_m)
+        n_ = bpy.data.objects.new('tree', pool[rt_.randrange(2)]); n_.location = (x_, y_, z_ - .4)
+        k_ = s_ * rt_.uniform(.85, 1.25); n_.scale = (k_, k_, k_ * rt_.uniform(.9, 1.15)); n_.rotation_euler = (0, 0, rt_.uniform(0, 6.28))
+        sc.collection.objects.link(n_); bpy.data.objects.remove(o_); swapped += 1
+    print('trees placed', swapped)
     groundm = land_material('ground', 0, FOGC)
     fine.data.materials.append(groundm)
     grid_o.data.materials.clear(); grid_o.data.materials.append(snowy_material('far_ground', 'cliff_side', 30, .55, FOGC, 0))   # far slopes: whole snow, rock only on the steep
@@ -571,7 +602,7 @@ elif MODE == 'art':
         W_, H_ = env.image.size; px = np.array(env.image.pixels[:], dtype=np.float32).reshape(H_, W_, 4)
         lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
         az = -((ux + .5) / W_ - .5) * 2 * math.pi; el = ((vy + .5) / H_ - .5) * math.pi
-        target = math.atan2(-.25, .97)                                  # the sun from the east, a little behind us
+        target = 1.5611                                 # the sky's sun goes where the key light comes from
         tcd = nt.nodes.new('ShaderNodeTexCoord'); mp_ = nt.nodes.new('ShaderNodeMapping'); mp_.inputs['Rotation'].default_value = (0, 0, az - target)
         nt.links.new(tcd.outputs['Generated'], mp_.inputs['Vector']); nt.links.new(mp_.outputs['Vector'], env.inputs['Vector'])
         nt.links.new(env.outputs['Color'], bg.inputs['Color']); nt.links.new(bg.outputs[0], out.inputs[0])
@@ -580,9 +611,9 @@ elif MODE == 'art':
     for o in [o for o in sc.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
     sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = float(os.environ.get('SUN', 7.0)); sun.color = (1, .56, .28); sun.angle = math.radians(1.5)
     so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
-    so.rotation_euler = Vector(tuple(float(v) for v in os.environ.get('SUNV', '-.96,.25,-.12').split(','))).to_track_quat('-Z', 'Y').to_euler()   # a low sun (11 deg) from the east, a little behind us: slopes catch it, shadows run long
+    so.rotation_euler = Vector(tuple(float(v) for v in os.environ.get('SUNV', '-0.010,-0.994,-0.105').split(','))).to_track_quat('-Z', 'Y').to_euler()   # low in the valley notch ahead: backlight, long shadows towards us
     # 6. fog that lies in the valleys and over the water, thin above
-    bpy.ops.mesh.primitive_cube_add(size=1); fog = bpy.context.active_object; fog.scale = (1400, 1400, 220); fog.location = (0, 250, 100)
+    bpy.ops.mesh.primitive_cube_add(size=1); fog = bpy.context.active_object; fog.scale = (24000, 24000, 900); fog.location = (0, 250, 400)   # the whole world, so haze never has an edge
     fmt = bpy.data.materials.new('fog'); fmt.use_nodes = True; ft = fmt.node_tree; ft.nodes.clear(); L = ft.links.new
     fo = node(ft, 'ShaderNodeOutputMaterial'); vol = node(ft, 'ShaderNodeVolumePrincipled')
     vol.inputs['Color'].default_value = (.95, .96, 1, 1); vol.inputs['Anisotropy'].default_value = .7
@@ -593,7 +624,7 @@ elif MODE == 'art':
     nz = node(ft, 'ShaderNodeTexNoise', Scale=.015, Detail=3.0); L(geo.outputs['Position'], nz.inputs['Vector'])
     wisp = node(ft, 'ShaderNodeMapRange'); wisp.inputs['From Min'].default_value = .35; wisp.inputs['From Max'].default_value = .7; L(nz.outputs['Fac'], wisp.inputs['Value'])
     m2 = node(ft, 'ShaderNodeMath', operation='MULTIPLY'); L(ex.outputs['Result'], m2.inputs[0]); L(wisp.outputs['Result'], m2.inputs[1])
-    m3 = node(ft, 'ShaderNodeMath', operation='MULTIPLY_ADD'); m3.inputs[1].default_value = float(os.environ.get('FOG_K', .14)); m3.inputs[2].default_value = float(os.environ.get('FOG_BASE', .00004)); L(m2.outputs[0], m3.inputs[0])   # fog in the low ground only; the sun must reach the slopes
+    m3 = node(ft, 'ShaderNodeMath', operation='MULTIPLY_ADD'); m3.inputs[1].default_value = float(os.environ.get('FOG_K', .14)); m3.inputs[2].default_value = float(os.environ.get('FOG_BASE', .000018)); L(m2.outputs[0], m3.inputs[0])   # fog in the low ground only; the sun must reach the slopes
     L(m3.outputs[0], vol.inputs['Density']); L(vol.outputs[0], fo.inputs['Volume']); fog.data.materials.append(fmt)
     fmt.cycles.volume_step_rate = 12          # smooth fog needs no fine steps; a 1.4 km box at fine steps ran out of steps and went black
     sc.cycles.volume_max_steps = 4096
@@ -610,16 +641,25 @@ elif MODE == 'art':
     v2.inputs['Anisotropy'].default_value = .6; t2.links.new(v2.outputs[0], o2.inputs['Volume']); me2.materials.append(mm2)
     sc.collection.objects.link(bpy.data.objects.new('river_mist', me2))
     # distant ranges so the bowl's rim is never a clean line against the sky
-    def ranges(x, y):
-        r_ = np.hypot(x, y - 250)
-        wx, wy = x / 900 + fbm(x / 1500, y / 1500, 3, 91) * 1.2, y / 900 + fbm(x / 1500 + 5, y / 1500, 3, 92) * 1.2
-        return (ridged(wx, wy, 8, 93) ** 1.8) * 1500 * smooth(1500, 2800, r_) - 40   # far peaks, not a wall
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=500, y_subdivisions=500, size=1)
+    # real mountains: elevation tiles of a Norwegian valley (AWS Terrain Tiles, terrarium encoding), laid around our bowl
+    tiles = {}
+    for ty_ in range(1128, 1133):
+        for tx_ in range(2134, 2139):
+            im_ = bpy.data.images.load(os.path.expanduser(f'~/ff/dem/t_{tx_}_{ty_}.png'))
+            a_ = np.array(im_.pixels[:], dtype=np.float32).reshape(256, 256, 4)[::-1]            # rows top-down
+            tiles[(tx_, ty_)] = (a_[..., 0] * 255 * 256 + a_[..., 1] * 255 + a_[..., 2] * 255 / 256) - 32768
+    dem = np.vstack([np.hstack([tiles[(tx_, ty_)] for tx_ in range(2134, 2139)]) for ty_ in range(1128, 1133)])   # 1280 x 1280, north up
+    dem = dem[::2, ::2]; dem -= np.percentile(dem, 5)                                         # 640 x 640 at about 70 m
+    PIX = 70.0; NDEM = dem.shape[0]; half = NDEM * PIX / 2
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=NDEM, y_subdivisions=NDEM, size=1)
     rg = bpy.context.active_object; rme_ = rg.data
     rc_ = np.empty(len(rme_.vertices) * 3); rme_.vertices.foreach_get('co', rc_); rc_ = rc_.reshape(-1, 3)
-    rc_[:, 0] *= 9000; rc_[:, 1] = rc_[:, 1] * 9000 + 2500; rc_[:, 2] = ranges(rc_[:, 0], rc_[:, 1])
+    gx = np.clip(((rc_[:, 0] + .5) * (NDEM - 1)).round().astype(int), 0, NDEM - 1); gy = np.clip(((.5 - rc_[:, 1]) * (NDEM - 1)).round().astype(int), 0, NDEM - 1)
+    rc_[:, 0] = rc_[:, 0] * 2 * half; rc_[:, 1] = rc_[:, 1] * 2 * half + 250
+    r_ = np.hypot(rc_[:, 0], rc_[:, 1] - 250)
+    rc_[:, 2] = dem[gy, gx] * float(os.environ.get('DEM_SCALE', 1.35)) * smooth(1600, 3600, r_) - 60 * (1 - smooth(1400, 1700, r_))
     rme_.vertices.foreach_set('co', rc_.ravel()); rme_.update(); rme_.polygons.foreach_set('use_smooth', np.ones(len(rme_.polygons), dtype=bool))
-    rme_.materials.append(snowy_material('ranges', 'cliff_side', 300, .62, FOGC, .00012))
+    rme_.materials.append(snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006))   # rock shows wherever the real slopes steepen
     # 7. clouds: a high sheet, broken by noise into wisps and heavier banks over the hills
     bpy.ops.mesh.primitive_plane_add(size=1); cl = bpy.context.active_object; cl.scale = (8000, 8000, 1); cl.location = (0, 2500, 420)
     cm = bpy.data.materials.new('clouds'); cm.use_nodes = True; ct = cm.node_tree; ct.nodes.clear(); L = ct.links.new
@@ -637,7 +677,7 @@ elif MODE == 'art':
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
         try: sc.view_settings.look = look; break
         except TypeError: pass
-    sc.view_settings.exposure = float(os.environ.get('EXPOSURE', -.3))
+    sc.view_settings.exposure = float(os.environ.get('EXPOSURE', -1.0))
     # renders: the summit and three moments of the flight
     sc.render.engine = 'BLENDER_EEVEE' if os.environ.get('ENGINE', 'eevee') == 'eevee' else 'CYCLES'
     if sc.render.engine == 'BLENDER_EEVEE':

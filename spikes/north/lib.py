@@ -114,8 +114,9 @@ def snow_bsdf(nt, coord):
     snow.inputs['Subsurface Weight'].default_value = 0.25
     snow.inputs['Subsurface Radius'].default_value = (0.4, 0.55, 0.9)
     snow.inputs['Subsurface Scale'].default_value = 0.05
-    sn = img(nt, 'snow_02_nor_gl', coord, True); sr = img(nt, 'snow_02_Rough', coord, True)
-    snm = node(nt, 'ShaderNodeNormalMap', Strength=0.8); L(sn.outputs['Color'], snm.inputs['Color']); L(snm.outputs['Normal'], snow.inputs['Normal'])
+    big = node(nt, 'ShaderNodeVectorMath', operation='SCALE'); big.inputs['Scale'].default_value = .45; nt.links.new(coord, big.inputs[0])
+    sn = img(nt, 'snow_02_nor_gl', big.outputs[0], True); sr = img(nt, 'snow_02_Rough', big.outputs[0], True)
+    snm = node(nt, 'ShaderNodeNormalMap', Strength=0.45); L(sn.outputs['Color'], snm.inputs['Color']); L(snm.outputs['Normal'], snow.inputs['Normal'])
     L(sr.outputs['Color'], snow.inputs['Roughness'])
     return snow
 
@@ -222,9 +223,9 @@ def land_material(name, fog_density, FOG=(.66, .72, .8)):
     snow = snow_bsdf(nt, co)
     flat = snow_cover(nt, co, .6, .2)                       # a soft edge where snow gives way to rock
     patches = node(nt, 'ShaderNodeTexNoise', Scale=.07, Detail=2.5, Roughness=.5); tc = node(nt, 'ShaderNodeTexCoord'); L(tc.outputs['Object'], patches.inputs['Vector'])
-    pr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pr.inputs['From Min'].default_value = .30; pr.inputs['From Max'].default_value = .37
+    pr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pr.inputs['From Min'].default_value = .26; pr.inputs['From Max'].default_value = .33
     g_ = node(nt, 'ShaderNodeNewGeometry'); warm = node(nt, 'ShaderNodeVectorMath', operation='DOT_PRODUCT')
-    L(g_.outputs['Normal'], warm.inputs[0]); warm.inputs[1].default_value = (.97, -.25, .12)      # how squarely the slope faces the sun
+    L(g_.outputs['Normal'], warm.inputs[0]); warm.inputs[1].default_value = (0.010, 0.994, 0.105)      # how squarely the slope faces the sun
     melt = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(warm.outputs['Value'], melt.inputs[0]); melt.inputs[1].default_value = -.05
     L(patches.outputs['Fac'], melt.inputs[2])
     L(melt.outputs[0], pr.inputs['Value'])                                                         # thaws open on the sunny slopes
@@ -237,7 +238,7 @@ def water_material(FOG=(.66, .72, .8)):
     m = bpy.data.materials.new('water'); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, 30)
-    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Base Color'].default_value = (.006, .016, .02, 1); w.inputs['Roughness'].default_value = .12
+    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Base Color'].default_value = (.035, .075, .075, 1); w.inputs['Roughness'].default_value = .05
     rip = node(nt, 'ShaderNodeTexNoise', Scale=70.0, Detail=8.0, Roughness=.6); L(co, rip.inputs['Vector'])
     b = node(nt, 'ShaderNodeBump', Strength=.6, Distance=.05); L(rip.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], w.inputs['Normal'])
     ice = node(nt, 'ShaderNodeBsdfPrincipled'); ice.inputs['Base Color'].default_value = (.7, .8, .86, 1); ice.inputs['Roughness'].default_value = .25
