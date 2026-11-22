@@ -192,11 +192,56 @@ def ai_chat():
 
 
 def team_planning():
-    body, glow = plinth(2.2, "acc_plan")
-    b, g, sc, size = kit.ops_centre(at=(0, 0.35, 0.14))
-    body.append(b)
-    glow.append(g)
-    return {"act": (Vector((1.5, -1.6, 0.15)), Vector((0.8, -1.2, 1.4))), "body": body, "glow": glow, "screens": [("screen_ai_tasks", sc, 0.0, size)]}
+    """Team planning instead of Jira: an open office with no roof, so you see
+    in: four desks with people at their monitors, a wall of sticky notes, the
+    big live task board in front, and the ERP cabinet the board syncs with
+    both ways (pulses run between them)."""
+    body, glow = plinth(2.3, "acc_plan")
+    body.append(shapes.beveled_box(3.4, 0.08, 2.6, 0.02, _m("slab"), "floor", (0, 0.35, 0.15)))
+    for x, w in ((-1.7, 0.06), (1.7, 0.06)):  # low glass side walls
+        body.append(shapes.beveled_box(w, 0.7, 2.6, 0.0, _m("glass_dark"), "wall", (x, 0.35, 0.23)))
+        glow.append(shapes.beveled_box(w + 0.02, 0.025, 2.6, 0.0, _m("acc_plan", emission=2.5), "wall_top", (x, 0.35, 0.93)))
+    # the sticky-note wall across the back
+    body.append(shapes.beveled_box(3.2, 1.3, 0.08, 0.02, _m("concrete"), "note_wall", (0, 1.6, 0.23)))
+    colours = ("bar_mid", "shirt_c", "shirt_d", "acc_plan", "bar_hot")
+    for r in range(4):
+        for c in range(10):
+            if (r * 3 + c * 7) % 4 == 0:
+                continue
+            body.append(shapes.beveled_box(0.18, 0.18, 0.015, 0.0, _m(colours[(r + c * 2) % 5]), "note",
+                                           (-1.35 + c * 0.3, 1.555, 0.42 + r * 0.27)))
+    for k, (x, y) in enumerate(((-0.8, 0.2), (0.8, 0.2), (-0.8, 0.95), (0.8, 0.95))):
+        body.append(shapes.beveled_box(0.9, 0.05, 0.5, 0.01, _m("wood"), "desk", (x, y, 0.85)))
+        for lx in (-0.4, 0.4):
+            body.append(shapes.beveled_box(0.04, 0.62, 0.4, 0.0, _m("steel"), "desk_leg", (x + lx, y, 0.23)))
+        body.append(shapes.beveled_box(0.42, 0.28, 0.03, 0.01, _m("dark_steel"), "monitor", (x, y + 0.15, 0.95)))
+        glow.append(shapes.beveled_box(0.38, 0.22, 0.01, 0.0, _m(("holo", "bar_ok", "bar_mid", "holo")[k], emission=2.2), "display",
+                                       (x, y + 0.13, 0.98)))
+        body.append(chair((x, y - 0.42, 0.23), math.pi))
+        body.append(person((x + 0.05, y - 0.42, 0.4), ("shirt_a", "shirt_b", "shirt_c", "shirt_d")[k], math.pi, 0.85))
+    # the big live board at the front-left corner, turned to the visitor, so the office shows beside it
+    turn = math.radians(28)
+    rot = Matrix.Rotation(turn, 3, "Z")
+    bc = Vector((-1.25, -1.05, 0))
+    board = [shapes.beveled_box(0.08, 1.9, 0.08, 0.0, _m("steel"), "post", (-0.95, 0, 0.15)),
+             shapes.beveled_box(0.08, 1.9, 0.08, 0.0, _m("steel"), "post", (0.95, 0, 0.15)),
+             shapes.beveled_box(2.1, 1.05, 0.08, 0.02, _m("dark_steel"), "frame", (0, 0, 0.95))]
+    edge = shapes.beveled_box(2.2, 0.03, 0.03, 0.0, _m("acc_plan", emission=3.0), "edge", (0, -0.05, 2.05))
+    for o in board + [edge]:
+        o.rotation_euler = (0, 0, turn)
+        o.location = bc + rot @ Vector(o.location)
+    body += board
+    glow.append(edge)
+    sc = bc + rot @ Vector((0, -0.05, 1.475))
+    # the corporate ERP cabinet in the back corner, and the two-way sync between it and the board
+    body.append(shapes.beveled_box(0.55, 1.5, 0.5, 0.04, _m("dark_steel"), "erp", (1.95, 1.3, 0.15)))
+    for r in range(6):
+        glow.append(shapes.beveled_box(0.4, 0.04, 0.01, 0.0, _m("acc_erp" if r % 2 else "bar_ok", emission=3.0), "erp_led",
+                                       (1.95, 1.04, 0.4 + r * 0.2)))
+    a, b2 = bc + rot @ Vector((0.9, 0, 1.9)), Vector((1.95, 1.3, 1.7))
+    sync = [a, (a + b2) / 2 + Vector((0, 0, 0.7)), b2, (a + b2) / 2 + Vector((0, 0, 0.1)), a]
+    return {"act": (bc + rot @ Vector((-1.35, -0.3, 0.15)), sc), "body": body, "glow": glow,
+            "screens": [("screen_ai_tasks", sc, turn, (2.0, 0.95))], "paths": {"sync": sync}}
 
 
 def power_lines():
@@ -222,6 +267,36 @@ def power_lines():
     for a, c in zip(tips, tips[1:]):
         mid = (a + c) / 2 + Vector((0, 0, -0.45))
         glow.append(shapes.beveled_box(0.3, 0.12, 0.02, 0.02, _m("holo", emission=3.0), "tag", mid + Vector((0, -0.05, -0.2))))
+    # a little hill under the line: the terrain the route profile is drawn over
+    import bmesh as _bm
+    bm = _bm.new()
+    xs = [x / 10 for x in range(-22, 23)]
+    for y0, y1 in ((0.55, 1.45),):
+        for x0, x1 in zip(xs, xs[1:]):
+            hz = lambda x: 0.16 + 0.22 * math.exp(-(x / 0.9) ** 2) + 0.08 * math.sin(x * 2.1)
+            v = [bm.verts.new((x0, y0, 0.15)), bm.verts.new((x1, y0, 0.15)), bm.verts.new((x1, y1, hz(x1))), bm.verts.new((x0, y1, hz(x0)))]
+            bm.faces.new(v)
+            bm.faces.new([bm.verts.new((x0, y1, hz(x0))), bm.verts.new((x1, y1, hz(x1))), bm.verts.new((x1, 1.55, 0.15)), bm.verts.new((x0, 1.55, 0.15))])
+    me = bpy.data.meshes.new("hill")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(_m("hill"))
+    hill = bpy.data.objects.new("hill", me)
+    bpy.context.collection.objects.link(hill)
+    body.append(hill)
+    # insulator strings hanging from each pylon's arms
+    for x in (-1.7, 0.0, 1.7):
+        for sx in (-0.42, 0.42):
+            glow.append(_cyl(0.025, 0.18, _m("holo", emission=2.0), (x + sx, 1.0, 1.95), verts=6, name="insulator"))
+    # the engineer at the drafting table, in a hard hat, and a surveyor's tripod by the line
+    eng = person((0.95, -1.35, 0.15), "shirt_b", math.radians(140))
+    body += [eng, _ball(0.16, _m("hardhat"), (0.95, -1.35, 1.03), "hat")]
+    for k in range(3):
+        a = k * 2.1
+        leg = _cyl(0.015, 0.9, _m("steel"), (-1.6 + math.cos(a) * 0.15, -0.3 + math.sin(a) * 0.15, 0.15), verts=5, name="tripod")
+        leg.rotation_euler = (math.sin(a) * 0.2, -math.cos(a) * 0.2, 0)
+        body.append(leg)
+    body.append(shapes.beveled_box(0.18, 0.14, 0.12, 0.02, _m("hardhat"), "theodolite", (-1.6, -0.3, 1.03)))
     return {"act": (Vector((0.85, 0.75, 0.95)), Vector((0.85, 1.0, 1.7))), "body": body, "glow": glow,
             "screens": [("screen_ai_profile", Vector((0, -0.78, 1.2)), 0.0, size, tilt)],
             "paths": {"span": span}}
@@ -232,6 +307,23 @@ def calc_generator():
     b, g, papers = kit.generator_machine(at=(0, 0, 0.14))
     body.append(b)
     glow.append(g)
+    # before and after: a tottering pile of old binders (four hours by hand) and a
+    # clock reading two minutes; an engineer collects the finished volume
+    for k in range(7):
+        b = shapes.beveled_box(0.34, 0.09, 0.46, 0.01, _m("binder" if k % 2 else "strata_b"), "binder", (-1.5, 0.75, 0.15 + k * 0.095))
+        b.rotation_euler = (0, 0, 0.12 * math.sin(k * 1.7))
+        body.append(b)
+    body += [_cyl(0.32, 0.06, _m("concrete"), (1.25, 0.95, 1.3), verts=24, name="clock")]
+    body[-1].rotation_euler = (math.pi / 2, 0, 0)
+    body.append(shapes.beveled_box(0.05, 0.9, 0.05, 0.0, _m("steel"), "clock_post", (1.25, 1.0, 0.15)))
+    glow.append(shapes.beveled_box(0.03, 0.02, 0.22, 0.0, _m("acc_gen", emission=4.0), "hand_min", (1.25, 0.91, 1.42)))
+    hand = shapes.beveled_box(0.18, 0.02, 0.03, 0.0, _m("bar_ok", emission=4.0), "hand_sec", (1.33, 0.91, 1.3))
+    glow.append(hand)
+    body.append(person((1.6, -0.35, 0.15), "shirt_c", math.radians(-120)))
+    # a belt carrying the raw sheets up into the hopper
+    belt = shapes.beveled_box(0.3, 0.05, 1.2, 0.02, _m("dark_steel"), "belt", (-1.0, -0.15, 0.6))
+    belt.rotation_euler = (0, math.radians(-25), math.pi / 2)
+    body.append(belt)
     return {"act": (Vector((-1.3, -0.7, 0.15)), Vector((-0.95, 0.0, 1.2))), "body": body, "glow": glow, "paths": {"papers": papers}}
 
 
@@ -264,6 +356,7 @@ def research_assistant():
         if n:
             atoms.append(shapes.rope([pts[0], p], 0.022, _m("holo", emission=2.0), name="bond"))
     molecule = shapes._join(atoms, (0, 0.25, 1.9), "molecule")
+    body.append(person((0.35, -0.45, 0.15), "paper", math.radians(170)))  # a scientist in a white coat
     return {"act": (Vector((-0.55, -0.35, 0.15)), Vector((-0.55, 0.3, 1.0))), "body": body, "glow": glow, "spins": [("spin_z_0.2", molecule, Vector((0, 0.25, 1.9)))]}
 
 
@@ -284,6 +377,9 @@ def meeting_notes():
     body.append(_cyl(0.015, 0.22, _m("steel"), (0, 0.15, 0.86), name="mic"))
     glow.append(_ball(0.045, _m("bar_hot", emission=4.0), (0, 0.15, 1.1), "mic_head"))
     body.append(shapes.beveled_box(1.3, 0.8, 0.06, 0.02, _m("dark_steel"), "screen", (0, 1.25, 0.6)))
+    for k in (0, 3, 5):  # colleagues at the table (the fox takes the chair at k=2)
+        a = 2 * math.pi * k / 6 + 0.3
+        body.append(person((math.cos(a) * 1.0, 0.15 + math.sin(a) * 1.0, 0.25), ("shirt_a", "shirt_c", "shirt_d")[k % 3], a + math.pi / 2 - math.pi / 2 + math.pi, 0.9))
     return {"act": (Vector((-0.76, 0.86, 0.4)), Vector((0, 0.15, 0.9))), "body": body, "glow": glow, "screens": [("screen_ai_transcript", Vector((0, 1.215, 1.0)), 0.0, (1.2, 0.7))]}
 
 
@@ -299,6 +395,7 @@ def company_bot():
     body.append(shapes.beveled_box(0.08, 0.7, 0.08, 0.0, _m("steel"), "stand", (0.6, -0.1, 0.14)))
     body.append(shapes.beveled_box(0.42, 0.75, 0.05, 0.05, _m("dark_steel"), "phone", (0.6, -0.12, 0.8)))
     bubbles = [Vector((0.6, -0.2, 1.3)), Vector((0.3, -0.3, 1.75)), Vector((-0.1, -0.3, 1.7)), Vector((-0.4, -0.15, 1.3))]
+    body.append(person((1.1, -0.9, 0.15), "shirt_d", math.radians(150)))  # someone asking the bot
     return {"act": (Vector((0.15, -0.6, 0.15)), Vector((-0.45, 0.1, 1.0))), "body": body, "glow": glow, "paths": {"chat": bubbles},
             "screens": [("screen_ai_bot", Vector((0.6, -0.15, 1.175)), 0.0, (0.38, 0.68))]}
 
@@ -321,6 +418,7 @@ def price_search():
     body.append(shapes.beveled_box(1.58, 0.08, 0.1, 0.0, _m("dark_steel"), "arch_top", (-0.37, -0.25, 1.54)))
     glow.append(shapes.beveled_box(1.4, 0.015, 0.015, 0.0, _m("bar_hot", emission=4.0), "laser", (-0.37, -0.25, 0.9)))
     body.append(shapes.beveled_box(0.9, 0.62, 0.06, 0.02, _m("dark_steel"), "sheet_frame", (0.95, 0.1, 0.5)))
+    body.append(person((0.95, -0.6, 0.15), "shirt_b", math.radians(160)))  # the buyer, reading the report
     return {"act": (Vector((-0.37, -0.25, 0.15)), Vector((-0.37, 0.5, 0.9))), "body": body, "glow": glow, "screens": [("screen_ai_sheet", Vector((0.95, 0.065, 0.81)), 0.0, (0.82, 0.54))],
             "paths": {"scan": [Vector((-0.37, -0.25, 0.3)), Vector((-0.37, -0.25, 1.45))]}}
 
@@ -336,6 +434,7 @@ def erp_agents():
         body += b
         glow += g
         docs.append(Vector((x, -0.1, 1.0)))
+    body.append(person((-1.3, 0.2, 0.15), "shirt_a", math.radians(-110)))  # an analyst watching the agents
     return {"act": (Vector((0, -0.75, 0.15)), Vector((0, -0.1, 0.7))), "body": body, "glow": glow, "paths": {"docs": docs + [Vector((0, 0.55, 1.2))]},
             "screens": [("screen_ai_erp", Vector((0, 0.72, 0.94)), 0.0, (1.4, 0.52))]}
 
@@ -357,6 +456,9 @@ def youth_hackathon():
             body += lb
             glow += lg
     glow.append(_cyl(0.08, 0.3, _m("bar_mid", emission=2.5), (0, 0.7, 0.34), name="trophy"))
+    for sx in (-1, 1):  # two young teams at their tables
+        for dx in (-0.2, 0.2):
+            body.append(person((sx * 0.65 + dx, -0.8, 0.3), ("shirt_c", "shirt_d", "shirt_a", "shirt_b")[(sx + 1) + (dx > 0)], math.pi, 0.75))
     return {"act": (Vector((0, 0.6, 0.34)), Vector((0, -2.0, 0.8))), "body": body, "glow": glow, "screens": [("screen_ai_hack", Vector((0, 0.93, 1.42)), 0.0, (1.7, 0.42))]}
 
 

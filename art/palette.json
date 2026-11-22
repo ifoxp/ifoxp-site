@@ -117,7 +117,10 @@
     "shirt_c": "#3fbf8a",
     "shirt_d": "#c95ad1",
     "hair": "#3a2a24",
-    "paper": "#f4f1ea"
+    "paper": "#f4f1ea",
+    "hardhat": "#ffc21a",
+    "hill": "#3c6e4a",
+    "binder": "#7a4a8a"
   },
   "games": {
     "ground": "#3f7f6a",

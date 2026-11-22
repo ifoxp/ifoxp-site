@@ -47,6 +47,7 @@ const PULSE: Record<string, string> = {
   board: '#5fe8ff',
   solar: '#7dffd8',
   chat: '#9dffcf',
+  sync: '#c79bff',
   kiosk0: '#7ff6ff',
   kiosk1: '#7ff6ff',
   kiosk2: '#7ff6ff',
