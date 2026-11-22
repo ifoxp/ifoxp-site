@@ -21,6 +21,8 @@ export interface IslandDeps {
   /** Materials, motion and live screens for the loaded scene. */
   prepare(root: Group): { update(t: number, dt: number): void; dispose(): void };
   onProgress?(f: number): void;
+  /** Resolves once the entry transition covers the screen: the island is shown only behind it. */
+  covered?: Promise<void>;
   /** Called on every move of the tour (the fox runs there). */
   onStop?(at: Vector3, slug: string): void;
 }
@@ -45,6 +47,8 @@ export async function enterIsland(d: IslandDeps, signal: AbortSignal): Promise<I
     if (!(e instanceof LoadError && e.cause === 'aborted') && !signal.aborted) d.panel.list(d.projects, d.lang);
     return null;
   }
+  if (signal.aborted) return null;
+  await d.covered;
   if (signal.aborted) return null;
   const stops = stopsFrom(root);
   if (!stops.length) {

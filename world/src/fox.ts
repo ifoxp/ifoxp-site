@@ -5,6 +5,7 @@ const SPEED = 4.5;        // m/s along the flight
 const LIFT = 1.6;         // extra height at the top of the arc, plus a share of the distance
 const BOB = 0.06;         // hover bob, metres
 const CAST_S = 2.4;       // how long the plain spell lasts after landing
+const AWAY = 0.6;         // the furthest it turns from the viewer when perched (radians): seen from above, more reads as its back
 
 /**
  * The fox guide: a chibi fox that stands like a little person and flies by
@@ -13,7 +14,7 @@ const CAST_S = 2.4;       // how long the plain spell lasts after landing
  * (art/scenes/islands/fox.py). The nose is three's +z: glTF turns Blender's
  * -y (the modelled front) into +z.
  */
-export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): void } = {}): {
+export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): void; viewer?(): Vector3 | null } = {}): {
   /** Fly to `dest`; on arrival turn to face `look` (the project) if given. */
   flyTo(dest: Vector3, look?: Vector3): void;
   /** The act's pose while perched (null: just float). */
@@ -35,12 +36,13 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
   let cast = 0, target: Vector3 | null = null, look: Vector3 | null = null;
   let act: Pose | null = null;
   const tmp = new Vector3(), prev = new Vector3();
-  const cur: Required<Pose> = { armL: 0, armR: 0, spreadL: 0, spreadR: 0, legs: 0, lean: 0, sit: 0, lift: 0, head: 0, turn: 0, jitter: 0, ears: 0 };
+  const cur: Required<Pose> = { armL: 0, armR: 0, spreadL: 0, spreadR: 0, legs: 0, lean: 0, sit: 0, lift: 0, head: 0, turn: 0, jitter: 0, ears: 0, spin: 0 };
+  let yaw = node.rotation.y;
 
   const arc = (k: number, out: Vector3) => {
     const s = k * k * (3 - 2 * k);
     out.lerpVectors(from, to, s);
-    out.y += Math.sin(Math.PI * k) * (LIFT + length * 0.12);
+    out.y += Math.sin(Math.PI * k) * (Math.min(LIFT, 0.4 + length * 0.5) + length * 0.12);  // short hops stay low
     return out;
   };
 
@@ -66,18 +68,24 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
         u = Math.min(1, u + (dt * SPEED) / Math.max(1, length * 1.2));
         arc(u, home);
         tmp.subVectors(home, prev);
-        if (tmp.lengthSq() > 1e-8) node.rotation.y = Math.atan2(tmp.x, tmp.z);
+        if (tmp.lengthSq() > 1e-8) yaw = Math.atan2(tmp.x, tmp.z);
         node.rotation.x = Math.max(-0.35, Math.min(0.35, (tmp.y / Math.max(dt, 1e-3)) * -0.08)) + 0.25;  // leaning into the flight
         if (u >= 1) { cast = 1e-6; node.rotation.x = 0; if (target) opts.onArrive?.(target); }
       } else if (cast > 0) {
         cast += dt;
         if (cast > CAST_S) cast = 0;
       }
-      if (!flying && look) {  // perched: turn to face the project, smoothly
-        const want = Math.atan2(look.x - home.x, look.z - home.z);
-        let d = want - node.rotation.y;
+      if (!flying && look) {  // perched: turn to face the project, but never show the viewer its back
+        let want = Math.atan2(look.x - home.x, look.z - home.z);
+        const eye = opts.viewer?.();
+        if (eye) {
+          const v = Math.atan2(eye.x - home.x, eye.z - home.z);
+          const off = Math.atan2(Math.sin(want - v), Math.cos(want - v));
+          want = v + Math.max(-AWAY, Math.min(AWAY, off));
+        }
+        let d = want - yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
-        node.rotation.y += d * Math.min(1, dt * 6);
+        yaw += d * Math.min(1, dt * 6);
       }
       // the pose to reach: flying (arms back, legs together), the act, or a gentle idle
       const want: Pose = flying ? { armL: -0.5, armR: -0.5, legs: 0.3, ears: -0.4 }
@@ -85,6 +93,7 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
       const k = 1 - Math.exp(-dt * 12);
       for (const key of Object.keys(cur) as (keyof Pose)[]) cur[key] += ((want[key] ?? 0) - cur[key]) * k;
 
+      node.rotation.y = yaw + (flying ? 0 : cur.spin);
       node.position.copy(home);
       node.position.y += Math.sin(t * 2.2) * BOB * (1 - cur.sit) + cur.lift;
       const j = cur.jitter;

@@ -51,9 +51,10 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
   // fill the frame top to bottom, so it blurred them)
   const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.55 });
   // inside an island: real depth of field, focused on the stop (focus()); the whole
-  // diorama (about 7 m deep from the camera's view) stays sharp, beyond it things soften
+  // diorama stays sharp (blur ramps in over the range, so a board 2 m nearer than the stop
+  // was already a little soft at 7 m), beyond it things soften
   const dof = names.includes('dof')
-    ? new DepthOfFieldEffect(camera, { worldFocusRange: 7, bokehScale: 4, resolutionScale: 0.5 })
+    ? new DepthOfFieldEffect(camera, { worldFocusRange: 12, bokehScale: 4, resolutionScale: 0.5 })
     : null;
   if (dof) composer.addPass(new EffectPass(camera, dof));
   composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));

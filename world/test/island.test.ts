@@ -81,4 +81,20 @@ describe('enterIsland', () => {
     expect(scene.children.length).toBe(before - 1);
     expect(panel.hide).toHaveBeenCalled();
   });
+
+  it('the island is not shown before the transition has covered the screen', async () => {
+    let cover!: () => void;
+    const covered = new Promise<void>((r) => { cover = r; });
+    const root = islandScene();
+    const { d, scene, overviewRoot, flyToPose } = deps(() => Promise.resolve(root));
+    const p = enterIsland({ ...d, covered }, new AbortController().signal);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(root.parent).toBeNull();
+    expect(overviewRoot.visible).toBe(true);
+    expect(flyToPose).not.toHaveBeenCalled();
+    cover();
+    expect(await p).not.toBeNull();
+    expect(root.parent).toBe(scene);
+    expect(overviewRoot.visible).toBe(false);
+  });
 });

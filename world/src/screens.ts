@@ -31,7 +31,7 @@ export function screenLines(t: number): string[] {
 }
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
-interface Screen { w: number; h: number; draw: Draw; animated: boolean; spin?: number; transparent?: boolean }
+interface Screen { w: number; h: number; draw: Draw; animated: boolean; spin?: number; transparent?: boolean; sharp?: number }
 
 const MONO = 'ui-monospace, "JetBrains Mono", monospace';
 const SANS = 'system-ui, sans-serif';
@@ -307,7 +307,7 @@ export const SCREENS: Record<string, Screen> = {
     },
   },
   runes: {
-    w: 1024, h: 1024, animated: false, spin: -0.15, transparent: true,
+    w: 1024, h: 1024, animated: false, spin: -0.15, transparent: true, sharp: 1,
     draw(g, w, h) {
       g.clearRect(0, 0, w, h);
       g.translate(w / 2, h / 2);
@@ -331,36 +331,48 @@ export const SCREENS: Record<string, Screen> = {
   },
 };
 
+const SHARP = 2;
+
 /** Puts a live screen on every screen_ empty; returns its per-frame update. */
 export function createScreens(marks: { obj: Object3D; content: string }[]): { update(t: number): void } {
   if (typeof document === 'undefined') return { update() {} };
-  const live: { screen: Screen; g: CanvasRenderingContext2D; tex: CanvasTexture; mesh: Mesh; last: number }[] = [];
+  const live: { screen: Screen; g: CanvasRenderingContext2D; tex: CanvasTexture; mesh: Mesh; last: number; seen: boolean; k: number }[] = [];
+  const paint = (s: { screen: Screen; g: CanvasRenderingContext2D; k: number }, t: number) => {
+    s.g.setTransform(s.k, 0, 0, s.k, 0, 0);  // drawn in screen units, at k canvas pixels each
+    s.screen.draw(s.g, s.screen.w, s.screen.h, t);
+  };
   for (const { obj, content } of marks) {
     const screen = SCREENS[content];
     const canvas = document.createElement('canvas');
     const g = canvas.getContext('2d');
     if (!screen || !g) continue;
-    canvas.width = screen.w;
-    canvas.height = screen.h;
-    screen.draw(g, screen.w, screen.h, 0);
+    // twice the pixels, so the text stays crisp when the camera stands close
+    const k = screen.sharp ?? SHARP;
+    canvas.width = screen.w * k;
+    canvas.height = screen.h * k;
     const tex = new CanvasTexture(canvas);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 8;
-    // a little above white, so a lit screen crosses the bloom threshold
-    const mat = new MeshBasicMaterial({ map: tex, color: new Color(1.35, 1.35, 1.35), side: DoubleSide,
+    // just under the bloom's reach: a halo round every letter blurred the text
+    const mat = new MeshBasicMaterial({ map: tex, color: new Color(1, 1, 1), side: DoubleSide,
       transparent: !!screen.transparent, depthWrite: !screen.transparent, fog: false });
     const mesh = new Mesh(new PlaneGeometry(1, 1), mat);
     mesh.position.set(0, 0, 0.012);  // just in front of the baked screen
     obj.add(mesh);
-    live.push({ screen, g, tex, mesh, last: 0 });
+    const entry = { screen, g, tex, mesh, last: 0, seen: false, k };
+    paint(entry, 0);
+    // a screen out of view redraws rarely: its texture upload is the cost
+    mesh.onBeforeRender = () => { entry.seen = true; };
+    live.push(entry);
   }
   return {
     update(t) {
       for (const s of live) {
         if (s.screen.spin) s.mesh.rotation.z = t * s.screen.spin;
-        if (!s.screen.animated || t - s.last < 0.2) continue;
+        if (!s.screen.animated || t - s.last < (s.seen ? 0.2 : 2)) continue;
         s.last = t;
-        s.screen.draw(s.g, s.screen.w, s.screen.h, t);
+        s.seen = false;
+        paint(s, t);
         s.tex.needsUpdate = true;
       }
     },

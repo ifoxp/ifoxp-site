@@ -14,6 +14,14 @@ test('the interior has a stop per Kness project in tour order', () => {
   assert.deepEqual(stops.map((m) => m[2]), SLUGS);
 });
 
+test('every project has three places for the fox to act, each with what it looks at', () => {
+  const n = new Set(names(glb().json));
+  for (const slug of SLUGS) for (const k of [0, 1, 2]) {
+    assert.ok(n.has(`act_${slug}_${k}`), `act_${slug}_${k}`);
+    assert.ok(n.has(`actlook_${slug}_${k}`), `actlook_${slug}_${k}`);
+  }
+});
+
 test('the tour path is a loop of at least 24 points', () => {
   assert.ok(names(glb().json).filter((n) => /^path_tour_\d+$/.test(n)).length >= 24);
 });

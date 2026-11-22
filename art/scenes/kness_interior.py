@@ -82,10 +82,9 @@ def _diorama(slug, at, rz, root, n):
         obj.parent = holder
         obj.matrix_basis = holder.matrix_basis.inverted() @ mw  # (matrix_world is stale until a depsgraph update)
         roles.name(obj, f"emit_ai_{n + 50}")
-    if "act" in d:  # where the fox stands for its act here, and what it looks at
-        pos, look = d["act"]
-        _empty(f"act_{slug}", m @ pos, root)
-        _empty(f"actlook_{slug}", m @ look, root)
+    for k, (pos, look) in enumerate(d.get("acts", [])):  # the places the fox acts at here, and what it looks at
+        _empty(f"act_{slug}_{k}", m @ pos, root)
+        _empty(f"actlook_{slug}_{k}", m @ look, root)
     if "sparks" in d:
         _empty("sparks_ai", m @ d["sparks"], root)
 

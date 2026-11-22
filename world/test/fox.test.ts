@@ -47,6 +47,18 @@ describe('createFox', () => {
     const nose = new Vector3(0, 0, 1).applyEuler(node.rotation);
     expect(nose.z).toBeGreaterThan(0.9);
   });
+  it('keeps its face to the viewer: never turned further than three-quarters away', () => {
+    const node = foxNode();
+    const viewer = new Vector3(3, 2, -10);  // the camera is at -z, the project behind the fox at +z
+    const fox = createFox(node, { viewer: () => viewer });
+    fox.flyTo(new Vector3(3, 0, 0), new Vector3(3, 0, 5));
+    let t = 0;
+    while (fox.moving && t < 10) { t += 0.05; fox.update(t, 0.05); }
+    for (let k = 0; k < 40; k++) fox.update(t + k * 0.05, 0.05);
+    const nose = new Vector3(0, 0, 1).applyEuler(node.rotation).setY(0).normalize();
+    const toViewer = viewer.clone().sub(node.position).setY(0).normalize();
+    expect(nose.dot(toViewer)).toBeGreaterThan(Math.cos(Math.PI / 3) - 0.01);
+  });
   it('hovers: bobs up and down at rest', () => {
     const node = foxNode();
     const fox = createFox(node);

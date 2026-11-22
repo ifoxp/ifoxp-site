@@ -194,9 +194,12 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
         search: location.search,
         aspect: () => (root.clientWidth || 1) / (root.clientHeight || 1),
         flyToPose: (pos, lookAt, instant) => rig.flyToPose(pos, lookAt, instant ? 0.01 : 1.1),
+        // the island appears only once the iris has closed (its 350 ms delay plus the close),
+        // however fast a cached scene loads
+        covered: new Promise((r) => setTimeout(r, 350 + IRIS_MS + 30)),
         prepare: (g) => {
           const inner = buildOverview(g, palette, settings, { interior: true });
-          guide = foxGuide(g);
+          guide = foxGuide(g, () => camera.position);
           const air = createSkyLife(15);
           g.add(air.group);
           return {
@@ -244,6 +247,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     };
     // after a wheel look, enter the island we are close to (as a click would have)
     const arrive = (id: IslandId) => {
+      if (session || entering || leaving) return;  // a click and a scroll at once must not enter twice
       peeking = false;
       if (id === 'ai') void enter('ai');
       else if (card) {
