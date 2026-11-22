@@ -62,9 +62,10 @@ const SHEET_DROP = 3.2;
  */
 export function stopPose(at: Vector3, centre: Vector3, aspect: number): { pos: Vector3; look: Vector3 } {
   const out = at.clone().sub(centre).setY(0);
-  if (out.lengthSq() < 0.25) out.set(0, 0, 1);
+  const hub = out.lengthSq() < 0.25;  // the centrepiece: tall and wide, seen from further back
+  if (hub) out.set(0, 0, 1);
   out.normalize();
-  const k = aspect < 1 ? PORTRAIT : 1;
+  const k = (aspect < 1 ? PORTRAIT : 1) * (hub ? 1.8 : 1);
   const pos = at.clone().addScaledVector(out, OUT * k).add(new Vector3(0, UP * k, 0));
   const look = at.clone().add(new Vector3(0, LOOK_UP, 0));
   // on wide screens the case panel covers the right side: aim right of the stop

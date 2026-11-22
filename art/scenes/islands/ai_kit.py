@@ -155,7 +155,7 @@ def data_center(at=(0, 0, 0)):
     hologram, heart, beam and the building's light strips."""
     at = Vector(at)
     concrete, steel, dark = _m("concrete"), _m("steel"), _m("dark_steel")
-    teal = _m("holo", emission=2.5)
+    teal = _m("holo", emission=1.7)
     parts = [shapes.beveled_box(3.0, 0.75, 1.9, 0.18, concrete, "hall", (0, 0, 0)),
              shapes.beveled_box(2.6, 0.08, 1.5, 0.03, _m("slab"), "roof", (0, 0, 0.75))]
     for i in range(4):

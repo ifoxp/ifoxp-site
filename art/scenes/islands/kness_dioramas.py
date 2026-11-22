@@ -102,20 +102,93 @@ def robot(at, scale=1.0, face="holo", accent="acc_bot"):
     return body, glow
 
 
+def person(at, shirt="shirt_a", turn=0.0, scale=1.0):
+    """A little low-poly person (a capsule body, a round head with hair), for
+    the users of a project. Faces -y before `turn`."""
+    at = Vector(at)
+    s = scale
+    parts = [_cyl(0.12 * s, 0.42 * s, _m("dark_steel"), (0, 0, 0), verts=10, name="legs"),
+             _ball(0.15 * s, _m(shirt), (0, 0, 0.52 * s), "torso"),
+             _ball(0.13 * s, _m("skin"), (0, 0, 0.82 * s), "head"),
+             _ball(0.135 * s, _m("hair"), (0, 0.03 * s, 0.86 * s), "hair")]
+    parts[1].scale = (1.0, 0.8, 1.25)
+    for sx in (-1, 1):
+        arm = _cyl(0.04 * s, 0.3 * s, _m(shirt), (sx * 0.16 * s, -0.04 * s, 0.33 * s), verts=6, name="arm")
+        arm.rotation_euler = (0.5, 0, 0)
+        parts.append(arm)
+    p = shapes._join(parts, (0, 0, 0), "person")
+    p.rotation_euler = (0, 0, turn)
+    p.location = at
+    return p
+
+
+def _icon(kind, at, size=0.28):
+    """A glowing 3D icon of an agent's tool: a document, a slide with a chart,
+    a globe for translation, a magnifier for search."""
+    at = Vector(at)
+    parts = []
+    if kind == "doc":
+        parts.append(shapes.beveled_box(size * 0.75, size, 0.02, 0.01, _m("paper", emission=1.2), "page", (0, 0, -size / 2)))
+        for k in range(4):
+            parts.append(shapes.beveled_box(size * 0.5, 0.02, 0.025, 0.0, _m("holo", emission=3.0), "line", (0, -0.012, size * (0.25 - k * 0.15))))
+    elif kind == "slide":
+        parts.append(shapes.beveled_box(size * 1.2, size * 0.75, 0.02, 0.01, _m("acc_hack", emission=1.5), "slide", (0, 0, -size * 0.37)))
+        for k, h in enumerate((0.2, 0.35, 0.5)):
+            parts.append(shapes.beveled_box(size * 0.16, size * h, 0.03, 0.0, _m("bar_ok", emission=3.0), "bar",
+                                            (-size * 0.3 + k * size * 0.3, -0.015, -size * 0.3)))
+    elif kind == "globe":
+        parts.append(_ball(size * 0.5, _m("acc_lab", emission=1.6), (0, 0, 0), "globe"))
+        bpy.ops.mesh.primitive_torus_add(major_radius=size * 0.55, minor_radius=0.012, major_segments=24, minor_segments=4,
+                                         location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+        ring = bpy.context.active_object
+        ring.data.materials.append(_m("holo", emission=3.0))
+        parts.append(ring)
+    else:  # magnifier
+        bpy.ops.mesh.primitive_torus_add(major_radius=size * 0.35, minor_radius=0.03, major_segments=20, minor_segments=6,
+                                         location=(0, 0, size * 0.1), rotation=(math.pi / 2, 0, 0))
+        lens = bpy.context.active_object
+        lens.data.materials.append(_m("bar_mid", emission=3.0))
+        handle = shapes.beveled_box(0.05, size * 0.4, 0.05, 0.0, _m("bar_mid", emission=3.0), "handle", (size * 0.25, 0, -size * 0.55))
+        handle.rotation_euler = (0, 0.7, 0)
+        parts += [lens, handle]
+    return shapes._join(parts, at, f"icon_{kind}")
+
+
 def ai_chat():
-    """The AI core over a ring of chat kiosks; the agents orbit (runtime sparks)."""
-    body, glow = plinth(2.4, "acc_core")
-    hall, core, centre = kit.data_center(at=(0, 0.3, 0.14))
+    """The AI agent platform for the corporate AI chat: the AI core over its
+    data centre, the agents' tools (a document, a slide deck, translation,
+    search) orbiting it, and three chat terminals with people using them,
+    their requests running to the core as pulses."""
+    body, glow = plinth(2.6, "acc_core")
+    hall, core, centre = kit.data_center(at=(0, 0.45, 0.15))
     body.append(hall)
     glow.append(core)
-    screens = []
-    for k, a in enumerate((-60, 0, 60)):
+    screens, paths = [], {}
+    for k, a in enumerate((-55, 0, 55)):
         r = math.radians(a - 90)
-        p = Vector((math.cos(r) * 1.7, math.sin(r) * 1.7, 0.14))
-        body.append(shapes.beveled_box(0.5, 1.1, 0.12, 0.04, _m("dark_steel"), "kiosk", p))
-        screens.append((f"screen_ai_chat{k}", p + Vector((0, -0.065, 0.78)) if a == 0 else None, math.radians(a), (0.42, 0.55)))
-    screens = [s for s in screens if s[1] is not None]
-    return {"act": (Vector((0, -1.3, 2.4)), Vector((0, 0.05, 3.44))), "body": body, "glow": glow, "screens": screens, "sparks": centre}
+        p = Vector((math.cos(r) * 1.75, math.sin(r) * 1.75, 0.15))
+        turn = math.radians(a)
+        kiosk = shapes.beveled_box(0.62, 1.15, 0.14, 0.05, _m("dark_steel"), "kiosk", (0, 0, 0))
+        stand = shapes.beveled_box(0.44, 0.06, 0.34, 0.02, _m("slab"), "kiosk_base", (0, 0.05, 0))
+        rim = shapes.beveled_box(0.64, 0.025, 0.02, 0.0, _m("acc_core", emission=3.0), "kiosk_rim", (0, -0.075, 1.15))
+        for o in (kiosk, stand, rim):
+            o.rotation_euler = (0, 0, turn)
+            o.location = p + Matrix.Rotation(turn, 3, "Z") @ Vector(o.location)
+        body += [kiosk, stand]
+        glow.append(rim)
+        screens.append((f"screen_ai_chat{k}", p + Matrix.Rotation(turn, 3, "Z") @ Vector((0, -0.075, 0.68)), turn, (0.54, 0.66)))
+        body.append(person(p + Matrix.Rotation(turn, 3, "Z") @ Vector((0.45, -0.45, 0)), ("shirt_a", "shirt_b", "shirt_c")[k], turn + math.pi - 0.6))
+        # the request runs from the terminal up to the core
+        paths[f"kiosk{k}"] = [p + Vector((0, 0, 1.2)), (p + centre) / 2 + Vector((0, 0, 0.9)), centre]
+    for n, (x, y) in enumerate(((-2.0, 0.9), (1.9, 1.0), (2.1, -0.4))):  # a few more users waiting their turn
+        body.append(person((x, y, 0.15), ("shirt_d", "shirt_a", "shirt_c")[n], math.atan2(-x, -y) + math.pi, 0.9))
+    # the agents' tools on an orbit round the core (they turn with spin_z)
+    icons = [_icon(kind, (math.cos(a) * 1.95, math.sin(a) * 1.95, -0.5), size=0.5) for kind, a in
+             (("doc", 0.0), ("slide", 1.57), ("globe", 3.14), ("search", 4.71))]
+    orbit = shapes._join(icons, (0, 0, 0), "agent_tools")
+    orbit.location = centre
+    return {"act": (Vector((-1.5, -1.1, 2.0)), Vector((0, 0.2, 3.44))), "body": body, "glow": glow, "screens": screens,
+            "sparks": centre, "paths": paths, "spins": [("spin_z_0.08", orbit, centre)]}
 
 
 def team_planning():

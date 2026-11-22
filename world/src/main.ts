@@ -14,6 +14,7 @@ import { CameraRig } from './rig';
 import { enterIsland, type IslandSession } from './island';
 import { createPanel } from './panel';
 import { foxGuide } from './guide';
+import { createSkyLife } from './sky';
 import { projectsOf } from './content';
 import { projectFromUrl } from './tour';
 import { nearestIsland, wheelIntent } from './zoom';
@@ -196,8 +197,10 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
         prepare: (g) => {
           const inner = buildOverview(g, palette, settings, { interior: true });
           guide = foxGuide(g);
+          const air = createSkyLife(15);
+          g.add(air.group);
           return {
-            update: (t, dt) => { inner.update(t, dt); guide?.update(t, dt); },
+            update: (t, dt) => { inner.update(t, dt); guide?.update(t, dt); air.update(t, dt); },
             dispose: () => {
               inner.dispose();
               guide = null;

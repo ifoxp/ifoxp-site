@@ -57,6 +57,11 @@ describe('stopPose', () => {
     const tall = stopPose(at, centre, 0.5).pos.distanceTo(at);
     expect(tall / wide).toBeGreaterThanOrEqual(1.4);
   });
+  it('the big centrepiece is seen from further back than the districts', () => {
+    const centreDist = stopPose(centre.clone(), centre, 16 / 9).pos.distanceTo(centre);
+    const districtDist = stopPose(at, centre, 16 / 9).pos.distanceTo(at);
+    expect(centreDist).toBeGreaterThan(districtDist * 1.5);
+  });
   it('a stop at the centre is viewed from the arriving side', () => {
     const { pos } = stopPose(centre.clone(), centre, 16 / 9);
     expect(pos.z).toBeGreaterThan(0);  // three's +z is Blender's -y, the camera side

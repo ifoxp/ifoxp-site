@@ -79,6 +79,10 @@ const bubble = (g: CanvasRenderingContext2D, x: number, y: number, w: number, te
 };
 
 export const SCREENS: Record<string, Screen> = {
+  chat0: { get w() { return SCREENS.chat1.w; }, get h() { return SCREENS.chat1.h; }, animated: true,
+    draw: (g, w, h, t) => SCREENS.chat1.draw(g, w, h, t + 2.3) },
+  chat2: { get w() { return SCREENS.chat1.w; }, get h() { return SCREENS.chat1.h; }, animated: true,
+    draw: (g, w, h, t) => SCREENS.chat1.draw(g, w, h, t + 4.6) },
   chat1: {
     w: 520, h: 680, animated: true,
     draw(g, w, h, t) {
