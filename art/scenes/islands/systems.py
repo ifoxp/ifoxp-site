@@ -176,6 +176,7 @@ def build(root, ctx):
 
     for name, colour, power, loc in (("systems_rim", (0.3, 0.9, 1.0), 400, (-7.0, -5.0, 3.0)),
                                      ("systems_warm", (1.0, 0.7, 0.45), 180, (6.0, -6.0, 4.0)),
+                                     ("systems_pool", (1.0, 0.62, 0.3), 260, (0.0, 0.0, 3.0)),
                                      ("systems_under", (1.0, 0.6, 0.3), 900, (0.0, -3.0, -12.0))):
         data = bpy.data.lights.new(name, "AREA")
         data.energy, data.color, data.size = power, colour, 6
@@ -294,7 +295,7 @@ def _near_runs(p, runs, gap):
     return False
 
 
-LANDMARKS = [(SERVERS, 2.0), (PHONE, 0.9), (PC, 1.5), (TRACK, 2.3), (BOARD, 1.6)]
+LANDMARKS = [(SERVERS, 2.0), (PHONE, 1.5), (PC, 2.2), (TRACK, 2.3), (BOARD, 1.8)]
 
 
 def _components(root, ctx, rnd, runs, tops):
@@ -307,9 +308,9 @@ def _components(root, ctx, rnd, runs, tops):
     leds = [ctx.mat(c, emission=4.0) for c in ("led_green", "neon_cyan", "amber", "red")]
     for x, y, z in tops:
         p = Vector((x, y))
-        if any((p - c.to_2d()).length < rr for c, rr in LANDMARKS) or _near_runs(p, runs, 0.35) or rnd.random() < 0.25:
+        if any((p - c.to_2d()).length < rr for c, rr in LANDMARKS) or _near_runs(p, runs, 0.35) or rnd.random() < 0.45:
             continue
-        kind = rnd.choice(("ram", "caps", "sink", "chip", "rack", "rack"))
+        kind = rnd.choice(("ram", "caps", "sink", "chip", "chip", "rack"))
         parts, h = [], 0.0
         if kind == "ram":
             for k in range(4):
@@ -336,7 +337,7 @@ def _components(root, ctx, rnd, runs, tops):
             parts.append(shapes.beveled_box(w + 0.08, 0.03, w + 0.08, 0.0, gold, "legs", (0, 0, 0)))
             h = 0.12
         else:  # a mini rack: a slim tower with a lit seam
-            hh = rnd.uniform(0.7, 1.4)
+            hh = rnd.choice((0.5, 0.8, 1.3))
             parts.append(shapes.beveled_box(0.42, hh, 0.42, 0.02, ctx.mat("monolith"), "rack", (0, 0, 0)))
             glow.append(shapes.beveled_box(0.03, hh * 0.7, 0.02, 0.0, rnd.choice(leds[1:3]), "seam", (x, y - 0.22, z + hh * 0.15)))
             h = hh

@@ -172,6 +172,7 @@ def build(root, ctx):
         _, digit, _ = kit.trophy(place, h, size, at=(x, -3.75, 0), parent=root, name=f"games_t{place}")
         roles.name(digit, f"emit_games_{5 + n}")
     _track(root, ctx)
+    _campfire(root, surf)
 
     for n, (x, y, kind) in enumerate(((-5.0, 1.5, "pine"), (-4.25, 3.5, "pine"), (-1.75, 4.75, "pine"),
                                       (2.75, 4.25, "pine"), (5.0, 3.25, "autumn"), (3.75, 2.75, "magic"),
@@ -242,7 +243,40 @@ def _river(g, surf, depth):
 
 
 # ground the props stand on: no grass under them (the runtime grows tufts on grass)
-UNDER_PROPS = [(-3.1, 0.2, 3.1, 2.1), (-4.0, -4.6, -0.6, -2.9), (3.1, -1.1, 6.6, 0.8)]
+UNDER_PROPS = [(-3.1, 0.2, 3.1, 2.1), (-4.0, -4.6, -0.6, -2.9), (3.1, -1.1, 6.6, 0.8), (1.6, -4.2, 2.8, -3.0)]
+
+
+CAMPFIRE = Vector((2.2, -3.6, 0))
+
+
+def _campfire(root, surf):
+    """A campfire in the front lawn: a ring of stones, crossed logs and a
+    flame of stacked glowing blocks; it lights the lawn at night."""
+    b = kit.B / 2
+    z = surf.get((math.floor(CAMPFIRE.x / C), math.floor(CAMPFIRE.y / C)), 0) * C
+    stones = voxel.Grid(b)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        stones.put(math.floor((CAMPFIRE.x + math.cos(a) * 0.38) / b), math.floor((CAMPFIRE.y + math.sin(a) * 0.38) / b),
+                   int(z / b), 0)
+    st = stones.mesh("games_campfire_stones", [voxel.block_material("games", "stone", b)])
+    st.parent = root
+    logs = []
+    for ang in (0.4, -0.4, 1.9):
+        log = shapes.beveled_box(0.08, 0.08, 0.55, 0.02, kit._m("trunk"), "log", CAMPFIRE + Vector((0, 0, z)))
+        log.rotation_euler = (0, 0, ang)
+        logs.append(log)
+    shapes._join(logs, (0, 0, 0), "games_campfire_logs").parent = root
+    flame = voxel.Grid(b)
+    i0, j0, k0 = math.floor(CAMPFIRE.x / b), math.floor(CAMPFIRE.y / b), int(z / b) + 1
+    for k, r in enumerate((1, 1, 0, 0)):
+        for i in range(-r, r + 1):
+            for j in range(-r, r + 1):
+                flame.put(i0 + i, j0 + j, k0 + k, 0 if k < 2 else 1)
+    f = flame.mesh("emit_games_10", [voxel.block_material("games", "swirl_a", b, 2.5),
+                                     voxel.block_material("games", "lantern", b, 2.0)])
+    roles.name(f, "emit_games_10")
+    f.parent = root
 
 
 def _bare(g, surf):
