@@ -10,6 +10,7 @@ export type Role =
   | { kind: 'emit'; island: IslandId; flow?: true }
   | { kind: 'beacon'; island: IslandId; index: number }
   | { kind: 'screen'; island: IslandId; content: string }
+  | { kind: 'stop'; order: number; slug: string }
   | { kind: 'spin'; axis: 'x' | 'y' | 'z'; rps: number }
   | { kind: 'path'; path: string; index: number }
   | { kind: 'car'; path: string; index: number }
@@ -31,6 +32,9 @@ export function parseRole(rawName: string): Role | null {
   if ((m = name.match(/^(emit|flow)_([a-z]+)_\d+$/)) && isIsland(m[2])) {
     // flowing water glows like any emissive part, and its light also runs
     return m[1] === 'flow' ? { kind: 'emit', island: m[2], flow: true } : { kind: 'emit', island: m[2] };
+  }
+  if ((m = name.match(/^stop_(\d+)_([a-z0-9-]+)$/))) {
+    return { kind: 'stop', order: Number(m[1]), slug: m[2] };
   }
   if ((m = name.match(/^screen_([a-z]+)_([a-z]+)$/)) && isIsland(m[1])) {
     return { kind: 'screen', island: m[1], content: m[2] };

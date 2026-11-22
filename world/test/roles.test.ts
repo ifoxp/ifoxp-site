@@ -35,6 +35,9 @@ describe('parseRole', () => {
   it('reads a live screen with its island and content', () => {
     expect(parseRole('screen_ai_board')).toEqual({ kind: 'screen', island: 'ai', content: 'board' });
   });
+  it('reads a tour stop with its number and project', () => {
+    expect(parseRole('stop_03_power-line-tools')).toEqual({ kind: 'stop', order: 3, slug: 'power-line-tools' });
+  });
   it('rejects unknown islands and plain names', () => {
     expect(parseRole('pick_moon')).toBeNull();
     expect(parseRole('baked_systems')).toBeNull();
