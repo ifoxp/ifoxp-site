@@ -11,6 +11,8 @@ FROM nginx:1.27-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /build/dist /usr/share/nginx/html
+# The 3D islands world in progress, at /dev/ (built beforehand: tools/pcnode.sh run build).
+COPY world/dist /usr/share/nginx/html/dev
 
 # Matches the port the tunnel is configured to reach.
 EXPOSE 8080
