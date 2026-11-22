@@ -262,24 +262,20 @@ def _paths(g, surf):
 
 
 def _dressing(root, surf, rnd):
-    """Lanterns on thin posts along the paths, in eighth-metre cubes.
-    (Single-cube flowers read as dirt specks once outlined, so there are none.)"""
-    b = kit.B / 2
-    g = voxel.Grid(b)
-    colours = ["car_a", "car_c", "line", "leaf_b"]
-    mats = [voxel.block_material("games", c, b) for c in colours] + [
-        voxel.block_material("games", "trunk", b), voxel.block_material("games", "lantern", b, 6.0),
-        voxel.block_material("games", "grass_b", b)]
+    """Lamp posts along the paths: wrought-iron poles with caged lanterns.
+    The iron is static; the lantern cores glow and light the paths at night."""
+    frames, cores = [], []
     for line in PATHS:
         for x, y in line[1:-1]:
-            i, j = math.floor((x + 0.6) / b), math.floor(y / b)
-            k0 = int(surf.get((math.floor((x + 0.6) / C), math.floor(y / C)), 0) * C / b)
-            for k in range(k0, k0 + 6):
-                g.put(i, j, k, 4)
-            g.box(i - 1, j - 1, k0 + 6, i + 2, j + 2, k0 + 8, 5)
-    obj = g.mesh("emit_games_7", mats)  # the lanterns glow
-    roles.name(obj, "emit_games_7")
-    obj.parent = root
+            x += 0.6
+            z = surf.get((math.floor(x / C), math.floor(y / C)), 0) * C
+            frame, core = kit.lamp(at=(x, y, z))
+            frames.append(frame)
+            cores.append(core)
+    shapes._join(frames, (0, 0, 0), "games_lamps").parent = root
+    glow = shapes._join(cores, (0, 0, 0), "emit_games_7")
+    roles.name(glow, "emit_games_7")
+    glow.parent = root
 
 
 def _debris(g, rnd):
@@ -436,21 +432,34 @@ def _sky_track_mesh(pts, frames, ctx):
 def _track(root, ctx):
     """The racing line for the learning cars: a toy track looping through the
     sky in front of the island, diving into the left cliff, running in a
-    tunnel under the mountain and shooting out of the right cliff. Glowing
-    runes under it hold it up; three cars race round it."""
+    tunnel under the mountain and shooting out of the right cliff. Lanterns
+    hang under it; three cars race round it."""
     pts, frames = TRACK_PTS, _frames(TRACK_PTS)
     deck = _sky_track_mesh(pts, frames, ctx)
     deck.parent = root
-    glow = ctx.mat("crystal", emission=4.0)
-    runes = []
-    for i in range(0, len(pts), 7):
+    # lanterns hanging under the deck, square to it however it banks: a short
+    # dark rod (static) and a glowing orb (it lights the night, emit_games_9)
+    rods, orbs = [], []
+    for i in range(3, len(pts), 8):
         t, side, up = frames[i]
         if pts[i].z < -0.3:
             continue  # inside the rock
-        rn = shapes.beveled_box(0.22, 0.03, 0.22, 0.0, glow, "rune", pts[i] - up * 0.16)
-        rn.rotation_euler = (0, 0, math.atan2(t.y, t.x) + math.pi / 4)
-        runes.append(rn)
-    held = shapes._join(runes, (0, 0, 0), "emit_games_9")
+        up = side.cross(t).normalized()
+        side = t.cross(up).normalized()
+        frame = Matrix((side, t, up)).transposed().to_4x4()
+        frame.translation = pts[i]
+        rod = shapes.beveled_box(0.025, 0.24, 0.025, 0.0, ctx.mat("anvil"), "rod", (0, 0, -0.29))
+        cap = shapes.beveled_box(0.12, 0.03, 0.12, 0.01, ctx.mat("anvil"), "cap", (0, 0, -0.33))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.075, location=(0, 0, -0.4))
+        orb = bpy.context.active_object
+        orb.data.materials.append(ctx.mat("lantern", emission=6.0))
+        for o in (rod, cap, orb):
+            o.matrix_world = frame @ o.matrix_world
+        rods += [rod, cap]
+        orbs.append(orb)
+    hangers = shapes._join(rods, (0, 0, 0), "games_track_hangers")
+    hangers.parent = root
+    held = shapes._join(orbs, (0, 0, 0), "emit_games_9")
     roles.name(held, "emit_games_9")
     held.parent = root
     for n, (p, (t, side, up)) in enumerate(zip(pts, frames)):

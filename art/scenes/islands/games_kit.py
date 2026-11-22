@@ -88,6 +88,38 @@ def tree(kind, seed, at=(0, 0, 0), parent=None, name="tree"):
     return _placed(g.mesh(name, mats), at, parent)
 
 
+# --- lamp posts -------------------------------------------------------------
+
+def lamp(at=(0, 0, 0)):
+    """A wrought-iron lamp post about 1.2 m tall: a footed pole, a collar, and
+    a caged lantern under a pointed cap with a finial. Returns (iron, core):
+    the core is the lantern's glowing heart, kept apart so it can glow."""
+    at = Vector(at)
+    iron = _m("anvil")
+    parts = [
+        shapes.beveled_box(0.2, 0.05, 0.2, 0.015, iron, "foot", (0, 0, 0)),
+        shapes.beveled_box(0.12, 0.06, 0.12, 0.01, iron, "plinth", (0, 0, 0.05)),
+        shapes.beveled_box(0.045, 0.82, 0.045, 0.0, iron, "pole", (0, 0, 0.1)),
+        shapes.beveled_box(0.09, 0.03, 0.09, 0.01, iron, "collar", (0, 0, 0.9)),
+        shapes.beveled_box(0.2, 0.025, 0.2, 0.008, iron, "tray", (0, 0, 0.93)),
+    ]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            parts.append(shapes.beveled_box(0.022, 0.22, 0.022, 0.0, iron, "bar", (sx * 0.085, sy * 0.085, 0.955)))
+    # the cap: a four-sided pyramid with a ball on top
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.17, radius2=0.0, depth=0.13,
+                                    location=(0, 0, 1.24), rotation=(0, 0, math.pi / 4))
+    cap = bpy.context.active_object
+    cap.data.materials.append(iron)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=0.025, location=(0, 0, 1.33))
+    ball = bpy.context.active_object
+    ball.data.materials.append(iron)
+    parts += [cap, ball, shapes.beveled_box(0.2, 0.02, 0.2, 0.006, iron, "rim", (0, 0, 1.165))]
+    frame = shapes._join(parts, at, "lamp")
+    core = shapes.beveled_box(0.11, 0.18, 0.11, 0.02, _m("lantern", emission=6.0), "lamp_core", at + Vector((0, 0, 0.965)))
+    return frame, core
+
+
 # --- portal ------------------------------------------------------------------
 
 def portal(at=(0, 0, 0), parent=None):

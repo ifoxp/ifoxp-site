@@ -1,8 +1,9 @@
 import {
-  BufferAttribute, Color, ConeGeometry, PlaneGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BufferAttribute, Color, PlaneGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
   type Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture,
 } from 'three';
 import { Billboards, glowTexture } from './fx/billboards';
+import { buildBackdrop } from './backdrop';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { closedLoop, pointsAlong, threeAxis, carProgress, placeCar } from './fx/paths';
 import { createGrass, grassSpots, lightSampler } from './fx/grass';
@@ -45,59 +46,6 @@ const HOVER_GLOW = 0.6;
 // emissive parts sit this far above their baked colour, so they cross the bloom threshold
 const EMIT_GLOW = 0.9;
 const HOVER_RATE = 4; // per second: ~250 ms to settle
-
-/**
- * The world beyond the three islands: far-off floating rocks fading into the
- * haze and a low sun, so the sky is a place and not an empty backdrop.
- */
-function buildBackdrop(palette: Palette, glow: [string, string]): { group: Group; update(t: number): void } {
-  const group = new Group();
-  const haze = new Color(palette.sky.horizon);
-  const rocks: { m: Group; y: number; phase: number }[] = [];
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < 14; i++) {
-    const a = -Math.PI * (0.1 + 0.8 * (i / 13)) + (rnd() - 0.5) * 0.12;
-    const dist = 95 + rnd() * 80;
-    const size = 1.6 + rnd() * 3.2;
-    const far = (dist - 95) / 80;
-    // a far-off island: a rock cone and a grassy cap, both washed toward the haze
-    const under = new ConeGeometry(size, size * 2.0, 7, 1);
-    under.rotateX(Math.PI);
-    under.translate(0, -size, 0);
-    const cap = new CylinderGeometry(size * 1.02, size, size * 0.18, 7);
-    const rockCol = new Color('#7a6878').lerp(haze, 0.25 + 0.4 * far);
-    const capCol = new Color('#79a35a').lerp(haze, 0.2 + 0.4 * far);
-    const g = new Group();
-    g.add(new MeshClass(under, new MeshBasicMaterial({ color: rockCol, fog: false })));
-    g.add(new MeshClass(cap, new MeshBasicMaterial({ color: capCol, fog: false })));
-    for (let k = 0; k < 2; k++) {
-      const tree = new ConeGeometry(size * 0.22, size * 0.7, 5);
-      tree.translate((k - 0.5) * size * 0.7, size * 0.42, (rnd() - 0.5) * size * 0.6);
-      g.add(new MeshClass(tree, new MeshBasicMaterial({ color: capCol.clone().multiplyScalar(0.8), fog: false })));
-    }
-    const y = -16 + rnd() * 16;
-    g.position.set(Math.cos(a) * dist, y, Math.sin(a) * dist);
-    g.rotation.y = rnd() * Math.PI;
-    group.add(g);
-    rocks.push({ m: g, y, phase: rnd() * 6.28 });
-  }
-  const sun = new Billboards(2, { additive: true, opacity: 0.8, texture: glowTexture(256) });
-  sun.color(0, new Color(glow[0]));
-  sun.color(1, new Color(glow[1]));
-  // the glow sits toward the baked sun, lowered so it stays in the frame
-  const sunAt = new Vector3(-118, 30, -128);
-  sun.set(0, sunAt, 130);
-  sun.set(1, sunAt, 24);
-  sun.commit();
-  group.add(sun.mesh);
-  return {
-    group,
-    update(t) {
-      for (const r of rocks) r.m.position.y = r.y + Math.sin(t * 0.25 + r.phase) * 0.8;
-    },
-  };
-}
 
 /** Three overlapping low-poly balls, coloured white on top and lilac below. */
 function cloudPuffGeometry() {
@@ -318,7 +266,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   const root = new Group();
   root.add(scene);
   root.add(clouds);
-  const backdrop = buildBackdrop(palette, opts.sunGlow ?? ['#ffb98a', '#fff1dc']);
+  const backdrop = buildBackdrop(palette.sky.horizon, opts.sunGlow);
   root.add(backdrop.group);
 
   // soft shadows of the islands on the cloud sea

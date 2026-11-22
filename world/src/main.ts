@@ -11,7 +11,7 @@ import { createPicker } from './picking';
 import type { IslandId } from './roles';
 import { palette } from './palette';
 import { CameraRig } from './rig';
-import { LOOKS, createLightPicker, parseLight, sceneUrlFor } from './look';
+import { LOOKS, MOOD } from './look';
 
 // A page can point at another copy of the scene (the private preview serves
 // it as glTF JSON, because preview pages refuse .glb files).
@@ -49,19 +49,16 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     let settings = settingsFor(tier);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
     const scene = new Scene();
-    // temporary: ?light=<mood>-<sun> loads one of the lighting variants to compare
-    const light = parseLight(location.search);
-    const look = LOOKS[light?.mood ?? 'dusk'];
+    const look = LOOKS[MOOD];
     scene.background = skyTexture(look.sky);
     root.style.background = `linear-gradient(180deg, ${look.sky.map(([at, c]) => `${c} ${Math.round(at * 100)}%`).join(', ')})`;
-    createLightPicker(root, light);
     const camera = new PerspectiveCamera(42, 1, 0.5, 600);
     const still = new URLSearchParams(location.search).has('still');
     const rig = new CameraRig(camera, still);
 
     const loaderBar = root.querySelector<HTMLElement>('.world-loader');
     const loaderPct = root.querySelector<HTMLElement>('.world-loader-pct');
-    const world = await loadScene(light ? sceneUrlFor(SCENE_URL, light) : SCENE_URL, undefined, (f) => {
+    const world = await loadScene(SCENE_URL, undefined, (f) => {
       loaderBar?.style.setProperty('--p', f.toFixed(3));
       if (loaderPct) loaderPct.textContent = `збираю світ… ${Math.round(f * 100)}%`;
     });

@@ -33,12 +33,18 @@ def _cars():
         c.location = ((n - 1) * 0.7, 0.3 * n, 0)
 
 
+def _lamps():
+    for n in range(3):
+        kit.lamp(at=((n - 1) * 0.8, 0, 0))
+
+
 # prop: (builder, look-at point, camera distance)
 PROPS = {
     "portal": (lambda: kit.portal(), (0, 0, 1.9), 9.5),
     "trees": (_trees, (0, 0, 1.6), 11.0),
     "trophies": (_trophies, (0, 0, 0.9), 4.2),
     "cars": (_cars, (0, 0, 0.1), 2.6),
+    "lamps": (_lamps, (0, 0, 0.75), 3.2),
     "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.0), 6.0),
 }
 VIEWS = ((-90, 14), (-40, 28), (-140, 48))  # (azimuth from +x, elevation), degrees
@@ -59,7 +65,7 @@ def main(prop):
     stage.empty_scene()
     stage.add_sun()
     stage.set_world()
-    overview._light_for("games")
+    overview._light_for()
     _plinth()
     build()
     fill = bpy.data.lights.new("fill", "AREA")

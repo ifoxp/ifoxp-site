@@ -23,13 +23,6 @@ ISLANDS = {
     "games": (6.8, 90, 1.5, 37, games),  # 1.5: block seams land on world multiples of 0.5 m
 }
 CIRCLE = 15.0
-# Each island is baked under its own time of day: one sun direction for the
-# whole world, but its strength and colour, and the sky, change per bake.
-LIGHTING = {
-    "systems": {"sun": 0.9, "sun_colour": (0.55, 0.68, 1.0), "sky": "night_sky", "sky_strength": 0.85},
-    "ai": {"sun": 3.2, "sun_colour": (1.0, 0.97, 0.92), "sky": "day_sky", "sky_strength": 1.0},
-    "games": {"sun": 1.25, "sun_colour": (1.0, 0.6, 0.38), "sky": "dusk_sky", "sky_strength": 0.55},
-}
 # The browser's default overview camera uses the same numbers (world/src/rig.ts):
 # 62 m away, 22 m up, looking 4 m below the origin, 42 degree vertical field of
 # view. The rocks hang about 12 m below their tops, so the target sits low.
@@ -48,29 +41,20 @@ class Ctx:
         return palette.material(self.island, swatch, emission)
 
 
-# Lighting variants for choosing the world's light (world/src/look.ts): one
-# mood for every island, and the sun's azimuth. Without --mood each island
-# keeps its own time of day (LIGHTING).
-MOODS = {
-    # fill: how much of the Games island's own fill lights stays on; low, so the sun's direction shows
-    "day": {"sun": 4.0, "sun_colour": (1.0, 0.97, 0.92), "elevation": 42, "sky": "#8fb8e0", "sky_strength": 0.6, "fill": 0.25},
-    "dusk": {"sun": 1.8, "sun_colour": (1.0, 0.6, 0.38), "elevation": 18, "sky": "#5a4470", "sky_strength": 0.4, "fill": 0.3},
-    # the moon: cool and faint, just enough to read the forms; the rest is the islands' own lights
-    "night": {"sun": 0.35, "sun_colour": (0.55, 0.66, 1.0), "elevation": 38, "sky": "#1c2244", "sky_strength": 0.22,
-              "fill": 0.12},
-}
+# The world's light, chosen by the owner from twelve variants (2026-11-22):
+# night. A faint cool moon from the front left reads the forms; the rest is
+# the islands' own lights (_night_lights). The Games island's daytime fill
+# lights keep an eighth of their power.
+NIGHT = {"sun": 0.35, "sun_colour": (0.55, 0.66, 1.0), "azimuth": 225, "elevation": 38,
+         "sky": "#1c2244", "sky_strength": 0.22, "fill": 0.12}
 
 
 def args():
-    """--only <island> rebuilds one island in full; --samples N sets bake
-    quality; --mood day|dusk|night with --sun <azimuth> bakes a lighting
-    variant into out/overview-<mood>-<sun>.glb."""
+    """--only <island> rebuilds one island in full; --samples N sets bake quality."""
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
     samples = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 64
-    mood = argv[argv.index("--mood") + 1] if "--mood" in argv else None
-    sun = int(argv[argv.index("--sun") + 1]) if "--sun" in argv else 135
-    return only, samples, mood, sun
+    return only, samples
 
 
 def island_centre(island):
@@ -79,10 +63,9 @@ def island_centre(island):
     return Vector((CIRCLE * math.cos(a), CIRCLE * math.sin(a), h))
 
 
-def build(only=None, samples=64, mood=None, sun_az=135):
+def build(only=None, samples=64):
     stage.empty_scene()
-    m = MOODS.get(mood)
-    stage.add_sun(azimuth=sun_az, elevation=m["elevation"] if m else None)
+    stage.add_sun(azimuth=NIGHT["azimuth"], elevation=NIGHT["elevation"])
     stage.set_world()
     scene = bpy.context.scene
 
@@ -122,23 +105,18 @@ def build(only=None, samples=64, mood=None, sun_az=135):
             builder.build(root, ctx)
 
     _bridges()
-    if mood:
-        for light in (o for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("games_")):
-            light.data.energy *= MOODS[mood]["fill"]
-    if mood == "night":
-        _night_lights()
+    for light in (o for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("games_")):
+        light.data.energy *= NIGHT["fill"]
+    _night_lights()
 
     for island in ISLANDS:
-        _light_for(island, mood)
+        _light_for()
         # Games is blocks: light only in the image, the runtime draws the cubes sharp
         bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples,
                          blocks=island == "games")
-    _light_for("ai", mood)
+    _light_for()
     bake.bake_each([o for o in bpy.data.collections["bridges"].objects if o.type == "MESH"], "out/overview", size=512, samples=samples)
 
-    if mood:
-        export.glb(f"out/overview-{mood}-{sun_az}.glb")
-        return
     export.glb("out/overview.glb")
     stage.preview("out/overview.png", location=CAMERA, target=TARGET, size=(1600, 900))
     if only:  # and a close look at the island being worked on
@@ -200,15 +178,13 @@ def _night_lights(cell=2.0, factor=30.0, cap=400.0):
     print(f"night lights: {len(patches)}")
 
 
-def _light_for(island, mood=None):
-    cfg = MOODS[mood] if mood else LIGHTING[island]
+def _light_for():
     sun = bpy.data.objects["sun"].data
-    sun.energy = cfg["sun"]
-    sun.color = cfg["sun_colour"]
+    sun.energy = NIGHT["sun"]
+    sun.color = NIGHT["sun_colour"]
     bg = bpy.context.scene.world.node_tree.nodes["Background"]
-    sky = cfg["sky"] if mood else palette.load()[island][cfg["sky"]]
-    bg.inputs["Color"].default_value = palette.srgb_to_linear(sky)
-    bg.inputs["Strength"].default_value = cfg["sky_strength"]
+    bg.inputs["Color"].default_value = palette.srgb_to_linear(NIGHT["sky"])
+    bg.inputs["Strength"].default_value = NIGHT["sky_strength"]
 
 
 def _bridges():
