@@ -16,7 +16,7 @@ from mathutils import Vector, Quaternion
 MODE = (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['map'])[0]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'blockout')
 FPS, W, H = 30, 1280, 576
-INTRO_S, HOP_S = 20.0, 2.6
+INTRO_S, HOP_S = 30.0, 2.8
 rng = random.Random(4)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -42,7 +42,7 @@ def cyl(r, h, loc, key, verts=12, r2=None):
 
 # --- the land. The summit view looks north: the river comes from a waterfall far to the right, swings
 # into the left of the frame, then back to the right, and passes just right of centre below us into a tunnel.
-K = 0.6   # the layout is drawn at full size and pulled closer, so the flight stays short
+K = 0.45  # the layout is drawn at full size and pulled closer, so the flight stays short
 RIVER = K * np.array([(420, 760), (330, 700), (300, 650), (150, 525), (-60, 425), (-120, 330), (-40, 230), (60, 150), (72, 80), (62, 25), (50, -60), (40, -160)], float)
 FALL_Y = 668 * K                                               # the waterfall, on the far right
 def _dense(pl, step=2.0):
@@ -137,10 +137,18 @@ for x in (RX_ + 6, RX_ - 7): cyl(2.2, tz + 3 - rz, (x, TY, rz + (tz + 3 - rz) / 
 for i in range(6): box((rng.uniform(2, 4),) * 3, (TX - 16 + rng.uniform(-6, 6), TY + rng.uniform(-4, 4), rz + 1.5), 'bridge')
 
 # --- the wood between the house and the gorge
+TREE_MESH = {}
 def tree(x, y, s=1.0):
+    """Two linked copies of shared meshes (trunk, crown): thousands of these cost almost nothing to prepare."""
+    if not TREE_MESH:
+        for key, args in (('trunk', (.5, 4, (0, 0, 2), 'trunk', 6)), ('tree', (3.2, 13, (0, 0, 10), 'tree', 8, 0))):
+            o = cyl(*args); TREE_MESH[key] = o.data
+            if 'FLAT' in globals(): o.data.materials.append(FLAT)
+            bpy.data.objects.remove(o)
     z = float(land(np.array([x]), np.array([y]))[0])
-    for o in (cyl(.5 * s, 4 * s, (x, y, z + 2 * s), 'trunk', 6), cyl(3.2 * s, 13 * s, (x, y, z + 10 * s), 'tree', 8, r2=0)):
-        if 'FLAT' in globals(): o.data.materials.append(FLAT)
+    for key in ('trunk', 'tree'):
+        o = bpy.data.objects.new(key, TREE_MESH[key]); o.location = (x, y, z); o.scale = (s, s, s); colour(o, key)
+        sc.collection.objects.link(o)
 
 # --- stations: rune stones by the river below the gorge, ruins by the falls, the portal, the summit
 for i in range(5): box((2.2, 1.6, rng.uniform(3, 5)), (-95 * K + 14 + i * 6, 262 * K + rng.uniform(-2, 2), level(np.array([262 * K]))[0] + 2), 'moss', (0, 0, rng.uniform(-.3, .3)))
@@ -161,54 +169,97 @@ def catmull(pts, per=40):
             out.append(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
     out.append(P[-2]); return np.array(out)
 
-def timed(keys, seconds):
-    """keys: (x, y, z, speed). Positions along a smooth curve, spaced so each stretch runs at its speed."""
-    pts = catmull([k[:3] for k in keys]); per = 40
-    spd = np.interp(np.arange(len(pts)) / per, np.arange(len(keys)), [k[3] for k in keys])
-    for _ in range(3): spd = np.convolve(np.pad(spd, 30, mode='edge'), np.ones(61) / 61, mode='valid')   # no sudden changes of pace
-    ds = np.linalg.norm(np.diff(pts, axis=0), axis=1); dt = ds / ((spd[:-1] + spd[1:]) / 2)
-    t = np.concatenate([[0], np.cumsum(dt)]); t *= seconds / t[-1]
+A_LAT, A_LONG = 14.0, 7.0
+PITCH = None    # per frame: how much of the path's slope the gaze follows (set for the intro below)      # m/s^2: how hard the camera may turn and how fast it may change pace
+
+def ground(x, y): return float(land(np.array([x]), np.array([y]))[0])
+
+def timed(keys, seconds, clear=None, warp=None):
+    """keys: (x, y, z, top speed). A smooth curve through them, flown like a cinematic drone: slower where it
+    bends (lateral acceleration capped), easing in and out (longitudinal acceleration capped), then evened to
+    the requested length. clear(x, y) may give a minimum height above the ground for each point."""
+    pts = catmull([k[:3] for k in keys], 60)
+    for _ in range(2):                                                    # take the kinks out of the curve
+        pts[1:-1] = (pts[:-2] + 2 * pts[1:-1] + pts[2:]) / 4
+    if clear is not None:
+        for i, p in enumerate(pts):
+            c = clear(p[0], p[1], i / (len(pts) - 1))
+            if c is not None: pts[i][2] = ground(p[0], p[1]) + c if c > 0 else max(p[2], ground(p[0], p[1]) - c)
+        for _ in range(6): pts[1:-1, 2] = (pts[:-2, 2] + 2 * pts[1:-1, 2] + pts[2:, 2]) / 4
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1); s_ = np.concatenate([[0], np.cumsum(seg)])
+    cap = np.interp(np.arange(len(pts)) / 60, np.arange(len(keys)), [k[3] for k in keys])
+    # curvature from neighbouring points (spread a few samples apart so it is not noisy)
+    k = np.zeros(len(pts)); h = 6
+    for i in range(h, len(pts) - h):
+        a_, b_, c_ = pts[i - h], pts[i], pts[i + h]
+        ab, bc, ca = np.linalg.norm(b_ - a_), np.linalg.norm(c_ - b_), np.linalg.norm(a_ - c_)
+        area = np.linalg.norm(np.cross(b_ - a_, c_ - a_)) / 2
+        k[i] = 4 * area / max(ab * bc * ca, 1e-6)
+    v = np.minimum(cap, np.sqrt(A_LAT / np.maximum(k, 1e-6)))
+    v[0], v[-1] = cap[0], cap[-1]
+    for i in range(1, len(v)): v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2 * A_LONG * seg[i - 1]))    # speeding up gently
+    for i in range(len(v) - 2, -1, -1): v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2 * A_LONG * seg[i]))  # and slowing down
+    t = np.concatenate([[0], np.cumsum(seg / ((v[:-1] + v[1:]) / 2))])
+    print(f'flight: {s_[-1]:.0f} m in {t[-1]:.1f} s at its own pace, evened to {seconds} s')
+    if seconds is None or os.environ.get('NATURAL'): seconds = float(t[-1])   # keep the flight's own pace
+    if os.environ.get('LEGS'):
+        idx = np.arange(0, len(pts), 60); print('legs (m, s):', [(round(s_[j] - s_[i]), round(t[j] - t[i], 1)) for i, j in zip(idx[:-1], idx[1:])])
+    if warp is not None:
+        u = np.arange(len(pts)) / (len(pts) - 1); w0, w1 = warp
+        inside = smooth(w0 - .01, w0 + .01, u) * smooth(w1 + .01, w1 - .01, u)
+        dt = np.diff(t); um = (u[:-1] + u[1:]) / 2; ins = (inside[:-1] + inside[1:]) / 2
+        rest, climb = (dt * (1 - ins)).sum(), (dt * ins).sum()
+        squeeze = max(.33, (seconds * .97 - rest) / max(climb, 1e-6))   # squeeze the climb first
+        dt = dt * (1 - ins) + dt * ins * squeeze
+        t = np.concatenate([[0], np.cumsum(dt)])
+        print(f'climb squeezed x{1 / squeeze:.1f}')
+    t *= seconds / t[-1]
     frames = int(round(seconds * FPS)); ft = np.linspace(0, seconds, frames)
-    return np.stack([np.interp(ft, t, pts[:, k]) for k in range(3)], 1)
+    return np.stack([np.interp(ft, t, pts[:, j]) for j in range(3)], 1)
 
 def orient(pos, look_at=None, blend=None, bank=1.0):
-    """A camera operator's gaze: it looks well ahead along the path, turns with a lag (filtered both ways,
-    so there is no delay), and banks gently into turns. Optionally it turns to a target at the end."""
-    n = len(pos); ahead = 24
-    fwd = np.array([pos[min(n - 1, i + ahead)] - pos[i] for i in range(n)], float)
+    """The gaze leads the path by a fixed time (it plans ahead), is smoothed both ways like a damped spring,
+    and the camera banks like a coordinated turn: tan(roll) = v^2 * curvature / g, taken gently."""
+    n = len(pos); lead = int(.8 * FPS)
+    vel = np.gradient(pos, axis=0) * FPS; speed = np.linalg.norm(vel, axis=1) + 1e-6
+    fwd = np.array([pos[min(n - 1, i + lead)] - pos[i] for i in range(n)], float)
     for i in range(n):
         if np.linalg.norm(fwd[i]) < 1e-6: fwd[i] = fwd[i - 1] if i else (0, 1, 0)
-        fwd[i] /= np.linalg.norm(fwd[i])
-    def filt(a, k=.12):
-        a = a.copy()
+    fwd /= np.linalg.norm(fwd, axis=1)[:, None]
+    def filt(a, tau):
+        k = 1 - math.exp(-1 / (tau * FPS)); a = a.copy()
         for i in range(1, len(a)): a[i] = a[i - 1] + (a[i] - a[i - 1]) * k
         for i in range(len(a) - 2, -1, -1): a[i] = a[i + 1] + (a[i] - a[i + 1]) * k
         return a
-    fwd = filt(fwd); fwd /= np.linalg.norm(fwd, axis=1)[:, None]
+    fwd[:, 2] *= np.array(PITCH if PITCH is not None and len(PITCH) == n else np.full(n, .45))   # keep the horizon steady
+    fwd /= np.linalg.norm(fwd, axis=1)[:, None]
+    fwd = filt(fwd, .35); fwd /= np.linalg.norm(fwd, axis=1)[:, None]
     if look_at is not None and blend is not None:
         tgt = np.array(look_at)[None, :] - pos; tgt /= np.linalg.norm(tgt, axis=1)[:, None]
         w = np.array(blend)[:, None]; fwd = (1 - w) * fwd + w * tgt; fwd /= np.linalg.norm(fwd, axis=1)[:, None]
-    yaw = np.unwrap(np.arctan2(fwd[:, 1], fwd[:, 0]))
-    rate = np.gradient(yaw) * FPS                                        # radians per second
-    roll = filt(np.clip(-rate * .22 * bank, -.32, .32), .06)
+    head = np.unwrap(np.arctan2(vel[:, 1], vel[:, 0]))
+    turn = filt(np.gradient(head) * FPS, .25)                                  # heading change, rad/s
+    roll = filt(np.clip(-np.arctan(speed * turn / 9.81) * .55 * bank, -.38, .38), .3)
     if blend is not None: roll *= (1 - np.array(blend))
     return [Vector(f).to_track_quat('-Z', 'Y') @ Quaternion((0, 0, 1), r) for f, r in zip(fwd, roll)]
 
 WX, WY = TX + math.cos(math.radians(65)) * TR, TY + math.sin(math.radians(65)) * TR       # the tower's window
 INTRO = [  # x, y, z, speed (m/s): gentle at the start and the end, fast where the land is open
-    (*at_house(0, -1.5, 1.7)[:2], hz + 1.7, 3), (*at_house(0, 3.8, 1.9)[:2], hz + 1.9, 7), (*at_house(0, 15, 2.6)[:2], hz + 2.6, 13),
-    (*at_house(-4, 40, 3)[:2], hz + 3.2, 17), (*at_house(4, 75, 3)[:2], hz + 3.6, 18), (*at_house(-3, 110, 3)[:2], hz + 4.5, 19),
-    (*at_house(2, 150, 3)[:2], hz + 7, 22),
-    (WX + 30, WY + 60, tz + 26, 24), (WX + 9, WY + 18, tz + 22, 15), (WX, WY, tz + 21, 11),                  # over the gorge's rim to the window
+    (*at_house(0, 1.2, 1.8)[:2], hz + 1.8, 4), (*at_house(0, 4.5, 2)[:2], hz + 2, 8), (*at_house(0, 13, 2.4)[:2], hz + 2.4, 12),
+    # the wood lies on the line from the door to the tower; the lane weaves through it at eye height
+    *[(*(np.array(at_house(0, 13, 0)[:2]) + (np.array([WX + 30, WY + 60]) - np.array(at_house(0, 13, 0)[:2])) * f + np.array([-.35, .94]) * w),
+       ground(*(np.array(at_house(0, 13, 0)[:2]) + (np.array([WX + 30, WY + 60]) - np.array(at_house(0, 13, 0)[:2])) * f + np.array([-.35, .94]) * w)) + 2.4, 16)
+      for f, w in [(.12, -5), (.27, 5), (.42, -4), (.56, 3)]],
+    (WX + 24, WY + 48, tz + 24, 34), (WX + 8, WY + 16, tz + 22, 20), (WX, WY, tz + 21, 14),                  # over the gorge's rim to the window
     (TX, TY, tz + 15, 9), (TX - TR - 1, TY, tz + 9, 11), (TX - 16, TY + 2, tz + 6, 15),                         # through the tower and out onto the broken bridge
-    (RX_ + 12, TY + 6, 9, 18), (RX_ + 4, TY + 8, 3, 16), (RX_ - 3, TY - 6, 3, 15), (RX_ - 12, TY - 14, 3, 18),   # down to the water, round the piers
-    *[(x, y, 3.2, 30) for x, y in RIVER[5:9]],                                                                 # downstream
-    (RIVER[9][0], RIVER[9][1], 3.5, 30), (RIVER[10][0], RIVER[10][1], 4, 26),                                 # through the tunnel
-    (RIVER[10][0] - 10, RIVER[10][1] - 40, 22, 20), (SX - 45, SY - 55, sz + 45, 16), (SX - 25, SY - 10, sz + 80, 9), (SX, SY + 12, sz + 85, 2.5)]
-VIEW = (-35, 300, 8)                                                                       # what the summit looks at: the whole location
+    (RX_ + 10, TY + 5, 8, 18), (RX_ + 2, TY + 7, 3, 16), (RX_ - 7, TY - 7, 3, 22),                           # down to the water, round one pier
+    *[(x, y, 3.2, 40) for x, y in RIVER[5:9]],                                                                 # downstream
+    (RIVER[9][0], RIVER[9][1], 3.5, 38), (RIVER[10][0], RIVER[10][1], 4, 32),                                 # through the tunnel
+    (RIVER[10][0] - 6, RIVER[10][1] - 16, 20, 26), (SX - 10, SY - 8, sz + 45, 16), (SX, SY + 10, sz + 60, 5)]       # straight up and round to the view
+VIEW = (-58 * K, 500 * K, 6)                                                                       # what the summit looks at: the whole location
 
 STATIONS = {   # name: (camera position, look at)
-    'summit': ((SX, SY + 12, sz + 85), VIEW),
+    'summit': ((SX, SY + 10, sz + 60), VIEW),
     'stones': ((-95 * K + 26, 262 * K - 18, 7), (-95 * K + 26, 262 * K, 2.5)),
     'tower':  ((TX + 2, TY - 4, tz + 11), (TX + 3, TY - 2, tz + 7)),
     'falls':  ((250 * K - 10, 640 * K - 70, 30), (315 * K, FALL_Y, 20)),
@@ -253,28 +304,41 @@ sc.render.image_settings.file_format = 'PNG'
 
 def shoot(pos, rots, folder):
     os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder): os.remove(os.path.join(folder, f))
+    cam.animation_data_clear(); cam.rotation_mode = 'QUATERNION'
     for f, (p, q) in enumerate(zip(pos, rots)):
-        cam.location = Vector(p); cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q
-        sc.render.filepath = os.path.join(folder, f'f_{f:04d}.png'); bpy.ops.render.render(write_still=True)
+        cam.location = Vector(p); cam.rotation_quaternion = q
+        cam.keyframe_insert('location', frame=f); cam.keyframe_insert('rotation_quaternion', frame=f)
+    sc.frame_start, sc.frame_end = 0, len(pos) - 1
+    sc.render.filepath = os.path.join(folder, 'f_')            # Blender appends the frame number: f_0000.png
+    bpy.ops.render.render(animation=True)
 
 if MODE == 'map':
     # trees only here and below so the map shows them too
     pass
 
 # plant the forest (after the camera route is known, so it can keep a corridor open)
-route = timed(INTRO, INTRO_S)
+WOOD = (2.2 / (len(INTRO) - 1), 6.4 / (len(INTRO) - 1))   # the share of the curve that runs through the wood
+def clearance(x, y, u):
+    if WOOD[0] <= u <= WOOD[1]: return 2.4                     # eye height above the ground
+    return -1.8                                                # elsewhere: at least 1.8 m above it
+CLIMB = ((len(INTRO) - 3.6) / (len(INTRO) - 1), (len(INTRO) - 1.5) / (len(INTRO) - 1))   # from the tunnel's mouth to just before the view
+route = timed(INTRO, INTRO_S, clearance, CLIMB)
+_n = len(route); _u = np.arange(_n) / (_n - 1)
+_vz = np.gradient(route[:, 2]) * FPS
+PITCH = np.convolve(np.where(_vz < -6, .95, .45), np.ones(15) / 15, mode='same')    # where it dives on purpose, the gaze dives too
 for i in range(3400):
-    x = rng.uniform(-330, 120); y = rng.uniform(250, 520)
+    x = rng.uniform(-550, 200) * K; y = rng.uniform(420, 870) * K
     zz = float(land(np.array([x]), np.array([y]))[0])
-    if zz < 20 or math.hypot(x - HX, y - HY) < 40 or math.hypot(x - TX, y - TY) < 16: continue   # not in the gorge, by the house or the tower
+    if river_d(np.array([x]), np.array([y]))[0][0] < 26 or math.hypot(x - HX, y - HY) < 14 or math.hypot(x - TX, y - TY) < 16: continue   # not by the river, the house or the tower
     if fbm(np.array([x / 60]), np.array([y / 60]), 3, 9)[0] < .4: continue                        # glades
     d = np.min(np.hypot(route[:, 0] - x, route[:, 1] - y) + np.where(route[:, 2] - zz < 14, 0, 60))
     if d < 4.5: continue                                                                          # the camera's lane through the wood
     tree(x, y, rng.uniform(.8, 1.3))
 for i in range(700):                                                                              # woods elsewhere
-    x = rng.uniform(-500, 500); y = rng.uniform(-80, 700)
+    x = rng.uniform(-830, 830) * K; y = rng.uniform(-130, 1160) * K
     zz = float(land(np.array([x]), np.array([y]))[0])
-    if zz < 12 or (x - SX) ** 2 + (y - SY) ** 2 < 70 ** 2 or math.hypot(x - PX, y - PY) < 20: continue
+    if river_d(np.array([x]), np.array([y]))[0][0] < 26 or (x - SX) ** 2 + (y - SY) ** 2 < 40 ** 2 or math.hypot(x - PX, y - PY) < 20: continue
     if fbm(np.array([x / 80]), np.array([y / 80]), 3, 12)[0] < .45: continue
     tree(x, y, rng.uniform(.9, 1.4))
 
@@ -295,13 +359,15 @@ elif MODE == 'hero':
     q = Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y')
     cam.location = STATIONS['summit'][0]; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q
     os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, 'hero.png'); bpy.ops.render.render(write_still=True)
-elif MODE == 'intro':
-    n = len(route); blend = [max(0, (i - (n - 75)) / 75) for i in range(n)]; blend = [b * b * (3 - 2 * b) for b in blend]
+elif MODE == 'all':
+    MODE_ALL = True
+if MODE in ('intro', 'all'):
+    n = len(route); blend = [max(0, (i - (n - 105)) / 105) for i in range(n)]; blend = [b * b * (3 - 2 * b) for b in blend]
     shoot(route, orient(route, VIEW, blend), os.path.join(OUT, 'intro'))
-elif MODE == 'hops':
+if MODE in ('hops', 'all'):
     for a, b in zip(ORDER, ORDER[1:]):
         pos, rots = hop(a, b); shoot(pos, rots, os.path.join(OUT, f'{a}-{b}'))
-elif MODE == 'encode':
+if MODE in ('encode', 'all'):
     def encode(folder, out, reverse=False):
         s2 = bpy.data.scenes.new('enc'); s2.render.fps = FPS; s2.sequence_editor_create()
         files = sorted(f for f in os.listdir(folder) if f.endswith('.png'))
@@ -318,5 +384,5 @@ elif MODE == 'encode':
     for a, b in zip(ORDER, ORDER[1:]):
         encode(os.path.join(OUT, f'{a}-{b}'), os.path.join(OUT, f'{a}-{b}.mp4'))
         encode(os.path.join(OUT, f'{a}-{b}'), os.path.join(OUT, f'{b}-{a}.mp4'), reverse=True)
-    json.dump({'order': ORDER, 'fps': FPS, 'intro_s': INTRO_S, 'hop_s': HOP_S}, open(os.path.join(OUT, 'stations.json'), 'w'))
+    json.dump({'order': ORDER, 'fps': FPS, 'intro_s': len(route) / FPS, 'hop_s': HOP_S}, open(os.path.join(OUT, 'stations.json'), 'w'))
 print('DONE', MODE)
