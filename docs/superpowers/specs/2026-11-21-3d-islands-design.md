@@ -380,3 +380,20 @@ content file format details, and the generator choice (extend or replace
 - Case-panel texts for work projects are written from the owner's answers,
   anonymised (only Kness Group is named), and shown to the owner in one batch
   before they are committed.
+
+## Addendum 2026-11-22 (later): the Kness interior, redesigned after the owner's review
+
+The first interior (the topo model at street level) was rejected: "the visuals
+are terrible, the fox is the worst". The owner's direction:
+
+- Clicking the island: about 1.5 s, then a beautiful transition into the
+  island's own world (it need not reuse the overview's textures).
+- Every project is a recognisable little scene about itself: the company bot is
+  a robot answering messages, the anchor-span calculator is a power line whose
+  wire sags with numbers on it, and so on; the world is densely filled.
+- The fox is stylised (chibi / Funko-Pop proportions), animated, **flies by
+  magic** (glows and levitates, sparkles), and at every project interacts with
+  that project's 3D model.
+- Builder's calls: ten diorama districts round a central plaza; the camera and
+  the fox fly between them; the case panel stays; the transition is a camera
+  dive plus a radial "magic" iris over the screen.
