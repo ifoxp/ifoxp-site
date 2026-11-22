@@ -146,7 +146,8 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
     if (mesh.isMesh) {
       const map = (mesh.material as MeshStandardMaterial).map as Texture | null;
       if (map) {
-        const mat = createStylizedMaterial(map, { fogColor, fogNear: 95, fogFar: 260 });
+        const blocks = mesh.geometry.getAttribute('color') !== undefined;
+        const mat = createStylizedMaterial(map, { fogColor, fogNear: 95, fogFar: 260, blocks });
         mesh.material = mat;
         disposables.push(mat);
         if (s.bloom && !mesh.name.startsWith('pick_')) outlines.push(mesh);

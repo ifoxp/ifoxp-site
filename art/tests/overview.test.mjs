@@ -32,6 +32,19 @@ test('the Games island has its runes, portal, sparks, track path and cars', () =
   assert.ok(all.filter((x) => x.startsWith('car_track_')).length >= 2, 'cars on the track');
 });
 
+test('only the Games land carries per-face colour, so its blocks are drawn sharp at runtime', () => {
+  const { json } = glb();
+  const withColour = json.nodes.filter((n) => n.mesh !== undefined
+    && json.meshes[n.mesh].primitives.some((p) => 'COLOR_0' in p.attributes)).map((n) => n.name);
+  assert.deepEqual(withColour, ['baked_games']);
+});
+
+test('meshes ship without normals: flat faces get theirs in the shader', () => {
+  const { json } = glb();
+  const withNormals = json.meshes.filter((m) => m.primitives.some((p) => 'NORMAL' in p.attributes)).map((m) => m.name);
+  assert.deepEqual(withNormals, []);
+});
+
 test('the AI-in-business island has turbines, lit windows and a power line', () => {
   const all = names(glb().json);
   assert.ok(all.filter((x) => /^spin_z_/.test(x)).length >= 2, 'turbine rotors');

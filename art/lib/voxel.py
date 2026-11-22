@@ -153,5 +153,9 @@ def block_material(island, swatch, cell, emission=0.0, jitter=0.09, seam=0.24):
     if emission:
         links.new(colour, bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emission
+    # read by bake.face_colours: the runtime redraws the cube from these
+    mat["albedo"] = list(rgb.outputs["Color"].default_value)[:3]
+    mat["cell"] = cell
+    mat["emit"] = emission
     _cache[key] = mat
     return mat

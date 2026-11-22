@@ -14,4 +14,14 @@ describe('createStylizedMaterial', () => {
     createStylizedMaterial(map);
     expect(map.anisotropy).toBeGreaterThanOrEqual(8);
   });
+  it('draws blocks itself when asked: colour from the vertices, the map is light only', () => {
+    const m = createStylizedMaterial(new Texture(), { blocks: true });
+    expect(m.vertexColors).toBe(true);
+    expect(m.defines.BLOCKS).toBeDefined();
+  });
+  it('leaves ordinary baked meshes as they were', () => {
+    const m = createStylizedMaterial(new Texture());
+    expect(m.vertexColors).toBe(false);
+    expect(m.defines?.BLOCKS).toBeUndefined();
+  });
 });

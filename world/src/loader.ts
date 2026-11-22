@@ -1,4 +1,4 @@
-import { TextureLoader, type Group } from 'three';
+import { TextureLoader, type Group, type Mesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export class LoadError extends Error {
@@ -78,8 +78,21 @@ export async function loadScene(url: string, signal?: AbortSignal): Promise<Grou
   const base = url.slice(0, url.lastIndexOf('/') + 1);
   try {
     const gltf = await loader.parseAsync(inlineToGlb(buffer), base);
+    ensureNormals(gltf.scene);
     return gltf.scene;
   } catch (e) {
     throw new LoadError(`${url}: ${(e as Error).message}`, 'parse');
   }
+}
+
+/**
+ * Scenes ship without normals to save download: every face is flat, so the
+ * shader takes its normal from screen-space derivatives. Only the outline
+ * hulls need vertex normals; they are rebuilt here.
+ */
+export function ensureNormals(root: Object3D): void {
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && !m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
+  });
 }

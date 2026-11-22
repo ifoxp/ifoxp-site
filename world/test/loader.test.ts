@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inlineToGlb, loadScene } from '../src/loader';
+import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
+import { ensureNormals, inlineToGlb, loadScene } from '../src/loader';
 
 describe('loadScene', () => {
   it('reports a missing file as a network error', async () => {
@@ -31,5 +32,18 @@ describe('inlineToGlb', () => {
   it('passes a glb through untouched', () => {
     const glb = inlineToGlb(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0]).buffer);
     expect(new TextDecoder().decode(new Uint8Array(glb, 0, 4))).toBe('glTF');
+  });
+});
+
+describe('ensureNormals', () => {
+  it('gives meshes shipped without normals a set, for the outline hulls', () => {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    const root = new Group();
+    root.add(new Mesh(g));
+    ensureNormals(root);
+    const n = g.getAttribute('normal');
+    expect(n).toBeDefined();
+    expect([n.getX(0), n.getY(0), n.getZ(0)]).toEqual([0, 0, 1]);
   });
 });

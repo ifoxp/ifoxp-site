@@ -107,9 +107,9 @@ def build(only=None, samples=64):
 
     for island in ISLANDS:
         _light_for(island)
-        # the Games blocks need their seams sharp: twice the texels
-        size = 4096 if island == "games" else 2048
-        bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=size, samples=samples)
+        # Games is blocks: light only in the image, the runtime draws the cubes sharp
+        bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples,
+                         blocks=island == "games")
     _light_for("ai")
     bake.bake_each([o for o in bpy.data.collections["bridges"].objects if o.type == "MESH"], "out/overview", size=512, samples=samples)
 

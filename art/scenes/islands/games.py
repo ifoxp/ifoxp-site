@@ -332,4 +332,4 @@ def _track(root, ctx):
         roles.name(car, f"car_track_{k}")
         car.parent = root
         car.location = pts[k * 9] + Vector((0, 0, 0.02))
-        car.scale = (2.0, 2.0, 2.0)
+        car.scale = (1.0, 1.0, 1.0)  # small, so they read as racing round a real track

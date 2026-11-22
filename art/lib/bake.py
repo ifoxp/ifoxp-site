@@ -10,13 +10,17 @@ import os
 import time
 
 import bpy
+from mathutils import Matrix
 
 from lib import stage
 
 ANIMATED = ("spin_", "pick_", "emit_", "flow_", "car_")
 
 
-def bake_island(collection, out_png, size=2048, samples=64):
+def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
+    """blocks=True: the island is cubes. Its faces get their colour as vertex
+    colours and the image holds light only; the runtime draws the cubes
+    (colour, shade, seams) per pixel, so they stay sharp at any distance."""
     view_layer = bpy.context.view_layer
     meshes = [o for o in collection.all_objects if o.type == "MESH"]
     for o in meshes:
@@ -35,6 +39,10 @@ def bake_island(collection, out_png, size=2048, samples=64):
         bpy.ops.object.join()
     joined = view_layer.objects.active
     joined.name = f"baked_{collection.name}"
+    # keep the mesh in the island root's coordinates: the runtime finds the
+    # cubes from them
+    joined.data.transform(joined.matrix_basis)
+    joined.matrix_basis = Matrix.Identity(4)
     # merge coplanar faces (flat terraces, box sides): same shape, far fewer
     # vertices, which keeps the scene inside its download budget
     dec = joined.modifiers.new("planar", "DECIMATE")
@@ -42,7 +50,9 @@ def bake_island(collection, out_png, size=2048, samples=64):
     dec.angle_limit = math.radians(2)
     dec.delimit = {"NORMAL", "MATERIAL"}  # merged faces keep their own colour for the bake
     bpy.ops.object.modifier_apply(modifier="planar")
-    _bake([joined], [out_png], size, samples)
+    if blocks:
+        face_colours(joined)
+    _bake([joined], [out_png], size, samples, light_only=blocks)
 
     stem, ext = os.path.splitext(out_png)
     if moving:
@@ -58,6 +68,35 @@ def bake_each(objects, out_stem, size=512, samples=64):
         _bake(list(objects), [f"{out_stem}_{o.name}.png" for o in objects], size, samples)
 
 
+CELL_CODES = {0.125: 1, 0.25: 2, 0.5: 3}
+
+
+def face_colours(obj):
+    """Writes each face's albedo and block code into a corner colour
+    attribute: rgb is the albedo, alpha is (code + 0.5) / 8 where code is 0
+    for a plain face, 1/2/3 for cubes of 1/8, 1/4, 1/2 m, plus 4 when the
+    face glows. world/src/material.ts reads it back."""
+    me = obj.data
+    info = []
+    for slot in obj.material_slots:
+        m = slot.material
+        if m is not None and "albedo" in m:
+            rgb, cell, emit = list(m["albedo"]), float(m["cell"]), float(m["emit"])
+        else:
+            bsdf = m.node_tree.nodes.get("Principled BSDF") if m is not None else None
+            rgb = list(bsdf.inputs["Base Color"].default_value)[:3] if bsdf else [0.8, 0.8, 0.8]
+            cell = 0.0
+            emit = bsdf.inputs["Emission Strength"].default_value if bsdf else 0.0
+        code = CELL_CODES.get(cell, 0) + (4 if emit > 0 else 0)
+        info.append((rgb, (code + 0.5) / 8))
+    attr = me.color_attributes.new("block", "BYTE_COLOR", "CORNER")
+    for poly in me.polygons:
+        rgb, a = info[poly.material_index] if info else ([0.8, 0.8, 0.8], 0.5 / 8)
+        for li in poly.loop_indices:
+            attr.data[li].color = (*rgb, a)
+    me.color_attributes.active_color = attr
+
+
 def _require_light(img, name):
     """A GPU backend that is only half installed (OptiX in WSL on mismatched
     driver libraries) finishes a bake without errors and writes pure black.
@@ -71,7 +110,17 @@ def _require_light(img, name):
         raise RuntimeError(f"bake of {name} came out black: the render device produced no light")
 
 
-def _bake(objs, out_pngs, size, samples):
+def _halve(img):
+    import numpy as np
+
+    px = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    px[:, :3] *= 0.5
+    img.pixels.foreach_set(px.ravel())
+
+
+def _bake(objs, out_pngs, size, samples, light_only=False):
     """One Cycles bake for several objects, each into its own image.
 
     Every bake call makes Cycles prepare the whole scene again, which costs
@@ -96,7 +145,7 @@ def _bake(objs, out_pngs, size, samples):
         bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
         bpy.ops.object.mode_set(mode="OBJECT")
 
-        img = bpy.data.images.new(f"bake_{obj.name}", size, size, alpha=False)
+        img = bpy.data.images.new(f"bake_{obj.name}", size, size, alpha=False, float_buffer=light_only)
         for slot in obj.material_slots:
             if slot.material is None:
                 continue
@@ -117,16 +166,26 @@ def _bake(objs, out_pngs, size, samples):
         obj.select_set(True)
     view_layer.objects.active = objs[0]
     started = time.time()
-    bpy.ops.object.bake(type="COMBINED")
+    if light_only:
+        # irradiance without the surface colour; the colour lives in the vertices
+        bake = scene.render.bake
+        bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = True, True, False
+        bpy.ops.object.bake(type="DIFFUSE")
+    else:
+        bpy.ops.object.bake(type="COMBINED")
     print(f"bake {len(objs)} object(s) from {objs[0].name}: {time.time() - started:.1f} s "
           f"on {scene.cycles.device}, {size}px, {samples} samples")
 
     for (obj, img), out_png in zip(jobs, out_pngs):
         _require_light(img, obj.name)
         os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
+        if light_only:
+            _halve(img)  # stores up to twice white in 8 bits; the runtime doubles it back
         img.filepath_raw = out_png
         img.file_format = "PNG"
         img.save()
+        if light_only:  # export the 8-bit file, not the float buffer
+            img = bpy.data.images.load(os.path.abspath(out_png))
         baked = bpy.data.materials.new(f"baked_{obj.name}")
         baked.use_nodes = True
         nt = baked.node_tree

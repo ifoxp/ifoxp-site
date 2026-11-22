@@ -15,4 +15,6 @@ def glb(path):
         export_image_format="WEBP",
         export_cameras=False,
         export_lights=False,
+        export_vertex_color="ACTIVE",
+        export_normals=False,  # flat faces: the runtime shader derives them (world/src/loader.ts)  # the Games blocks carry per-face colour (bake.face_colours)
     )
