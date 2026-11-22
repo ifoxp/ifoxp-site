@@ -85,8 +85,8 @@
     "dirt": "#7a5a46",
     "river": "#c9a6ff",
     "crystal": "#b98cff",
-    "grass": "#5fae62",
-    "grass_b": "#4c9a5e",
+    "grass": "#3f9356",
+    "grass_b": "#327c4a",
     "stone_b": "#4f4566",
     "deep": "#3a3150",
     "leaf_green": "#4aa04e",
@@ -95,11 +95,11 @@
     "lantern": "#ffb347",
     "roof": "#9a3f2e",
     "plank": "#b8834a",
-    "water": "#2b9cff",
+    "water": "#1f8bff",
     "anvil": "#3b3a46",
     "iron": "#9aa0ae",
     "swirl_a": "#ff9a4a",
     "swirl_b": "#5a2bd6",
-    "sand": "#c08a4e"
+    "sand": "#a8916e"
   }
 }

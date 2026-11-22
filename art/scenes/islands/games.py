@@ -125,7 +125,7 @@ def build(root, ctx):
     _debris(g, rnd)
     land = g.mesh("games_land", mats)
     land.parent = root
-    w = water.mesh("flow_games_1", [mat("water", 1.3)])
+    w = water.mesh("flow_games_1", [mat("water", 2.0)])
     roles.name(w, "flow_games_1")
     w.parent = root
 
@@ -332,4 +332,4 @@ def _track(root, ctx):
         roles.name(car, f"car_track_{k}")
         car.parent = root
         car.location = pts[k * 9] + Vector((0, 0, 0.02))
-        car.scale = (1.4, 1.4, 1.4)
+        car.scale = (2.0, 2.0, 2.0)
