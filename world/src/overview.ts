@@ -1,5 +1,5 @@
 import {
-  Color, Group, Object3D, Quaternion, Vector3,
+  Color, ConeGeometry, CylinderGeometry, Group, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
   type Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture,
 } from 'three';
 import { Billboards } from './fx/billboards';
@@ -31,12 +31,59 @@ const PULSE: Record<string, string> = {
   trace_a: '#ffb24a',
   trace_b: '#ffb24a',
   beam: '#7ff2e6',
+  link: '#bff6ff',
 };
 const PULSES_PER_PATH = 6;
 const BOB = 0.5;
 const HOVER_LIFT = 0.6;
 const HOVER_GLOW = 0.6;
 const HOVER_RATE = 4; // per second: ~250 ms to settle
+
+/**
+ * The world beyond the three islands: far-off floating rocks fading into the
+ * haze and a low sun, so the sky is a place and not an empty backdrop.
+ */
+function buildBackdrop(palette: Palette): { group: Group; update(t: number): void } {
+  const group = new Group();
+  const haze = new Color(palette.sky.horizon);
+  const rocks: { m: Group; y: number; phase: number }[] = [];
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 14; i++) {
+    const a = -Math.PI * (0.1 + 0.8 * (i / 13)) + (rnd() - 0.5) * 0.12;
+    const dist = 95 + rnd() * 80;
+    const size = 1.6 + rnd() * 3.2;
+    const far = (dist - 95) / 80;
+    // a far-off island: a rock cone and a grassy cap, both washed toward the haze
+    const under = new ConeGeometry(size, size * 2.0, 7, 1);
+    under.rotateX(Math.PI);
+    under.translate(0, -size, 0);
+    const cap = new CylinderGeometry(size * 1.02, size, size * 0.18, 7);
+    const rockCol = new Color('#6a6470').lerp(haze, 0.35 + 0.45 * far);
+    const capCol = new Color('#7f9a64').lerp(haze, 0.35 + 0.45 * far);
+    const g = new Group();
+    g.add(new MeshClass(under, new MeshBasicMaterial({ color: rockCol, fog: false })));
+    g.add(new MeshClass(cap, new MeshBasicMaterial({ color: capCol, fog: false })));
+    const y = -16 + rnd() * 16;
+    g.position.set(Math.cos(a) * dist, y, Math.sin(a) * dist);
+    g.rotation.y = rnd() * Math.PI;
+    group.add(g);
+    rocks.push({ m: g, y, phase: rnd() * 6.28 });
+  }
+  const sun = new Billboards(2, { additive: true, opacity: 0.85 });
+  sun.color(0, new Color('#ffb98a'));
+  sun.color(1, new Color('#fff1dc'));
+  sun.set(0, new Vector3(-70, 16, -170), 120);
+  sun.set(1, new Vector3(-70, 16, -170), 26);
+  sun.commit();
+  group.add(sun.mesh);
+  return {
+    group,
+    update(t) {
+      for (const r of rocks) r.m.position.y = r.y + Math.sin(t * 0.25 + r.phase) * 0.8;
+    },
+  };
+}
 
 /** A cloud's slow wander around its home position: smooth, bounded, never wraps. */
 export function cloudOffset(i: number, t: number, out = new Vector3()): Vector3 {
@@ -156,6 +203,8 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   const root = new Group();
   root.add(scene);
   root.add(clouds.mesh);
+  const backdrop = buildBackdrop(palette);
+  root.add(backdrop.group);
 
   const bobBase = new Map<Object3D, number>();
   (Object.keys(islands) as IslandId[]).forEach((id) => bobBase.set(islands[id].root, islands[id].root.position.y));
@@ -215,6 +264,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
         clouds.set(i, tmp, c.size);
       });
       clouds.commit();
+      backdrop.update(t);
     },
     dispose() {
       disposables.forEach((d) => d.dispose());

@@ -26,7 +26,7 @@ CIRCLE = 15.0
 # Each island is baked under its own time of day: one sun direction for the
 # whole world, but its strength and colour, and the sky, change per bake.
 LIGHTING = {
-    "systems": {"sun": 0.35, "sun_colour": (0.6, 0.72, 1.0), "sky": "night_sky", "sky_strength": 0.45},
+    "systems": {"sun": 0.9, "sun_colour": (0.55, 0.68, 1.0), "sky": "night_sky", "sky_strength": 0.85},
     "ai": {"sun": 3.2, "sun_colour": (1.0, 0.97, 0.92), "sky": "day_sky", "sky_strength": 1.0},
     "games": {"sun": 1.5, "sun_colour": (1.0, 0.6, 0.38), "sky": "dusk_sky", "sky_strength": 0.75},
 }
@@ -80,7 +80,8 @@ def build(only=None, samples=64):
         root.location = centre
 
         ctx = Ctx(island, radius)
-        rock = shapes.rock_base(radius, seed, ctx.mat("ground"), ctx.mat("rock"), name=f"{island}_rock")
+        rock = shapes.rock_base(radius, seed, ctx.mat("ground"), ctx.mat("rock"), name=f"{island}_rock",
+                                band_mat=ctx.mat("rock_dark"))
         rock.parent = root
 
         bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=3, location=(0, 0, 0.5))
@@ -104,7 +105,7 @@ def build(only=None, samples=64):
         _light_for(island)
         bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples)
     _light_for("ai")
-    bake.bake_each(list(bpy.data.collections["bridges"].objects), "out/overview", size=512, samples=samples)
+    bake.bake_each([o for o in bpy.data.collections["bridges"].objects if o.type == "MESH"], "out/overview", size=512, samples=samples)
 
     export.glb("out/overview.glb")
     stage.preview("out/overview.png", location=CAMERA, target=TARGET, size=(1600, 900))
@@ -121,29 +122,82 @@ def _light_for(island):
 
 
 def _bridges():
+    """Each link is dressed for the two islands it joins: a power-and-data
+    cable (Systems-AI), a proper suspension bridge (AI-Games) and floating rune
+    stones (Games-Systems)."""
     col = bpy.data.collections.new("bridges")
     bpy.context.scene.collection.children.link(col)
     bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection.children["bridges"]
-    rope_mat = palette.material("test", "rock")
-    plank_mat = palette.material("test", "trim")
-    pairs = [("systems", "ai"), ("ai", "games"), ("games", "systems")]
-    for a, b in pairs:
+
+    def ends(a, b, inset=0.6):
         ca, cb = island_centre(a), island_centre(b)
         d = (cb - ca).normalized()
-        side = Vector((-d.y, d.x, 0)) * 0.7
-        start = ca + d * (ISLANDS[a][0] - 0.4)
-        end = cb - d * (ISLANDS[b][0] - 0.4)
-        parts = []
-        deck = shapes.catenary(start, end, 2.4, 24)
-        for s in (1, -1):
-            rail = [p + side * s + Vector((0, 0, 0.9)) for p in shapes.catenary(start, end, 2.1, 24)]
-            parts.append(shapes.rope(rail, 0.05, rope_mat, name=f"rail_{a}_{b}_{s}"))
-        for i, p in enumerate(deck[1:-1:1]):
-            plank = shapes.beveled_box(1.6, 0.08, 0.32, 0.0, plank_mat, f"plank_{a}_{b}_{i}", p)
-            plank.rotation_euler = (0, 0, math.atan2(d.y, d.x) + math.pi / 2)
-            parts.append(plank)
-        bridge = shapes._join(parts, (0, 0, 0), f"bridge_{a}_{b}")
-        roles.name(bridge, f"bridge_{a}_{b}")
+        return ca + d * (ISLANDS[a][0] - inset), cb - d * (ISLANDS[b][0] - inset), d
+
+    # Systems - AI: a thick sagging cable between two masts, pulses run on it
+    s, e, d = ends("systems", "ai")
+    mat = palette.material("systems", "asphalt")
+    parts = []
+    for p in (s, e):
+        parts.append(shapes.beveled_box(0.35, 2.6, 0.35, 0.04, mat, "link_mast", p))
+    cable_pts = shapes.catenary(s + Vector((0, 0, 2.4)), e + Vector((0, 0, 2.4)), 3.2, 30)
+    parts.append(shapes.rope(cable_pts, 0.14, mat, name="link_cable"))
+    link = shapes._join(parts, (0, 0, 0), "bridge_systems_ai")
+    roles.name(link, "bridge_systems_ai")
+    for i, p in enumerate(cable_pts):
+        e_ = bpy.data.objects.new("p", None)
+        col.objects.link(e_)
+        roles.name(e_, f"path_link_{i:02d}")
+        e_.location = p
+
+    # AI - Games: a suspension bridge with posts, rails, hangers and a plank deck
+    s, e, d = ends("ai", "games")
+    wood = palette.material("games", "trunk")
+    rope_mat = palette.material("games", "dirt")
+    side = Vector((-d.y, d.x, 0)) * 0.75
+    deck = shapes.catenary(s, e, 1.6, 36)
+    parts = []
+    for p in (s, e):
+        for sgn in (1, -1):
+            parts.append(shapes.beveled_box(0.18, 1.5, 0.18, 0.02, wood, "post", p + side * sgn))
+    rails = []
+    for sgn in (1, -1):
+        rail = [p + side * sgn + Vector((0, 0, 1.0)) for p in shapes.catenary(s + Vector((0, 0, 0.45)), e + Vector((0, 0, 0.45)), 1.25, 36)]
+        rails.append(rail)
+        parts.append(shapes.rope(rail, 0.045, rope_mat, name="rail"))
+    yaw = math.atan2(d.y, d.x)
+    for i in range(len(deck) - 1):
+        a, b = deck[i], deck[i + 1]
+        mid = (a + b) / 2
+        plank = shapes.beveled_box(0.34, 0.07, 1.5, 0.01, wood, "plank", mid - Vector((0, 0, 0.035)))
+        pitch = math.atan2(b.z - a.z, (b - a).to_2d().length)
+        plank.rotation_euler = (0, -pitch, yaw)
+        plank.rotation_mode = "ZYX"
+        plank.rotation_euler = (0, -pitch, yaw)
+        parts.append(plank)
+        if i % 3 == 0:
+            for k, sgn in enumerate((1, -1)):
+                parts.append(shapes.rope([mid + side * sgn, rails[k][i]], 0.02, rope_mat, name="hanger"))
+    bridge = shapes._join(parts, (0, 0, 0), "bridge_ai_games")
+    roles.name(bridge, "bridge_ai_games")
+
+    # Games - Systems: stepping stones with glowing runes, floating on a gentle arc
+    s, e, d = ends("games", "systems", inset=0.2)
+    stone = palette.material("games", "stone")
+    glow = palette.material("games", "emit", emission=2.2)
+    parts = []
+    n = 11
+    for i in range(n):
+        t = (i + 0.5) / n
+        p = s.lerp(e, t) + Vector((0, 0, math.sin(math.pi * t) * 1.2 - 0.6))
+        size = 0.9 if i % 2 else 0.75
+        st = shapes.beveled_box(size, 0.35, size, 0.08, stone, "stone", p)
+        st.rotation_euler = (0, 0, i * 0.7)
+        rune = shapes.beveled_box(size * 0.5, 0.04, size * 0.12, 0.0, glow, "rune", p + Vector((0, 0, 0.36)))
+        rune.rotation_euler = (0, 0, i * 0.7)
+        parts += [st, rune]
+    stones = shapes._join(parts, (0, 0, 0), "bridge_games_systems")
+    roles.name(stones, "bridge_games_systems")
 
 
 if __name__ == "__main__":

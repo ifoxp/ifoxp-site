@@ -56,6 +56,7 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         vec3 v = normalize(vView);
         float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
         vec3 col = base * (1.0 + uRim * rim) + base * uEmissiveBoost;
+        col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.18);
         float fog = smoothstep(uFogNear, uFogFar, length(vView));
         gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
         #include <tonemapping_fragment>

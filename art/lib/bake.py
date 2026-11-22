@@ -35,6 +35,12 @@ def bake_island(collection, out_png, size=2048, samples=64):
         bpy.ops.object.join()
     joined = view_layer.objects.active
     joined.name = f"baked_{collection.name}"
+    # merge coplanar faces (flat terraces, box sides): same shape, far fewer
+    # vertices, which keeps the scene inside its download budget
+    dec = joined.modifiers.new("planar", "DECIMATE")
+    dec.decimate_type = "DISSOLVE"
+    dec.angle_limit = math.radians(2)
+    bpy.ops.object.modifier_apply(modifier="planar")
     _bake([joined], [out_png], size, samples)
 
     stem, ext = os.path.splitext(out_png)

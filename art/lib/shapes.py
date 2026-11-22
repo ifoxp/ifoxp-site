@@ -35,38 +35,43 @@ def _apply_all(obj):
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def rock_base(radius, seed, top_mat, rock_mat, name="rock"):
-    """The floating-rock silhouette every island shares: a flat grassy top and
-    a faceted underside about 1.7 x radius deep. The seed varies facets only."""
+def rock_base(radius, seed, top_mat, rock_mat, name="rock", band_mat=None):
+    """The floating-rock silhouette every island shares: a flat top and a
+    faceted underside about 1.7 x radius deep, with strata bands. The seed
+    varies the facets and the noise only, never the overall shape."""
+    from mathutils import noise as _noise
     rnd = random.Random(seed)
     bm = bmesh.new()
-    n = 14
-    rings = [  # (z, radius factor, jitter)
-        (0.0, 1.0, 0.0),
-        (-0.35, 1.03, 0.02),
-        (-0.55 * radius, 0.8, 0.12),
-        (-1.05 * radius, 0.46, 0.16),
+    n = 18
+    rings = [  # (z as a fraction of radius, radius factor, jitter)
+        (0.0, 1.0, 0.0), (-0.05, 1.03, 0.02), (-0.18, 0.95, 0.06), (-0.4, 0.8, 0.1),
+        (-0.68, 0.6, 0.14), (-1.0, 0.4, 0.16), (-1.32, 0.2, 0.18),
     ]
     verts = []
-    for z, f, jit in rings:
+    for k, (zf, f, jit) in enumerate(rings):
         row = []
         for i in range(n):
-            a = 2 * math.pi * i / n + (rnd.uniform(-0.12, 0.12) if jit else 0)
-            r = radius * f * (1 + rnd.uniform(-jit, jit))
-            row.append(bm.verts.new((r * math.cos(a), r * math.sin(a), z + (rnd.uniform(-0.3, 0.3) if jit else 0))))
+            a = 2 * math.pi * i / n + (rnd.uniform(-0.1, 0.1) if jit else 0)
+            nz = _noise.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, k * 0.7))) if jit else 0
+            r = radius * f * (1 + jit * nz + rnd.uniform(-jit, jit) * 0.5)
+            z = zf * radius + (rnd.uniform(-0.25, 0.25) if jit else 0)
+            if k == 1:
+                z = -0.35
+            row.append(bm.verts.new((r * math.cos(a), r * math.sin(a), z)))
         verts.append(row)
-    tip = bm.verts.new((rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), -1.7 * radius))
+    tip = bm.verts.new((rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), -1.7 * radius))
     top = bm.faces.new(verts[0])
     top.material_index = 0
     for k in range(len(verts) - 1):
         for i in range(n):
             f = bm.faces.new((verts[k][i], verts[k][(i + 1) % n], verts[k + 1][(i + 1) % n], verts[k + 1][i]))
-            f.material_index = 0 if k == 0 else 1
+            f.material_index = 0 if k == 0 else (2 if band_mat is not None and k % 2 == 0 else 1)
     for i in range(n):
         f = bm.faces.new((verts[-1][i], verts[-1][(i + 1) % n], tip))
         f.material_index = 1
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return _from_bmesh(name, bm, [top_mat, rock_mat])
+    mats = [top_mat, rock_mat] + ([band_mat] if band_mat is not None else [])
+    return _from_bmesh(name, bm, mats)
 
 
 def beveled_box(w, h, d, bevel=0.06, mat=None, name="box", location=(0, 0, 0)):
@@ -187,6 +192,8 @@ def pylon(height, mat, location=(0, 0, 0), name="pylon"):
     skin = obj.modifiers.new("skin", "SKIN")
     for v in obj.data.skin_vertices[0].data:
         v.radius = (0.05, 0.05)
+    dec = obj.modifiers.new("thin", "DECIMATE")
+    dec.ratio = 0.3  # a lattice of thin struts reads the same with a third of the faces
     _apply_all(obj)
     for p in obj.data.polygons:
         p.use_smooth = False

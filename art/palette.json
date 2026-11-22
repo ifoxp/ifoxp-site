@@ -26,7 +26,16 @@
     "track": "#1c2128",
     "car": "#e7a54b",
     "board": "#2b333b",
-    "night_sky": "#1b2433"
+    "night_sky": "#1b2433",
+    "rock_dark": "#22272e",
+    "asphalt": "#252b33",
+    "building_a": "#323a44",
+    "building_b": "#3d4652",
+    "window_warm": "#ffc070",
+    "window_cyan": "#6ff0e4",
+    "road": "#1a1f26",
+    "red": "#ff4b3a",
+    "basalt": "#1d2229"
   },
   "ai": {
     "ground": "#86b06a",
@@ -46,7 +55,12 @@
     "wire": "#3b4248",
     "turbine": "#f4f6f6",
     "path": "#d9cfb8",
-    "day_sky": "#bcd3e0"
+    "day_sky": "#bcd3e0",
+    "rock_dark": "#6e5543",
+    "cliff": "#9a8e7c",
+    "grass_hi": "#a5c97e",
+    "water": "#7fc4e8",
+    "battery": "#5fe0c8"
   },
   "games": {
     "ground": "#6f8f4d",
@@ -65,6 +79,11 @@
     "car_a": "#e2463a",
     "car_b": "#3ab0e2",
     "car_c": "#f2d03b",
-    "dusk_sky": "#5a4470"
+    "dusk_sky": "#5a4470",
+    "rock_dark": "#3f3350",
+    "snow": "#efe4ff",
+    "dirt": "#7a5a46",
+    "river": "#c9a6ff",
+    "crystal": "#b98cff"
   }
 }
