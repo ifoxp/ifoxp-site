@@ -13,6 +13,7 @@ import { palette } from './palette';
 import { CameraRig } from './rig';
 import { enterIsland, type IslandSession } from './island';
 import { createPanel } from './panel';
+import { createFox } from './fox';
 import { projectsOf } from './content';
 import { projectFromUrl } from './tour';
 import { LOOKS, MOOD } from './look';
@@ -126,6 +127,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     });
     // inside an island: its own scene, the guided tour and the case panel
     let session: IslandSession | null = null;
+    let fox: ReturnType<typeof createFox> | null = null;
     let entering: AbortController | null = null;
     const backToIslands = () => {
       entering?.abort();
@@ -161,8 +163,20 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
         flyToPose: (pos, lookAt) => rig.flyToPose(pos, lookAt),
         prepare: (g) => {
           const inner = buildOverview(g, palette, settings, { interior: true });
-          return { update: (t, dt) => inner.update(t, dt), dispose: () => inner.dispose() };
+          // the fox guide runs along the tour path to each stop
+          const path: { i: number; p: import('three').Vector3 }[] = [];
+          g.traverse((o) => {
+            const m = (o.userData.name ?? o.name).match(/^path_tour_(\d+)$/);
+            if (m) path.push({ i: Number(m[1]), p: o.position.clone() });
+          });
+          const node = g.getObjectByName('fox');
+          fox = node && path.length ? createFox(node, path.sort((a, b) => a.i - b.i).map((x) => x.p)) : null;
+          return {
+            update: (t, dt) => { inner.update(t, dt); fox?.update(t, dt); },
+            dispose: () => { inner.dispose(); fox = null; },
+          };
         },
+        onStop: (at) => fox?.runTo(at),
         onProgress: (f) => { if (status) status.textContent = `Занурююсь в острів… ${Math.round(f * 100)}%`; },
       }, entering.signal);
       entering = null;

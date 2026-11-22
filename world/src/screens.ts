@@ -44,7 +44,85 @@ const BOARD_ROWS: [string, number, string][] = [
   ['Пошук цін у постачальників', 0.45, '300 позицій → Excel'],
 ];
 
+const COLUMNS = ['Заплановано', 'В роботі', 'Готово'];
+const CARDS = ['Траса ЛЕП-110', 'Звіт для ERP', 'Опора №14', 'Кошторис', 'Перевірка норм', 'Тендер', 'Профіль траси', 'Акт приймання'];
+
 export const SCREENS: Record<string, Screen> = {
+  tasks: {
+    w: 1024, h: 440, animated: true,
+    draw(g, w, h, t) {
+      g.fillStyle = '#06131b';
+      g.fillRect(0, 0, w, h);
+      const colW = w / 3;
+      COLUMNS.forEach((c, i) => {
+        g.fillStyle = '#0d2633';
+        g.fillRect(i * colW + 10, 54, colW - 20, h - 64);
+        g.fillStyle = '#7fd8e8';
+        g.font = `700 28px ${SANS}`;
+        g.fillText(c, i * colW + 24, 40);
+      });
+      // every 3 s one card moves a column to the right; the board loops
+      const step = Math.floor(t / 3);
+      CARDS.forEach((card, k) => {
+        const col = Math.min(2, Math.max(0, Math.floor((step - k * 1.3) / 2) % 4));
+        const row = k % 4;
+        const x = col * colW + 22, y = 70 + row * 88;
+        g.fillStyle = col === 2 ? '#1d4a3a' : col === 1 ? '#3a3a1d' : '#1b3442';
+        g.fillRect(x, y, colW - 44, 72);
+        g.fillStyle = col === 2 ? '#5dff8a' : col === 1 ? '#ffc34a' : '#5fe8ff';
+        g.fillRect(x, y, 6, 72);
+        g.fillStyle = '#e8f1f5';
+        g.font = `600 24px ${SANS}`;
+        g.fillText(card, x + 18, y + 44);
+      });
+    },
+  },
+  profile: {
+    w: 1024, h: 620, animated: true,
+    draw(g, w, h, t) {
+      g.fillStyle = '#04121a';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(95,232,255,0.12)';
+      g.lineWidth = 1;
+      for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      for (let y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      // the ground profile, drawn left to right over 6 s, then held
+      const p = Math.min(1, (t % 10) / 6);
+      const ground = (x: number) => h * 0.78 - 60 * Math.sin(x / 160) - 30 * Math.sin(x / 57 + 1);
+      g.strokeStyle = '#c9a678';
+      g.lineWidth = 4;
+      g.beginPath();
+      for (let x = 0; x <= w * p; x += 8) (x ? g.lineTo(x, ground(x)) : g.moveTo(x, ground(x)));
+      g.stroke();
+      // pylons and the sagging wire between them
+      const towers = [60, 300, 560, 800, 980];
+      g.strokeStyle = '#7ff6ff';
+      g.lineWidth = 3;
+      towers.forEach((x) => {
+        if (x > w * p) return;
+        g.beginPath();
+        g.moveTo(x, ground(x));
+        g.lineTo(x, ground(x) - 170);
+        g.stroke();
+      });
+      g.strokeStyle = '#ffb24a';
+      for (let i = 0; i < towers.length - 1; i++) {
+        const a = towers[i], b = towers[i + 1];
+        if (b > w * p) break;
+        const ya = ground(a) - 160, yb = ground(b) - 160, sag = 46;
+        g.beginPath();
+        for (let k = 0; k <= 20; k++) {
+          const u = k / 20;
+          const x = a + (b - a) * u, y = ya + (yb - ya) * u + sag * 4 * u * (1 - u);
+          k ? g.lineTo(x, y) : g.moveTo(x, y);
+        }
+        g.stroke();
+      }
+      g.fillStyle = '#9fd8e8';
+      g.font = `600 26px ${MONO}`;
+      g.fillText(`провисання: ${(4.6 + Math.sin(t) * 0.05).toFixed(2)} м`, 24, 44);
+    },
+  },
   board: {
     w: 1024, h: 560, animated: true,
     draw(g, w, h, t) {
