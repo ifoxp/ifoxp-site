@@ -137,19 +137,19 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         else if (h < 0.6) line = 1.0 - smoothstep(0.05, 0.09, abs(f.x - 0.5));
         else if (h < 0.75) line = 1.0 - smoothstep(0.05, 0.09, abs(f.x - f.y) * 0.7071);
         float via = (1.0 - smoothstep(0.1, 0.16, length(f - 0.5))) * step(0.88, hash(vec3(cell, 3.0)));
-        float m = max(line, via) * (1.0 - smoothstep(0.05, 0.12, perPixel));
+        float m = max(line, via) * (1.0 - smoothstep(0.18, 0.4, perPixel));
         return mix(albedo, vec3(0.9, 0.58, 0.24), m * 0.8);
       }
 
       // solar cells: a 6 x 10 grid of dark blue cells with silver busbars and gaps
       vec3 cellsOver(vec3 albedo, vec2 q, float perPixel) {
         vec2 f = fract(q);
-        float gap = max(1.0 - smoothstep(0.03, 0.06, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.03, 0.06, min(f.y, 1.0 - f.y)));
+        float gap = max(1.0 - smoothstep(0.02, 0.045, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.02, 0.045, min(f.y, 1.0 - f.y)));
         float bus = 1.0 - smoothstep(0.012, 0.03, abs(fract(f.x * 3.0) - 0.5) - 0.47);
-        float fade = 1.0 - smoothstep(0.08, 0.2, perPixel);
+        float fade = 1.0 - smoothstep(0.3, 0.6, perPixel);  // keep the grid until a cell is ~2 px
         vec3 cell = albedo * (0.85 + 0.3 * hash(vec3(floor(q), 2.0)));
-        cell = mix(cell, vec3(0.75, 0.8, 0.88), bus * 0.35 * fade);
-        return mix(cell, vec3(0.86, 0.9, 0.95), gap * fade);
+        cell = mix(cell, vec3(0.6, 0.66, 0.76), bus * 0.25 * fade);
+        return mix(cell, vec3(0.5, 0.56, 0.66), gap * fade * 0.7);
       }
 
       vec3 blockColour() {

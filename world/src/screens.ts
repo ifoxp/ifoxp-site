@@ -132,9 +132,6 @@ export const SCREENS: Record<string, Screen> = {
       g.beginPath();
       g.arc(0, 0, h * 0.37, 0, Math.PI * 2);
       g.stroke();
-      g.font = `800 58px ${SANS}`;
-      g.fillStyle = '#ffd9a8';
-      g.fillText('LEYFALL', 0, h * 0.33);
       g.setTransform(1, 0, 0, 1, 0, 0);
     },
   },
