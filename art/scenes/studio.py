@@ -14,7 +14,7 @@ from mathutils import Vector  # noqa: E402
 
 from lib import stage, voxel  # noqa: E402
 from scenes import overview  # noqa: E402
-from scenes.islands import ai_kit, systems_kit  # noqa: E402
+from scenes.islands import ai_kit, fox, systems_kit  # noqa: E402
 from scenes.islands import games_kit as kit  # noqa: E402
 
 
@@ -96,6 +96,13 @@ PROPS = {
     "phone": (lambda: systems_kit.phone(), (0, 0, 0.7), 2.4),
     "sensorboard": (lambda: systems_kit.sensor_board(), (0, 0, 0.3), 3.0),
     "components": (_components, (0, 0, 0.4), 5.0),
+    "ops": (lambda: ai_kit.ops_centre(), (0, -0.5, 1.0), 6.5),
+    "drafting": (lambda: ai_kit.drafting_table(), (0, 0, 0.8), 3.6),
+    "generator": (lambda: ai_kit.generator_machine(), (0, 0, 0.8), 4.4),
+    "secondary": (lambda: [ai_kit.small_landmark(k, at=((i % 3 - 1) * 1.8, (i // 3) * 1.8 - 0.9, 0)) for i, k in enumerate(
+        ("research-assistant", "meeting-notes", "company-bot", "price-search", "erp-agents", "youth-hackathon"))],
+        (0, 0, 0.5), 7.0),
+    "fox": (lambda: fox.fox(), (0, 0, 0.3), 1.6),
     "kness": (_kness, (0, -0.4, 1.4), 9.0),
     "lamps": (_lamps, (0, 0, 0.75), 3.2),
     "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.4), 8.0),

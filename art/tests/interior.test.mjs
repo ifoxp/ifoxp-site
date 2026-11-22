@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readGlb } from './glb.mjs';
+
+const glb = () => readGlb('art/out/island_ai.glb');
+const names = (json) => json.nodes.map((n) => n.name);
+const SLUGS = ['ai-chat-platform', 'team-planning', 'power-line-tools', 'calc-generator', 'research-assistant',
+  'meeting-notes', 'company-bot', 'price-search', 'erp-agents', 'youth-hackathon'];
+
+test('the interior has a stop per Kness project in tour order', () => {
+  const stops = names(glb().json).map((n) => n.match(/^stop_(\d+)_([a-z0-9-]+)$/)).filter(Boolean)
+    .sort((a, b) => Number(a[1]) - Number(b[1]));
+  assert.deepEqual(stops.map((m) => Number(m[1])), SLUGS.map((_, i) => i + 1));
+  assert.deepEqual(stops.map((m) => m[2]), SLUGS);
+});
+
+test('the tour path is a loop of at least 24 points', () => {
+  assert.ok(names(glb().json).filter((n) => /^path_tour_\d+$/.test(n)).length >= 24);
+});
+
+test('the fox has four legs, a tail and a head', () => {
+  const n = new Set(names(glb().json));
+  for (const p of ['fox', 'fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br', 'fox_tail', 'fox_head']) assert.ok(n.has(p), p);
+});
+
+test('the interior stays inside 6 MB and 150 primitives', () => {
+  const { json, fileBytes } = glb();
+  assert.ok(fileBytes <= 6 * 1024 * 1024, `${fileBytes} bytes`);
+  const prims = json.meshes.reduce((n, m) => n + m.primitives.length, 0);
+  assert.ok(prims <= 150, `${prims} primitives`);
+});
+
+test('positions are quantized (KHR_mesh_quantization)', () => {
+  assert.ok((glb().json.extensionsUsed ?? []).includes('KHR_mesh_quantization'));
+});

@@ -345,3 +345,121 @@ def wagon(name):
     body = shapes.beveled_box(0.2, 0.14, 0.42, 0.06, _m("concrete"), f"{name}_body", (0, 0, 0))
     window = shapes.beveled_box(0.21, 0.04, 0.3, 0.0, _m("holo", emission=4.0), f"{name}_window", (0, 0, 0.07))
     return shapes._join([body, window], (0, 0, 0), name)
+
+
+# --- interior districts ----------------------------------------------------------
+
+def ops_centre(at=(0, 0, 0)):
+    """Team planning: a low glass operations centre with a big wall screen out
+    front (the live task board goes on it, screen_ai_tasks) and desks with lit
+    monitors inside. Returns (body, glow, screen_centre, screen_size)."""
+    at = Vector(at)
+    concrete, glass, steel = _m("concrete"), _m("glass_dark"), _m("steel")
+    body = [shapes.beveled_box(3.4, 0.12, 2.4, 0.03, _m("slab"), "pad", (0, 0, 0)),
+            shapes.beveled_box(3.0, 1.0, 2.0, 0.0, glass, "hall", (0, 0.1, 0.12)),
+            shapes.beveled_box(3.2, 0.1, 2.2, 0.03, concrete, "roof", (0, 0.1, 1.12))]
+    for i in range(7):
+        body.append(shapes.beveled_box(0.05, 1.0, 0.05, 0.0, concrete, "fin", (-1.5 + i * 0.5, -0.92, 0.12)))
+    glow = []
+    for r in range(2):  # desks with monitors behind the glass
+        for c in range(4):
+            x, y = -1.05 + c * 0.7, -0.35 + r * 0.7
+            body.append(shapes.beveled_box(0.5, 0.04, 0.3, 0.0, steel, "desk", (x, y, 0.45)))
+            glow.append(shapes.beveled_box(0.3, 0.18, 0.01, 0.0, _m("holo", emission=2.5), "monitor", (x, y + 0.08, 0.5)))
+    # the wall screen on two posts in front
+    for sx in (-1, 1):
+        body.append(shapes.beveled_box(0.08, 1.9, 0.08, 0.0, steel, "post", (sx * 1.25, -1.5, 0.12)))
+    body.append(shapes.beveled_box(2.7, 1.25, 0.08, 0.02, _m("dark_steel"), "frame", (0, -1.5, 0.8)))
+    glow.append(shapes.beveled_box(2.8, 0.03, 0.03, 0.0, _m("teal", emission=3.0), "edge", (0, -1.55, 2.1)))
+    return (shapes._join(_placed(body, at), (0, 0, 0), "ai_ops"), shapes._join(_placed(glow, at), (0, 0, 0), "ai_ops_glow"),
+            at + Vector((0, -1.55, 1.425)), (2.55, 1.1))
+
+
+def drafting_table(at=(0, 0, 0)):
+    """Power-line tools: a tilted holographic drafting table on a pedestal
+    (the self-drawing route profile goes on it, screen_ai_profile).
+    Returns (body, glow, screen_centre, screen_tilt, screen_size)."""
+    at = Vector(at)
+    steel, dark = _m("steel"), _m("dark_steel")
+    body = [shapes.beveled_box(1.0, 0.1, 0.7, 0.03, dark, "foot", (0, 0, 0)),
+            shapes.beveled_box(0.16, 0.8, 0.16, 0.02, steel, "pedestal", (0, 0, 0.1))]
+    top = shapes.beveled_box(1.9, 0.06, 1.2, 0.02, dark, "top", (0, 0, 0))
+    tilt = math.radians(35)
+    top.rotation_euler = (tilt, 0, 0)
+    top.location = (0, 0, 0.95)
+    body.append(top)
+    glow = [shapes.beveled_box(1.95, 0.02, 0.02, 0.0, _m("teal", emission=3.0), "lip", (0, -0.5, 0.65))]
+    return (shapes._join(_placed(body, at), (0, 0, 0), "ai_drafting"), shapes._join(_placed(glow, at), (0, 0, 0), "ai_drafting_glow"),
+            at + Vector((0, 0.02, 1.0)), tilt, (1.8, 1.1))
+
+
+def generator_machine(at=(0, 0, 0)):
+    """The calculation generator: a machine with an input hopper (a stack of
+    papers), a glowing core with gauges, and an output tray where finished
+    documents land; papers ride along path_papers. Returns (body, glow, papers_path)."""
+    at = Vector(at)
+    steel, dark, paper = _m("steel"), _m("dark_steel"), _m("concrete")
+    body = [shapes.beveled_box(2.2, 0.15, 1.2, 0.04, _m("slab"), "base", (0, 0, 0)),
+            shapes.beveled_box(1.2, 1.1, 0.9, 0.08, dark, "body", (0, 0, 0.15)),
+            shapes.beveled_box(0.5, 0.35, 0.6, 0.03, steel, "hopper", (-0.95, 0, 0.85)),
+            shapes.beveled_box(0.6, 0.06, 0.5, 0.01, steel, "tray", (1.05, 0, 0.5))]
+    for k in range(9):  # the stack of raw papers in the hopper
+        body.append(shapes.beveled_box(0.36, 0.02, 0.48, 0.0, paper, "sheet", (-0.95, 0, 1.2 + k * 0.025)))
+    for k in range(3):  # finished documents, bound with a teal band
+        body.append(shapes.beveled_box(0.42, 0.03, 0.36, 0.005, paper, "doc", (1.05, 0, 0.56 + k * 0.035)))
+    glow = [shapes.beveled_box(0.7, 0.4, 0.01, 0.0, _m("holo", emission=3.0), "window", (0, -0.46, 0.55)),
+            shapes.beveled_box(0.43, 0.012, 0.37, 0.0, _m("teal", emission=3.0), "band", (1.05, 0, 0.66))]
+    for k in range(3):  # gauges
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.07, depth=0.02, location=(-0.35 + k * 0.35, -0.46, 1.05),
+                                            rotation=(math.pi / 2, 0, 0))
+        g = bpy.context.active_object
+        g.data.materials.append(_m("bar_ok" if k != 1 else "bar_mid", emission=3.0))
+        glow.append(g)
+    papers = [at + Vector(p) for p in ((-0.95, 0, 1.45), (-0.5, 0, 1.4), (0, -0.2, 1.0), (0.5, 0, 0.9), (1.05, 0, 0.7))]
+    return (shapes._join(_placed(body, at), (0, 0, 0), "ai_generator"),
+            shapes._join(_placed(glow, at), (0, 0, 0), "ai_generator_glow"), papers)
+
+
+def small_landmark(kind, at=(0, 0, 0)):
+    """Secondary projects: a small, readable object each. Returns (body, glow)."""
+    at = Vector(at)
+    steel, dark, concrete = _m("steel"), _m("dark_steel"), _m("concrete")
+    body, glow = [shapes.beveled_box(1.3, 0.08, 1.3, 0.03, _m("slab"), "pad", (0, 0, 0))], []
+    if kind == "research-assistant":  # a lab dome with a beaker glowing inside
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.55, location=(0, 0, 0.08))
+        dome = bpy.context.active_object
+        dome.scale = (1, 1, 0.8)
+        dome.data.materials.append(_m("glass_dark"))
+        body.append(dome)
+        glow.append(shapes.beveled_box(0.14, 0.3, 0.14, 0.03, _m("bar_ok", emission=3.0), "beaker", (0, 0, 0.1)))
+    elif kind == "meeting-notes":  # a studio microphone and a waveform screen
+        body += [shapes.beveled_box(0.04, 0.9, 0.04, 0.0, steel, "stand", (-0.25, 0, 0.08)),
+                 shapes.beveled_box(0.14, 0.24, 0.14, 0.06, dark, "mic", (-0.25, 0, 0.95)),
+                 shapes.beveled_box(0.7, 0.45, 0.05, 0.02, dark, "screen", (0.25, 0.1, 0.4))]
+        for i in range(9):
+            h = 0.06 + 0.25 * abs(math.sin(i * 1.3))
+            glow.append(shapes.beveled_box(0.04, h, 0.01, 0.0, _m("holo", emission=3.0), "wave", (0.02 + i * 0.06, 0.07, 0.62 - h / 2)))
+    elif kind == "company-bot":  # a kiosk with a chat bubble
+        body.append(shapes.beveled_box(0.5, 1.1, 0.35, 0.06, concrete, "kiosk", (0, 0, 0.08)))
+        glow += [shapes.beveled_box(0.38, 0.32, 0.01, 0.0, _m("holo", emission=2.5), "face", (0, -0.18, 0.7)),
+                 shapes.beveled_box(0.5, 0.3, 0.04, 0.08, _m("bar_ok", emission=2.0), "bubble", (0.35, -0.1, 1.35))]
+    elif kind == "price-search":  # warehouse shelves with boxes and a scanner beam
+        for x in (-0.35, 0.35):
+            body.append(shapes.beveled_box(0.5, 1.0, 0.35, 0.0, steel, "shelf", (x, 0.2, 0.08)))
+            for z in (0.3, 0.6, 0.9):
+                body.append(shapes.beveled_box(0.18, 0.16, 0.2, 0.02, _m("strata_b"), "box", (x - 0.12, 0.05, z)))
+                body.append(shapes.beveled_box(0.18, 0.16, 0.2, 0.02, _m("strata_a"), "box", (x + 0.12, 0.05, z)))
+        glow.append(shapes.beveled_box(1.1, 0.01, 0.02, 0.0, _m("bar_hot", emission=3.0), "scan", (0, -0.05, 0.75)))
+    elif kind == "erp-agents":  # three little agent robots at a shared console
+        body.append(shapes.beveled_box(1.0, 0.4, 0.3, 0.03, dark, "console", (0, 0.25, 0.08)))
+        for k in range(3):
+            x = -0.35 + k * 0.35
+            body.append(shapes.beveled_box(0.2, 0.28, 0.2, 0.06, concrete, "agent", (x, -0.15, 0.08)))
+            glow.append(shapes.beveled_box(0.12, 0.03, 0.01, 0.0, _m("holo", emission=4.0), "eyes", (x, -0.26, 0.28)))
+    else:  # youth-hackathon: a small stage with a banner and a lit trophy
+        body += [shapes.beveled_box(1.2, 0.2, 0.8, 0.03, _m("dark_steel"), "stage", (0, 0, 0.08)),
+                 shapes.beveled_box(0.05, 1.0, 0.05, 0.0, steel, "pole", (-0.55, 0.35, 0.28)),
+                 shapes.beveled_box(0.05, 1.0, 0.05, 0.0, steel, "pole", (0.55, 0.35, 0.28)),
+                 shapes.beveled_box(1.1, 0.35, 0.02, 0.0, _m("bar_mid"), "banner", (0, 0.35, 0.9))]
+        glow.append(shapes.beveled_box(0.14, 0.25, 0.14, 0.05, _m("bar_mid", emission=3.0), "trophy", (0, 0, 0.28)))
+    return (shapes._join(_placed(body, at), (0, 0, 0), f"ai_{kind}"), shapes._join(_placed(glow, at), (0, 0, 0), f"ai_{kind}_glow"))

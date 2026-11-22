@@ -14,7 +14,7 @@ from mathutils import Matrix
 
 from lib import stage
 
-ANIMATED = ("spin_", "pick_", "emit_", "flow_", "car_", "solo_")
+ANIMATED = ("spin_", "pick_", "emit_", "flow_", "car_", "solo_", "fox_")
 
 
 def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
@@ -27,7 +27,7 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
         if o.name.startswith("pick_"):
             o.hide_render = True
     static = [o for o in meshes if not o.name.startswith(ANIMATED)]
-    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "flow_", "car_"))]
+    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "flow_", "car_", "fox_"))]
     solos = [o for o in meshes if o.name.startswith("solo_")]  # gathered before the join frees the rest
     if not static:
         raise ValueError(f"collection {collection.name} has no static meshes")
@@ -54,7 +54,7 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
     if blocks:
         face_colours(joined)
     # parts that move would leave their shadows behind in the static bake
-    hidden = [o for o in moving if o.name.startswith(("car_", "spin_")) and not o.hide_render]
+    hidden = [o for o in moving if o.name.startswith(("car_", "spin_", "fox_")) and not o.hide_render]
     for o in hidden:
         o.hide_render = True
     _bake([joined], [out_png], size, samples, light_only=blocks)

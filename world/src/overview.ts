@@ -129,6 +129,8 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         // the Kness land reads as a digital twin: grid and scan ring
         const scan = (o.userData.name ?? o.name) === 'baked_ai';
         const mat = createStylizedMaterial(map, { fogColor, fogNear: 95, fogFar: 260, blocks, scan });
+        mesh.updateMatrix();
+        mat.uniforms.uLocal.value.copy(mesh.matrix);
         if (scan) flowsLater.push(mat);
         mesh.material = mat;
         disposables.push(mat);
@@ -270,8 +272,11 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     const m = o as Mesh;
     if (!m.isMesh || !('BLOCKS' in ((m.material as ShaderMaterial).defines ?? {}))) return;  // BLOCKS is ''
     if (s.grass > 0) {
-      grass = createGrass(grassSpots(m.geometry, s.grass, rnd), rnd, lightOf((m.material as ShaderMaterial).uniforms.map.value));
-      m.add(grass.mesh);
+      m.updateMatrix();
+      const spots = grassSpots(m.geometry, s.grass, rnd);
+      for (const sp of spots) sp.p.applyMatrix4(m.matrix);  // into the parent's space (undo quantization)
+      grass = createGrass(spots, rnd, lightOf((m.material as ShaderMaterial).uniforms.map.value));
+      m.parent!.add(grass.mesh);
       disposables.push(grass.mesh.geometry, grass.mesh.material as ShaderMaterial);
     }
     if (s.fireflies > 0) {

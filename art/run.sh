@@ -16,9 +16,17 @@ if [ "${1:-}" = "--version-check" ]; then
 fi
 script="$1"; shift
 
-# after Blender: pack the exported scenes (compact uvs and colours, tools/pack.mjs)
+# after Blender: quantize positions (KHR_mesh_quantization, decoder-free; uvs are
+# left alone: a remapped uv would need KHR_texture_transform, which our shader
+# ignores), then pack uvs and colours (tools/pack.mjs). Already-quantized files are skipped.
 pack() {
   ls art/out/*.glb >/dev/null 2>&1 || return 0
+  for f in art/out/*.glb; do
+    grep -q KHR_mesh_quantization "$f" && continue
+    docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/npm -v "$PWD":/w -w /w node:22-alpine \
+      npx -y @gltf-transform/cli@4.1.0 quantize "$f" "$f" --pattern POSITION >/dev/null 2>&1 \
+      || echo "art: quantize failed for $f" >&2
+  done
   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:22-alpine node tools/pack.mjs art/out/*.glb >&2
 }
 

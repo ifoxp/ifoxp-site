@@ -1,4 +1,4 @@
-import { BackSide, Color, ShaderMaterial, type Texture } from 'three';
+import { BackSide, Color, Matrix4, ShaderMaterial, type Texture } from 'three';
 
 export interface StylizedOptions {
   fogColor: Color;
@@ -43,11 +43,14 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
       uGlow: { value: 0 },
       uFlow: { value: 0 },
       uTime: { value: 0 },
+      // the mesh's own transform: undoes quantization, so vLocal is in island coordinates
+      uLocal: { value: new Matrix4() },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vView;
       varying vec3 vWorld;
+      uniform mat4 uLocal;
       #ifdef BLOCKS
       varying vec4 vColor;
       #endif
@@ -65,7 +68,7 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         #endif
         #endif
         #if defined(BLOCKS) || defined(SCAN)
-        vLocal = position;
+        vLocal = (uLocal * vec4(position, 1.0)).xyz;
         #endif
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vView = -mv.xyz;
@@ -235,8 +238,10 @@ export function createOutlineMaterial(width = 0.05, colour = '#1d1630'): ShaderM
     vertexShader: /* glsl */ `
       uniform float uWidth;
       void main() {
-        vec3 p = position + normal * uWidth;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        // in world units: a quantized mesh's node scale must not thicken the outline
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        w.xyz += normalize(mat3(modelMatrix) * normal) * uWidth;
+        gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;

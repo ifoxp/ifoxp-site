@@ -1,4 +1,4 @@
-import { Raycaster, Vector2, type Camera, type Mesh } from 'three';
+import { Raycaster, Vector2, Vector3, type Camera, type Mesh } from 'three';
 import type { IslandId } from './roles';
 
 const ray = new Raycaster();
@@ -46,4 +46,11 @@ export function createPicker(
     el.removeEventListener('pointermove', move);
     el.removeEventListener('click', click);
   };
+}
+
+/** An island's radius in world metres, whatever scale its pick proxy carries (quantized meshes do). */
+export function islandRadius(pick: Mesh): number {
+  pick.geometry.computeBoundingSphere();
+  const s = pick.getWorldScale(new Vector3());
+  return (pick.geometry.boundingSphere?.radius ?? 7) * Math.max(s.x, s.y, s.z);
 }

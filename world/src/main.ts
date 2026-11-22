@@ -7,7 +7,7 @@ import { createLabels, type LabelText } from './labels';
 import { buildOverview } from './overview';
 import { watchContextLoss } from './context';
 import { createPost } from './post';
-import { createPicker } from './picking';
+import { createPicker, islandRadius } from './picking';
 import type { IslandId } from './roles';
 import { palette } from './palette';
 import { CameraRig } from './rig';
@@ -84,8 +84,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     let arriving: IslandId | null = null;
     const select = (id: IslandId) => {
       const h = overview.islands[id];
-      h.pick.geometry.computeBoundingSphere();
-      const radius = (h.pick.geometry.boundingSphere?.radius ?? 7) * 0.9;
+      const radius = islandRadius(h.pick) * 0.9;
       const position = h.root.getWorldPosition(new (camera.position.constructor as typeof import('three').Vector3)());
       if (rig.flyTo(id, { position, radius })) {
         arriving = id;
