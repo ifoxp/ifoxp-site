@@ -11,6 +11,10 @@ import { createPicker, islandRadius } from './picking';
 import type { IslandId } from './roles';
 import { palette } from './palette';
 import { CameraRig } from './rig';
+import { enterIsland, type IslandSession } from './island';
+import { createPanel } from './panel';
+import { projectsOf } from './content';
+import { projectFromUrl } from './tour';
 import { LOOKS, MOOD } from './look';
 
 // A page can point at another copy of the scene (the private preview serves
@@ -120,10 +124,51 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       hover: (id) => { if (rig.state === 'idle') overview.setHover(id); },
       select: (id) => { if (rig.state === 'idle') select(id); },
     });
-    card?.querySelector('button')?.addEventListener('click', () => {
-      card.hidden = true;
+    // inside an island: its own scene, the guided tour and the case panel
+    let session: IslandSession | null = null;
+    let entering: AbortController | null = null;
+    const backToIslands = () => {
+      entering?.abort();
+      entering = null;
+      session?.leave();
+      session = null;
+      if (card) card.hidden = true;
       if (rig.flyTo('overview')) arriving = null;
+    };
+    const panel = createPanel(root, {
+      next: () => session?.goTo('next'),
+      prev: () => session?.goTo('prev'),
+      back: backToIslands,
     });
+    const islandProjects = projectsOf('ai');
+    const enter = async (id: IslandId) => {
+      entering = new AbortController();
+      const status = card?.querySelector('p');
+      if (card && status) {
+        status.textContent = 'Занурююсь в острів…';
+        card.hidden = false;
+      }
+      session = await enterIsland({
+        url: SCENE_URL.replace('overview', `island_${id}`),
+        load: loadScene,
+        scene,
+        overviewRoot: overview.layer,
+        panel,
+        projects: islandProjects,
+        lang: 'uk',
+        search: location.search,
+        aspect: () => (root.clientWidth || 1) / (root.clientHeight || 1),
+        flyToPose: (pos, lookAt) => rig.flyToPose(pos, lookAt),
+        prepare: (g) => {
+          const inner = buildOverview(g, palette, settings, { interior: true });
+          return { update: (t, dt) => inner.update(t, dt), dispose: () => inner.dispose() };
+        },
+        onProgress: (f) => { if (status) status.textContent = `Занурююсь в острів… ${Math.round(f * 100)}%`; },
+      }, entering.signal);
+      entering = null;
+      if (session && card) card.hidden = true;
+    };
+    card?.querySelector('button')?.addEventListener('click', backToIslands);
 
     const resize = () => {
       const w = root.clientWidth || 1;
@@ -171,9 +216,13 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
         }
       }
       overview.update(t, dt);
+      session?.update(t, dt);
       const was = rig.state;
       rig.update(t, rig.state === 'idle' ? pointer : { x: 0, y: 0 });
-      if (was === 'flying' && rig.state === 'focused' && arriving && card) {
+      if (was === 'flying' && rig.state === 'focused' && arriving === 'ai' && !session && !entering) {
+        void enter('ai');
+      } else if (was === 'flying' && rig.state === 'focused' && arriving && arriving !== 'ai' && card) {
+        card.querySelector('p')!.innerHTML = 'Острів <b data-island></b> відкриється на наступному етапі.';
         card.querySelector('[data-island]')!.textContent = LABELS[arriving].title;
         card.hidden = false;
         card.querySelector('button')?.focus();
@@ -185,6 +234,9 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     };
     renderer.setAnimationLoop(loop);
     root.classList.add('world--running');
+    // a deep link to a Kness project flies straight into the island
+    const deep = projectFromUrl(location.search);
+    if (deep && islandProjects.some((p) => p.slug === deep)) select('ai');
     return 'running';
   } catch (e) {
     return fail(e);

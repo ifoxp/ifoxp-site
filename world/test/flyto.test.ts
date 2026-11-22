@@ -33,6 +33,33 @@ describe('CameraRig.flyTo', () => {
     expect(cam.position.y + ahead.y * t).toBeGreaterThan(island.position.y + island.radius * 0.25);
   });
 
+  it('glides from an island to a tour pose and settles there', () => {
+    const cam = new PerspectiveCamera();
+    const rig = new CameraRig(cam);
+    rig.update(0, still);
+    rig.flyTo('games', island);
+    rig.update(0.1, still);
+    rig.update(1.8, still);
+    expect(rig.flyToPose(new Vector3(3, 4, 5), new Vector3(0, 1, 0))).toBe(true);
+    rig.update(2.0, still);
+    rig.update(4.0, still);
+    expect(rig.state).toBe('focused');
+    expect(cam.position.distanceTo(new Vector3(3, 4, 5))).toBeLessThan(1e-6);
+  });
+
+  it('a new tour pose takes over a tour glide still in progress, from where the camera is', () => {
+    const cam = new PerspectiveCamera();
+    const rig = new CameraRig(cam);
+    rig.update(0, still);
+    rig.flyToPose(new Vector3(10, 0, 0), new Vector3());
+    rig.update(0.1, still);
+    rig.update(0.5, still);  // part way
+    expect(rig.flyToPose(new Vector3(0, 0, 10), new Vector3())).toBe(true);
+    rig.update(0.6, still);
+    rig.update(3, still);
+    expect(cam.position.distanceTo(new Vector3(0, 0, 10))).toBeLessThan(1e-6);
+  });
+
   it('ignores a second target while a flight is in progress', () => {
     const cam = new PerspectiveCamera();
     const rig = new CameraRig(cam);

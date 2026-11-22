@@ -40,7 +40,14 @@ describe('stopPose', () => {
     const { pos, look } = stopPose(at, centre, 16 / 9);
     expect(pos.distanceTo(centre)).toBeGreaterThan(at.distanceTo(centre));
     expect(pos.y).toBeGreaterThan(at.y);
-    expect(look.distanceTo(at)).toBeLessThan(1);
+    expect(look.distanceTo(at)).toBeLessThan(3);
+  });
+  it('landscape poses aim right of the stop, so it sits left of the case panel', () => {
+    const { pos, look } = stopPose(at, centre, 16 / 9);
+    const view = look.clone().sub(pos).setY(0).normalize();
+    const right = new Vector3().crossVectors(view, new Vector3(0, 1, 0));
+    expect(look.clone().sub(at).dot(right)).toBeGreaterThan(1);
+    expect(stopPose(at, centre, 0.5).look.clone().sub(at).setY(0).length()).toBeLessThan(0.01);
   });
   it('portrait poses stand further back', () => {
     const wide = stopPose(at, centre, 16 / 9).pos.distanceTo(at);

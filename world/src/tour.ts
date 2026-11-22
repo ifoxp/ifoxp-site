@@ -51,6 +51,7 @@ const OUT = 6;      // metres beyond the stop, away from the island centre
 const UP = 3.2;
 const LOOK_UP = 0.6;
 const PORTRAIT = 1.45;
+const PANEL_SHIFT = 2.0;
 
 /**
  * Where the camera stands for a stop: outside it, looking back across the
@@ -64,7 +65,11 @@ export function stopPose(at: Vector3, centre: Vector3, aspect: number): { pos: V
   out.normalize();
   const k = aspect < 1 ? PORTRAIT : 1;
   const pos = at.clone().addScaledVector(out, OUT * k).add(new Vector3(0, UP * k, 0));
-  return { pos, look: at.clone().add(new Vector3(0, LOOK_UP, 0)) };
+  const look = at.clone().add(new Vector3(0, LOOK_UP, 0));
+  // on wide screens the case panel covers the right side: aim right of the stop
+  // so it lands in the left part of the frame (screen right = view x up)
+  if (aspect >= 1) look.add(new Vector3().crossVectors(out.clone().negate(), new Vector3(0, 1, 0)).multiplyScalar(PANEL_SHIFT));
+  return { pos, look };
 }
 
 /** `?project=<slug>`: a deep link into an island's tour. */

@@ -37,7 +37,7 @@ const STILL_FLIGHT_S = 0.3;
 const easeInOut = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
 interface Flight {
-  target: IslandId | 'overview';
+  target: IslandId | 'overview' | 'pose';
   fromPos: Vector3;
   fromLook: Vector3;
   toPos: Vector3;
@@ -89,6 +89,23 @@ export class CameraRig {
       toLook,
       start: null,
       duration: this.still ? STILL_FLIGHT_S : FLIGHT_S,
+    };
+    this.state = 'flying';
+    return true;
+  }
+
+  /** Inside an island: glide to a tour pose (any point, any look target). */
+  flyToPose(pos: Vector3, look: Vector3, duration = 1.1): boolean {
+    // a tour glide may be overtaken by the next one; a flight to or from an island may not
+    if (this.state === 'flying' && this.flight?.target !== 'pose') return false;
+    this.flight = {
+      target: 'pose',
+      fromPos: this.camera.position.clone(),
+      fromLook: this.look.clone(),
+      toPos: pos.clone(),
+      toLook: look.clone(),
+      start: null,
+      duration: this.still ? STILL_FLIGHT_S : duration,
     };
     this.state = 'flying';
     return true;

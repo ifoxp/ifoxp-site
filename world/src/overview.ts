@@ -22,6 +22,8 @@ export interface IslandHandles {
 
 export interface Overview {
   root: Object3D;
+  /** The islands and their cloud shadows, without the sky, clouds and backdrop. */
+  layer: Object3D;
   islands: Record<IslandId, IslandHandles>;
   update(t: number, dt: number): void;
   /** Lifts the hovered island and brightens its glowing parts. */
@@ -107,7 +109,12 @@ function lightOf(map: Texture | null): ((u: number, v: number) => Color) | undef
 }
 
 /** Turns the loaded glTF into the living overview: materials, motion, clouds. */
-export function buildOverview(scene: Group, palette: Palette, s: Settings, opts: { cloudTint?: string; sunGlow?: [string, string] } = {}): Overview {
+export function buildOverview(
+  scene: Group, palette: Palette, s: Settings,
+  opts: { cloudTint?: string; sunGlow?: [string, string]; interior?: boolean } = {},
+): Overview {
+  // an island interior shares the overview's sky, clouds and backdrop: it brings none of its own
+  if (opts.interior) s = { ...s, clouds: 0 };
   const fogColor = new Color(palette.sky.horizon);
   const islands = {} as Record<IslandId, IslandHandles>;
   const spins: { obj: Object3D; axis: Vector3; rps: number; base: Quaternion }[] = [];
@@ -200,7 +207,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         m.uniforms.uFlow.value = 1;
         flows.push(m);
       }
-      (h.emissive ??= []).push(m);
+      if (h) (h.emissive ??= []).push(m);  // an island interior has no island root: glow, no hover
     }
   });
   for (const id of Object.keys(islands) as IslandId[]) islands[id].emissive ??= [];
@@ -306,10 +313,12 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     cloudSeeds.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: -17 - (i % 4) * 1.4, size: 2.2 + (i % 5) * 0.9 });
   }
   const root = new Group();
-  root.add(scene);
+  const layer = new Group();  // the islands and their shadows: hidden while inside an island
+  layer.add(scene);
+  root.add(layer);
   root.add(clouds);
-  const backdrop = buildBackdrop(palette.sky.horizon, opts.sunGlow);
-  root.add(backdrop.group);
+  const backdrop = opts.interior ? null : buildBackdrop(palette.sky.horizon, opts.sunGlow);
+  if (backdrop) root.add(backdrop.group);
 
   // soft shadows of the islands on the cloud sea
   const g = glowTexture(128);
@@ -320,7 +329,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     const sh = new MeshClass(new PlaneGeometry(20, 20), shadowMat);
     sh.rotation.x = -Math.PI / 2;
     sh.position.set(r.position.x + 3, -15.2, r.position.z + 3);
-    root.add(sh);
+    layer.add(sh);
   }
 
   const bobBase = new Map<Object3D, number>();
@@ -336,6 +345,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   let lastT = 0;
   return {
     root,
+    layer,
     islands,
     setHover(id) {
       hovered = id;
@@ -412,7 +422,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         clouds.setMatrixAt(i, cloudMatrix);
       });
       clouds.instanceMatrix.needsUpdate = true;
-      backdrop.update(t);
+      backdrop?.update(t);
     },
     dispose() {
       disposables.forEach((d) => d.dispose());

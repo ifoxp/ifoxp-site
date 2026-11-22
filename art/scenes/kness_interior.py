@@ -122,7 +122,7 @@ def build(samples):
     _empty("screen_ai_profile", Vector((p.x, p.y, sc.z)), root, rotation=(tilt, 0, math.radians(-90)), scale=(size[0], 1, size[1]))
     tips = []
     for k, yy in enumerate((-3.0, 0.0, 3.0)):
-        b = _ground(Vector((p.x - 2.2, p.y + yy, 0)))
+        b = _ground(Vector((p.x + 2.6, p.y + yy, 0)))  # inward: behind the table as the camera sees it
         py = shapes.pylon(5.6, ctx.mat("pylon"), location=b, name=f"ai_ipylon{k}")
         py.scale = (0.45, 0.45, 0.45)
         py.parent = root
