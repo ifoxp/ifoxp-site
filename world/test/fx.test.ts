@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { pointsAlong, threeAxis } from '../src/fx/paths';
+import { carProgress, pointsAlong, threeAxis } from '../src/fx/paths';
 import { parseRole } from '../src/roles';
 
 describe('pointsAlong', () => {
@@ -26,5 +26,20 @@ describe('car role', () => {
   it('reads a car and the path it drives on', () => {
     expect(parseRole('car_track_2')).toEqual({ kind: 'car', path: 'track', index: 2 });
     expect(parseRole('car_nightcar_0')).toEqual({ kind: 'car', path: 'nightcar', index: 0 });
+  });
+});
+
+describe('carProgress', () => {
+  it('races the learning cars round their track in a few seconds a lap', () => {
+    const lap = carProgress('track', 0, 6) - carProgress('track', 0, 0);
+    expect(lap).toBeGreaterThanOrEqual(1);
+  });
+  it('lets the racing cars gain and lose on each other, so they overtake', () => {
+    const gap = (t: number) => carProgress('track', 1, t) - carProgress('track', 0, t);
+    const gaps = [0, 3, 6, 9, 12].map(gap);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(0.05);
+  });
+  it('keeps the night car on its slow cruise', () => {
+    expect(carProgress('nightcar', 0, 10) - carProgress('nightcar', 0, 0)).toBeCloseTo(0.6, 5);
   });
 });

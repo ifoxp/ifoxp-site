@@ -52,7 +52,13 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
     bpy.ops.object.modifier_apply(modifier="planar")
     if blocks:
         face_colours(joined)
+    # parts that move would leave their shadows behind in the static bake
+    hidden = [o for o in moving if o.name.startswith(("car_", "spin_")) and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True
     _bake([joined], [out_png], size, samples, light_only=blocks)
+    for o in hidden:
+        o.hide_render = False
 
     stem, ext = os.path.splitext(out_png)
     if moving:
@@ -73,25 +79,29 @@ CELL_CODES = {0.125: 1, 0.25: 2, 0.5: 3}
 
 def face_colours(obj):
     """Writes each face's albedo and block code into a corner colour
-    attribute: rgb is the albedo, alpha is (code + 0.5) / 8 where code is 0
-    for a plain face, 1/2/3 for cubes of 1/8, 1/4, 1/2 m, plus 4 when the
-    face glows. world/src/material.ts reads it back."""
+    attribute: rgb is the albedo, alpha is k / 255 with
+    k = pattern * 16 + glow * 8 + cube * 2 + 1, where cube is 0 for a plain
+    face and 1/2/3 for cubes of 1/8, 1/4, 1/2 m, glow is 1 when the face
+    emits, and pattern is voxel.PATTERNS. The low bit is always set, a marker
+    the art test checks. world/src/material.ts reads it back."""
     me = obj.data
     info = []
     for slot in obj.material_slots:
         m = slot.material
+        pattern = 0
         if m is not None and "albedo" in m:
             rgb, cell, emit = list(m["albedo"]), float(m["cell"]), float(m["emit"])
+            pattern = int(m.get("pattern", 0))
         else:
             bsdf = m.node_tree.nodes.get("Principled BSDF") if m is not None else None
             rgb = list(bsdf.inputs["Base Color"].default_value)[:3] if bsdf else [0.8, 0.8, 0.8]
             cell = 0.0
             emit = bsdf.inputs["Emission Strength"].default_value if bsdf else 0.0
-        code = CELL_CODES.get(cell, 0) + (4 if emit > 0 else 0)
-        info.append((rgb, (code + 0.5) / 8))
+        k = pattern * 16 + (8 if emit > 0 else 0) + CELL_CODES.get(cell, 0) * 2 + 1
+        info.append((rgb, k / 255))
     attr = me.color_attributes.new("block", "BYTE_COLOR", "CORNER")
     for poly in me.polygons:
-        rgb, a = info[poly.material_index] if info else ([0.8, 0.8, 0.8], 0.5 / 8)
+        rgb, a = info[poly.material_index] if info else ([0.8, 0.8, 0.8], 1 / 255)
         for li in poly.loop_indices:
             attr.data[li].color = (*rgb, a)
     me.color_attributes.active_color = attr

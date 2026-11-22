@@ -22,6 +22,10 @@ _FACES = {
     (0, 0, -1): ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)),
 }
 _cache = {}
+# surface pattern per swatch, drawn by the runtime (world/src/material.ts):
+# 1 grass, 2 dirt, 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle
+PATTERNS = {"grass": 1, "grass_b": 1, "dirt": 2, "stone": 3, "stone_b": 3, "deep": 3, "plank": 4, "trunk": 4,
+            "leaf_green": 5, "leaf_teal": 5, "leaf_a": 5, "leaf_b": 5, "pine": 5, "roof": 6, "snow": 7, "sand": 7}
 
 
 class Grid:
@@ -157,5 +161,6 @@ def block_material(island, swatch, cell, emission=0.0, jitter=0.09, seam=0.24):
     mat["albedo"] = list(rgb.outputs["Color"].default_value)[:3]
     mat["cell"] = cell
     mat["emit"] = emission
+    mat["pattern"] = PATTERNS.get(swatch, 0)
     _cache[key] = mat
     return mat

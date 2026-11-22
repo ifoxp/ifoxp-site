@@ -1,5 +1,5 @@
 // Reads a .glb just far enough to check what the art pipeline produced:
-// the JSON chunk and the size of the binary chunk. No dependencies.
+// the JSON chunk and the binary chunk. No dependencies.
 import { readFileSync } from 'node:fs';
 
 export function readGlb(path) {
@@ -9,5 +9,6 @@ export function readGlb(path) {
   const json = JSON.parse(buf.toString('utf8', 20, 20 + jsonLength));
   const binStart = 20 + jsonLength;
   const binLength = binStart < buf.length ? buf.readUInt32LE(binStart) : 0;
-  return { json, binLength, fileBytes: buf.length };
+  const bin = binLength ? buf.subarray(binStart + 8, binStart + 8 + binLength) : Buffer.alloc(0);
+  return { json, binLength, bin, fileBytes: buf.length };
 }

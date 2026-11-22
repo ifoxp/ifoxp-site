@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { Billboards, glowTexture } from './fx/billboards';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { closedLoop, pointsAlong, threeAxis } from './fx/paths';
+import { closedLoop, pointsAlong, threeAxis, carProgress } from './fx/paths';
 import { createOutlineMaterial, createStylizedMaterial } from './material';
 import type { Palette } from './palette';
 import type { Settings } from './quality';
@@ -317,7 +317,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
       for (const c of cars) {
         const pl = polylines.get(c.path);
         if (!pl) continue;
-        const u = t * 0.06 + c.index / 3;
+        const u = carProgress(c.path, c.index, t);
         pointsAlong(pl.pts, u, c.obj.position);
         pointsAlong(pl.pts, u + 0.01, tmp);
         c.obj.lookAt(c.obj.parent!.localToWorld(tmp.clone()));

@@ -39,6 +39,28 @@ test('only the Games land carries per-face colour, so its blocks are drawn sharp
   assert.deepEqual(withColour, ['baked_games']);
 });
 
+test('the Games blocks carry several surface patterns (grass, dirt, stone, wood, leaves...)', () => {
+  const { json, bin } = glb();
+  const node = json.nodes.find((n) => n.name === 'baked_games');
+  const prim = json.meshes[node.mesh].primitives[0];
+  const acc = json.accessors[prim.attributes.COLOR_0];
+  const view = json.bufferViews[acc.bufferView];
+  const comps = acc.type === 'VEC4' ? 4 : 3;
+  assert.equal(comps, 4, 'colour carries the block code in alpha');
+  const size = acc.componentType === 5121 ? 1 : 2;
+  const max = size === 1 ? 255 : 65535;
+  const stride = view.byteStride || comps * size;
+  const patterns = new Set();
+  for (let i = 0; i < acc.count; i++) {
+    const at = (view.byteOffset || 0) + (acc.byteOffset || 0) + i * stride + 3 * size;
+    const a = size === 1 ? bin.readUInt8(at) : bin.readUInt16LE(at);
+    const k = Math.round((a / max) * 255);
+    assert.equal(k % 2, 1, `block code ${k} lacks its marker bit`);
+    patterns.add(Math.floor(k / 16));
+  }
+  assert.ok(patterns.size >= 5, `patterns: ${[...patterns]}`);
+});
+
 test('meshes ship without normals: flat faces get theirs in the shader', () => {
   const { json } = glb();
   const withNormals = json.meshes.filter((m) => m.primitives.some((p) => 'NORMAL' in p.attributes)).map((m) => m.name);

@@ -81,27 +81,68 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
       varying vec4 vColor;
       varying vec3 vLocal;
 
-      // The bake writes, per face: albedo in rgb and a code in alpha (alpha * 8):
-      // 0 plain, 1/2/3 cubes of 1/8, 1/4, 1/2 m, plus 4 when the face glows.
-      // Cubes are found from the mesh's own coordinates, which the bake keeps
-      // equal to the island's, so seams land on cube edges at any distance.
+      // The bake writes, per face, the albedo in rgb and k = alpha * 255 with
+      // k = pattern * 16 + glow * 8 + cube * 2 + 1 (art/lib/bake.py face_colours):
+      // cube 0 plain, 1/2/3 cubes of 1/8, 1/4, 1/2 m; patterns 1 grass, 2 dirt,
+      // 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle. Cubes are
+      // found from the mesh's own coordinates, which the bake keeps equal to
+      // the island's, so seams land on cube edges at any distance.
+      float hash(vec3 p) {
+        return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      }
+
+      // 8 x 8 pixels painted across one face of one cube
+      float pattern(float pat, vec2 q, vec3 id) {
+        vec2 f = fract(q);
+        vec2 px = floor(f * 8.0);
+        float h = hash(vec3(px, dot(id, vec3(1.0, 57.0, 113.0))));
+        if (pat < 1.5) return 1.0 + (h < 0.16 ? 0.13 : 0.0) - (h > 0.86 ? 0.11 : 0.0);  // grass
+        if (pat < 2.5) return 1.0 - (h > 0.78 ? 0.16 : 0.0) + (h < 0.07 ? 0.12 : 0.0);  // dirt
+        if (pat < 3.5) {                                                                  // stone
+          float blot = hash(vec3(floor(f * 3.0), dot(id, vec3(7.0, 3.0, 11.0))));
+          return (0.9 + 0.14 * blot) - (h > 0.9 ? 0.2 : 0.0);
+        }
+        if (pat < 4.5) {                                                                  // planks
+          float row = floor(f.y * 4.0);
+          float seam = step(fract(f.y * 4.0), 0.14);
+          return (0.92 + 0.14 * hash(vec3(row, id.xz))) * (1.0 - 0.28 * seam) * (0.97 + 0.06 * h);
+        }
+        if (pat < 5.5) return 0.84 + 0.3 * h - (h > 0.93 ? 0.25 : 0.0);                  // leaves
+        if (pat < 6.5) {                                                                  // roof tiles
+          float row = floor(f.y * 4.0);
+          float x = fract(f.x * 2.0 + row * 0.5);
+          float edge = max(step(fract(f.y * 4.0), 0.16), step(x, 0.08));
+          return (0.95 + 0.08 * h) * (1.0 - 0.3 * edge);
+        }
+        return 0.96 + 0.08 * h;                                                           // soft
+      }
+
       vec3 blockColour() {
-        float code = floor(vColor.a * 8.0);
-        float glow = step(4.0, code);
-        float cc = code - 4.0 * glow;
+        float k = floor(vColor.a * 255.0 + 0.5);
+        float pat = floor(k / 16.0);
+        float glow = mod(floor(k / 8.0), 2.0);
+        float cc = mod(floor(k / 2.0), 4.0);
         vec3 albedo = vColor.rgb;
         if (cc > 0.5) {
           float cell = 0.125 * pow(2.0, cc - 1.0);
           vec3 n = normalize(cross(dFdx(vLocal), dFdy(vLocal)));  // the flat face's own normal
           vec3 id = floor((vLocal - n * 0.5 * cell) / cell);
-          albedo *= 0.91 + 0.18 * fract(sin(dot(id, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          vec3 f = fract(vLocal / cell);
-          vec3 e = min(f, 1.0 - f) + abs(n);
-          float d = min(min(e.x, e.y), e.z);
-          // seams fade out where a cube shrinks to a few pixels, instead of shimmering
           float perPixel = length(fwidth(vLocal)) / cell;
+          albedo *= 0.93 + 0.14 * hash(id);
+          // the painted pixels, faded out once they shrink below a screen pixel
+          vec3 an = abs(n);
+          vec2 q = (an.z > 0.5 ? vLocal.xy : (an.x > 0.5 ? vLocal.yz : vLocal.xz)) / cell;
+          if (pat > 0.5) albedo *= mix(1.0, pattern(pat, q, id), 1.0 - smoothstep(0.07, 0.14, perPixel));
+          // a bevel: tops catch light along their edges, sides along their top lip
+          vec3 f = fract(vLocal / cell);
+          vec3 e = min(f, 1.0 - f) + an;
+          float d = min(min(e.x, e.y), e.z);
+          float lip = an.z > 0.5 ? (n.z > 0.0 ? 1.0 - smoothstep(0.05, 0.14, d) : 0.0)
+                                 : smoothstep(0.84, 0.9, f.z) * (1.0 - smoothstep(0.95, 0.98, f.z));
+          albedo *= 1.0 + 0.1 * lip;
+          // seams fade out where a cube shrinks to a few pixels, instead of shimmering
           float strength = 0.24 * (1.0 - smoothstep(0.12, 0.35, perPixel));
-          albedo *= 1.0 - strength * (1.0 - smoothstep(0.0, max(0.07, perPixel * 1.5), d));
+          albedo *= 1.0 - strength * (1.0 - smoothstep(0.0, max(0.05, perPixel * 1.5), d));
         }
         // the light map holds half the light, so it can store up to twice white
         return albedo * texture2D(map, vUv).rgb * 2.0 + albedo * glow * 1.5;

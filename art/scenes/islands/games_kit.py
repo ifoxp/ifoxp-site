@@ -210,7 +210,7 @@ def _disc(radius, centre):
 # --- learning cars -----------------------------------------------------------
 
 def car(colour, name="car"):
-    """A little race car, nose to -y, with five sensor rays fanned ahead."""
+    """A little race car, nose to -y, with its shadow under it."""
     body = _m(colour)
     tyre = _m("anvil")
     parts = [shapes.beveled_box(0.26, 0.06, 0.46, 0.02, body, f"{name}_chassis", (0, 0, 0.035)),
@@ -225,15 +225,19 @@ def car(colour, name="car"):
             w = bpy.context.active_object
             w.data.materials.append(tyre)
             parts.append(w)
-    ray = _m("water", emission=6.0)
-    nose = Vector((0, -0.25, 0.08))
-    for deg in (-50, -25, 0, 25, 50):
-        a = math.radians(deg)
-        length = 0.75 if deg == 0 else 0.6
-        r = shapes.beveled_box(0.014, 0.014, length, 0.0, ray, f"{name}_ray",
-                               nose + Vector((math.sin(a), -math.cos(a), 0)) * length / 2)
-        r.rotation_euler = (0, 0, a)
-        parts.append(r)
+    # its own soft shadow, which travels with it (the island bake leaves cars out)
+    bm = bmesh.new()
+    c = bm.verts.new((0, 0, 0.004))
+    ring = [bm.verts.new((0.2 * math.cos(t), 0.3 * math.sin(t), 0.004)) for t in (2 * math.pi * i / 16 for i in range(16))]
+    for i in range(16):
+        bm.faces.new((c, ring[i], ring[(i + 1) % 16]))
+    me = bpy.data.meshes.new(f"{name}_shadow")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(_m("core"))
+    shadow = bpy.data.objects.new(f"{name}_shadow", me)
+    bpy.context.collection.objects.link(shadow)
+    parts.append(shadow)
     return shapes._join(parts, (0, 0, 0), name)
 
 
