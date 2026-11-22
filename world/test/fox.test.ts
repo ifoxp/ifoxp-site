@@ -59,6 +59,29 @@ describe('createFox', () => {
     const toViewer = viewer.clone().sub(node.position).setY(0).normalize();
     expect(nose.dot(toViewer)).toBeGreaterThan(Math.cos(Math.PI / 3) - 0.01);
   });
+  it('lands with a squash: the body flattens for a moment and springs back', () => {
+    const node = foxNode();
+    const body = node.getObjectByName('fox_body')!;
+    const fox = createFox(node);
+    fox.flyTo(new Vector3(2, 0, 0));
+    let t = 0, minY = 1;
+    while (fox.moving && t < 10) { t += 0.02; fox.update(t, 0.02); }
+    for (let k = 0; k < 15; k++) { t += 0.02; fox.update(t, 0.02); minY = Math.min(minY, body.scale.y); }
+    expect(minY).toBeLessThan(0.93);
+    for (let k = 0; k < 100; k++) { t += 0.02; fox.update(t, 0.02); }
+    expect(body.scale.y).toBeCloseTo(1, 2);
+  });
+  it('now and then glances at the viewer while it works', () => {
+    const node = foxNode();
+    const head = node.getObjectByName('fox_head')!;
+    const viewer = new Vector3(10, 2, 0);  // off to the fox's side
+    const fox = createFox(node, { viewer: () => viewer });
+    fox.flyTo(new Vector3(0, 0, 0.1), new Vector3(0, 0, 5));
+    let t = 0, most = 0;
+    while (fox.moving && t < 10) { t += 0.05; fox.update(t, 0.05); }
+    for (let k = 0; k < 240; k++) { t += 0.05; fox.update(t, 0.05); most = Math.max(most, head.rotation.y); }
+    expect(most).toBeGreaterThan(0.3);
+  });
   it('hovers: bobs up and down at rest', () => {
     const node = foxNode();
     const fox = createFox(node);

@@ -17,7 +17,7 @@ from lib import palette, roles
 
 ORANGE, DEEP, CREAM, DARK, EYE_HI = "#f28a3a", "#d9652a", "#fff1dc", "#2b1d22", "#ffffff"
 MAGIC = "#8ff7ff"
-AMBER, SOCK, SCARF, SCARF_DEEP = "#ffb52e", "#3b2629", "#24c7b8", "#14968c"
+AMBER, SOCK, SCARF, SCARF_DEEP, BLUSH = "#ffb52e", "#b8502a", "#24c7b8", "#14968c", "#f78f8a"
 
 
 def _mat(name, hex_colour, emission=0.0, rough=0.6):
@@ -86,9 +86,9 @@ def _cone(name, r, h, mat, segs=8, at=(0, 0, 0), squash=(1, 1)):
 
 def _ear(side, orange, cream, dark):
     """A pointed triangular ear: orange outside, cream inside, a dark tip."""
-    outer = _cone("ear_o", 0.12, 0.26, orange, segs=12, squash=(1.0, 0.5))
-    inner = _cone("ear_i", 0.08, 0.19, cream, segs=12, squash=(1.0, 0.32), at=(0, -0.026, 0.01))
-    tip = _cone("ear_t", 0.05, 0.09, dark, segs=12, squash=(1.0, 0.5), at=(0, 0, 0.17))
+    outer = _cone("ear_o", 0.15, 0.34, orange, segs=12, squash=(1.0, 0.5))
+    inner = _cone("ear_i", 0.11, 0.21, cream, segs=12, squash=(1.0, 0.4), at=(0, -0.03, 0.01))
+    tip = _cone("ear_t", 0.043, 0.065, dark, segs=12, squash=(1.0, 0.5), at=(0, 0, 0.275))
     ear = _join([outer, inner, tip], "fox_ear_mesh_" + ("l" if side < 0 else "r"))  # fox_: kept out of the island bake
     ear.rotation_euler = (math.radians(-6), math.radians(14 * side), 0)
     return ear
@@ -104,7 +104,7 @@ def _tail(orange, cream):
         a = math.radians(-10 + 110 * t)
         c = Vector((0, 0.34 * math.sin(math.radians(80) * t) + 0.05, 0.36 * (1 - math.cos(a)) * 0.9 + 0.02 * t))
         c = Vector((0, 0.05 + 0.3 * t, 0.02 + 0.42 * t * t))
-        c.x = 0.03 * math.sin(math.pi * t * 1.5)  # a lazy S, not a stiff cone
+        c.x = 0.03 * math.sin(math.pi * t * 1.5) + 0.35 * max(0.0, t - 0.55)  # a lazy S whose tip curls round to show from the front
         r = 0.035 + 0.16 * math.sin(math.pi * t) ** 0.7 * (1 - 0.2 * t)
         if k == n:
             r = 0.001
@@ -116,7 +116,7 @@ def _tail(orange, cream):
     for k, (r0, r1) in enumerate(zip(rings, rings[1:])):
         for i in range(segs):
             f = bm.faces.new((r0[i], r0[(i + 1) % segs], r1[(i + 1) % segs], r1[i]))
-            f.material_index = 1 if k >= n - 5 else 0
+            f.material_index = 1 if k >= n - 3 else 0
     bm.faces.new(rings[0][::-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new("fox_tail_mesh")
@@ -151,77 +151,70 @@ def fox(at=(0, 0, 0), parent=None):
 
     hips = _pivot("fox_body", root, (0, 0, 0.22))
     torso = _join([_blob("torso", 0.15, (0.95, 0.85, 1.25), orange, at=(0, 0, 0.14)),
-                   _blob("belly", 0.11, (0.8, 0.45, 1.05), cream, at=(0, -0.075, 0.12))], "fox_torso")
+                   _blob("belly", 0.11, (0.82, 0.45, 1.5), cream, at=(0, -0.078, 0.13))], "fox_torso")
     torso.parent = hips
-    # a cream ruff of fur on the chest, and a teal scarf with its ends blowing back
-    ruff = []
-    for k in range(7):
-        a = math.radians(-60 + 20 * k)
-        tuft = _cone("ruff", 0.05, 0.12, cream, segs=6, squash=(1.0, 0.55))
-        tuft.rotation_euler = (math.radians(180 - 25), 0, a)
-        tuft.location = (math.sin(a) * 0.1, -math.cos(a) * 0.1 - 0.02, 0.3)
-        ruff.append(tuft)
+    # a soft cream ruff under the chin, and below it a teal scarf whose ends fly out sideways
+    ruff, ruff_cream = [], _mat("ruff", "#f5dcc0")  # two steps warmer than the face, so chin and collar part
+    for k in range(3):
+        a = math.radians(-70 + 70 * k)
+        ruff.append(_blob("ruff", 0.065, (1.1, 0.5, 0.55), ruff_cream, at=(math.sin(a) * 0.1, -math.cos(a) * 0.1 - 0.015, 0.285 - 0.01 * abs(k - 1)), subdiv=2))
     _join(ruff, "fox_ruff").parent = hips
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.125, minor_radius=0.035, major_segments=24, minor_segments=8,
-                                     location=(0, 0, 0.33))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.034, major_segments=24, minor_segments=8,
+                                     location=(0, 0, 0.235))
     band = bpy.context.active_object
     band.scale = (1.0, 0.95, 0.8)
     band.data.materials.append(scarf)
     ends = []
-    for k, (dx, ang, ln) in enumerate(((0.05, 18, 0.2), (-0.02, -8, 0.16))):
-        e = _blob("scarf_end", 0.05, (0.75, 0.22, ln / 0.1), scarf_deep if k else scarf, at=(0, 0, 0), subdiv=2)
-        e.rotation_euler = (math.radians(-55), math.radians(ang), 0)
-        e.location = (dx, 0.13, 0.27)
+    for k, (dx, ang) in enumerate(((0.1, 38), (0.05, 62))):
+        e = _blob("scarf_end", 0.05, (1.0, 0.3, 2.5), scarf_deep if k else scarf, at=(0, 0, -0.1), subdiv=2)
+        e.rotation_euler = (math.radians(-30), math.radians(ang), 0)
+        e.location = (dx, 0.08, 0.23)
         ends.append(e)
     _join([band, *ends], "fox_scarf").parent = hips
 
     head = _pivot("fox_head", hips, (0, 0, 0.32))
     skull = _blob("skull", 0.23, (1.12, 0.98, 0.95), orange, at=(0, 0, 0.17))
-    cheeks = _blob("cheeks", 0.17, (1.25, 0.72, 0.62), cream, at=(0, -0.11, 0.1))
+    # one cream mask: cheeks and snout, flowing down into the ruff
+    cheeks = _blob("cheeks", 0.17, (1.15, 0.72, 0.66), cream, at=(0, -0.11, 0.09))
     snout = _blob("snout", 0.085, (0.9, 1.15, 0.72), cream, at=(0, -0.2, 0.1))  # short and round: a cub, not a tube
     nose = _blob("nose", 0.034, (1.35, 0.9, 0.85), dark, at=(0, -0.29, 0.13), subdiv=2)
     parts = [skull, cheeks, snout, nose]
-    amber, mouth = _mat("amber", AMBER, rough=0.3), dark
+    amber, blush = _mat("amber", AMBER, rough=0.3), _mat("blush", BLUSH)
     for sgn in (-1, 1):
-        # big glossy eyes: dark, an amber iris low in them, a big and a small glint
-        parts.append(_blob("eye", 0.064, (0.85, 0.45, 1.18), dark, at=(sgn * 0.1, -0.195, 0.205), subdiv=3))
-        parts.append(_blob("iris", 0.034, (1.0, 0.4, 0.8), amber, at=(sgn * 0.1, -0.222, 0.18), subdiv=2))
-        parts.append(_blob("glint", 0.02, (1, 0.45, 1), hi, at=(sgn * 0.1 - 0.018, -0.226, 0.235), subdiv=2))
-        parts.append(_blob("glint2", 0.009, (1, 0.45, 1), hi, at=(sgn * 0.1 + 0.02, -0.226, 0.17), subdiv=1))
-        # brows: a small dark arc above each eye gives it expression
-        brow = _blob("brow", 0.03, (1.4, 0.35, 0.32), mouth, at=(sgn * 0.11, -0.19, 0.3), subdiv=2)
-        brow.rotation_euler = (0, sgn * math.radians(-14), 0)
-        parts.append(brow)
-        parts.append(_blob("blush", 0.032, (1.25, 0.4, 0.68), deep, at=(sgn * 0.165, -0.165, 0.11), subdiv=2))
-        # the little "w" of the mouth under the nose
-        parts.append(_blob("mouth", 0.016, (1.5, 0.5, 0.45), mouth, at=(sgn * 0.016, -0.282, 0.07), subdiv=1))
-        # cheek fluff: two cream tufts pointing out and down
-        for k, (dz, ang) in enumerate(((0.06, 30), (0.0, 55))):
-            tuft = _cone("tuft", 0.045, 0.11, cream, segs=6, squash=(1.0, 0.6))
-            tuft.rotation_euler = (0, sgn * math.radians(90 + ang - 20), 0)
-            tuft.location = (sgn * 0.2, -0.06, 0.06 + dz)
-            parts.append(tuft)
+        # big glossy eyes: an amber iris round a dark pupil, one big glint top-outer
+        parts.append(_blob("eye", 0.078, (0.85, 0.45, 1.18), dark, at=(sgn * 0.092, -0.192, 0.205), subdiv=3))
+        parts.append(_blob("iris", 0.055, (1.0, 0.38, 1.05), amber, at=(sgn * 0.092, -0.216, 0.205), subdiv=3))
+        parts.append(_blob("pupil", 0.03, (1.0, 0.4, 1.1), dark, at=(sgn * 0.092, -0.232, 0.205), subdiv=2))
+        parts.append(_blob("glint", 0.022, (1, 0.45, 1), hi, at=(sgn * 0.114, -0.241, 0.24), subdiv=2))
+        parts.append(_blob("blush", 0.05, (1.3, 0.35, 0.7), blush, at=(sgn * 0.16, -0.157, 0.1), subdiv=2))
+        # cheek fluff: one soft lobe with a gentle bump, no points
+        parts.append(_blob("smile", 0.012, (1.6, 0.4, 0.3), dark, at=(sgn * 0.014, -0.283, 0.085), subdiv=1))
+        parts.append(_blob("fluff", 0.07, (0.9, 0.5, 0.7), cream, at=(sgn * 0.15, -0.09, 0.06), subdiv=2))
     _join(parts, "fox_face").parent = head
     for sgn, side in ((-1, "l"), (1, "r")):
         ear_pivot = _pivot(f"fox_ear_{side}", head, (sgn * 0.12, 0.02, 0.33))
         _ear(sgn, orange, cream, dark).parent = ear_pivot
 
     for sgn, side in ((-1, "l"), (1, "r")):
-        shoulder = _pivot(f"fox_arm_{side}", hips, (sgn * 0.15, -0.01, 0.26))
-        arm = _blob(f"arm_{side}", 0.045, (0.9, 0.9, 2.3), orange, at=(0, 0, -0.09), subdiv=2)
-        paw = _blob(f"hand_{side}", 0.05, (1.0, 1.0, 0.95), sock, at=(0, -0.01, -0.2), subdiv=2)
-        cuff = _blob(f"cuff_{side}", 0.047, (1.0, 1.0, 0.7), sock, at=(0, 0, -0.16), subdiv=2)
-        _join([arm, cuff, paw], f"fox_armmesh_{side}").parent = shoulder
-        hip = _pivot(f"fox_leg_{side}", hips, (sgn * 0.07, 0.0, 0.02))
+        shoulder = _pivot(f"fox_arm_{side}", hips, (sgn * 0.16, -0.01, 0.25))
+        arm = _blob(f"arm_{side}", 0.065, (0.9, 0.9, 1.9), orange, at=(0, 0, -0.085), subdiv=2)
+        cuff = _blob(f"cuff_{side}", 0.064, (1.0, 1.0, 0.7), sock, at=(0, 0, -0.155), subdiv=2)
+        paw = _blob(f"hand_{side}", 0.068, (1.0, 1.0, 0.92), cream, at=(0, -0.01, -0.195), subdiv=2)
+        armmesh = _join([arm, cuff, paw], f"fox_armmesh_{side}")
+        armmesh.parent = shoulder
+        armmesh.rotation_euler = (math.radians(-15), 0, math.radians(-8 * sgn))  # paws a little forward and turned in
+        hip = _pivot(f"fox_leg_{side}", hips, (sgn * 0.1, 0.0, 0.02))
         leg = _blob(f"leg_{side}", 0.055, (1.0, 1.0, 1.6), orange, at=(0, 0, -0.06), subdiv=2)
         shin = _blob(f"shin_{side}", 0.052, (1.0, 1.0, 1.0), sock, at=(0, 0, -0.12), subdiv=2)
-        foot = _blob(f"foot_{side}", 0.062, (1.0, 1.5, 0.6), sock, at=(0, -0.03, -0.17), subdiv=2)
+        foot = _blob(f"foot_{side}", 0.085, (1.0, 1.4, 0.58), sock, at=(0, -0.035, -0.17), subdiv=2)
         _join([leg, shin, foot], f"fox_legmesh_{side}").parent = hip
 
     tail = _pivot("fox_tail", hips, (0, 0.12, 0.02))
-    _tail(orange, cream).parent = tail
+    brush = _tail(orange, cream)
+    brush.parent = tail
+    brush.rotation_euler = (0, 0, math.radians(-25))  # swung to one side, so the cream tip shows past the hip from the front
 
-    charm = _pivot("fox_charm", hips, (0, -0.14, 0.2))
+    charm = _pivot("fox_charm", hips, (0, -0.135, 0.13))
     bm = bmesh.new()
     star = []
     for k in range(10):

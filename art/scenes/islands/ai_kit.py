@@ -148,10 +148,11 @@ def hq_tower(at=(0, 0, 0), seed=3):
 
 # --- the AI core ---------------------------------------------------------------
 
-def data_center(at=(0, 0, 0)):
+def data_center(at=(0, 0, 0), beam=True):
     """A low rounded pavilion with roof vents, and over it the AI core: a
     hologram sphere of glowing edges round a bright heart, held in a beam
-    of light. Returns (building, glow, core_centre); glow joins the
+    of light (beam=False leaves the beam out, for a caller that holds the
+    core its own way). Returns (building, glow, core_centre); glow joins the
     hologram, heart, beam and the building's light strips."""
     at = Vector(at)
     concrete, steel, dark = _m("concrete"), _m("steel"), _m("dark_steel")
@@ -181,10 +182,11 @@ def data_center(at=(0, 0, 0)):
             shapes.beveled_box(0.02, 0.04, 1.6, 0.0, teal, "strip", (-1.51, 0, 0.5))]
     glow += rack_glow
     centre = Vector((0, -0.25, 3.3))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.08, depth=2.4, location=(0, -0.25, 2.1))
-    beam = bpy.context.active_object
-    beam.data.materials.append(teal)
-    glow.append(beam)
+    if beam:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.08, depth=2.4, location=(0, -0.25, 2.1))
+        b = bpy.context.active_object
+        b.data.materials.append(teal)
+        glow.append(b)
     glow.append(_ico(0.36, 2, _m("holo", emission=4.0), centre, "heart"))
     # a thin column of light from the core up into the night
     bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.035, depth=7.0, location=centre + Vector((0, 0, 3.9)))

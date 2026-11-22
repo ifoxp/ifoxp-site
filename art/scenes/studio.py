@@ -110,8 +110,11 @@ PROPS = {
     "secondary": (lambda: [ai_kit.small_landmark(k, at=((i % 3 - 1) * 1.8, (i // 3) * 1.8 - 0.9, 0)) for i, k in enumerate(
         ("research-assistant", "meeting-notes", "company-bot", "price-search", "erp-agents", "youth-hackathon"))],
         (0, 0, 0.5), 7.0),
-    "fox": (lambda: fox.fox(at=(0, 0, 0.35)), (0, 0, 0.7), 2.0),
+    "fox": (lambda: fox.fox(at=(0, 0, 0.35)), (0, 0, 0.9), 2.6),
+    "people": (lambda: [kness_dioramas.person((x, 0, 0), sh, 0.4 * x) for x, sh in
+                        ((-0.6, "shirt_a"), (-0.2, "shirt_b"), (0.21, "shirt_c"), (0.62, "shirt_d"))], (0, 0, 0.5), 2.4),
     **{f"d_{slug}": (_diorama(slug), (0, 0, 1.3), 9.5) for slug in kness_dioramas.BUILDERS},
+    "d_ai-chat-platform": (_diorama("ai-chat-platform"), (0, 0, 2.2), 13.0),  # the core floats high: frame it whole
     "kness": (_kness, (0, -0.4, 1.4), 9.0),
     "lamps": (_lamps, (0, 0, 0.75), 3.2),
     "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.4), 8.0),

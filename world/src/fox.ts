@@ -38,6 +38,8 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
   const tmp = new Vector3(), prev = new Vector3();
   const cur: Required<Pose> = { armL: 0, armR: 0, spreadL: 0, spreadR: 0, legs: 0, lean: 0, sit: 0, lift: 0, head: 0, turn: 0, jitter: 0, ears: 0, spin: 0 };
   let yaw = node.rotation.y;
+  let landed = -1, now = 0, crouch = 0;  // when it last touched down; a crouch before take-off (s left)
+  let glance = 0;  // how far its head is turned to the viewer
 
   const arc = (k: number, out: Vector3) => {
     const s = k * k * (3 - 2 * k);
@@ -56,13 +58,16 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
       to = dest.clone();
       length = from.distanceTo(to);
       u = length < 0.05 ? 1 : 0;
+      crouch = u < 1 && landed >= 0 ? 0.22 : 0;  // a little crouch, then the jump
       target = dest.clone();
       cast = 0;
       act = null;
       if (u >= 1) { home.copy(to); cast = 1e-6; opts.onArrive?.(target); }
     },
     update(t, dt) {
-      const flying = u < 1;
+      now = t;
+      if (crouch > 0) crouch = Math.max(0, crouch - dt);
+      const flying = u < 1 && crouch <= 0;
       if (flying) {
         prev.copy(home);
         u = Math.min(1, u + (dt * SPEED) / Math.max(1, length * 1.2));
@@ -70,12 +75,12 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
         tmp.subVectors(home, prev);
         if (tmp.lengthSq() > 1e-8) yaw = Math.atan2(tmp.x, tmp.z);
         node.rotation.x = Math.max(-0.35, Math.min(0.35, (tmp.y / Math.max(dt, 1e-3)) * -0.08)) + 0.25;  // leaning into the flight
-        if (u >= 1) { cast = 1e-6; node.rotation.x = 0; if (target) opts.onArrive?.(target); }
+        if (u >= 1) { cast = 1e-6; node.rotation.x = 0; landed = t; if (target) opts.onArrive?.(target); }
       } else if (cast > 0) {
         cast += dt;
         if (cast > CAST_S) cast = 0;
       }
-      if (!flying && look) {  // perched: turn to face the project, but never show the viewer its back
+      if (!flying && u >= 1 && look) {  // perched: turn to face the project, but never show the viewer its back
         let want = Math.atan2(look.x - home.x, look.z - home.z);
         const eye = opts.viewer?.();
         if (eye) {
@@ -88,7 +93,8 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
         yaw += d * Math.min(1, dt * 6);
       }
       // the pose to reach: flying (arms back, legs together), the act, or a gentle idle
-      const want: Pose = flying ? { armL: -0.5, armR: -0.5, legs: 0.3, ears: -0.4 }
+      const want: Pose = crouch > 0 ? { lean: 0.35, legs: -0.5, armL: -0.4, armR: -0.4, lift: -0.08, ears: -0.6 }
+        : flying ? { armL: -0.5, armR: -0.5, legs: 0.3, ears: -0.4 }
         : act ?? { armL: 0.15 + 0.1 * Math.sin(t * 1.7), armR: 0.15 + 0.1 * Math.sin(t * 1.7 + 1), head: 0.05 * Math.sin(t * 0.8) };
       const k = 1 - Math.exp(-dt * 12);
       for (const key of Object.keys(cur) as (keyof Pose)[]) cur[key] += ((want[key] ?? 0) - cur[key]) * k;
@@ -97,20 +103,33 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
       node.position.copy(home);
       node.position.y += Math.sin(t * 2.2) * BOB * (1 - cur.sit) + cur.lift;
       const j = cur.jitter;
+      // touching down: the body squashes and springs back
+      const since = landed >= 0 ? now - landed : 99;
+      const squash = since < 1.2 ? 0.16 * Math.exp(-since * 6) * Math.cos(since * 16) : 0;
       if (body) {
         body.rotation.set(cur.lean + j * Math.sin(t * 53), j * Math.sin(t * 47), j * Math.sin(t * 61));
         body.position.y = bodyY - 0.15 * cur.sit;
+        body.scale.set(1 + squash * 0.7, 1 - squash, 1 + squash * 0.7);
       }
       // arms hang along -y; a negative x-rotation swings them forward, z-rotation spreads them out
       const [al, ar] = arms;
       if (al) al.rotation.set(-cur.armL, 0, side(al) * cur.spreadL);
       if (ar) ar.rotation.set(-cur.armR, 0, side(ar) * cur.spreadR);
       legs.forEach((l, i) => { if (l) l.rotation.x = -cur.legs + (flying ? 0 : 0.08 * Math.sin(t * 2 + i * Math.PI)) * (1 - cur.sit); });
-      if (head) head.rotation.set(cur.head, cur.turn, 0.05 * Math.sin(t * 0.9));
+      // every few seconds, while it works, it looks up at the viewer for a moment
+      let toViewer = 0;
+      const eye = !flying && u >= 1 ? opts.viewer?.() : null;
+      if (eye && Math.sin(t * 1.1) > 0.55) {
+        const v = Math.atan2(eye.x - home.x, eye.z - home.z) - node.rotation.y;
+        toViewer = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(v), Math.cos(v))));
+      }
+      glance += (toViewer - glance) * (1 - Math.exp(-dt * 5));
+      if (head) head.rotation.set(cur.head * (1 - Math.abs(glance)), cur.turn + glance, 0.05 * Math.sin(t * 0.9));
       ears.forEach((e, i) => { if (e) e.rotation.x = -0.5 * cur.ears + Math.max(0, Math.sin(t * 3.1 + i * 2)) ** 8 * 0.3; });
       if (tail) {
         tail.rotation.x = flying ? 0.6 + Math.sin(t * 9) * 0.1 : Math.sin(t * 1.6) * 0.12 + j * Math.sin(t * 70);
-        tail.rotation.y = Math.sin(t * (flying ? 7 : 1.3)) * (flying ? 0.12 : 0.25);
+        const happy = Math.max(0, cur.ears);  // ears up: a happy, quicker wag
+        tail.rotation.y = Math.sin(t * (flying ? 7 : 1.3 + 6 * happy)) * (flying ? 0.12 : 0.25 + 0.15 * happy);
       }
       if (ring) { ring.rotation.y = t * 1.5; ring.scale.setScalar((1 + 0.08 * Math.sin(t * 3)) * (1 - 0.7 * cur.sit)); }
     },
