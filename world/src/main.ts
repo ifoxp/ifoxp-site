@@ -5,6 +5,7 @@ import { loadScene } from './loader';
 import { FpsGovernor, initialTier, settingsFor, tierOverride, type Tier } from './quality';
 import { createLabels, type LabelText } from './labels';
 import { buildOverview } from './overview';
+import { watchContextLoss } from './context';
 import { createPost } from './post';
 import { createPicker } from './picking';
 import type { IslandId } from './roles';
@@ -128,12 +129,24 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', resize);
     const gate = new LoopGate();
+    let loop: ((now: number) => void) | null = null;
+    watchContextLoss(canvas, root, {
+      pause: () => {
+        renderer.setAnimationLoop(null);
+        labels.setVisible(false);
+        if (card) card.hidden = true;
+      },
+      resume: () => {
+        labels.setVisible(rig.state === 'idle');
+        renderer.setAnimationLoop(loop);
+      },
+    });
     document.addEventListener('visibilitychange', () => { gate.visible = !document.hidden; });
     new IntersectionObserver(([e]) => { gate.onScreen = e.isIntersecting; }).observe(root);
     const governor = new FpsGovernor(tier);
     let current: Tier = tier;
     let prev = 0;
-    renderer.setAnimationLoop((now) => {
+    loop = (now: number) => {
       const t = still ? 4 : gate.elapsed(now);
       if (!gate.shouldRender()) return;
       const dt = Math.min(t - prev, 0.1);
@@ -155,12 +168,14 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       if (was === 'flying' && rig.state === 'focused' && arriving && card) {
         card.querySelector('[data-island]')!.textContent = LABELS[arriving].title;
         card.hidden = false;
+        card.querySelector('button')?.focus();
         root.dispatchEvent(new CustomEvent('world:island', { detail: { id: arriving } }));
       }
       if (was === 'flying' && rig.state === 'idle') labels.setVisible(true);
       labels.update(camera, root.clientWidth, root.clientHeight);
       post.render(dt);
-    });
+    };
+    renderer.setAnimationLoop(loop);
     root.classList.add('world--running');
     return 'running';
   } catch (e) {

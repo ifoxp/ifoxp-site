@@ -18,10 +18,14 @@ script="$1"; shift
 
 if [ "$NODE" != "local" ] && ssh -o ConnectTimeout=3 -o BatchMode=yes "$NODE" true 2>/dev/null; then
   echo "art: baking on $NODE (GPU)" >&2
-  ssh "$NODE" 'mkdir -p ~/ifoxp/art/out'
+  ssh "$NODE" 'blender --version | head -1' | grep -q '^Blender 5\.0\.1' \
+    || { echo "art: $NODE does not have Blender 5.0.1" >&2; exit 1; }
+  # a clean copy every time: no stale modules from an earlier run, no stale output
+  ssh "$NODE" 'rm -rf ~/ifoxp/art && mkdir -p ~/ifoxp/art/out'
   tar -C art --exclude=out --exclude='__pycache__' -cf - . | ssh "$NODE" 'tar -C ~/ifoxp/art -xf -'
   status=0
-  ssh "$NODE" "cd ~/ifoxp/art && ART_DEVICE=CUDA ART_BAKE_DEVICE=OPTIX blender -b --factory-startup -noaudio -P $script $*" || status=$?
+  remote_args=$(printf '%q ' "$script" "$@")
+  ssh "$NODE" "cd ~/ifoxp/art && ART_DEVICE=CUDA ART_BAKE_DEVICE=OPTIX blender -b --factory-startup -noaudio -P $remote_args" || status=$?
   mkdir -p art/out
   ssh "$NODE" 'tar -C ~/ifoxp/art/out -cf - .' | tar -C art/out -xf -
   exit $status

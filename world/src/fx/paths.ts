@@ -20,3 +20,9 @@ export function threeAxis(blenderAxis: 'x' | 'y' | 'z'): Vector3 {
     case 'z': return new Vector3(0, 1, 0);
   }
 }
+
+/** A loop's points with the first repeated at the end, so a lap has no gap. */
+export function closedLoop(points: Vector3[]): Vector3[] {
+  if (points.length < 2 || points[0].equals(points[points.length - 1])) return points;
+  return [...points, points[0].clone()];
+}

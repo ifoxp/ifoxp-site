@@ -3,11 +3,11 @@ import {
   type Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture,
 } from 'three';
 import { Billboards } from './fx/billboards';
-import { pointsAlong, threeAxis } from './fx/paths';
+import { closedLoop, pointsAlong, threeAxis } from './fx/paths';
 import { createStylizedMaterial } from './material';
 import type { Palette } from './palette';
 import type { Settings } from './quality';
-import { parseRole, type IslandId } from './roles';
+import { roleOf, type IslandId } from './roles';
 
 export interface IslandHandles {
   root: Object3D;
@@ -38,6 +38,12 @@ const HOVER_LIFT = 0.6;
 const HOVER_GLOW = 0.6;
 const HOVER_RATE = 4; // per second: ~250 ms to settle
 
+/** A cloud's slow wander around its home position: smooth, bounded, never wraps. */
+export function cloudOffset(i: number, t: number, out = new Vector3()): Vector3 {
+  const a = 0.011 + (i % 5) * 0.002;
+  return out.set(Math.sin(t * a + i) * 5, Math.sin(t * a * 0.7 + i * 1.7) * 0.6, Math.cos(t * a * 0.8 + i * 0.9) * 5);
+}
+
 /** Turns the loaded glTF into the living overview: materials, motion, clouds. */
 export function buildOverview(scene: Group, palette: Palette, s: Settings): Overview {
   const fogColor = new Color(palette.sky.horizon);
@@ -58,7 +64,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
         disposables.push(mat);
       }
     }
-    const role = parseRole(o.name);
+    const role = roleOf(o);
     if (!role) return;
     switch (role.kind) {
       case 'island':
@@ -93,7 +99,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
 
   // emissive materials, gathered after the material swap
   scene.traverse((o) => {
-    const role = parseRole(o.name);
+    const role = roleOf(o);
     if (role?.kind === 'emit' && (o as Mesh).isMesh) {
       const h = islands[role.island];
       (h.emissive ??= []).push((o as Mesh).material as ShaderMaterial);
@@ -102,8 +108,10 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   for (const id of Object.keys(islands) as IslandId[]) islands[id].emissive ??= [];
 
   const polylines = new Map<string, { parent: Object3D; pts: Vector3[] }>();
+  const carPaths = new Set(cars.map((c) => c.path));
   for (const [name, e] of paths) {
-    polylines.set(name, { parent: e.parent, pts: e.points.sort((a, b) => a.i - b.i).map((x) => x.p) });
+    const pts = e.points.sort((a, b) => a.i - b.i).map((x) => x.p);
+    polylines.set(name, { parent: e.parent, pts: carPaths.has(name) ? closedLoop(pts) : pts });
   }
 
   // energy pulses: one billboard set per parent island, all its paths together
@@ -203,7 +211,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
         sparks.commit();
       }
       cloudSeeds.forEach((c, i) => {
-        tmp.set(c.x + Math.sin(t * 0.02 * c.speed + i) * 4, c.y, c.z + t * c.speed * 0.2 % 8);
+        tmp.set(c.x, c.y, c.z).add(cloudOffset(i, t));
         clouds.set(i, tmp, c.size);
       });
       clouds.commit();

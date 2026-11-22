@@ -45,6 +45,8 @@ export function createLabels(
     },
     setVisible(v) {
       container.classList.toggle('world-labels--hidden', !v);
+      // invisible labels must not be reachable with Tab
+      for (const el of Object.values(els)) el.tabIndex = v ? 0 : -1;
     },
   };
 }

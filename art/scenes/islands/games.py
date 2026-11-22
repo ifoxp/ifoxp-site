@@ -78,7 +78,7 @@ def build(root, ctx):
     for i, p in enumerate(pts):
         _empty(f"path_track_{i:02d}", p + Vector((0, 0, 0.05)), root)
     for k, colour in enumerate(("car_a", "car_b", "car_c")):
-        car = shapes.beveled_box(0.42, 0.22, 0.26, 0.04, ctx.mat(colour), f"car_track_{k}",
+        car = shapes.beveled_box(0.26, 0.22, 0.42, 0.04, ctx.mat(colour), f"car_track_{k}",
                                  pts[k * 9] + Vector((0, 0, 0.02)))
         roles.name(car, f"car_track_{k}")
         car.parent = root

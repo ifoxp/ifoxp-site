@@ -39,3 +39,13 @@ export function parseRole(rawName: string): Role | null {
   }
   return null;
 }
+
+/**
+ * The role of a loaded object. GLTFLoader sanitizes node names (it removes
+ * dots, so `spin_z_0.25` arrives as `spin_z_025`) but keeps the original in
+ * userData.name, which is the one the art pipeline wrote.
+ */
+export function roleOf(o: { name: string; userData?: Record<string, unknown> }): Role | null {
+  const original = o.userData?.name;
+  return parseRole(typeof original === 'string' ? original : o.name);
+}

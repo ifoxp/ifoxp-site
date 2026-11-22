@@ -107,7 +107,7 @@ def build(root, ctx):
     track = shapes.track(loop, 0.5, ctx.mat("track"), name="sys_track")
     track.parent = root
     _path("nightcar", [p + Vector((0, 0, 0.05)) for p in loop], root)
-    car = shapes.beveled_box(0.36, 0.2, 0.22, 0.04, ctx.mat("car", emission=0.6), "car_nightcar_0",
+    car = shapes.beveled_box(0.22, 0.2, 0.36, 0.04, ctx.mat("car", emission=0.6), "car_nightcar_0",
                              loop[0] + Vector((0, 0, 0.02)))
     roles.name(car, "car_nightcar_0")
     car.parent = root
