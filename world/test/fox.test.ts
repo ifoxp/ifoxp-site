@@ -1,48 +1,79 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Group, Object3D, Vector3 } from 'three';
-import { createFox } from '../src/fox';
+import { createFox, sparkle } from '../src/fox';
 import { SCREENS } from '../src/screens';
+import { foxPerch } from '../src/tour';
 
 function foxNode(): Object3D {
   const fox = new Group();
-  for (const n of ['fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br', 'fox_tail', 'fox_head']) {
+  for (const n of ['fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br', 'fox_tail', 'fox_head', 'fox_ear_l', 'fox_ear_r', 'fox_ring']) {
     const o = new Object3D();
     o.name = n;
-    o.userData.name = n;
     fox.add(o);
   }
   return fox;
 }
-// a loop of 16 points on a circle of radius 8
-const loop = Array.from({ length: 16 }, (_, i) => new Vector3(Math.cos((i / 16) * 2 * Math.PI) * 8, 0, Math.sin((i / 16) * 2 * Math.PI) * 8));
 
 describe('createFox', () => {
-  it('reaches the stop and stops moving', () => {
+  it('flies to the stop in an arc above both ends and settles there', () => {
     const node = foxNode();
-    node.position.copy(loop[0]);
-    const fox = createFox(node, loop);
-    fox.runTo(loop[4]);
+    const fox = createFox(node);
+    const to = new Vector3(8, 1, 0);
+    fox.flyTo(to);
     expect(fox.moving).toBe(true);
-    for (let t = 0; t < 20; t += 0.05) fox.update(t, 0.05);
+    let peak = 0;
+    for (let t = 0; t < 6; t += 0.05) { fox.update(t, 0.05); peak = Math.max(peak, node.position.y); }
     expect(fox.moving).toBe(false);
-    expect(node.position.distanceTo(loop[4])).toBeLessThan(0.05);
+    expect(peak).toBeGreaterThan(2);
+    expect(node.position.distanceTo(to)).toBeLessThan(0.25);  // within the hover bob
   });
-  it('takes the shorter way round the loop', () => {
+  it('faces where it flies', () => {
     const node = foxNode();
-    node.position.copy(loop[0]);
-    const fox = createFox(node, loop);
-    fox.runTo(loop[14]);  // two steps back, not fourteen forward
-    fox.update(0.05, 0.05);
-    fox.update(0.1, 0.4);
-    expect(node.position.z).toBeLessThan(0);
-  });
-  it('swings its legs while running', () => {
-    const node = foxNode();
-    node.position.copy(loop[0]);
-    const fox = createFox(node, loop);
-    fox.runTo(loop[8]);
+    const fox = createFox(node);
+    fox.flyTo(new Vector3(0, 0, -8));
+    fox.update(0.1, 0.1);
     fox.update(0.2, 0.1);
-    expect(Math.abs(node.getObjectByName('fox_leg_fl')!.rotation.x)).toBeGreaterThan(0.01);
+    const nose = new Vector3(0, 0, -1).applyEuler(node.rotation);
+    expect(nose.z).toBeLessThan(-0.7);
+  });
+  it('hovers: bobs up and down at rest', () => {
+    const node = foxNode();
+    const fox = createFox(node);
+    const ys: number[] = [];
+    for (let t = 0; t < 3; t += 0.1) { fox.update(t, 0.1); ys.push(node.position.y); }
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.05);
+  });
+  it('casts its magic once on arrival', () => {
+    const node = foxNode();
+    const onArrive = vi.fn();
+    const fox = createFox(node, { onArrive });
+    fox.flyTo(new Vector3(3, 0, 0));
+    let t = 0;
+    while (fox.moving && t < 10) { t += 0.05; fox.update(t, 0.05); }
+    fox.update(t + 0.05, 0.05);
+    expect(fox.casting).toBeGreaterThan(0);
+    for (let k = 0; k < 80; k++) fox.update(t + 0.1 + k * 0.05, 0.05);
+    expect(onArrive).toHaveBeenCalledTimes(1);
+    expect(fox.casting).toBe(0);  // the spell ends
+  });
+});
+
+describe('sparkle', () => {
+  it('travels from the paw to the target as it ages', () => {
+    const from = new Vector3(0, 0, 0), to = new Vector3(4, 0, 0), out = new Vector3();
+    expect(sparkle(0, 0, from, to, out).distanceTo(from)).toBeLessThan(0.6);
+    expect(sparkle(0, 0.999, from, to, out).distanceTo(to)).toBeLessThan(0.6);
+  });
+});
+
+describe('foxPerch', () => {
+  it('hovers beside the stop, to the left of the camera, a little above it', () => {
+    const at = new Vector3(7, 1, 0);
+    const p = foxPerch(at, new Vector3());
+    expect(p.y).toBeGreaterThan(1.5);
+    expect(p.clone().setY(0).distanceTo(at.clone().setY(0))).toBeLessThan(2);
+    // the camera looks from +x towards the centre: its right is up x view = -z, its left +z
+    expect(p.z).toBeGreaterThan(0.5);
   });
 });
 

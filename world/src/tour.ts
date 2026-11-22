@@ -47,11 +47,11 @@ export function stopsFrom(root: Object3D): Stop[] {
   return out.sort((a, b) => a.order - b.order);
 }
 
-const OUT = 6;      // metres beyond the stop, away from the island centre
+const OUT = 5;      // metres beyond the stop, away from the island centre
 const UP = 3.2;
 const LOOK_UP = 0.6;
 const PORTRAIT = 1.45;
-const PANEL_SHIFT = 2.0;
+const PANEL_SHIFT = 1.3;
 const SHEET_DROP = 3.2;
 
 /**
@@ -78,4 +78,14 @@ export function stopPose(at: Vector3, centre: Vector3, aspect: number): { pos: V
 /** `?project=<slug>`: a deep link into an island's tour. */
 export function projectFromUrl(search: string): string | null {
   return new URLSearchParams(search).get('project');
+}
+
+/** Where the fox hovers at a stop: beside it on the camera side, a little above. */
+export function foxPerch(at: Vector3, centre: Vector3): Vector3 {
+  const out = at.clone().sub(centre).setY(0);
+  if (out.lengthSq() < 0.25) out.set(0, 0, 1);
+  out.normalize();
+  const side = new Vector3().crossVectors(out, new Vector3(0, 1, 0));
+  // at the diorama's edge, to the camera's left (away from the panel), a little above its top
+  return at.clone().addScaledVector(out, -0.2).addScaledVector(side, 1.1).add(new Vector3(0, 1.0, 0));  // +side is camera-left
 }

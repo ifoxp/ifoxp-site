@@ -34,6 +34,16 @@
       border-radius: 6px; background: rgba(12,17,22,.78); color: #eef1f3; font: 400 15px/1.5 system-ui, sans-serif;
     }
     .world-card[hidden] { display: none; }
+    /* entering an island: a magic iris closes from the centre, the island loads behind it, it opens again */
+    .world-iris {
+      position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 50%, #e9fdff 0%, #8ff7ff 12%, #2a6f86 34%, #0a1430 62%);
+      clip-path: circle(0% at 50% 50%); opacity: 0;
+      transition: clip-path 700ms cubic-bezier(.6, 0, .3, 1), opacity 700ms ease;
+    }
+    .world-iris--cover { clip-path: circle(75% at 50% 50%); opacity: 1; transition-delay: 350ms; }
+    .world-iris span { color: #0a1430; font: 700 14px ui-monospace, monospace; letter-spacing: .2em; }
+    @media (prefers-reduced-motion: reduce) { .world-iris { transition: opacity 200ms; clip-path: none; } }
     /* the case panel of an island tour: a card on the right, a bottom sheet on tall screens */
     .case-panel {
       position: absolute; top: 16px; right: 16px; bottom: 16px; width: min(400px, 40vw); overflow-y: auto;
@@ -123,6 +133,7 @@
       <div class="world-loader-bar"><i></i></div>
       <div class="world-loader-pct">збираю світ…</div>
     </div>
+    <div class="world-iris" aria-hidden="true"><span></span></div>
     <div class="world-labels"></div>
     <div class="world-card" hidden>
       <p>Острів <b data-island></b> відкриється на наступному етапі.</p>

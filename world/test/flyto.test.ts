@@ -60,6 +60,21 @@ describe('CameraRig.flyTo', () => {
     expect(cam.position.distanceTo(new Vector3(0, 0, 10))).toBeLessThan(1e-6);
   });
 
+  it('going home overtakes a tour glide still in progress', () => {
+    const cam = new PerspectiveCamera();
+    const rig = new CameraRig(cam);
+    rig.update(0, still);
+    rig.flyTo('games', island);
+    rig.update(0.1, still);
+    rig.update(1.8, still);
+    rig.flyToPose(new Vector3(3, 4, 5), new Vector3());
+    rig.update(1.9, still);
+    expect(rig.flyTo('overview')).toBe(true);
+    rig.update(2.0, still);
+    rig.update(5.0, still);
+    expect(rig.state).toBe('idle');
+  });
+
   it('ignores a second target while a flight is in progress', () => {
     const cam = new PerspectiveCamera();
     const rig = new CameraRig(cam);

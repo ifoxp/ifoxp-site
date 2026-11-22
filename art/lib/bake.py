@@ -27,8 +27,11 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
         if o.name.startswith("pick_"):
             o.hide_render = True
     static = [o for o in meshes if not o.name.startswith(ANIMATED)]
-    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "flow_", "car_", "fox_"))]
+    # the fox is not baked: it keeps its own colours and is lit at runtime, wherever it flies
+    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "flow_", "car_"))
+              and not o.name.startswith("emit_fox")]
     solos = [o for o in meshes if o.name.startswith("solo_")]  # gathered before the join frees the rest
+    hidden = [o for o in meshes if o.name.startswith(("car_", "spin_", "fox_", "emit_fox")) and not o.hide_render]
     if not static:
         raise ValueError(f"collection {collection.name} has no static meshes")
 
@@ -54,7 +57,6 @@ def bake_island(collection, out_png, size=2048, samples=64, blocks=False):
     if blocks:
         face_colours(joined)
     # parts that move would leave their shadows behind in the static bake
-    hidden = [o for o in moving if o.name.startswith(("car_", "spin_", "fox_")) and not o.hide_render]
     for o in hidden:
         o.hide_render = True
     _bake([joined], [out_png], size, samples, light_only=blocks)
@@ -162,7 +164,10 @@ def _bake(objs, out_pngs, size, samples, light_only=False, keep_uv=False):
             view_layer.objects.active = obj
             bpy.ops.object.mode_set(mode="EDIT")
             bpy.ops.mesh.select_all(action="SELECT")
-            bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+            try:
+                bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+            except RuntimeError:
+                raise RuntimeError(f"smart_project failed on {obj.name} ({len(me.polygons)} faces, mode {obj.mode})")
             bpy.ops.object.mode_set(mode="OBJECT")
 
         w, h = size if isinstance(size, tuple) else (size, size)

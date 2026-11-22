@@ -47,7 +47,106 @@ const BOARD_ROWS: [string, number, string][] = [
 const COLUMNS = ['Заплановано', 'В роботі', 'Готово'];
 const CARDS = ['Траса ЛЕП-110', 'Звіт для ERP', 'Опора №14', 'Кошторис', 'Перевірка норм', 'Тендер', 'Профіль траси', 'Акт приймання'];
 
+const lines = (g: CanvasRenderingContext2D, w: number, h: number, bg: string, rows: [string, string][], t: number, speed = 0) => {
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  const lh = 46;
+  const off = speed ? (t * speed) % (rows.length * lh) : 0;
+  g.font = `600 28px ${SANS}`;
+  for (let k = 0; k < rows.length * 2; k++) {
+    const [text, colour] = rows[k % rows.length];
+    const y = 50 + k * lh - off;
+    if (y < 20 || y > h + 20) continue;
+    g.fillStyle = colour;
+    g.fillText(text, 24, y);
+  }
+};
+
+const bubble = (g: CanvasRenderingContext2D, x: number, y: number, w: number, text: string, mine: boolean) => {
+  g.fillStyle = mine ? '#1f6f62' : '#20313d';
+  g.beginPath();
+  g.roundRect(x, y, w, 64, 18);
+  g.fill();
+  g.fillStyle = '#e8f1f5';
+  g.font = `600 26px ${SANS}`;
+  g.fillText(text, x + 18, y + 41);
+};
+
 export const SCREENS: Record<string, Screen> = {
+  chat1: {
+    w: 520, h: 680, animated: true,
+    draw(g, w, h, t) {
+      g.fillStyle = '#07141c';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#7ff6ff';
+      g.font = `800 34px ${SANS}`;
+      g.fillText('ШІ-чат', 24, 52);
+      const msgs: [string, boolean][] = [['Зроби презентацію', false], ['Готово: 12 слайдів', true], ['Переклади договір', false],
+        ['Переклад готовий ✓', true], ['Перевір норми', false], ['2 застарілі пункти', true]];
+      const shown = 1 + (Math.floor(t / 1.5) % msgs.length);
+      msgs.slice(0, shown).slice(-6).forEach(([m, mine], i) => bubble(g, mine ? 120 : 20, 90 + i * 92, 380, m, mine));
+    },
+  },
+  bot: {
+    w: 380, h: 680, animated: true,
+    draw(g, w, h, t) {
+      g.fillStyle = '#07141c';
+      g.fillRect(0, 0, w, h);
+      const msgs: [string, boolean][] = [['Відпустка?', false], ['Подано ✓', true], ['Довідка 2-ПДФО', false], ['Надіслав', true]];
+      const shown = 1 + (Math.floor(t / 1.8) % msgs.length);
+      msgs.slice(0, shown).forEach(([m, mine], i) => bubble(g, mine ? 80 : 14, 40 + i * 92, 286, m, mine));
+    },
+  },
+  transcript: {
+    w: 900, h: 520, animated: true,
+    draw(g, w, h, t) {
+      lines(g, w, h, '#06121a', [['Олена: давайте по трасі', '#bfe9f2'], ['Ігор: опори до п’ятниці', '#bfe9f2'],
+        ['✓ Рішення: погодити профіль', '#5dff8a'], ['→ Задача: кошторис — Ігор', '#ffc34a'], ['Марта: тендер у вівторок', '#bfe9f2']], t, 18);
+    },
+  },
+  sheet: {
+    w: 700, h: 460, animated: true,
+    draw(g, w, h, t) {
+      g.fillStyle = '#f2f5f3';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1f7a4d';
+      g.fillRect(0, 0, w, 48);
+      g.fillStyle = '#fff';
+      g.font = `700 24px ${SANS}`;
+      g.fillText('Позиція        Ціна        Постачальник', 16, 33);
+      const rows = Math.min(8, 1 + Math.floor((t % 10) / 0.8));
+      g.font = `500 22px ${MONO}`;
+      for (let r = 0; r < rows; r++) {
+        g.fillStyle = r % 2 ? '#e3ebe6' : '#f2f5f3';
+        g.fillRect(0, 48 + r * 50, w, 50);
+        g.fillStyle = '#18332a';
+        g.fillText(`Кабель ${70 + r * 5}мм²     ${(1200 + r * 137).toLocaleString('uk')} ₴     №${r + 1}`, 16, 82 + r * 50);
+      }
+    },
+  },
+  erp: {
+    w: 1000, h: 360, animated: true,
+    draw(g, w, h, t) {
+      lines(g, w, h, '#06131b', [['Аналітик · звіт по закупівлях — готово', '#5dff8a'], ['Бухгалтерія · звірка рахунків — в роботі', '#ffc34a'],
+        ['HR · заявки на відпустку — 3 нові', '#7ff6ff'], ['Аналітик · прогноз — готово', '#5dff8a']], t, 14);
+    },
+  },
+  hack: {
+    w: 1100, h: 270, animated: true,
+    draw(g, w, h, t) {
+      const grd = g.createLinearGradient(0, 0, w, 0);
+      grd.addColorStop(0, '#3b1d6e');
+      grd.addColorStop(1, '#0f5a6b');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff';
+      g.font = `900 92px ${SANS}`;
+      g.fillText('ХАКАТОН · ШІ', 40, 130);
+      g.fillStyle = Math.floor(t * 2) % 2 ? '#ffd28a' : '#7ff6ff';
+      g.font = `700 40px ${SANS}`;
+      g.fillText('для молоді · 2026', 44, 205);
+    },
+  },
   tasks: {
     w: 1024, h: 440, animated: true,
     draw(g, w, h, t) {

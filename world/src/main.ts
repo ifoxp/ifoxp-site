@@ -13,7 +13,7 @@ import { palette } from './palette';
 import { CameraRig } from './rig';
 import { enterIsland, type IslandSession } from './island';
 import { createPanel } from './panel';
-import { createFox } from './fox';
+import { foxGuide } from './guide';
 import { projectsOf } from './content';
 import { projectFromUrl } from './tour';
 import { LOOKS, MOOD } from './look';
@@ -127,16 +127,22 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     });
     // inside an island: its own scene, the guided tour and the case panel
     let session: IslandSession | null = null;
-    let fox: ReturnType<typeof createFox> | null = null;
+    let guide: ReturnType<typeof foxGuide> = null;
     let entering: AbortController | null = null;
+    // leaving is an idempotent reset: whatever state we are in (loading, gliding,
+    // a failed load showing the list), everything inside-island goes away
+    const iris = root.querySelector<HTMLElement>('.world-iris');
     const backToIslands = () => {
       entering?.abort();
       entering = null;
       if (session) setPost(false);
       session?.leave();
       session = null;
+      panel.hide();
+      iris?.classList.remove('world-iris--cover');
       if (card) card.hidden = true;
-      if (rig.flyTo('overview')) arriving = null;
+      arriving = null;
+      rig.flyTo('overview');
     };
     const panel = createPanel(root, {
       next: () => session?.goTo('next'),
@@ -145,13 +151,13 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     });
     const islandProjects = projectsOf('ai');
     const enter = async (id: IslandId) => {
-      entering = new AbortController();
-      const status = card?.querySelector('p');
-      if (card && status) {
-        status.textContent = 'Занурююсь в острів…';
-        card.hidden = false;
-      }
-      session = await enterIsland({
+      const mine = new AbortController();
+      entering = mine;
+      // the transition: a magic iris closes over the screen while the island loads
+      const status = iris?.querySelector('span');
+      if (status) status.textContent = '';
+      iris?.classList.add('world-iris--cover');
+      const result = await enterIsland({
         url: SCENE_URL.replace('overview', `island_${id}`),
         load: loadScene,
         scene,
@@ -161,28 +167,38 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
         lang: 'uk',
         search: location.search,
         aspect: () => (root.clientWidth || 1) / (root.clientHeight || 1),
-        flyToPose: (pos, lookAt) => rig.flyToPose(pos, lookAt),
+        flyToPose: (pos, lookAt, instant) => rig.flyToPose(pos, lookAt, instant ? 0.01 : 1.1),
         prepare: (g) => {
           const inner = buildOverview(g, palette, settings, { interior: true });
-          // the fox guide runs along the tour path to each stop
-          const path: { i: number; p: import('three').Vector3 }[] = [];
-          g.traverse((o) => {
-            const m = (o.userData.name ?? o.name).match(/^path_tour_(\d+)$/);
-            if (m) path.push({ i: Number(m[1]), p: o.position.clone() });
-          });
-          const node = g.getObjectByName('fox');
-          fox = node && path.length ? createFox(node, path.sort((a, b) => a.i - b.i).map((x) => x.p)) : null;
+          guide = foxGuide(g);
           return {
-            update: (t, dt) => { inner.update(t, dt); fox?.update(t, dt); },
-            dispose: () => { inner.dispose(); fox = null; },
+            update: (t, dt) => { inner.update(t, dt); guide?.update(t, dt); },
+            dispose: () => {
+              inner.dispose();
+              guide = null;
+              // free the island's GPU memory: a visitor may go in and out many times
+              g.traverse((o) => {
+                const m = o as import('three').Mesh;
+                if (!m.isMesh) return;
+                m.geometry.dispose();
+                for (const mat of [m.material].flat() as import('three').ShaderMaterial[]) {
+                  for (const v of Object.values(mat.uniforms ?? {})) (v.value as { isTexture?: boolean; dispose?: () => void })?.isTexture && (v.value as { dispose(): void }).dispose();
+                  (mat as unknown as { map?: { dispose(): void } }).map?.dispose();
+                  mat.dispose();
+                }
+              });
+            },
           };
         },
-        onStop: (at) => fox?.runTo(at),
-        onProgress: (f) => { if (status) status.textContent = `Занурююсь в острів… ${Math.round(f * 100)}%`; },
-      }, entering.signal);
+        onStop: (at) => guide?.onStop(at),
+        onProgress: (f) => { if (status) status.textContent = `${Math.round(f * 100)}%`; },
+      }, mine.signal);
+      if (entering !== mine) { result?.leave(); return; }  // the visitor left meanwhile
       entering = null;
-      if (session && card) card.hidden = true;
+      session = result;
       if (session) setPost(true);
+      // let the first frame of the island render behind the iris, then open it
+      setTimeout(() => iris?.classList.remove('world-iris--cover'), 120);
     };
     card?.querySelector('button')?.addEventListener('click', backToIslands);
 

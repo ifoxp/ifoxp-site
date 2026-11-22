@@ -65,9 +65,11 @@ describe('enterIsland', () => {
     expect(overviewRoot.visible).toBe(false);
     expect(panel.show).toHaveBeenCalledWith(PROJECTS[1], 'uk', { index: 1, total: 2 });
     expect(flyToPose).toHaveBeenCalledTimes(1);
+    expect(flyToPose.mock.calls[0][2]).toBe(true);  // the first stop is reached instantly, behind the transition
     s!.goTo('next');
     expect(s!.tour.current.slug).toBe('a');
     expect((flyToPose.mock.calls[1][0] as Vector3).isVector3).toBe(true);
+    expect(flyToPose.mock.calls[1][2]).toBe(false);
   });
 
   it('leave restores the overview and removes the island', async () => {

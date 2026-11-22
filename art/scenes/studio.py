@@ -14,7 +14,7 @@ from mathutils import Vector  # noqa: E402
 
 from lib import stage, voxel  # noqa: E402
 from scenes import overview  # noqa: E402
-from scenes.islands import ai_kit, fox, systems_kit  # noqa: E402
+from scenes.islands import ai_kit, fox, kness_dioramas, systems_kit  # noqa: E402
 from scenes.islands import games_kit as kit  # noqa: E402
 
 
@@ -78,6 +78,14 @@ def _components():
     systems._components(bpy.data.objects.new("root", None), C(), random.Random(3), [], tops)
 
 
+def _diorama(slug):
+    def build():
+        d = kness_dioramas.BUILDERS[slug]()
+        for _, obj, pivot in d.get("spins", []):
+            pass  # the molecule already sits where it spins
+    return build
+
+
 # prop: (builder, look-at point, camera distance)
 PROPS = {
     "portal": (lambda: kit.portal(), (0, 0, 1.9), 9.5),
@@ -102,7 +110,8 @@ PROPS = {
     "secondary": (lambda: [ai_kit.small_landmark(k, at=((i % 3 - 1) * 1.8, (i // 3) * 1.8 - 0.9, 0)) for i, k in enumerate(
         ("research-assistant", "meeting-notes", "company-bot", "price-search", "erp-agents", "youth-hackathon"))],
         (0, 0, 0.5), 7.0),
-    "fox": (lambda: fox.fox(), (0, 0, 0.3), 1.6),
+    "fox": (lambda: fox.fox(at=(0, 0, 0.35)), (0, 0, 0.7), 2.0),
+    **{f"d_{slug}": (_diorama(slug), (0, 0, 0.9), 6.0) for slug in kness_dioramas.BUILDERS},
     "kness": (_kness, (0, -0.4, 1.4), 9.0),
     "lamps": (_lamps, (0, 0, 0.75), 3.2),
     "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.4), 8.0),

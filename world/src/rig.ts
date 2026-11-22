@@ -67,7 +67,8 @@ export class CameraRig {
   constructor(private readonly camera: PerspectiveCamera, private readonly still = false) {}
 
   flyTo(target: IslandId | 'overview', island?: { position: Vector3; radius: number }): boolean {
-    if (this.state === 'flying') return false;
+    // going home may overtake a tour glide; nothing else interrupts a flight
+    if (this.state === 'flying' && !(target === 'overview' && this.flight?.target === 'pose')) return false;
     if (target === 'overview' && this.state === 'idle') return false;
     let toPos: Vector3;
     let toLook: Vector3;

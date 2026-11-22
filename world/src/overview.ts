@@ -46,6 +46,11 @@ const PULSE: Record<string, string> = {
   data: '#5fe8ff',
   board: '#5fe8ff',
   solar: '#7dffd8',
+  chat: '#9dffcf',
+  papers: '#fff6e0',
+  docs: '#7ff6ff',
+  span: '#ffb24a',
+  scan: '#ff5a5a',
 };
 const PULSES_PER_PATH = 6;
 // Direction to the sun the islands were baked with (Blender: azimuth 135 deg,

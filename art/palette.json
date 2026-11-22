@@ -97,7 +97,20 @@
     "led": "#7dff9a",
     "copper": "#c87a3a",
     "window_cool": "#bfefff",
-    "shrub": "#3f8f5a"
+    "shrub": "#3f8f5a",
+    "acc_bot": "#3f7fff",
+    "acc_lab": "#36c48a",
+    "acc_meet": "#d18a3a",
+    "acc_shop": "#d9583a",
+    "acc_erp": "#8a5cd9",
+    "acc_hack": "#e04a9a",
+    "acc_plan": "#2fb5c9",
+    "acc_power": "#e8b93a",
+    "acc_gen": "#ef7d3c",
+    "acc_core": "#3fe0d0",
+    "robot": "#eef3f6",
+    "wood": "#b9875a",
+    "plant": "#3aa86a"
   },
   "games": {
     "ground": "#3f7f6a",

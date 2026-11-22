@@ -16,7 +16,8 @@ export interface IslandDeps {
   lang: Lang;
   search: string;
   aspect(): number;
-  flyToPose(pos: Vector3, look: Vector3): void;
+  /** instant: jump there (behind the entry transition) instead of gliding. */
+  flyToPose(pos: Vector3, look: Vector3, instant: boolean): void;
   /** Materials, motion and live screens for the loaded scene. */
   prepare(root: Group): { update(t: number, dt: number): void; dispose(): void };
   onProgress?(f: number): void;
@@ -56,17 +57,17 @@ export async function enterIsland(d: IslandDeps, signal: AbortSignal): Promise<I
   const tour = new Tour(stops);
   const centre = root.getWorldPosition(new Vector3());
 
-  const open = () => {
+  const open = (instant = false) => {
     const stop = tour.current;
     const { pos, look } = stopPose(stop.at, centre, d.aspect());
-    d.flyToPose(pos, look);
+    d.flyToPose(pos, look, instant);
     d.onStop?.(stop.at);
     const p = d.projects.find((x) => x.slug === stop.slug);
     if (p) d.panel.show(p, d.lang, { index: tour.index, total: tour.stops.length });
   };
   const deep = projectFromUrl(d.search);
   if (deep) tour.select(deep);
-  open();
+  open(true);
 
   return {
     tour,

@@ -1,5 +1,8 @@
-"""The Kness island interior: the island at street level, for the guided
-tour. The AI core stands in the middle (stop 01); the other headline
+"""The Kness island interior: a night plaza of project dioramas for the
+guided tour (see islands/kness_dioramas.py); the AI chat platform in the
+middle, nine districts on a ring, lamps, benches and trees between them,
+turbines and the tower on the back rim. Older notes below may be stale.
+ The AI core stands in the middle (stop 01); the other headline
 districts sit on a ring of radius 7 (team planning at 0 deg, power lines at
 180, the generator at 270, the side the camera arrives from), the turbines,
 substation and tower behind the core at 90; six secondary projects on a ring
@@ -20,41 +23,19 @@ from mathutils import Vector  # noqa: E402
 
 from lib import bake, export, palette, roles, shapes, stage  # noqa: E402
 from scenes import overview  # noqa: E402
-from scenes.islands import ai, ai_kit as kit, fox  # noqa: E402
+from scenes.islands import ai, ai_kit as kit, fox, kness_dioramas as dioramas  # noqa: E402
 
-R = 14.0
-RING, OUTER, PATH_R = 7.0, 10.5, 8.8
-STOPS = [  # (slug, angle deg or None for the centre, ring)
-    ("ai-chat-platform", None, 0.0),
-    ("team-planning", 0, RING),
-    ("power-line-tools", 180, RING),
-    ("calc-generator", 270, RING),
-    ("research-assistant", 330, OUTER),
-    ("meeting-notes", 30, OUTER),
-    ("company-bot", 60, OUTER),
-    ("price-search", 120, OUTER),
-    ("erp-agents", 150, OUTER),
-    ("youth-hackathon", 210, OUTER),
-]
+R = 15.0
+RING, PATH_R = 8.6, 5.4
+ORDER = ["ai-chat-platform", "team-planning", "power-line-tools", "calc-generator", "research-assistant",
+         "meeting-notes", "company-bot", "price-search", "erp-agents", "youth-hackathon"]
 
 
 def _raw(x, y):
-    """Ground for the interior: a flat plaza, a terraced rise behind the core
-    for the turbines, gentle swells under the outer ring."""
-    back = 2.2 * math.exp(-((y - 10.5) / 3.0) ** 2) * (0.85 + 0.15 * math.cos(x / 3.0))
-    swell = 0.45 * max(0.0, math.hypot(x, y) - 9.0) / 5.0
-    return max(0.0, max(back, swell) + 0.15 * ai.terrain.fbm(x * 0.25, y * 0.25, 7))
-
-
-def _at(angle, ring):
-    if angle is None:
-        return Vector((0, 0, 0))
-    a = math.radians(angle)
-    return Vector((math.cos(a) * ring, math.sin(a) * ring, 0))
-
-
-def _ground(p):
-    return Vector((p.x, p.y, ai._height(p.x, p.y)))
+    """A flat plaza with a low rise at the back rim for the skyline props."""
+    rho = math.hypot(x, y)
+    back = 0.0 * rho  # flat: the skyline stands on the plaza's rim
+    return max(0.0, back)
 
 
 def _empty(name, location, parent, rotation=None, scale=None):
@@ -70,9 +51,91 @@ def _empty(name, location, parent, rotation=None, scale=None):
     return e
 
 
-def _emit(obj, n, root):
-    roles.name(obj, f"emit_ai_{n}")
-    obj.parent = root
+def _place(objs, at, rz):
+    """Bakes the diorama-local layout into world: rotate about z, then move."""
+    from mathutils import Matrix
+    m = Matrix.Translation(at) @ Matrix.Rotation(rz, 4, "Z")
+    for o in objs:
+        o.matrix_world = m @ o.matrix_world
+    return m
+
+
+def _diorama(slug, at, rz, root, n):
+    d = dioramas.BUILDERS[slug]()
+    m = _place(d["body"] + d["glow"], at, rz)
+    shapes._join(d["body"], (0, 0, 0), f"ai_{slug}").parent = root
+    if d["glow"]:
+        g = shapes._join(d["glow"], (0, 0, 0), f"emit_ai_{n}")
+        roles.name(g, f"emit_ai_{n}")
+        g.parent = root
+    for sc in d.get("screens", []):
+        name, centre, srz, size = sc[:4]
+        tilt = sc[4] if len(sc) > 4 else None
+        rot = (tilt - math.pi / 2, 0, rz + srz) if tilt is not None else (0, 0, rz + srz)
+        _empty(name, m @ centre, root, rotation=rot, scale=(size[0], 1, size[1]))
+    for name, pts in d.get("paths", {}).items():
+        for i, p in enumerate(pts):
+            _empty(f"path_{name}_{i:02d}", m @ Vector(p), root)
+    for role, obj, pivot in d.get("spins", []):
+        holder = _empty(role, m @ pivot, root, rotation=(0, 0, rz))
+        mw = m @ obj.matrix_world
+        obj.parent = holder
+        obj.matrix_basis = holder.matrix_basis.inverted() @ mw  # (matrix_world is stale until a depsgraph update)
+        roles.name(obj, f"emit_ai_{n + 50}")
+    if "sparks" in d:
+        _empty("sparks_ai", m @ d["sparks"], root)
+
+
+def _filler(root, ctx):
+    """What makes it a place: lamps along the walk, benches, round trees in the
+    gaps between districts, and the turbines and the tower on the back rim."""
+    import random
+    rnd = random.Random(8)
+    body, glow, trees = [], [], []
+    for k in range(20):
+        a = 2 * math.pi * (k + 0.5) / 20
+        p = Vector((math.cos(a) * (PATH_R + 0.9), math.sin(a) * (PATH_R + 0.9), 0))
+        body.append(shapes.beveled_box(0.06, 1.5, 0.06, 0.0, ctx.mat("dark_steel"), "lamp", p))
+        body.append(shapes.beveled_box(0.34, 0.04, 0.12, 0.02, ctx.mat("dark_steel"), "arm", p + Vector((0, 0, 1.5))))
+        glow.append(shapes.beveled_box(0.28, 0.02, 0.08, 0.0, ctx.mat("window_lit", emission=4.0), "light", p + Vector((0, 0, 1.48))))
+        if k % 2 == 0:
+            b = shapes.beveled_box(0.7, 0.08, 0.25, 0.02, ctx.mat("concrete"), "bench", p + Vector((math.cos(a), math.sin(a), 0)) * 0.6 + Vector((0, 0, 0.35)))
+            b.rotation_euler = (0, 0, a + math.pi / 2)
+            body.append(b)
+            for sx in (-0.28, 0.28):
+                leg = shapes.beveled_box(0.06, 0.35, 0.22, 0.0, ctx.mat("dark_steel"), "leg", b.location + Vector((-math.sin(a) * sx, math.cos(a) * sx, -0.35)))
+                body.append(leg)
+    for k in range(len(ORDER) - 1):
+        a = 2 * math.pi * (k + 0.5) / (len(ORDER) - 1) + math.radians(-90)
+        for j in range(2):
+            rr = RING + rnd.uniform(-0.6, 2.6)
+            aa = a + rnd.uniform(-0.12, 0.12)
+            p = Vector((math.cos(aa) * rr, math.sin(aa) * rr, 0))
+            h = rnd.uniform(1.1, 1.9)
+            trees.append(shapes.beveled_box(0.12, h * 0.5, 0.12, 0.0, ctx.mat("trunk") if "trunk" in palette.load()["ai"] else ctx.mat("dark_steel"), "trunk", p))
+            crown = dioramas._ball(h * 0.32, ctx.mat("shrub"), p + Vector((0, 0, h * 0.62)), "crown")
+            crown.scale = (1, 1, 1.15)
+            trees.append(crown)
+    shapes._join(body + trees, (0, 0, 0), "ai_filler").parent = root
+    g = shapes._join(glow, (0, 0, 0), "emit_ai_90")
+    roles.name(g, "emit_ai_90")
+    g.parent = root
+    # skyline on the back rim, in the gaps between districts so no tour camera stands behind one
+    for k, deg in enumerate((50, 90, 130)):
+        a = math.radians(deg)
+        b = Vector((math.cos(a) * 13.6, math.sin(a) * 13.6, 0))
+        b.z = ai._height(b.x, b.y)
+        tower, rotor = kit.turbine(5.0, at=b, facing_deg=deg - 90, name=f"ai_iturbine{k}")
+        tower.parent = root
+        roles.name(rotor, f"spin_z_{(0.18, 0.22, 0.26)[k]}")
+        rotor.parent = root
+        _empty(f"beacon_ai_{k + 1}", b + Vector((0, 0, 5.45)), root)
+    hq = Vector((math.cos(math.radians(170)) * 13.4, math.sin(math.radians(170)) * 13.4, 0))
+    body, lit, mast = kit.hq_tower(at=hq)
+    body.parent = root
+    roles.name(lit, "emit_ai_91")
+    lit.parent = root
+    _empty("beacon_ai_0", mast, root)
 
 
 def build(samples):
@@ -91,102 +154,40 @@ def build(samples):
     ai.LINKS[:] = []
     land, lines = ai._contours(R, ctx)
     land.parent = root
-    lines.parent = root
+    if lines.data.polygons:
+        lines.parent = root
+    else:  # a flat plaza has no contour lines
+        bpy.data.objects.remove(lines)
     ai._underside(R, random.Random(5), ctx, root)
-    n = iter(range(20, 80))
 
-    # stop 01: the AI core in the middle
-    hall, core, centre = kit.data_center(at=_ground(Vector((0, 0, 0))))
-    hall.parent = root
-    _emit(core, next(n), root)
-    _empty("sparks_ai", centre, root)
+    stops = []
+    for i, slug in enumerate(ORDER):
+        if i == 0:
+            at, rz = Vector((0, 0, 0)), 0.0
+        else:
+            a = math.radians(-90 + 360 * (i - 1) / (len(ORDER) - 1))  # stop 02 nearest the arriving camera
+            at, rz = Vector((math.cos(a) * RING, math.sin(a) * RING, 0)), a + math.pi / 2
+        _diorama(slug, at, rz, root, 20 + i)
+        stops.append((slug, at))
+    _filler(root, ctx)
 
-    # stop 02: team planning
-    p = _ground(_at(0, RING))
-    body, glow, sc, size = kit.ops_centre(at=p)
-    for o in (body, glow):
-        o.rotation_euler = (0, 0, math.radians(90))  # face the centre
-    body.parent = root
-    _emit(glow, next(n), root)
-    rel = sc - p
-    sc = p + Vector((-rel.y, rel.x, rel.z))
-    _empty("screen_ai_tasks", sc, root, rotation=(0, 0, math.radians(90)), scale=(size[0], 1, size[1]))
-
-    # stop 03: power-line tools, with a short line of pylons behind the table
-    p = _ground(_at(180, RING))
-    body, glow, sc, tilt, size = kit.drafting_table(at=p)
-    for o in (body, glow):
-        o.rotation_euler = (0, 0, math.radians(-90))
-    body.parent = root
-    _emit(glow, next(n), root)
-    # the live profile lies on the tilted top: a -y-facing screen turned back by 90 deg - tilt
-    _empty("screen_ai_profile", Vector((p.x, p.y, sc.z + 0.06)), root, rotation=(tilt - math.pi / 2, 0, math.radians(-90)),
-           scale=(size[0], 1, size[1]))
-    tips = []
-    for k, yy in enumerate((-3.0, 0.0, 3.0)):
-        b = _ground(Vector((p.x + 2.6, p.y + yy, 0)))  # inward: behind the table as the camera sees it
-        py = shapes.pylon(5.6, ctx.mat("pylon"), location=b, name=f"ai_ipylon{k}")
-        py.scale = (0.45, 0.45, 0.45)
-        py.parent = root
-        tips.append([b + Vector((s * 1.08, 0, 2.05)) for s in (-1, 1)])
-    for side in (0, 1):
-        pts = []
-        for k in range(len(tips) - 1):
-            span = shapes.catenary(tips[k][side], tips[k + 1][side], 0.35, 10)
-            pts += span if k == 0 else span[1:]
-        shapes.rope(pts, 0.02, ctx.mat("wire"), name="iwire").parent = root
-
-    # stop 04: the generator, nearest the arriving camera
-    p = _ground(_at(270, RING))
-    body, glow, papers = kit.generator_machine(at=p)
-    body.parent = root
-    _emit(glow, next(n), root)
-    for i, q in enumerate(papers):
-        _empty(f"path_papers_{i:02d}", q, root)
-
-    # secondary projects on the outer ring, each facing the centre
-    for slug, angle, ring in STOPS[4:]:
-        p = _ground(_at(angle, ring))
-        body, glow = kit.small_landmark(slug, at=p)
-        for o in (body, glow):
-            o.rotation_euler = (0, 0, math.radians(angle + 90))
-        body.parent = root
-        _emit(glow, next(n), root)
-
-    # behind the core: turbines on the rise, the substation and the tower
-    for k, x in enumerate((-4.0, 0.0, 4.0)):
-        b = _ground(Vector((x, 11.0, 0)))
-        tower, rotor = kit.turbine(4.6, at=b, facing_deg=-8 + k * 8, name=f"ai_iturbine{k}")
-        tower.parent = root
-        roles.name(rotor, f"spin_z_{(0.18, 0.22, 0.26)[k]}")
-        rotor.parent = root
-        _empty(f"beacon_ai_{k + 1}", b + Vector((0, 0, 5.05)), root)
-    pad, coils = kit.substation(at=_ground(Vector((5.5, 6.5, 0))))
-    pad.parent = root
-    _emit(coils, next(n), root)
-    body, lit, mast = kit.hq_tower(at=_ground(Vector((-5.5, 6.5, 0))))
-    body.parent = root
-    _emit(lit, next(n), root)
-    _empty("beacon_ai_0", mast, root)
-
-    # the glowing path loop and the stops
-    loop = [_ground(Vector((math.cos(2 * math.pi * i / 48) * PATH_R, math.sin(2 * math.pi * i / 48) * PATH_R, 0)))
-            for i in range(48)]
-    path = shapes.track([q + Vector((0, 0, 0.03)) for q in loop], 0.5, ctx.mat("slab"), name="ai_path")
-    path.parent = root
+    # the walk: a glowing ring between the core and the districts
+    loop = [Vector((math.cos(2 * math.pi * i / 64) * PATH_R, math.sin(2 * math.pi * i / 64) * PATH_R, 0.03)) for i in range(64)]
+    shapes.track(loop, 0.7, ctx.mat("slab"), name="ai_path").parent = root
     edges = []
     for sgn in (1, -1):
-        rim = [q + Vector((q.x, q.y, 0)).normalized() * 0.27 * sgn + Vector((0, 0, 0.04)) for q in loop]
+        rim = [q + Vector((q.x, q.y, 0)).normalized() * 0.37 * sgn + Vector((0, 0, 0.01)) for q in loop]
         edges.append(shapes.track(rim, 0.04, ctx.mat("teal", emission=2.5), name="edge"))
-    _emit(shapes._join(edges, (0, 0, 0), "path_edges"), next(n), root)
-    for i, q in enumerate(loop):
-        _empty(f"path_tour_{i:02d}", q + Vector((0, 0, 0.04)), root)
-    for i, (slug, angle, ring) in enumerate(STOPS):
-        focus = _ground(_at(angle, ring)) + Vector((0, 0, 0.8 if i else 2.4))
-        _empty(f"stop_{i + 1:02d}_{slug}", focus, root)
+    g = shapes._join(edges, (0, 0, 0), "emit_ai_92")
+    roles.name(g, "emit_ai_92")
+    g.parent = root
+    for i, q in enumerate(loop[::2]):
+        _empty(f"path_tour_{i:02d}", q + Vector((0, 0, 0.05)), root)
+    for i, (slug, at) in enumerate(stops):
+        _empty(f"stop_{i + 1:02d}_{slug}", at + Vector((0, 0, 2.4 if i == 0 else 1.0)), root)
 
-    guide = fox.fox(at=loop[36] + Vector((0, 0, 0.04)), parent=root)
-    guide.scale = (1.8, 1.8, 1.8)  # big enough to read at tour distance
+    guide = fox.fox(at=Vector((0, -PATH_R, 1.2)), parent=root)
+    guide.scale = (1.15, 1.15, 1.15)
 
     for light in (o for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("ai_")):
         light.data.energy *= overview.NIGHT["fill"]
@@ -194,7 +195,7 @@ def build(samples):
     overview._light_for()
     bake.bake_island(col, "out/island_ai.png", size=2048, samples=samples, blocks=True)
     export.glb("out/island_ai.glb")
-    stage.preview("out/island_ai_preview.png", location=(0, -24, 14), target=(0, 0, 0), size=(1280, 760))
+    stage.preview("out/island_ai_preview.png", location=(0, -26, 15), target=(0, 0, 0), size=(1280, 760))
 
 
 if __name__ == "__main__":
