@@ -94,7 +94,7 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
       // k = pattern * 16 + glow * 8 + cube * 2 + 1 (art/lib/bake.py face_colours):
       // cube 0 plain, 1/2/3 cubes of 1/8, 1/4, 1/2 m; patterns 1 grass, 2 dirt,
       // 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle, 8 circuit
-      // traces (on plain faces too). Cubes are
+      // traces, 9 solar cells (8 and 9 on plain faces too). Cubes are
       // found from the mesh's own coordinates, which the bake keeps equal to
       // the island's, so seams land on cube edges at any distance.
       float hash(vec3 p) {
@@ -141,17 +141,29 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         return mix(albedo, vec3(0.9, 0.58, 0.24), m * 0.8);
       }
 
+      // solar cells: a 6 x 10 grid of dark blue cells with silver busbars and gaps
+      vec3 cellsOver(vec3 albedo, vec2 q, float perPixel) {
+        vec2 f = fract(q);
+        float gap = max(1.0 - smoothstep(0.03, 0.06, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.03, 0.06, min(f.y, 1.0 - f.y)));
+        float bus = 1.0 - smoothstep(0.012, 0.03, abs(fract(f.x * 3.0) - 0.5) - 0.47);
+        float fade = 1.0 - smoothstep(0.08, 0.2, perPixel);
+        vec3 cell = albedo * (0.85 + 0.3 * hash(vec3(floor(q), 2.0)));
+        cell = mix(cell, vec3(0.75, 0.8, 0.88), bus * 0.35 * fade);
+        return mix(cell, vec3(0.86, 0.9, 0.95), gap * fade);
+      }
+
       vec3 blockColour() {
         float k = floor(vColor.a * 255.0 + 0.5);
         float pat = floor(k / 16.0);
         float glow = mod(floor(k / 8.0), 2.0);
         float cc = mod(floor(k / 2.0), 4.0);
         vec3 albedo = vColor.rgb;
-        if (cc < 0.5 && pat > 7.5) {  // traces on a plain face, in its own plane
+        if (cc < 0.5 && pat > 7.5) {  // traces or solar cells on a plain face, in its own plane
           vec3 n = normalize(cross(dFdx(vLocal), dFdy(vLocal)));
           vec3 an = abs(n);
-          vec2 q = (an.y > 0.5 ? vLocal.xz : (an.x > 0.5 ? vLocal.zy : vLocal.xy)) / 0.2;
-          albedo = pcbOver(albedo, q, length(fwidth(vLocal)) / 0.2);
+          vec2 p2 = an.y > 0.5 ? vLocal.xz : (an.x > 0.5 ? vLocal.zy : vLocal.xy);
+          if (pat > 8.5) albedo = cellsOver(albedo, p2 / 0.06, length(fwidth(vLocal)) / 0.06);
+          else albedo = pcbOver(albedo, p2 / 0.2, length(fwidth(vLocal)) / 0.2);
         }
         if (cc > 0.5) {
           float cell = 0.125 * pow(2.0, cc - 1.0);

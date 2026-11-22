@@ -56,16 +56,13 @@ def _systems():
 
 
 def _solar():
-    from lib import shapes, palette
     for c in range(4):
         for r in range(2):
-            shapes.solar_panel(0.6, 0.38, 28, palette.material("ai", "panel_frame"), palette.material("ai", "cells"),
-                               location=((c - 1.5) * 0.66, r * 0.62, 0), name="panel")
+            ai_kit.solar_panel(at=((c - 1.5) * 0.66, r * 0.62, 0))
 
 
 def _turbine():
-    from lib import shapes, palette
-    shapes.turbine(4.2, palette.material("ai", "turbine"), location=(0, 0, 0), facing_deg=-10)
+    ai_kit.turbine(4.2, at=(0, 0, 0), facing_deg=-10)
 
 
 def _components():
@@ -89,7 +86,7 @@ PROPS = {
     "cars": (_cars, (0, 0, 0.1), 2.6),
     "systems": (_systems, (0, -0.2, 0.9), 7.5),
     "solar": (_solar, (0, 0.3, 0.6), 3.6),
-    "hq": (lambda: ai_kit.hq_tower(), (0, 0, 2.2), 8.0),
+    "hq": (lambda: ai_kit.hq_tower(), (0, 0, 2.6), 11.0),
     "board": (lambda: ai_kit.capacity_board(), (0, 0, 1.4), 4.2),
     "datacenter": (lambda: ai_kit.data_center(), (0, -0.2, 2.0), 8.5),
     "substation": (lambda: ai_kit.substation(), (0, 0, 0.4), 3.6),

@@ -31,6 +31,54 @@ def _ico(radius, subdiv, mat, location, name):
     return o
 
 
+# --- solar panel ----------------------------------------------------------------
+
+def _cells_material():
+    """Solar glass: dark blue cells in a grid with pale gaps. The runtime draws
+    the same grid sharp (pattern 9); this copy is for the studio renders."""
+    name = "ai_cells_grid"
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = _m("cells").copy()
+    mat.name = name
+    mat["pattern"] = 9
+    nt = mat.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    brick = nt.nodes.new("ShaderNodeTexBrick")
+    brick.offset = 0.0
+    brick.inputs["Scale"].default_value = 16.0
+    brick.inputs["Mortar Size"].default_value = 0.04
+    brick.inputs["Brick Width"].default_value = 1.0
+    brick.inputs["Row Height"].default_value = 1.0
+    brick.inputs["Color1"].default_value = palette.srgb_to_linear(palette.load()["ai"]["cells"])
+    brick.inputs["Color2"].default_value = palette.srgb_to_linear("#16407a")
+    brick.inputs["Mortar"].default_value = (0.7, 0.75, 0.82, 1)
+    nt.links.new(tc.outputs["Object"], brick.inputs["Vector"])
+    bsdf = nt.nodes["Principled BSDF"]
+    nt.links.new(brick.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.25
+    return mat
+
+
+def solar_panel(at=(0, 0, 0), w=0.62, d=0.4, tilt=28):
+    """A ground-mounted panel: two posts, a cross rail, an aluminium frame and
+    the glass with its cells (drawn sharp at runtime: pattern 9). Returns
+    the panel as one mesh, facing -y."""
+    frame, rail = _m("panel_frame"), _m("steel")
+    cells = _cells_material()
+    parts = [shapes.beveled_box(0.04, 0.42, 0.04, 0.0, rail, "post", (-w * 0.3, 0.06, 0)),
+             shapes.beveled_box(0.04, 0.42, 0.04, 0.0, rail, "post", (w * 0.3, 0.06, 0)),
+             shapes.beveled_box(w * 0.8, 0.03, 0.04, 0.0, rail, "rail", (0, 0.06, 0.4))]
+    top = []
+    top.append(shapes.beveled_box(w, 0.035, d, 0.008, frame, "frame", (0, 0, 0)))
+    top.append(shapes.beveled_box(w - 0.03, 0.01, d - 0.03, 0.0, cells, "glass", (0, 0, 0.032)))
+    panel = shapes._join(top, (0, 0, 0), "panel_top")
+    panel.rotation_euler = (math.radians(tilt), 0, 0)
+    panel.location = (0, 0.02, 0.43)
+    parts.append(panel)
+    return shapes._join(_placed(parts, at), (0, 0, 0), "panel")
+
+
 # --- headquarters --------------------------------------------------------------
 
 def hq_tower(at=(0, 0, 0), seed=3):
@@ -43,8 +91,14 @@ def hq_tower(at=(0, 0, 0), seed=3):
     parts, lit = [], []
     floors = [(2.2, 1.7, 4), (1.8, 1.4, 4), (1.3, 1.0, 3)]  # (width, depth, storeys) per tier
     z, fh = 0.0, 0.4
-    parts.append(shapes.beveled_box(2.6, 0.18, 2.1, 0.03, concrete, "podium", (0, 0, 0)))
-    z = 0.18
+    # a double-height lobby: warm glass behind white columns, under a cantilevered canopy
+    parts.append(shapes.beveled_box(2.6, 0.12, 2.1, 0.03, concrete, "plinth", (0, 0, 0)))
+    parts.append(shapes.beveled_box(2.1, 0.5, 1.6, 0.0, glass, "lobby", (0, 0, 0.12)))
+    lit.append(shapes.beveled_box(1.9, 0.42, 0.01, 0.0, _m("window_lit", emission=1.2), "lobby_light", (0, -0.81, 0.16)))
+    for i in range(6):
+        parts.append(shapes.beveled_box(0.06, 0.5, 0.06, 0.0, concrete, "column", (-1.0 + i * 0.4, -0.84, 0.12)))
+    parts.append(shapes.beveled_box(2.9, 0.06, 2.3, 0.02, concrete, "canopy", (0, -0.1, 0.62)))
+    z = 0.68
     for w, d, n in floors:
         for k in range(n):
             parts.append(shapes.beveled_box(w * 0.96, fh - 0.06, d * 0.96, 0.0, glass, "glass", (0, 0, z + 0.03)))
@@ -69,7 +123,18 @@ def hq_tower(at=(0, 0, 0), seed=3):
                                                   (-w * 0.49 - 0.02, y, z + 0.07)))
             z += fh
         parts.append(shapes.beveled_box(w + 0.06, 0.08, d + 0.06, 0.02, concrete, "cornice", (0, 0, z)))
+        # a teal light line round each setback, and a planted terrace on it
+        for sx, sy, lw, ld in ((0, -(d / 2 + 0.035), w + 0.08, 0.012), (0, d / 2 + 0.035, w + 0.08, 0.012),
+                               (-(w / 2 + 0.035), 0, 0.012, d + 0.08), (w / 2 + 0.035, 0, 0.012, d + 0.08)):
+            lit.append(shapes.beveled_box(lw, 0.02, ld, 0.0, _m("teal", emission=3.0), "crown", (sx, sy, z + 0.04)))
+        if (w, d, n) != floors[-1]:
+            for k in range(3):
+                parts.append(shapes.beveled_box(0.14, 0.14, 0.14, 0.05, _m("shrub"), "shrub",
+                                                (-w / 2 + 0.15 + k * 0.25, -d / 2 + 0.12, z + 0.08)))
         z += 0.08
+    # a vertical light fin up the front-left corner, the building's signature
+    lit.append(shapes.beveled_box(0.05, floors[0][2] * fh - 0.06, 0.012, 0.0, _m("teal", emission=2.5), "fin",
+                                  (-floors[0][0] / 2 + 0.18, -floors[0][1] / 2 - 0.012, 0.72)))
     # roof: a planted garden, plant boxes and the mast
     parts.append(shapes.beveled_box(1.0, 0.06, 0.7, 0.01, _m("grass"), "garden", (0.05, 0.05, z)))
     for x, y in ((-0.4, -0.3), (0.45, -0.3), (-0.4, 0.35)):
@@ -97,10 +162,24 @@ def data_center(at=(0, 0, 0)):
         x = -0.9 + i * 0.6
         parts.append(shapes.beveled_box(0.34, 0.16, 0.34, 0.03, steel, "vent", (x, 0.35, 0.83)))
         parts.append(shapes.beveled_box(0.26, 0.02, 0.26, 0.0, dark, "fan", (x, 0.35, 0.99)))
+    for i in range(3):  # chillers along the back
+        parts.append(shapes.beveled_box(0.5, 0.35, 0.4, 0.04, steel, "chiller", (-0.9 + i * 0.9, 1.15, 0)))
+        parts.append(shapes.beveled_box(0.34, 0.02, 0.3, 0.0, dark, "grille", (-0.9 + i * 0.9, 1.15, 0.35)))
+    parts.append(shapes.beveled_box(2.4, 0.05, 0.12, 0.0, steel, "tray", (0, 1.0, 0.5)))  # cable tray to the hall
+    parts.append(shapes.beveled_box(0.42, 0.55, 0.04, 0.02, dark, "door", (1.0, -0.96, 0.0)))
+    # a long window onto the racks, their lights in rows
+    rack_glow = []
+    parts.append(shapes.beveled_box(1.4, 0.3, 0.02, 0.0, _m("glass_dark"), "window", (-0.45, -0.955, 0.22)))
+    for r in range(3):
+        for c in range(14):
+            if (r * 7 + c * 3) % 5:
+                rack_glow.append(shapes.beveled_box(0.03, 0.02, 0.01, 0.0, _m("led" if (r + c) % 4 else "holo", emission=4.0),
+                                               "rackled", (-1.1 + c * 0.1, -0.97, 0.28 + r * 0.08)))
     # the emitter that projects the hologram
     parts.append(shapes.beveled_box(0.7, 0.1, 0.7, 0.04, dark, "plinth", (0, -0.25, 0.83)))
     glow = [shapes.beveled_box(2.7, 0.04, 0.02, 0.0, teal, "strip", (0, -0.96, 0.5)),
             shapes.beveled_box(0.02, 0.04, 1.6, 0.0, teal, "strip", (-1.51, 0, 0.5))]
+    glow += rack_glow
     centre = Vector((0, -0.25, 3.3))
     bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.08, depth=2.4, location=(0, -0.25, 2.1))
     beam = bpy.context.active_object
@@ -157,15 +236,20 @@ def capacity_board(at=(0, 0, 0), seed=9):
     frame = [shapes.beveled_box(0.09, z0 + h, 0.09, 0.0, steel, "leg", (sx * w * 0.42, 0.05, 0)) for sx in (-1, 1)]
     frame.append(shapes.beveled_box(w + 0.12, h + 0.12, 0.08, 0.02, steel, "bezel", (0, 0.04, z0 - 0.06)))
     frame.append(shapes.beveled_box(w, h, 0.02, 0.0, dark, "panel", (0, -0.005, z0)))
-    glow = [shapes.beveled_box(w * 0.92, 0.07, 0.01, 0.0, _m("holo", emission=3.0), "title", (0, -0.02, z0 + h - 0.14))]
+    for sx in (-1, 1):
+        frame.append(shapes.beveled_box(0.3, 0.12, 0.3, 0.02, _m("slab"), "footing", (sx * w * 0.42, 0.05, 0)))
+        for k in range(4):  # a truss behind each leg
+            frame.append(shapes.beveled_box(0.03, 0.03, 0.32, 0.0, steel, "brace", (sx * w * 0.42, 0.22, 0.3 + k * 0.45)))
+    frame.append(shapes.beveled_box(w + 0.2, 0.06, 0.18, 0.02, steel, "hood", (0, -0.02, z0 + h + 0.06)))
+    glow = [shapes.beveled_box(w + 0.1, 0.015, 0.02, 0.0, _m("holo", emission=4.0), "lightbar", (0, -0.1, z0 + h + 0.05))]
     rows = 6
     for r in range(rows):
         fill = rnd.uniform(0.35, 1.0)
         swatch = "bar_ok" if fill < 0.7 else ("bar_mid" if fill < 0.9 else "bar_hot")
         bw = (w * 0.62) * fill
         y = z0 + 0.12 + r * (h - 0.36) / rows
-        glow.append(shapes.beveled_box(0.22, 0.07, 0.01, 0.0, _m("slab", emission=1.5), "name", (-w * 0.38, -0.02, y)))
-        glow.append(shapes.beveled_box(bw, 0.08, 0.01, 0.0, _m(swatch, emission=3.0), "bar",
+        glow.append(shapes.beveled_box(0.22, 0.07, 0.01, 0.0, _m("slab", emission=0.4), "name", (-w * 0.38, -0.02, y)))
+        glow.append(shapes.beveled_box(bw, 0.08, 0.01, 0.0, _m(swatch, emission=0.6), "bar",
                                        (-w * 0.24 + bw / 2, -0.02, y)))
     return (shapes._join(_placed(frame, at), (0, 0, 0), "ai_board"),
             shapes._join(_placed(glow, at), (0, 0, 0), "ai_board_screen"))
@@ -186,11 +270,72 @@ def substation(at=(0, 0, 0)):
         for k in (-0.12, 0, 0.12):
             parts.append(shapes.beveled_box(0.05, 0.24, 0.05, 0.0, _m("concrete"), "insulator", (x + k, 0.1, 0.58)))
         glow.append(shapes.beveled_box(0.3, 0.04, 0.02, 0.0, _m("teal", emission=4.0), "coil", (x, -0.16, 0.45)))
+    for x in (-1.05, 1.05):  # an H-frame gantry carrying the busbars over the transformers
+        parts.append(shapes.beveled_box(0.06, 1.1, 0.06, 0.0, steel, "gantry", (x, 0.1, 0.08)))
+    parts.append(shapes.beveled_box(2.2, 0.06, 0.06, 0.0, steel, "beam", (0, 0.1, 1.15)))
+    for k in (-0.12, 0, 0.12):
+        parts.append(shapes.beveled_box(2.0, 0.02, 0.02, 0.0, _m("copper"), "busbar", (0, 0.1 + k, 1.08)))
     for sx in (-1, 1):
         parts.append(shapes.beveled_box(0.03, 0.45, 1.4, 0.0, steel, "fence", (sx * 1.2, 0, 0.08)))
+        parts.append(shapes.beveled_box(0.12, 0.1, 0.01, 0.0, _m("bar_mid"), "warning", (sx * 1.2, -0.3, 0.3)))
     parts.append(shapes.beveled_box(2.4, 0.45, 0.03, 0.0, steel, "fence", (0, 0.7, 0.08)))
     return (shapes._join(_placed(parts, at), (0, 0, 0), "ai_substation"),
             shapes._join(_placed(glow, at), (0, 0, 0), "ai_substation_glow"))
+
+
+# --- wind turbine -------------------------------------------------------------------
+
+def turbine(height, at=(0, 0, 0), facing_deg=0.0, name="turbine"):
+    """A wind turbine with a tapered tower on a plinth with a door, a long
+    nacelle, a pointed spinner and three tapered, twisted blades. Returns
+    (tower, rotor): the rotor's origin is the hub, its local z the axis."""
+    at = Vector(at)
+    body, dark = _m("turbine"), _m("dark_steel")
+    bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=0.26, radius2=0.12, depth=height,
+                                    location=at + Vector((0, 0, height / 2)))
+    tower = bpy.context.active_object
+    tower.data.materials.append(body)
+    parts = [tower,
+             shapes.beveled_box(0.7, 0.12, 0.7, 0.03, _m("slab"), "plinth", at),
+             shapes.beveled_box(0.12, 0.26, 0.03, 0.0, dark, "door", at + Vector((0, -0.25, 0.12)))]
+    f = math.radians(facing_deg)
+    fwd = Vector((math.sin(f), -math.cos(f), 0))
+    nac = shapes.beveled_box(0.34, 0.32, 0.95, 0.08, body, "nacelle", at + Vector((0, 0, height - 0.12)))
+    nac.rotation_euler = (0, 0, f)
+    nac.location = Vector(nac.location) + fwd * 0.12
+    parts.append(nac)
+    tower = shapes._join(parts, (0, 0, 0), f"{name}_tower")
+
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.17, radius2=0.0, depth=0.42,
+                          matrix=__import__("mathutils").Matrix.Translation((0, 0, 0.12)))
+    length = height * 0.46
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        sec = []
+        for t, chord, twist in ((0.0, 0.16, 0.5), (0.25, 0.22, 0.35), (0.6, 0.14, 0.15), (1.0, 0.05, 0.0)):
+            r = 0.12 + t * length
+            ring = []
+            for cx, cz in ((-1, -0.12), (1, -0.12), (1, 0.12), (-1, 0.12)):
+                x, z = cx * chord / 2, cz * chord * 0.6
+                x, z = x * math.cos(twist) - z * math.sin(twist), x * math.sin(twist) + z * math.cos(twist)
+                ring.append(bm.verts.new((x * math.cos(a) - r * math.sin(a), x * math.sin(a) + r * math.cos(a), z)))
+            sec.append(ring)
+        for r0, r1 in zip(sec, sec[1:]):
+            for i in range(4):
+                bm.faces.new((r0[i], r0[(i + 1) % 4], r1[(i + 1) % 4], r1[i]))
+        bm.faces.new(sec[0][::-1])
+        bm.faces.new(sec[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(f"{name}_rotor")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(body)
+    rotor = bpy.data.objects.new(f"{name}_rotor", me)
+    bpy.context.collection.objects.link(rotor)
+    rotor.location = at + Vector((0, 0, height + 0.04)) + fwd * 0.62
+    rotor.rotation_euler = (math.radians(90), 0, f)
+    return tower, rotor
 
 
 # --- the ERP bridge wagon ------------------------------------------------------

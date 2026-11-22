@@ -96,7 +96,8 @@
     "beacon": "#ff3030",
     "led": "#7dff9a",
     "copper": "#c87a3a",
-    "window_cool": "#bfefff"
+    "window_cool": "#bfefff",
+    "shrub": "#3f8f5a"
   },
   "games": {
     "ground": "#3f7f6a",

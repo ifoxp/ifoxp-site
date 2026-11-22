@@ -357,8 +357,7 @@ def _solar_field(root, ctx):
             y = -3.5 - row * 0.62
             if math.hypot(x, y) > ctx.radius - 0.8:
                 continue
-            panels.append(shapes.solar_panel(0.6, 0.38, 28, ctx.mat("panel_frame"), ctx.mat("cells"),
-                                             location=(x, y, 0.0), name="panel"))
+            panels.append(kit.solar_panel(at=(x, y, 0.0)))
     shapes._join(panels, (0, 0, 0), "ai_solar").parent = root
     # a teal edge along each row, and a pulse that runs down the rows ('solar' path)
     edges, run = [], []
@@ -392,8 +391,7 @@ def _turbines(root, ctx):
     strips = []
     for k, (x, y) in enumerate(TURBINES):
         z = _height(x, y)
-        tower, rotor = shapes.turbine(4.2, ctx.mat("turbine"), location=(x, y, z), facing_deg=-10 + k * 8,
-                                      name=f"ai_turbine{k}")
+        tower, rotor = kit.turbine(4.2, at=(x, y, z), facing_deg=-10 + k * 8, name=f"ai_turbine{k}")
         tower.parent = root
         roles.name(rotor, f"spin_z_{(0.18, 0.22, 0.26)[k]}")
         rotor.parent = root

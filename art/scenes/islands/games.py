@@ -163,7 +163,7 @@ def build(root, ctx):
     bpy.context.collection.objects.link(runes_mark)
     roles.name(runes_mark, "screen_games_runes")
     runes_mark.parent = root
-    runes_mark.location = PORTAL + Vector((0, -0.08, kit.PORTAL_CZ * kit.B))
+    runes_mark.location = PORTAL + Vector((0, -0.31, kit.PORTAL_CZ * kit.B))  # just in front of the arch stones
     runes_mark.scale = (5.0, 1.0, 5.0)  # the glyph ring lands on the stone arch, outside the disc
 
     kit.workshop(at=WORKSHOP, parent=root)
