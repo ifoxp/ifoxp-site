@@ -16,6 +16,12 @@ if [ "${1:-}" = "--version-check" ]; then
 fi
 script="$1"; shift
 
+# after Blender: pack the exported scenes (compact uvs and colours, tools/pack.mjs)
+pack() {
+  ls art/out/*.glb >/dev/null 2>&1 || return 0
+  docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:22-alpine node tools/pack.mjs art/out/*.glb >&2
+}
+
 if [ "$NODE" != "local" ] && ssh -o ConnectTimeout=3 -o BatchMode=yes "$NODE" true 2>/dev/null; then
   echo "art: baking on $NODE (GPU)" >&2
   ssh "$NODE" 'blender --version | head -1' | grep -q '^Blender 5\.0\.1' \
@@ -28,10 +34,12 @@ if [ "$NODE" != "local" ] && ssh -o ConnectTimeout=3 -o BatchMode=yes "$NODE" tr
   ssh "$NODE" "cd ~/ifoxp/art && ART_DEVICE=CUDA ART_BAKE_DEVICE=CUDA blender -b --factory-startup -noaudio -P $remote_args" || status=$?
   mkdir -p art/out
   ssh "$NODE" 'tar -C ~/ifoxp/art/out -cf - .' | tar -C art/out -xf -
+  [ "$status" -eq 0 ] && pack
   exit $status
 fi
 
 echo "art: baking on this server (CPU)" >&2
 docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -q -t "$IMAGE" art >/dev/null
-exec docker run --rm --cpus=8 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w/art "$IMAGE" nice -n 15 \
+docker run --rm --cpus=8 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w/art "$IMAGE" nice -n 15 \
   blender -b --factory-startup -noaudio -P "$script" "$@"
+pack

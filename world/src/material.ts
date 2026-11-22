@@ -93,7 +93,8 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
       // The bake writes, per face, the albedo in rgb and k = alpha * 255 with
       // k = pattern * 16 + glow * 8 + cube * 2 + 1 (art/lib/bake.py face_colours):
       // cube 0 plain, 1/2/3 cubes of 1/8, 1/4, 1/2 m; patterns 1 grass, 2 dirt,
-      // 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle. Cubes are
+      // 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle, 8 circuit
+      // traces (on plain faces too). Cubes are
       // found from the mesh's own coordinates, which the bake keeps equal to
       // the island's, so seams land on cube edges at any distance.
       float hash(vec3 p) {
@@ -126,12 +127,32 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         return 0.96 + 0.08 * h;                                                           // soft
       }
 
+      // copper traces and vias in a 20 cm grid: runs, bends and the odd via
+      vec3 pcbOver(vec3 albedo, vec2 q, float perPixel) {
+        vec2 cell = floor(q);
+        vec2 f = fract(q);
+        float h = hash(vec3(cell, 7.0));
+        float line = 0.0;
+        if (h < 0.3) line = 1.0 - smoothstep(0.05, 0.09, abs(f.y - 0.5));
+        else if (h < 0.6) line = 1.0 - smoothstep(0.05, 0.09, abs(f.x - 0.5));
+        else if (h < 0.75) line = 1.0 - smoothstep(0.05, 0.09, abs(f.x - f.y) * 0.7071);
+        float via = (1.0 - smoothstep(0.1, 0.16, length(f - 0.5))) * step(0.88, hash(vec3(cell, 3.0)));
+        float m = max(line, via) * (1.0 - smoothstep(0.05, 0.12, perPixel));
+        return mix(albedo, vec3(0.9, 0.58, 0.24), m * 0.8);
+      }
+
       vec3 blockColour() {
         float k = floor(vColor.a * 255.0 + 0.5);
         float pat = floor(k / 16.0);
         float glow = mod(floor(k / 8.0), 2.0);
         float cc = mod(floor(k / 2.0), 4.0);
         vec3 albedo = vColor.rgb;
+        if (cc < 0.5 && pat > 7.5) {  // traces on a plain face, in its own plane
+          vec3 n = normalize(cross(dFdx(vLocal), dFdy(vLocal)));
+          vec3 an = abs(n);
+          vec2 q = (an.y > 0.5 ? vLocal.xz : (an.x > 0.5 ? vLocal.zy : vLocal.xy)) / 0.2;
+          albedo = pcbOver(albedo, q, length(fwidth(vLocal)) / 0.2);
+        }
         if (cc > 0.5) {
           float cell = 0.125 * pow(2.0, cc - 1.0);
           vec3 n = normalize(cross(dFdx(vLocal), dFdy(vLocal)));  // the flat face's own normal
@@ -141,7 +162,8 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
           // the painted pixels, faded out once they shrink below a screen pixel
           vec3 an = abs(n);
           vec2 q = (an.y > 0.5 ? vLocal.xz : (an.x > 0.5 ? vLocal.zy : vLocal.xy)) / cell;
-          if (pat > 0.5) albedo *= mix(1.0, pattern(pat, q, id), 1.0 - smoothstep(0.07, 0.14, perPixel));
+          if (pat > 7.5) albedo = pcbOver(albedo, q * 2.0, perPixel * 2.0);
+          else if (pat > 0.5) albedo *= mix(1.0, pattern(pat, q, id), 1.0 - smoothstep(0.07, 0.14, perPixel));
           // a bevel: tops catch light along their edges, sides along their top lip
           // (y is up here: glTF turns Blender's z-up into y-up)
           vec3 f = fract(vLocal / cell);

@@ -32,11 +32,11 @@ test('the Games island has its runes, portal, sparks, track path and cars', () =
   assert.ok(all.filter((x) => x.startsWith('car_track_')).length >= 2, 'cars on the track');
 });
 
-test('only the Games land carries per-face colour, so its blocks are drawn sharp at runtime', () => {
+test('every island\'s land carries per-face colour, so it is drawn sharp at runtime', () => {
   const { json } = glb();
   const withColour = json.nodes.filter((n) => n.mesh !== undefined
-    && json.meshes[n.mesh].primitives.some((p) => 'COLOR_0' in p.attributes)).map((n) => n.name);
-  assert.deepEqual(withColour, ['baked_games']);
+    && json.meshes[n.mesh].primitives.some((p) => 'COLOR_0' in p.attributes)).map((n) => n.name).sort();
+  assert.deepEqual(withColour, ['baked_ai', 'baked_games', 'baked_systems']);
 });
 
 test('the Games blocks carry several surface patterns (grass, dirt, stone, wood, leaves...)', () => {
@@ -59,6 +59,16 @@ test('the Games blocks carry several surface patterns (grass, dirt, stone, wood,
     patterns.add(Math.floor(k / 16));
   }
   assert.ok(patterns.size >= 5, `patterns: ${[...patterns]}`);
+});
+
+test('light-map uvs and face colours are stored compactly (normalized 16- and 8-bit)', () => {
+  const { json } = glb();
+  for (const m of json.meshes) for (const p of m.primitives) {
+    const uv = json.accessors[p.attributes.TEXCOORD_0];
+    if (uv) assert.ok(uv.componentType === 5123 && uv.normalized, `${m.name} uv is ${uv.componentType}`);
+    const col = p.attributes.COLOR_0 !== undefined ? json.accessors[p.attributes.COLOR_0] : null;
+    if (col) assert.ok(col.componentType === 5121 && col.normalized, `${m.name} colour is ${col.componentType}`);
+  }
 });
 
 test('meshes ship without normals: flat faces get theirs in the shader', () => {

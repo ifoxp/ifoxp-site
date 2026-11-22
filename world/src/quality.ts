@@ -5,8 +5,11 @@
  */
 export type Tier = 0 | 1 | 2 | 3;
 
-export function initialTier(gpu: { tier: number; isMobile: boolean } | null, reducedMotion: boolean): Tier {
+export function initialTier(gpu: { tier: number; isMobile: boolean; type?: string } | null, reducedMotion: boolean): Tier {
   if (!gpu || reducedMotion) return 0;
+  // a desktop GPU newer than detect-gpu's tables comes back as a fallback tier 1;
+  // start it at the top and let the FPS governor (whose ceiling this is) step down
+  if (!gpu.isMobile && gpu.type === 'FALLBACK') return 3;
   const t = Math.max(0, Math.min(3, Math.round(gpu.tier))) as Tier;
   return gpu.isMobile ? (Math.min(t, 2) as Tier) : t;
 }

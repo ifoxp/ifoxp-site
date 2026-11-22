@@ -25,6 +25,8 @@ export interface Overview {
   update(t: number, dt: number): void;
   /** Lifts the hovered island and brightens its glowing parts. */
   setHover(id: IslandId | null): void;
+  /** Applies a new quality tier's counts to the living effects (grass, fireflies). */
+  applySettings(s: Settings): void;
   dispose(): void;
 }
 
@@ -325,6 +327,11 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     islands,
     setHover(id) {
       hovered = id;
+    },
+    applySettings(next) {
+      (grass as ReturnType<typeof createGrass> | null)?.setCount(next.grass);
+      const ff = fireflies as { bb: Billboards; home: Vector3[] } | null;
+      if (ff) ff.bb.mesh.count = Math.min(ff.home.length, next.fireflies);
     },
     update(t: number) {
       const dt = Math.max(0, Math.min(0.1, t - lastT));

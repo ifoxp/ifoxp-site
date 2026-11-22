@@ -55,6 +55,32 @@ def _systems():
     car.location = (-1.0, -1.6, 0)
 
 
+def _solar():
+    from lib import shapes, palette
+    for c in range(4):
+        for r in range(2):
+            shapes.solar_panel(0.6, 0.38, 28, palette.material("ai", "panel_frame"), palette.material("ai", "cells"),
+                               location=((c - 1.5) * 0.66, r * 0.62, 0), name="panel")
+
+
+def _turbine():
+    from lib import shapes, palette
+    shapes.turbine(4.2, palette.material("ai", "turbine"), location=(0, 0, 0), facing_deg=-10)
+
+
+def _components():
+    import random
+    from mathutils import Vector
+    from scenes.islands import systems
+    class C:  # the island's palette shortcut, for the component builder
+        island = "systems"
+        def mat(self, swatch, emission=0.0):
+            from lib import palette
+            return palette.material("systems", swatch, emission)
+    tops = [((i % 4 - 1.5) * 1.0, (i // 4 - 1) * 1.0, 0.0) for i in range(12)]
+    systems._components(bpy.data.objects.new("root", None), C(), random.Random(3), [], tops)
+
+
 # prop: (builder, look-at point, camera distance)
 PROPS = {
     "portal": (lambda: kit.portal(), (0, 0, 1.9), 9.5),
@@ -62,6 +88,17 @@ PROPS = {
     "trophies": (_trophies, (0, 0, 0.9), 4.2),
     "cars": (_cars, (0, 0, 0.1), 2.6),
     "systems": (_systems, (0, -0.2, 0.9), 7.5),
+    "solar": (_solar, (0, 0.3, 0.6), 3.6),
+    "hq": (lambda: ai_kit.hq_tower(), (0, 0, 2.2), 8.0),
+    "board": (lambda: ai_kit.capacity_board(), (0, 0, 1.4), 4.2),
+    "datacenter": (lambda: ai_kit.data_center(), (0, -0.2, 2.0), 8.5),
+    "substation": (lambda: ai_kit.substation(), (0, 0, 0.4), 3.6),
+    "turbine": (_turbine, (0, 0, 2.6), 9.0),
+    "servers": (lambda: systems_kit.server_cluster(), (0, 0.5, 1.2), 5.5),
+    "pc": (lambda: systems_kit.pc_station(), (0.3, 0, 0.8), 3.2),
+    "phone": (lambda: systems_kit.phone(), (0, 0, 0.7), 2.4),
+    "sensorboard": (lambda: systems_kit.sensor_board(), (0, 0, 0.3), 3.0),
+    "components": (_components, (0, 0, 0.4), 5.0),
     "kness": (_kness, (0, -0.4, 1.4), 9.0),
     "lamps": (_lamps, (0, 0, 0.75), 3.2),
     "workshop": (lambda: kit.workshop(at=(-1.0, 0.0, 0)), (0.3, 0, 1.0), 6.0),

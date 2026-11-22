@@ -23,7 +23,8 @@ _FACES = {
 }
 _cache = {}
 # surface pattern per swatch, drawn by the runtime (world/src/material.ts):
-# 1 grass, 2 dirt, 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle
+# 1 grass, 2 dirt, 3 stone, 4 planks, 5 leaves, 6 roof tiles, 7 soft speckle;
+# 8 circuit traces (set on palette materials too, e.g. the Systems column tops)
 PATTERNS = {"grass": 1, "grass_b": 1, "dirt": 2, "stone": 3, "stone_b": 3, "deep": 3, "plank": 4, "trunk": 4,
             "leaf_green": 5, "leaf_teal": 5, "leaf_a": 5, "leaf_b": 5, "pine": 5, "roof": 6, "snow": 7, "sand": 7}
 

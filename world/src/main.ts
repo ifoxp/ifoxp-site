@@ -167,6 +167,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
           post.dispose();
           post = createPost(renderer, scene, camera, settings);
+          overview.applySettings(settings);  // e.g. no grass on a device that cannot keep up
           resize();
         }
       }
@@ -212,7 +213,7 @@ async function chooseTier(): Promise<Tier> {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   try {
     const gpu = await getGPUTier({ benchmarksURL: './detect-gpu' });
-    return initialTier({ tier: gpu.tier, isMobile: !!gpu.isMobile }, reduced);
+    return initialTier({ tier: gpu.tier, isMobile: !!gpu.isMobile, type: gpu.type }, reduced);
   } catch {
     return initialTier(null, reduced);
   }

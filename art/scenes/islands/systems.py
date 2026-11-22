@@ -133,6 +133,7 @@ def build(root, ctx):
         if rnd.random() < 0.12:
             tips.append((x, y, z0 - 0.12, z0, 0))
     mats = [ctx.mat("basalt_top"), ctx.mat("basalt_side"), ctx.mat("basalt_low"), ctx.mat("basalt_top_b"), ctx.mat("basalt_top_c")]
+    mats[3]["pattern"] = 8  # some column tops carry fine circuit traces, drawn by the runtime (material.ts)
     _prisms(columns, "systems_columns", mats).parent = root
     glow_tips = _prisms(tips, "emit_systems_8", [ctx.mat("neon_cyan", emission=4.0)] * 3)
     roles.name(glow_tips, "emit_systems_8")

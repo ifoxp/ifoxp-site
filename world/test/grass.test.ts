@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry } from 'three';
-import { grassSpots, lightSampler } from '../src/fx/grass';
+import { createGrass, grassSpots, lightSampler } from '../src/fx/grass';
 
 // three triangles: grass facing up (y = 1), stone facing up, grass on a wall
 function field(): BufferGeometry {
@@ -64,5 +64,19 @@ describe('grass light', () => {
     const at = lightSampler(data, 2, 1);
     expect(at(0.25, 0.5).r).toBeCloseTo(0);
     expect(at(0.75, 0.5).r).toBeCloseTo(2);
+  });
+});
+
+describe('createGrass', () => {
+  it('thins out when the device needs it, and grows back up to what was planted', () => {
+    let seed = 5;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const g = createGrass(grassSpots(field(), 40, rnd), rnd);
+    g.setCount(0);
+    expect(g.mesh.count).toBe(0);
+    g.setCount(10);
+    expect(g.mesh.count).toBe(10);
+    g.setCount(1000);
+    expect(g.mesh.count).toBe(40);
   });
 });

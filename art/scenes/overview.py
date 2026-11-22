@@ -111,9 +111,9 @@ def build(only=None, samples=64):
 
     for island in ISLANDS:
         _light_for()
-        # Games is blocks: light only in the image, the runtime draws the cubes sharp
+        # light only in the image; the runtime draws colour, cubes and patterns sharp
         bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples,
-                         blocks=island == "games")
+                         blocks=True)
     _light_for()
     bake.bake_each([o for o in bpy.data.collections["bridges"].objects if o.type == "MESH"], "out/overview", size=512, samples=samples)
 

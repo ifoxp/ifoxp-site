@@ -104,6 +104,7 @@ def face_colours(obj):
             rgb = list(bsdf.inputs["Base Color"].default_value)[:3] if bsdf else [0.8, 0.8, 0.8]
             cell = 0.0
             emit = bsdf.inputs["Emission Strength"].default_value if bsdf else 0.0
+            pattern = int(m.get("pattern", 0)) if m is not None else 0
         k = pattern * 16 + (8 if emit > 0 else 0) + CELL_CODES.get(cell, 0) * 2 + 1
         info.append((rgb, k / 255))
     attr = me.color_attributes.new("block", "BYTE_COLOR", "CORNER")

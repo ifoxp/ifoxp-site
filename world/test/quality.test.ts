@@ -65,4 +65,9 @@ describe('settingsFor', () => {
     expect(settingsFor(3).grass).toBeGreaterThanOrEqual(settingsFor(2).grass);
     expect(settingsFor(1).fireflies).toBeLessThanOrEqual(settingsFor(3).fireflies);
   });
+  it('starts an unrecognised desktop GPU high and lets the frame rate bring it down', () => {
+    // detect-gpu answers a GPU newer than its tables (an RTX 5070) with a fallback tier 1
+    expect(initialTier({ tier: 1, isMobile: false, type: 'FALLBACK' }, false)).toBe(3);
+    expect(initialTier({ tier: 1, isMobile: true, type: 'FALLBACK' }, false)).toBe(1);
+  });
 });

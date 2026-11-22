@@ -96,7 +96,7 @@ export function lightSampler(data: Uint8ClampedArray, w: number, h: number): (u:
  */
 export function createGrass(
   spots: GrassSpot[], rnd: () => number, light?: (u: number, v: number) => Color,
-): { mesh: InstancedMesh; update(t: number): void } {
+): { mesh: InstancedMesh; update(t: number): void; setCount(n: number): void } {
   const material = new ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexColors: true,
@@ -132,5 +132,11 @@ export function createGrass(
   });
   mesh.instanceMatrix.needsUpdate = true;
   mesh.frustumCulled = false;
-  return { mesh, update: (t) => { material.uniforms.uTime.value = t; } };
+  const planted = spots.length;
+  return {
+    mesh,
+    update: (t) => { material.uniforms.uTime.value = t; },
+    // the FPS governor thins the grass on a struggling device (and lets it grow back)
+    setCount: (n) => { mesh.count = Math.max(0, Math.min(planted, n)); },
+  };
 }
