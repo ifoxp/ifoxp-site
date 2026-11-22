@@ -20,7 +20,7 @@ from lib import roles, shapes, terrain
 from scenes.islands import systems_kit as kit
 
 OWN_BASE = True
-HEX = 0.5           # column radius, centre to corner
+HEX = 0.58          # column radius, centre to corner
 PLATEAU = 5.0       # the flat circuit plateau's radius
 SERVERS = Vector((-0.6, 2.6, 0))
 PHONE = Vector((2.9, 0.4, 0))
@@ -99,7 +99,7 @@ def _prisms(cells, name, mats):
         bm.faces.new([bm.verts.new((px, py, z1)) for px, py in ring]).material_index = mt
         bm.faces.new([bm.verts.new((px, py, z0)) for px, py in ring][::-1]).material_index = 2
         for k in range(6):
-            a = math.radians(60 * k)  # the neighbour across side k (between corners k and k+1)
+            a = math.radians(60 + 60 * k)  # the side between corners k and k+1 faces 60 + 60k degrees
             nb = span.get(key(x + step * math.cos(a), y + step * math.sin(a)))
             parts = [(z0, z1)] if nb is None else [(z0, min(z1, nb[0])), (max(z0, nb[1]), z1)]
             (ax, ay), (bx, by) = ring[k], ring[(k + 1) % 6]
@@ -160,12 +160,13 @@ def build(root, ctx):
     glow.parent = root
 
     _mast(root, ctx)
-    _traces(root, ctx)
+    runs = _traces(root, ctx)
+    _components(root, ctx, rnd, runs, [(x, y, z1) for x, y, z0, z1, _ in columns if z1 < 0.35])
     _beam(root)
     _track(root, ctx)
 
     for name, colour, power, loc in (("systems_rim", (0.3, 0.9, 1.0), 400, (-7.0, -5.0, 3.0)),
-                                     ("systems_warm", (1.0, 0.7, 0.45), 500, (6.0, -6.0, 4.0)),
+                                     ("systems_warm", (1.0, 0.7, 0.45), 180, (6.0, -6.0, 4.0)),
                                      ("systems_under", (1.0, 0.6, 0.3), 900, (0.0, -3.0, -12.0))):
         data = bpy.data.lights.new(name, "AREA")
         data.energy, data.color, data.size = power, colour, 6
@@ -183,6 +184,22 @@ def _mast(root, ctx):
     py.scale = (0.32, 0.32, 1.0)
     py.parent = root
     _empty("beacon_systems_0", base + Vector((0, 0, 5.1)), root)
+
+
+def _flat(w, length, mat, centre, angle, z=0.006):
+    """A trace as a flat glowing strip: two triangles instead of a box."""
+    bm = bmesh.new()
+    d = Vector((math.cos(angle), math.sin(angle), 0)) * (length / 2)
+    n = Vector((-math.sin(angle), math.cos(angle), 0)) * (w / 2)
+    c = Vector((centre[0], centre[1], z))
+    bm.faces.new([bm.verts.new(v) for v in (c - d - n, c + d - n, c + d + n, c - d + n)])
+    me = bpy.data.meshes.new("strip")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat)
+    obj = bpy.data.objects.new("strip", me)
+    bpy.context.collection.objects.link(obj)
+    return obj
 
 
 def _manhattan(a, b, z=0.012):
@@ -215,11 +232,9 @@ def _traces(root, ctx):  # noqa: C901
             if d.length < 1e-3:
                 continue
             mid = (p + q) / 2
-            box = shapes.beveled_box(0.11, 0.014, d.length + 0.11, 0.0, ctx.mat("amber", emission=3.5), "trace", mid)
-            box.rotation_euler = (0, 0, math.atan2(d.y, d.x) - math.pi / 2)
-            strips.append(box)
+            strips.append(_flat(0.11, d.length + 0.11, ctx.mat("amber", emission=3.5), mid, math.atan2(d.y, d.x), 0.014))
         for p in pts:
-            strips.append(shapes.beveled_box(0.22, 0.018, 0.22, 0.02, ctx.mat("amber", emission=3.5), "pad", p))
+            strips.append(_flat(0.24, 0.24, ctx.mat("amber", emission=3.5), p, math.pi / 4, 0.018))
         if True:  # pulses run along every main trace
             for i, p in enumerate(dense):
                 _empty(f"path_trace_{name}_{i:02d}", p + Vector((0, 0, 0.04)), root)
@@ -236,12 +251,13 @@ def _traces(root, ctx):  # noqa: C901
             if q.length > PLATEAU - 0.3:
                 break
             d = q - p
-            box = shapes.beveled_box(0.055, 0.008, d.length, 0.0, mat, "lane", (p + q) / 2 + Vector((0, 0, 0.004)))
-            box.rotation_euler = (0, 0, ang - math.pi / 2)
-            strips.append(box)
+            strips.append(_flat(0.055, d.length, mat, (p + q) / 2, ang, 0.008))
             p = q
-        strips.append(shapes.beveled_box(0.14, 0.014, 0.14, 0.03, mat, "via", p + Vector((0, 0, 0.004))))
+        strips.append(_flat(0.15, 0.15, mat, p, math.pi / 4, 0.01))
     glow = shapes._join(strips, (0, 0, 0), "emit_systems_5")
+    roles.name(glow, "emit_systems_5")
+    glow.parent = root
+    keep_clear = [pts for pts in runs.values()]
     # chip footprints on the board: dark packages with pin rows and a glowing ring
     chips, rings = [], []
     for x, y, w in ((0.6, -1.0, 0.7), (-3.2, 0.9, 0.5), (1.0, 2.0, 0.55), (-0.4, -2.6, 0.45)):
@@ -256,8 +272,74 @@ def _traces(root, ctx):  # noqa: C901
     ring = shapes._join(rings, (0, 0, 0), "emit_systems_9")
     roles.name(ring, "emit_systems_9")
     ring.parent = root
-    roles.name(glow, "emit_systems_5")
-    glow.parent = root
+    return keep_clear
+
+
+def _near_runs(p, runs, gap):
+    for pts in runs:
+        for a, b in zip(pts, pts[1:]):
+            ab = (b - a).to_2d()
+            t = max(0.0, min(1.0, (p - a.to_2d()).dot(ab) / max(ab.length_squared, 1e-6)))
+            if (p - (a.to_2d() + ab * t)).length < gap:
+                return True
+    return False
+
+
+LANDMARKS = [(SERVERS, 2.0), (PHONE, 0.9), (PC, 1.5), (TRACK, 2.3), (BOARD, 1.6)]
+
+
+def _components(root, ctx, rnd, runs, tops):
+    """The top filled like a motherboard seen as a city: on most low columns
+    a component the size of a small building (memory banks, capacitor
+    towers, finned heat sinks, chips, mini server racks), each with a light
+    on its roof, wherever traces and landmarks leave room."""
+    body, glow = [], []
+    dark, steel, gold = ctx.mat("chip"), ctx.mat("steel"), ctx.mat("amber")
+    leds = [ctx.mat(c, emission=4.0) for c in ("led_green", "neon_cyan", "amber", "red")]
+    for x, y, z in tops:
+        p = Vector((x, y))
+        if any((p - c.to_2d()).length < rr for c, rr in LANDMARKS) or _near_runs(p, runs, 0.35) or rnd.random() < 0.25:
+            continue
+        kind = rnd.choice(("ram", "caps", "sink", "chip", "rack", "rack"))
+        parts, h = [], 0.0
+        if kind == "ram":
+            for k in range(4):
+                parts.append(shapes.beveled_box(0.62, 0.5, 0.05, 0.0, dark, "ram", (0, -0.18 + k * 0.12, 0)))
+            parts.append(shapes.beveled_box(0.6, 0.04, 0.42, 0.0, gold, "contacts", (0, 0, 0)))
+            h = 0.5
+        elif kind == "caps":
+            for k in range(rnd.randint(2, 4)):
+                hh = rnd.uniform(0.35, 0.75)
+                bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.12, depth=hh,
+                                                    location=((k % 2) * 0.28 - 0.14, (k // 2) * 0.28 - 0.14, hh / 2))
+                c = bpy.context.active_object
+                c.data.materials.append(steel)
+                parts.append(c)
+                h = max(h, hh)
+        elif kind == "sink":
+            parts.append(shapes.beveled_box(0.7, 0.06, 0.7, 0.0, steel, "base", (0, 0, 0)))
+            for k in range(7):
+                parts.append(shapes.beveled_box(0.035, 0.4, 0.66, 0.0, steel, "fin", (-0.3 + k * 0.1, 0, 0.06)))
+            h = 0.46
+        elif kind == "chip":
+            w = rnd.uniform(0.45, 0.7)
+            parts.append(shapes.beveled_box(w, 0.12, w, 0.02, dark, "chip", (0, 0, 0)))
+            parts.append(shapes.beveled_box(w + 0.08, 0.03, w + 0.08, 0.0, gold, "legs", (0, 0, 0)))
+            h = 0.12
+        else:  # a mini rack: a slim tower with a lit seam
+            hh = rnd.uniform(0.7, 1.4)
+            parts.append(shapes.beveled_box(0.42, hh, 0.42, 0.02, ctx.mat("monolith"), "rack", (0, 0, 0)))
+            glow.append(shapes.beveled_box(0.03, hh * 0.7, 0.02, 0.0, rnd.choice(leds[1:3]), "seam", (x, y - 0.22, z + hh * 0.15)))
+            h = hh
+        obj = shapes._join(parts, (0, 0, 0), "component")
+        obj.rotation_euler = (0, 0, rnd.choice((0, math.pi / 2)))
+        obj.location = Vector(obj.location) + Vector((x, y, z))
+        body.append(obj)
+        glow.append(shapes.beveled_box(0.07, 0.04, 0.07, 0.0, rnd.choice(leds), "led", (x + 0.12, y + 0.12, z + h)))
+    shapes._join(body, (0, 0, 0), "systems_components").parent = root
+    lit = shapes._join(glow, (0, 0, 0), "emit_systems_10")
+    roles.name(lit, "emit_systems_10")
+    lit.parent = root
 
 
 def _beam(root):

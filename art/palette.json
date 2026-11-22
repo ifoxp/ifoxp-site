@@ -36,7 +36,7 @@
     "road": "#1a1f26",
     "red": "#ff4b3a",
     "basalt": "#3a4452",
-    "basalt_top": "#353e4c",
+    "basalt_top": "#2c3340",
     "basalt_side": "#20252e",
     "basalt_low": "#171a21",
     "pcb": "#123328",
@@ -48,8 +48,8 @@
     "amber": "#ffb24a",
     "led_green": "#5dff8a",
     "steel": "#7c8590",
-    "basalt_top_b": "#3d4656",
-    "basalt_top_c": "#2e3542"
+    "basalt_top_b": "#333b49",
+    "basalt_top_c": "#262c37"
   },
   "ai": {
     "ground": "#86b06a",
