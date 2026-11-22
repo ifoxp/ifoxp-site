@@ -5,6 +5,7 @@ import {
 import { Billboards, glowTexture } from './fx/billboards';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { closedLoop, pointsAlong, threeAxis, carProgress } from './fx/paths';
+import { createGrass, grassSpots } from './fx/grass';
 import { createOutlineMaterial, createStylizedMaterial } from './material';
 import type { Palette } from './palette';
 import type { Settings } from './quality';
@@ -252,6 +253,33 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
     (sparksAt as { parent: Object3D }).parent.add(sparks.mesh);
   }
 
+  // grass swaying on the block island's lawns, and fireflies drifting over it
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let grass: ReturnType<typeof createGrass> | null = null;
+  let fireflies: { bb: Billboards; home: Vector3[] } | null = null;
+  scene.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh || !('BLOCKS' in ((m.material as ShaderMaterial).defines ?? {}))) return;  // BLOCKS is ''
+    if (s.grass > 0) {
+      grass = createGrass(grassSpots(m.geometry, s.grass, rnd), rnd);
+      m.add(grass.mesh);
+      disposables.push(grass.mesh.geometry, grass.mesh.material as ShaderMaterial);
+    }
+    if (s.fireflies > 0) {
+      const bb = new Billboards(s.fireflies, { additive: true });
+      const home: Vector3[] = [];
+      const warm = new Color('#ffd27a'), green = new Color('#c8ff8a');
+      for (let i = 0; i < s.fireflies; i++) {
+        const a = rnd() * Math.PI * 2, r = 1 + rnd() * 5.5;
+        home.push(new Vector3(Math.cos(a) * r, 0.4 + rnd() * 2.6, Math.sin(a) * r));
+        bb.color(i, i % 3 ? warm : green);
+      }
+      m.parent!.add(bb.mesh);
+      fireflies = { bb, home };
+    }
+  });
+
   // a sea of low-poly cloud puffs under the islands: white tops, lilac bellies
   const puff = cloudPuffGeometry();
   const cloudMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
@@ -338,6 +366,16 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
           sparks.set(i, tmp, 0.18 + (i % 4) * 0.05);
         }
         sparks.commit();
+      }
+      (grass as ReturnType<typeof createGrass> | null)?.update(t);
+      const ff = fireflies as { bb: Billboards; home: Vector3[] } | null;
+      if (ff) {
+        ff.home.forEach((h, i) => {
+          tmp.set(h.x + Math.sin(t * 0.4 + i) * 0.6, h.y + Math.sin(t * 0.7 + i * 1.3) * 0.3, h.z + Math.cos(t * 0.35 + i * 0.7) * 0.6);
+          // each blinks on its own beat
+          ff.bb.set(i, tmp, 0.07 + 0.07 * Math.max(0, Math.sin(t * (1.1 + (i % 5) * 0.23) + i)));
+        });
+        ff.bb.commit();
       }
       cloudSeeds.forEach((c, i) => {
         tmp.set(c.x, c.y, c.z).add(cloudOffset(i, t));

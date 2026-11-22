@@ -51,13 +51,13 @@ export function inlineToGlb(input: ArrayBuffer): ArrayBuffer {
 }
 
 /** Fetches and parses a glb, turning every failure into one of three causes. */
-export async function loadScene(url: string, signal?: AbortSignal): Promise<Group> {
+export async function loadScene(url: string, signal?: AbortSignal, onProgress?: (fraction: number) => void): Promise<Group> {
   if (signal?.aborted) throw new LoadError(`load of ${url} aborted`, 'aborted');
   let buffer: ArrayBuffer;
   try {
     const res = await fetch(url, { signal });
     if (!res.ok) throw new LoadError(`${url}: HTTP ${res.status}`, 'network');
-    buffer = await res.arrayBuffer();
+    buffer = onProgress ? await readWithProgress(res, onProgress) : await res.arrayBuffer();
   } catch (e) {
     if (e instanceof LoadError) throw e;
     if (signal?.aborted || (e as Error).name === 'AbortError') {
@@ -83,6 +83,33 @@ export async function loadScene(url: string, signal?: AbortSignal): Promise<Grou
   } catch (e) {
     throw new LoadError(`${url}: ${(e as Error).message}`, 'parse');
   }
+}
+
+/**
+ * Reads a response body chunk by chunk, reporting the share read so far, so
+ * the loading screen can show real progress. Without a content-length (a
+ * compressed or chunked reply) there is nothing honest to report.
+ */
+export async function readWithProgress(res: Response, onProgress: (fraction: number) => void): Promise<ArrayBuffer> {
+  const total = Number(res.headers.get('content-length')) || 0;
+  if (!res.body) return res.arrayBuffer();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let read = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    read += value.byteLength;
+    if (total) onProgress(Math.min(1, read / total));
+  }
+  const out = new Uint8Array(read);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out.buffer;
 }
 
 /**

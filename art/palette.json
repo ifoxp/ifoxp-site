@@ -1,8 +1,8 @@
 {
   "sky": {
-    "top": "#5c7d92",
-    "horizon": "#c9c2b1",
-    "below": "#b9ab93"
+    "top": "#1d1b45",
+    "horizon": "#c98a8a",
+    "below": "#7a5a7a"
   },
   "test": {
     "ground": "#7c9a5c",
@@ -100,6 +100,8 @@
     "iron": "#9aa0ae",
     "swirl_a": "#ff9a4a",
     "swirl_b": "#5a2bd6",
-    "sand": "#a8916e"
+    "sand": "#a8916e",
+    "hw_deck": "#ff8a1f",
+    "hw_wall": "#e05a12"
   }
 }

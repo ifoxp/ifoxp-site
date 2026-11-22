@@ -59,4 +59,10 @@ describe('settingsFor', () => {
     expect(settingsFor(1).sparks).toBeLessThanOrEqual(settingsFor(2).sparks);
     expect(settingsFor(2).clouds).toBeLessThanOrEqual(settingsFor(3).clouds);
   });
+  it('grows grass and fireflies only where the device can afford them', () => {
+    expect(settingsFor(1).grass).toBe(0);
+    expect(settingsFor(2).grass).toBeGreaterThan(0);
+    expect(settingsFor(3).grass).toBeGreaterThanOrEqual(settingsFor(2).grass);
+    expect(settingsFor(1).fireflies).toBeLessThanOrEqual(settingsFor(3).fireflies);
+  });
 });

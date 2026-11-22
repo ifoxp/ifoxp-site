@@ -28,7 +28,7 @@ export function closedLoop(points: Vector3[]): Vector3[] {
 }
 
 // laps per second for paths whose cars race; the rest cruise at 0.06
-const CAR_SPEED: Record<string, number> = { track: 0.19 };
+const CAR_SPEED: Record<string, number> = { track: 0.125 };  // the sky track is ~50 m: ~6 m/s
 
 /**
  * How far round its loop (in laps) a car is at time t. Racing cars each surge

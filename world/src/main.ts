@@ -53,7 +53,12 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     const still = new URLSearchParams(location.search).has('still');
     const rig = new CameraRig(camera, still);
 
-    const world = await loadScene(SCENE_URL);
+    const loaderBar = root.querySelector<HTMLElement>('.world-loader');
+    const loaderPct = root.querySelector<HTMLElement>('.world-loader-pct');
+    const world = await loadScene(SCENE_URL, undefined, (f) => {
+      loaderBar?.style.setProperty('--p', f.toFixed(3));
+      if (loaderPct) loaderPct.textContent = `збираю світ… ${Math.round(f * 100)}%`;
+    });
     const overview = buildOverview(world, palette, settings);
     scene.add(overview.root);
 
@@ -190,11 +195,12 @@ function skyTexture(): CanvasTexture {
   c.height = 512;
   const g = c.getContext('2d')!;
   const gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#2f5f8f');
-  gr.addColorStop(0.35, '#7fb0cc');
-  gr.addColorStop(0.58, '#f0c9a2');
-  gr.addColorStop(0.75, '#efd9c2');
-  gr.addColorStop(1, '#d9c3b8');
+  // dusk: deep indigo overhead, violet and rose to a warm horizon, so glowing parts lead
+  gr.addColorStop(0, '#1d1b45');
+  gr.addColorStop(0.34, '#4a3572');
+  gr.addColorStop(0.56, '#b3607e');
+  gr.addColorStop(0.7, '#f0a35e');
+  gr.addColorStop(1, '#e6b08c');
   g.fillStyle = gr;
   g.fillRect(0, 0, 2, 512);
   const tex = new CanvasTexture(c);

@@ -30,9 +30,10 @@ describe('car role', () => {
 });
 
 describe('carProgress', () => {
-  it('races the learning cars round their track in a few seconds a lap', () => {
-    const lap = carProgress('track', 0, 6) - carProgress('track', 0, 0);
-    expect(lap).toBeGreaterThanOrEqual(1);
+  it('races the learning cars round their 50 m sky track in about eight seconds a lap', () => {
+    const laps = carProgress('track', 0, 10) - carProgress('track', 0, 0);
+    expect(laps).toBeGreaterThanOrEqual(1);
+    expect(laps).toBeLessThanOrEqual(1.6);
   });
   it('lets the racing cars gain and lose on each other, so they overtake', () => {
     const gap = (t: number) => carProgress('track', 1, t) - carProgress('track', 0, t);

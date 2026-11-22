@@ -131,14 +131,15 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
           albedo *= 0.93 + 0.14 * hash(id);
           // the painted pixels, faded out once they shrink below a screen pixel
           vec3 an = abs(n);
-          vec2 q = (an.z > 0.5 ? vLocal.xy : (an.x > 0.5 ? vLocal.yz : vLocal.xz)) / cell;
+          vec2 q = (an.y > 0.5 ? vLocal.xz : (an.x > 0.5 ? vLocal.zy : vLocal.xy)) / cell;
           if (pat > 0.5) albedo *= mix(1.0, pattern(pat, q, id), 1.0 - smoothstep(0.07, 0.14, perPixel));
           // a bevel: tops catch light along their edges, sides along their top lip
+          // (y is up here: glTF turns Blender's z-up into y-up)
           vec3 f = fract(vLocal / cell);
           vec3 e = min(f, 1.0 - f) + an;
           float d = min(min(e.x, e.y), e.z);
-          float lip = an.z > 0.5 ? (n.z > 0.0 ? 1.0 - smoothstep(0.05, 0.14, d) : 0.0)
-                                 : smoothstep(0.84, 0.9, f.z) * (1.0 - smoothstep(0.95, 0.98, f.z));
+          float lip = an.y > 0.5 ? (n.y > 0.0 ? 1.0 - smoothstep(0.05, 0.14, d) : 0.0)
+                                 : smoothstep(0.84, 0.9, f.y) * (1.0 - smoothstep(0.95, 0.98, f.y));
           albedo *= 1.0 + 0.1 * lip;
           // seams fade out where a cube shrinks to a few pixels, instead of shimmering
           float strength = 0.24 * (1.0 - smoothstep(0.12, 0.35, perPixel));

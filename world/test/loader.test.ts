@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
-import { ensureNormals, inlineToGlb, loadScene } from '../src/loader';
+import { ensureNormals, inlineToGlb, loadScene, readWithProgress } from '../src/loader';
 
 describe('loadScene', () => {
   it('reports a missing file as a network error', async () => {
@@ -45,5 +45,29 @@ describe('ensureNormals', () => {
     const n = g.getAttribute('normal');
     expect(n).toBeDefined();
     expect([n.getX(0), n.getY(0), n.getZ(0)]).toEqual([0, 0, 1]);
+  });
+});
+
+describe('readWithProgress', () => {
+  const stream = (chunks: number[]) => new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const n of chunks) c.enqueue(new Uint8Array(n));
+      c.close();
+    },
+  });
+
+  it('reports the share of the file read so far and returns all its bytes', async () => {
+    const seen: number[] = [];
+    const res = new Response(stream([40, 60]), { headers: { 'content-length': '100' } });
+    const buf = await readWithProgress(res, (f) => seen.push(f));
+    expect(buf.byteLength).toBe(100);
+    expect(seen).toEqual([0.4, 1]);
+  });
+
+  it('reports nothing it cannot measure when the size is unknown', async () => {
+    const seen: number[] = [];
+    const buf = await readWithProgress(new Response(stream([10, 10])), (f) => seen.push(f));
+    expect(buf.byteLength).toBe(20);
+    expect(seen).toEqual([]);
   });
 });

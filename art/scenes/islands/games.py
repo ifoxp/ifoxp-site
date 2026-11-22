@@ -21,10 +21,15 @@ OWN_BASE = True
 C = 0.5  # the island's cube; props use kit.B, half of it
 PORTAL = Vector((0.0, 1.0, 0.0))
 WORKSHOP = Vector((3.5, -0.75, 0.0))
-TRACK = Vector((2.6, -3.6, 0.0))
+# the sky track's control points (x, y, z m; z 0 is the lawn): a loop in front
+# of the island, into the left cliff, through a tunnel under the mountain, out
+# of the right cliff
+SKY_TRACK = [(-6.0, 2.0, -1.0), (0.0, 2.2, -1.0), (6.0, 2.2, -1.0), (8.3, 1.2, 0.4), (9.5, -1.8, 3.2),
+             (7.6, -6.2, 2.6), (3.0, -8.9, 1.5), (-2.0, -9.2, 2.0), (-6.4, -7.6, 3.6), (-9.2, -3.6, 2.2),
+             (-9.0, 0.2, 0.0), (-7.8, 1.6, -0.9)]
 RIVER = [(-2.6, 1.7), (-2.3, 0.6), (-2.8, -0.4), (-4.2, -0.9), (-5.6, -1.0), (-7.8, -1.1)]
 # areas the crumbling edge must leave whole: (x0, y0, x1, y1)
-KEEP = [(2.9, -1.1, 6.6, 0.9), (0.2, -5.0, 5.0, -2.2), (-3.9, -4.9, -0.6, -3.0)]
+KEEP = [(2.9, -1.1, 6.6, 0.9), (-3.9, -4.9, -0.6, -3.0)]
 GRASS, GRASS_B, DIRT, STONE, STONE_B, DEEP, SNOW, GOLD, CRYSTAL, SAND = range(10)
 # footpaths from the two bridge landings to the portal
 PATHS = [[(4.6, -5.3), (5.3, -2.0), (4.0, -1.5), (1.6, -1.2), (0.0, -0.8)],
@@ -122,6 +127,10 @@ def build(root, ctx):
 
     water = _river(g, surf, depth)
     _paths(g, surf)
+    _bare(g, surf)
+    global TRACK_PTS
+    TRACK_PTS = _sky_track_points()
+    _tunnel(g, TRACK_PTS)
     _debris(g, rnd)
     land = g.mesh("games_land", mats)
     land.parent = root
@@ -225,6 +234,19 @@ def _river(g, surf, depth):
     return water
 
 
+# ground the props stand on: no grass under them (the runtime grows tufts on grass)
+UNDER_PROPS = [(-3.1, 0.2, 3.1, 2.1), (-4.0, -4.6, -0.6, -2.9), (3.1, -1.1, 6.6, 0.8)]
+
+
+def _bare(g, surf):
+    """Turns the top grass cube to dirt wherever a prop covers it."""
+    for (i, j), s in surf.items():
+        x, y = (i + 0.5) * C, (j + 0.5) * C
+        under = any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in UNDER_PROPS)
+        if under and g.cells.get((i, j, s - 1)) == GRASS:
+            g.put(i, j, s - 1, DIRT)
+
+
 def _paths(g, surf):
     """Sand footpaths: the top cube of each column along the way turns to sand."""
     for line in PATHS:
@@ -305,31 +327,123 @@ def _crystals(bases, rnd, mat):
     return obj
 
 
+def _sky_track_points(n=110):
+    """The racing line: a closed spline through SKY_TRACK, resampled to n
+    evenly spaced points (the runtime moves cars point to point, so even
+    spacing means even speed)."""
+    c = [Vector(p) for p in SKY_TRACK]
+    m = len(c)
+    dense = []
+    for i in range(m):
+        p0, p1, p2, p3 = c[i - 1], c[i], c[(i + 1) % m], c[(i + 2) % m]
+        for k in range(40):
+            t = k / 40
+            dense.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                                + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
+    seg = [(dense[(i + 1) % len(dense)] - dense[i]).length for i in range(len(dense))]
+    total = sum(seg)
+    out, acc, j = [], 0.0, 0
+    for k in range(n):
+        target = total * k / n
+        while acc + seg[j] < target:
+            acc += seg[j]
+            j += 1
+        out.append(dense[j].lerp(dense[(j + 1) % len(dense)], (target - acc) / seg[j]))
+    print(f"sky track: {total:.1f} m")
+    return out
+
+
+def _tunnel(g, pts):
+    """Bores the tunnel: every cube within half a metre of the racing line,
+    where the line runs below the ground, is taken out."""
+    r = 0.5
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        if a.z > -0.3 and b.z > -0.3:
+            continue
+        for s in range(6):
+            p = a.lerp(b, s / 6)
+            for i in range(math.floor((p.x - r) / C), math.floor((p.x + r) / C) + 1):
+                for j in range(math.floor((p.y - r) / C), math.floor((p.y + r) / C) + 1):
+                    for k in range(math.floor((p.z - r) / C), math.floor((p.z + r) / C) + 1):
+                        if (Vector(((i + 0.5) * C, (j + 0.5) * C, (k + 0.5) * C)) - p).length <= r:
+                            g.drop(i, j, k)
+
+
+def _frames(pts):
+    """Per point: tangent, side and up, banked into the turns."""
+    n = len(pts)
+    out = []
+    for i in range(n):
+        t = (pts[(i + 1) % n] - pts[i - 1]).normalized()
+        flat = Vector((t.x, t.y, 0)).normalized()
+        nxt = (pts[(i + 2) % n] - pts[i]).to_2d().normalized()
+        prv = (pts[i] - pts[i - 2]).to_2d().normalized()
+        turn = prv.x * nxt.y - prv.y * nxt.x
+        side = t.cross(Vector((0, 0, 1))).normalized()
+        bank = max(-0.45, min(0.45, turn * 4.0))
+        side = side * math.cos(bank) + Vector((0, 0, 1)) * math.sin(bank) * (1 if flat.length else 0)
+        up = side.cross(t).normalized()
+        out.append((t, side.normalized(), up))
+    return out
+
+
+def _sky_track_mesh(pts, frames, ctx):
+    """A toy-track channel swept along the line: a deck with low side walls,
+    in two oranges."""
+    import bmesh
+
+    w = 0.3  # half width
+    profile = [(-w - 0.04, 0.09, 1), (-w - 0.04, -0.05, 1), (w + 0.04, -0.05, 1), (w + 0.04, 0.09, 1),
+               (w, 0.09, 1), (w, 0.0, 0), (-w, 0.0, 1), (-w, 0.09, 1)]  # (side, up, material of the next face)
+    bm = bmesh.new()
+    rings = []
+    for p, (t, side, up) in zip(pts, frames):
+        rings.append([bm.verts.new(p + side * a + up * b) for a, b, _ in profile])
+    n, m = len(rings), len(profile)
+    for i in range(n):
+        r0, r1 = rings[i], rings[(i + 1) % n]
+        for k in range(m):
+            f = bm.faces.new((r0[k], r0[(k + 1) % m], r1[(k + 1) % m], r1[k]))
+            f.material_index = profile[k][2]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("games_skytrack")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(ctx.mat("hw_deck"))
+    me.materials.append(ctx.mat("hw_wall"))
+    obj = bpy.data.objects.new("games_skytrack", me)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def _track(root, ctx):
-    """The learning-car track: asphalt with white edges, a start gantry, the
-    path the cars follow and three cars."""
-    pts = []
-    for n in range(28):
-        a = 2 * math.pi * n / 28
-        pts.append(TRACK + Vector(((2.0 + 0.25 * math.sin(3 * a)) * math.cos(a),
-                                   (1.0 + 0.12 * math.cos(2 * a)) * math.sin(a), 0.02)))
-    edge = shapes.track(pts, 0.95, ctx.mat("line"), name="games_trackedge")
-    asphalt = shapes.track([p + Vector((0, 0, 0.01)) for p in pts], 0.8, ctx.mat("track"), name="games_track")
-    p0 = pts[0]
-    gantry = [shapes.beveled_box(0.08, 0.7, 0.08, 0.0, ctx.mat("anvil"), "post", p0 + Vector((0, s * 0.5, 0)))
-              for s in (-1, 1)]
-    gantry.append(shapes.beveled_box(0.1, 0.16, 1.1, 0.02, ctx.mat("line"), "banner", p0 + Vector((0, 0, 0.62))))
-    for o in [edge, asphalt, shapes._join(gantry, (0, 0, 0), "games_gantry")]:
-        o.parent = root
-    for n, p in enumerate(pts):
+    """The racing line for the learning cars: a toy track looping through the
+    sky in front of the island, diving into the left cliff, running in a
+    tunnel under the mountain and shooting out of the right cliff. Glowing
+    runes under it hold it up; three cars race round it."""
+    pts, frames = TRACK_PTS, _frames(TRACK_PTS)
+    deck = _sky_track_mesh(pts, frames, ctx)
+    deck.parent = root
+    glow = ctx.mat("crystal", emission=4.0)
+    runes = []
+    for i in range(0, len(pts), 7):
+        t, side, up = frames[i]
+        if pts[i].z < -0.3:
+            continue  # inside the rock
+        rn = shapes.beveled_box(0.22, 0.03, 0.22, 0.0, glow, "rune", pts[i] - up * 0.16)
+        rn.rotation_euler = (0, 0, math.atan2(t.y, t.x) + math.pi / 4)
+        runes.append(rn)
+    held = shapes._join(runes, (0, 0, 0), "emit_games_9")
+    roles.name(held, "emit_games_9")
+    held.parent = root
+    for n, (p, (t, side, up)) in enumerate(zip(pts, frames)):
         e = bpy.data.objects.new("p", None)
         bpy.context.collection.objects.link(e)
-        roles.name(e, f"path_track_{n:02d}")
+        roles.name(e, f"path_track_{n:03d}")
         e.parent = root
-        e.location = p + Vector((0, 0, 0.05))
+        e.location = p + up * 0.01
     for k, colour in enumerate(("car_a", "car_b", "car_c")):
         car = kit.car(colour, name=f"car_track_{k}")
         roles.name(car, f"car_track_{k}")
         car.parent = root
-        car.location = pts[k * 9] + Vector((0, 0, 0.02))
-        car.scale = (0.7, 0.7, 0.7)  # small, so they read as racing round a real track
+        car.location = pts[k * len(pts) // 3]

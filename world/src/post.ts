@@ -2,7 +2,9 @@ import {
   ACESFilmicToneMapping, HalfFloatType, NoToneMapping,
   type Camera, type Scene, type WebGLRenderer,
 } from 'three';
-import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import {
+  BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect,
+} from 'postprocessing';
 import type { Settings } from './quality';
 
 export interface Post {
@@ -36,7 +38,11 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
     mipmapBlur: true,
     resolutionScale: 0.5,
   });
-  composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+  // darker corners pull the eye in. (A tilt-shift blur was tried and dropped:
+  // the overview's islands fill the frame top to bottom, so it blurred them;
+  // it belongs to the close island scenes.)
+  const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.55 });
+  composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
   return {
     render: (dt) => composer.render(dt),
     setSize: (w, h) => composer.setSize(w, h, false),

@@ -70,13 +70,16 @@ export interface Settings {
   bloom: boolean;
   sparks: number;
   clouds: number;
+  /** grass tufts on the Games island's lawns */
+  grass: number;
+  fireflies: number;
 }
 
 export function settingsFor(tier: Tier): Settings {
   switch (tier) {
-    case 0: return { dpr: 1, bloom: false, sparks: 0, clouds: 0 };
-    case 1: return { dpr: 1, bloom: false, sparks: 24, clouds: 28 };
-    case 2: return { dpr: 1.5, bloom: true, sparks: 48, clouds: 56 };
-    case 3: return { dpr: 2, bloom: true, sparks: 96, clouds: 90 };
+    case 0: return { dpr: 1, bloom: false, sparks: 0, clouds: 0, grass: 0, fireflies: 0 };
+    case 1: return { dpr: 1, bloom: false, sparks: 24, clouds: 28, grass: 0, fireflies: 16 };
+    case 2: return { dpr: 1.5, bloom: true, sparks: 48, clouds: 56, grass: 5000, fireflies: 32 };
+    case 3: return { dpr: 2, bloom: true, sparks: 96, clouds: 90, grass: 9000, fireflies: 56 };
   }
 }
