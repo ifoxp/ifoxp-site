@@ -7,6 +7,8 @@ export interface StylizedOptions {
   rim: number;
   /** The mesh is blocks: per-face colour in its vertices, light only in the map. */
   blocks: boolean;
+  /** A survey grid and a scan ring sweeping out from the island centre (Kness). */
+  scan: boolean;
 }
 
 /**
@@ -23,12 +25,13 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
     fogFar: 160,
     rim: 0.35,
     blocks: false,
+    scan: false,
     ...opts,
   };
   // the baked atlas is seen at grazing angles; without this, block seams smear
   map.anisotropy = Math.max(map.anisotropy, 8);
   return new ShaderMaterial({
-    defines: o.blocks ? { BLOCKS: '' } : {},
+    defines: { ...(o.blocks ? { BLOCKS: '' } : {}), ...(o.scan ? { SCAN: '' } : {}) },
     vertexColors: o.blocks,
     uniforms: {
       map: { value: map },
@@ -47,6 +50,8 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
       varying vec3 vWorld;
       #ifdef BLOCKS
       varying vec4 vColor;
+      #endif
+      #if defined(BLOCKS) || defined(SCAN)
       varying vec3 vLocal;
       #endif
       void main() {
@@ -58,6 +63,8 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         #else
         vColor = vec4(1.0);
         #endif
+        #endif
+        #if defined(BLOCKS) || defined(SCAN)
         vLocal = position;
         #endif
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -77,9 +84,11 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
       varying vec2 vUv;
       varying vec3 vView;
       varying vec3 vWorld;
+      #if defined(BLOCKS) || defined(SCAN)
+      varying vec3 vLocal;
+      #endif
       #ifdef BLOCKS
       varying vec4 vColor;
-      varying vec3 vLocal;
 
       // The bake writes, per face, the albedo in rgb and k = alpha * 255 with
       // k = pattern * 16 + glow * 8 + cube * 2 + 1 (art/lib/bake.py face_colours):
@@ -165,6 +174,17 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         // a cool rim, as if the sky lit the edges: separates forms from the haze
         vec3 col = base + vec3(0.55, 0.7, 1.0) * rim * uRim * 0.6 + base * (uEmissiveBoost + uGlow);
         col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.18);
+        #ifdef SCAN
+        {
+          // a survey grid on the terrace tops, and a ring sweeping out from the core every few seconds
+          vec3 ln = normalize(cross(dFdx(vLocal), dFdy(vLocal)));
+          vec2 g = abs(fract(vLocal.xz / 0.5) - 0.5);
+          float grid = (1.0 - smoothstep(0.0, 0.035, min(g.x, g.y))) * step(0.7, ln.y);
+          float r = mod(uTime * 1.6, 9.0);
+          float ring = exp(-pow((length(vLocal.xz) - r) * 3.0, 2.0)) * (1.0 - r / 9.0);
+          col += vec3(0.25, 0.9, 0.85) * (grid * 0.06 + ring * 0.55);
+        }
+        #endif
         float fog = smoothstep(uFogNear, uFogFar, length(vView));
         gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
         #include <tonemapping_fragment>

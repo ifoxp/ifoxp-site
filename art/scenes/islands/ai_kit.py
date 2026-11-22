@@ -39,7 +39,7 @@ def hq_tower(at=(0, 0, 0), seed=3):
     (body, lit): lit is the warm glow of the windows where people still work."""
     rnd = random.Random(seed)
     concrete, glass, steel = _m("concrete"), _m("glass_dark"), _m("steel")
-    lit_mat = _m("window_lit", emission=1.6)
+    lit_mats = [_m("window_lit", emission=1.6), _m("window_cool", emission=1.2)]  # amber desks, cool screens
     parts, lit = [], []
     floors = [(2.2, 1.7, 4), (1.8, 1.4, 4), (1.3, 1.0, 3)]  # (width, depth, storeys) per tier
     z, fh = 0.0, 0.4
@@ -60,12 +60,12 @@ def hq_tower(at=(0, 0, 0), seed=3):
             for i in range(7):
                 if rnd.random() < 0.45:
                     x = -w / 2 + w * (i + 0.5) / 7
-                    lit.append(shapes.beveled_box(w / 7 * 0.8, fh - 0.14, 0.01, 0.0, lit_mat, "pane",
+                    lit.append(shapes.beveled_box(w / 7 * 0.8, fh - 0.14, 0.01, 0.0, rnd.choice(lit_mats), "pane",
                                                   (x, -d * 0.49 - 0.02, z + 0.07)))
             for i in range(6):
                 if rnd.random() < 0.35:
                     y = -d / 2 + d * (i + 0.5) / 6
-                    lit.append(shapes.beveled_box(0.01, fh - 0.14, d / 6 * 0.8, 0.0, lit_mat, "pane",
+                    lit.append(shapes.beveled_box(0.01, fh - 0.14, d / 6 * 0.8, 0.0, rnd.choice(lit_mats), "pane",
                                                   (-w * 0.49 - 0.02, y, z + 0.07)))
             z += fh
         parts.append(shapes.beveled_box(w + 0.06, 0.08, d + 0.06, 0.02, concrete, "cornice", (0, 0, z)))
@@ -107,6 +107,11 @@ def data_center(at=(0, 0, 0)):
     beam.data.materials.append(teal)
     glow.append(beam)
     glow.append(_ico(0.36, 2, _m("holo", emission=4.0), centre, "heart"))
+    # a thin column of light from the core up into the night
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.035, depth=7.0, location=centre + Vector((0, 0, 3.9)))
+    column = bpy.context.active_object
+    column.data.materials.append(_m("holo", emission=3.0))
+    glow.append(column)
     # two orbit rings, tilted, the paths the agents fly
     for k, tilt in enumerate((0.5, -0.9)):
         bpy.ops.mesh.primitive_torus_add(major_radius=2.0 + 0.25 * k, minor_radius=0.025, major_segments=48,

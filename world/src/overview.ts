@@ -38,6 +38,7 @@ const PULSE: Record<string, string> = {
   feed: '#7dffb0',
   data: '#5fe8ff',
   board: '#5fe8ff',
+  solar: '#7dffd8',
 };
 const PULSES_PER_PATH = 6;
 // Direction to the sun the islands were baked with (Blender: azimuth 135 deg,
@@ -112,13 +113,17 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   const disposables: { dispose(): void }[] = [];
   const outlines: Mesh[] = [];
 
+  const flowsLater: ShaderMaterial[] = [];  // materials that need the clock (scan)
   scene.traverse((o) => {
     const mesh = o as Mesh;
     if (mesh.isMesh) {
       const map = (mesh.material as MeshStandardMaterial).map as Texture | null;
       if (map) {
         const blocks = mesh.geometry.getAttribute('color') !== undefined;
-        const mat = createStylizedMaterial(map, { fogColor, fogNear: 95, fogFar: 260, blocks });
+        // the Kness land reads as a digital twin: grid and scan ring
+        const scan = (o.userData.name ?? o.name) === 'baked_ai';
+        const mat = createStylizedMaterial(map, { fogColor, fogNear: 95, fogFar: 260, blocks, scan });
+        if (scan) flowsLater.push(mat);
         mesh.material = mat;
         disposables.push(mat);
         if (s.bloom && !mesh.name.startsWith('pick_')) outlines.push(mesh);
@@ -173,7 +178,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   }
 
   // emissive materials, gathered after the material swap
-  const flows: ShaderMaterial[] = [];
+  const flows: ShaderMaterial[] = [...flowsLater];
   scene.traverse((o) => {
     const role = roleOf(o);
     if (role?.kind === 'emit' && (o as Mesh).isMesh) {

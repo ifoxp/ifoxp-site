@@ -357,6 +357,24 @@ def _solar_field(root, ctx):
             panels.append(shapes.solar_panel(0.6, 0.38, 28, ctx.mat("panel_frame"), ctx.mat("cells"),
                                              location=(x, y, 0.0), name="panel"))
     shapes._join(panels, (0, 0, 0), "ai_solar").parent = root
+    # a teal edge along each row, and a pulse that runs down the rows ('solar' path)
+    edges, run = [], []
+    for row in range(5):
+        y = -3.5 - row * 0.62 - 0.22
+        x0, x1 = -2.8, 2.8
+        while math.hypot(x0, y) > ctx.radius - 0.8:
+            x0 += 0.1
+        while math.hypot(x1, y) > ctx.radius - 0.8:
+            x1 -= 0.1
+        edges.append(shapes.beveled_box(x1 - x0, 0.02, 0.03, 0.0, ctx.mat("teal", emission=1.8), "edge",
+                                        ((x0 + x1) / 2, y, 0.02)))
+        ends = (x0, x1) if row % 2 == 0 else (x1, x0)
+        run += [Vector((ends[0] + (ends[1] - ends[0]) * i / 8, y, 0.06)) for i in range(9)]
+    edge = shapes._join(edges, (0, 0, 0), "emit_ai_11")
+    roles.name(edge, "emit_ai_11")
+    edge.parent = root
+    for i, p in enumerate(run):
+        _empty(f"path_solar_{i:02d}", p, root)
     leds = [shapes.beveled_box(0.06, 0.06, 0.06, 0.0, ctx.mat("led", emission=4.0), "led", (2.9, -3.6 - k * 0.9, 0.3))
             for k in range(4)]
     boxes = [shapes.beveled_box(0.3, 0.35, 0.22, 0.03, ctx.mat("slab"), "inverter", (2.9, -3.6 - k * 0.9 + 0.15, 0))
@@ -368,6 +386,7 @@ def _solar_field(root, ctx):
 
 
 def _turbines(root, ctx):
+    strips = []
     for k, (x, y) in enumerate(TURBINES):
         z = _height(x, y)
         tower, rotor = shapes.turbine(4.2, ctx.mat("turbine"), location=(x, y, z), facing_deg=-10 + k * 8,
@@ -376,6 +395,12 @@ def _turbines(root, ctx):
         roles.name(rotor, f"spin_z_{(0.18, 0.22, 0.26)[k]}")
         rotor.parent = root
         _empty(f"beacon_ai_{k + 1}", (x, y, z + 4.2 + 0.45), root)
+        # a teal service light up the tower's face
+        strips.append(shapes.beveled_box(0.035, 3.0, 0.035, 0.0, ctx.mat("teal", emission=2.0), "strip",
+                                         (x, y - 0.27, z + 0.6)))
+    lights = shapes._join(strips, (0, 0, 0), "emit_ai_10")
+    roles.name(lights, "emit_ai_10")
+    lights.parent = root
 
 
 def _power_line(root, ctx):

@@ -53,7 +53,7 @@
     "wagon_b": "#2e86c1",
     "pylon": "#b8c0c6",
     "wire": "#3b4248",
-    "turbine": "#a7b0b8",
+    "turbine": "#46525e",
     "path": "#d9cfb8",
     "day_sky": "#bcd3e0",
     "rock_dark": "#6e5543",
@@ -81,7 +81,8 @@
     "bar_hot": "#ff5a5a",
     "beacon": "#ff3030",
     "led": "#7dff9a",
-    "copper": "#c87a3a"
+    "copper": "#c87a3a",
+    "window_cool": "#bfefff"
   },
   "games": {
     "ground": "#3f7f6a",

@@ -24,4 +24,9 @@ describe('createStylizedMaterial', () => {
     expect(m.vertexColors).toBe(false);
     expect(m.defines?.BLOCKS).toBeUndefined();
   });
+  it('can draw a scan: a faint survey grid and a ring sweeping out from the island centre', () => {
+    const m = createStylizedMaterial(new Texture(), { scan: true });
+    expect(m.defines.SCAN).toBeDefined();
+    expect(m.uniforms.uTime.value).toBe(0);
+  });
 });
