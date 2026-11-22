@@ -1,0 +1,245 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Макет Мідгарду</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@600;700&family=Onest:wght@400;500;600&family=Noto+Sans+Runic&display=swap">
+<style>
+/* Layout: a film behind the page. The intro plays once; then each scroll step is a station:
+   the camera flies there (a short clip), stops, and the station's panel rises over the frame. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0f15;
+  --ink: #eef1f4; --ink-dim: #b8c0ca;
+  --glass: rgba(10, 14, 20, .62); --edge: rgba(255, 255, 255, .14);
+  --gold: #ffc46b; --ember: #ff8a3d;
+  --f-carve: 'Cormorant', 'Times New Roman', serif;
+  --f-body: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); scroll-snap-type: y mandatory; }
+html.intro-on { overflow: hidden; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--f-body); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+
+/* ---------- the film ---------- */
+.film { position: fixed; inset: 0; z-index: 0; background: #9fb2c4; overflow: hidden; }
+.film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.film video.on { opacity: 1; }
+.badge { position: fixed; z-index: 12; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); translate: -50% 0; font: 500 12px/1 var(--f-body); letter-spacing: .06em; padding: 7px 12px; border-radius: 999px; background: rgba(255, 196, 107, .9); color: #241405; }
+.skip { position: fixed; z-index: 12; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; border-radius: 999px; border: 1px solid var(--edge); background: var(--glass); color: var(--ink); font: 500 14px/1 var(--f-body); cursor: pointer; backdrop-filter: blur(6px); }
+html:not(.intro-on) .skip { display: none; }
+
+/* ---------- header ---------- */
+.bar { position: fixed; z-index: 10; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 18px; padding: calc(14px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px)); background: linear-gradient(rgba(8, 11, 16, .55), transparent); transition: opacity .6s; }
+html.intro-on .bar { opacity: 0; pointer-events: none; }
+.mark { font: 600 18px/1 var(--f-body); text-decoration: none; display: flex; gap: 8px; align-items: center; }
+.mark span { font-family: var(--f-rune); color: var(--ember); }
+.bar nav { margin-left: auto; display: flex; gap: 18px; font-size: 14px; }
+.bar nav a { text-decoration: none; color: var(--ink-dim); }
+.bar nav a:hover { color: var(--gold); }
+
+/* station dots on the right edge */
+.dots { position: fixed; z-index: 10; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; translate: 0 -50%; display: grid; gap: 12px; transition: opacity .6s; }
+html.intro-on .dots { opacity: 0; }
+.dots a { display: grid; grid-template-columns: auto 10px; align-items: center; gap: 10px; text-decoration: none; font-size: 12px; color: var(--ink-dim); }
+.dots a span { opacity: 0; translate: 6px 0; transition: opacity .3s, translate .3s; text-align: right; }
+.dots a:hover span, .dots a[aria-current="true"] span { opacity: 1; translate: 0 0; }
+.dots a i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink-dim); }
+.dots a[aria-current="true"] i { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+/* ---------- stations ---------- */
+main { position: relative; z-index: 2; }
+.station { height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; align-items: end; padding: 90px max(24px, env(safe-area-inset-right, 0px)) 56px max(24px, env(safe-area-inset-left, 0px)); }
+.panel {
+  width: min(760px, 100%); max-height: calc(100svh - 150px); overflow: auto;
+  padding: 26px 28px; border-radius: 6px; border: 1px solid var(--edge);
+  background: var(--glass); backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  opacity: 0; translate: 0 24px; transition: opacity .7s var(--ease), translate .7s var(--ease);
+}
+.station.here .panel { opacity: 1; translate: 0 0; }
+.station.right { justify-items: end; padding-right: max(64px, env(safe-area-inset-right, 0px)); }
+.eyebrow { display: flex; gap: 12px; align-items: center; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-dim); }
+.eyebrow .r { font-family: var(--f-rune); font-size: 15px; letter-spacing: .3em; color: var(--ember); }
+h1, h2 { margin: 10px 0 8px; font-family: var(--f-carve); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; line-height: .95; text-wrap: balance; }
+h1 { font-size: clamp(44px, 7vw, 96px); }
+h2 { font-size: clamp(32px, 4.4vw, 54px); }
+.lede { margin: 0; color: var(--ink-dim); max-width: 56ch; }
+.lede b { color: var(--ink); }
+.nums { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-top: 18px; }
+.nums strong { display: block; font: 700 32px/1 var(--f-carve); color: var(--gold); }
+.nums span { font-size: 13px; color: var(--ink-dim); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 16px; }
+.card { padding: 14px 14px 12px; border-radius: 4px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); min-width: 0; }
+.card strong { display: block; font: 700 24px/1 var(--f-carve); color: var(--gold); }
+.card h3 { margin: 6px 0 4px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.card p { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.more { margin: 12px 0 0; font-size: 13px; color: var(--ink-dim); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.btn { display: inline-flex; padding: 12px 18px; border-radius: 4px; text-decoration: none; font-weight: 600; font-size: 15px; }
+.btn.primary { background: linear-gradient(180deg, #ffcf7a, #ff8a3d); color: #1d0c03; }
+.btn.ghost { border: 1px solid var(--edge); }
+.slots { display: grid; gap: 8px; margin-top: 14px; }
+.slots div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 4px; background: rgba(255, 255, 255, .05); font-size: 14px; }
+.slots div span:last-child { color: var(--ink-dim); text-align: right; }
+@media (max-width: 700px) {
+  .bar nav { display: none; }
+  .dots a span { display: none; }
+  .station, .station.right { justify-items: stretch; padding: 80px 16px 24px; }
+  .panel { padding: 20px 18px; max-height: calc(100svh - 120px); }
+}
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
+</style>
+
+<div class="film" aria-hidden="true">
+  <video id="v0" class="on" muted playsinline preload="auto" src="intro.mp4"></video>
+  <video id="v1" muted playsinline preload="auto"></video>
+</div>
+<div class="badge">Чорновий макет · світ з кубів</div>
+<button class="skip" id="skip" type="button">Пропустити вступ</button>
+
+<header class="bar">
+  <a class="mark" href="#summit"><span aria-hidden="true">ᛁᚠᛟᚲᛊᛈ</span>ifoxp</a>
+  <nav aria-label="Швидкі посилання"><a href="#house">Резюме</a><a href="#stones">Проєкти</a><a href="#house">Контакти</a></nav>
+</header>
+<nav class="dots" id="dots" aria-label="Станції"></nav>
+
+<main>
+  <section class="station" id="summit" data-name="Вершина">
+    <div class="panel">
+      <div class="eyebrow"><span class="r" aria-hidden="true">ᛞᛗᛁᛏᚱᛟ</span>Розробник · ШІ та інженерія для енергетики</div>
+      <h1>Дмитро Чекалюк</h1>
+      <p class="lede">Будую <b>ШІ-агентів та інженерні інструменти</b>, якими щодня користується Kness Group. У вільний час доводжу складне до релізу: старі ігри в браузері, шифрований зв'язок, моди.</p>
+      <div class="nums"><div><strong>≈600</strong><span>працівників у моїй платформі агентів</span></div><div><strong>4 год → 2 хв</strong><span>на розрахунковий том</span></div><div><strong>≈50</strong><span>людей пішли з Jira на мою дошку</span></div></div>
+      <div class="actions"><a class="btn primary" href="#stones">Подивитися роботи</a><a class="btn ghost" href="#house">Резюме</a></div>
+    </div>
+  </section>
+
+  <section class="station right" id="stones" data-name="Камені з рунами">
+    <div class="panel">
+      <div class="eyebrow"><span class="r" aria-hidden="true">ᚲ</span>Світ I · ШІ в бізнесі</div>
+      <h2>Kness Group</h2>
+      <p class="lede">ШІ-агенти та інструменти для інженерів-енергетиків. Усе працює щодня і має користувачів.</p>
+      <div class="cards">
+        <div class="card"><strong>≈600</strong><h3>Платформа ШІ-агентів</h3><p>Агенти й інструменти для корпоративного чату.</p></div>
+        <div class="card"><strong>4 год → 2 хв</strong><h3>Генератор розрахункових томів</h3><p>Том документації підстанції за хвилини.</p></div>
+        <div class="card"><strong>≈50</strong><h3>Планування замість Jira</h3><p>Дошка з двобічною синхронізацією з ERP.</p></div>
+        <div class="card"><strong>1 клік</strong><h3>ЛЕП і плагін для AutoCAD</h3><p>Провисання проводів і профіль траси.</p></div>
+        <div class="card"><strong>≈100</strong><h3>Дослідницький помічник</h3><p>Мультиагентна система для складних питань.</p></div>
+      </div>
+      <p class="more">Ще: агенти в ERP · нотатки зустрічей · пошук цін · корпоративний бот · хакатон з ШІ</p>
+    </div>
+  </section>
+
+  <section class="station" id="tower" data-name="Вежа-кузня">
+    <div class="panel">
+      <div class="eyebrow"><span class="r" aria-hidden="true">ᛏ</span>Світ II · Системи</div>
+      <h2>Кузня систем</h2>
+      <p class="lede">Складне, доведене до релізу: компілятори, шифрування, мережі.</p>
+      <div class="cards">
+        <div class="card"><strong>617</strong><h3>Ігри 2000-х у браузері</h3><p>x86 → WebAssembly, Direct3D 9 на WebGPU.</p></div>
+        <div class="card"><strong>57 тис.</strong><h3>Kermo</h3><p>Rust, Noise, P2P через QUIC; Windows і Android.</p></div>
+        <div class="card"><strong>55 мов</strong><h3>Silica</h3><p>Відкрита утиліта здоров'я дисків.</p></div>
+        <div class="card"><strong>≈2500</strong><h3>Панель сервера</h3><p>FastAPI, SvelteKit, агенти з білим списком дій.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="station right" id="falls" data-name="Руїни біля водоспаду">
+    <div class="panel">
+      <div class="eyebrow"><span class="r" aria-hidden="true">ᛈ</span>Світ III · Ігри й творчість</div>
+      <h2>Ігри й магія</h2>
+      <div class="cards">
+        <div class="card"><strong>PPO</strong><h3>ai_racing</h3><p>Машинка сама вчиться проходити трасу.</p></div>
+        <div class="card"><strong>112</strong><h3>Leyfall</h3><p>Магічний мод: заклинання, сюжет, 690 тестів.</p></div>
+        <div class="card"><strong>1 дотик</strong><h3>NFC-Console</h3><p>Фізичні картриджі для ПК-ігор.</p></div>
+        <div class="card"><strong>10 релізів</strong><h3>QuickStack</h3><p>Закінчений мод, 26 мов.</p></div>
+      </div>
+      <p class="more">Ще: гейм-джеми</p>
+    </div>
+  </section>
+
+  <section class="station" id="portal" data-name="Портал">
+    <div class="panel">
+      <div class="eyebrow"><span class="r" aria-hidden="true">ᛟ</span>Про мене</div>
+      <h2>Хто я і як зроблено цей сайт</h2>
+      <p class="lede">Тут буде коротко про мене, мій стек і навички, а також «як зроблено»: сцени зібрані скриптами в Blender і відрендерені на відеокарті, сторінка на сучасному CSS.</p>
+    </div>
+  </section>
+
+  <section class="station right" id="house" data-name="Хатина">
+    <div class="panel">
+      <div class="eyebrow"><span class="r" aria-hidden="true">ᚺ</span>Повернення додому</div>
+      <h2>Резюме й контакти</h2>
+      <div class="slots"><div><span>Резюме · PDF</span><span>після погодження тексту</span></div><div><span>Пошта й телефони</span><span>з кнопкою «Скопіювати»</span></div><div><span>GitHub</span><span>посилання</span></div><div><span>Усі проєкти списком</span><span>для швидкого перегляду</span></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const ORDER = ['summit', 'stones', 'tower', 'falls', 'portal', 'house'];
+  const sections = ORDER.map((id) => document.getElementById(id));
+  const vids = [document.getElementById('v0'), document.getElementById('v1')];
+  let front = 0, current = 0, target = 0, busy = false;
+
+  // station dots
+  const dots = document.getElementById('dots');
+  dots.innerHTML = sections.map((s) => `<a href="#${s.id}"><span>${s.dataset.name}</span><i></i></a>`).join('');
+  const mark = () => [...dots.children].forEach((a, i) => a.setAttribute('aria-current', String(i === current)));
+
+  // ---------- the intro ----------
+  const intro = vids[0];
+  root.classList.add('intro-on');
+  const arrive = () => {
+    if (!root.classList.contains('intro-on')) return;
+    if (intro.duration) { intro.pause(); intro.currentTime = intro.duration - .02; }
+    root.classList.remove('intro-on'); scrollTo({ top: 0, behavior: 'instant' });
+    show(); preload();
+  };
+  intro.addEventListener('ended', arrive); intro.addEventListener('error', arrive);
+  document.getElementById('skip').addEventListener('click', () => { if (intro.readyState >= 1) arrive(); else intro.addEventListener('loadedmetadata', arrive, { once: true }); });
+  intro.play().catch(() => setTimeout(arrive, 300));
+
+  // ---------- the flights between stations ----------
+  const urls = {};
+  async function preload() {   // every clip in memory, so a flight starts with no wait
+    for (let i = 0; i < ORDER.length - 1; i++) for (const n of [`${ORDER[i]}-${ORDER[i + 1]}`, `${ORDER[i + 1]}-${ORDER[i]}`]) {
+      try { urls[n] = URL.createObjectURL(await (await fetch(`${n}.mp4`)).blob()); } catch { urls[n] = `${n}.mp4`; }
+    }
+  }
+  const once = (el, ev) => new Promise((r) => el.addEventListener(ev, r, { once: true }));
+  async function fly(name, rate) {
+    const back = vids[1 - front];
+    back.src = urls[name] || `${name}.mp4`; back.playbackRate = rate;
+    await once(back, 'loadeddata');
+    back.classList.add('on'); vids[front].classList.remove('on'); front = 1 - front;  // the clip's first frame is exactly the frame we stopped on
+    back.play().catch(() => {}); await once(back, 'ended');
+  }
+  async function run() {
+    if (busy) return; busy = true; hide();
+    while (current !== target) {
+      const next = current + Math.sign(target - current);
+      const far = Math.abs(target - current) > 1;
+      await fly(`${ORDER[current]}-${ORDER[next]}`, far ? 2 : 1);
+      current = next; mark();
+    }
+    busy = false; show();
+  }
+  const show = () => { sections.forEach((s, i) => s.classList.toggle('here', i === current)); mark(); };
+  const hide = () => sections.forEach((s) => s.classList.remove('here'));
+
+  // scrolling picks the station; the film follows
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting || root.classList.contains('intro-on')) return;
+    target = sections.indexOf(e.target); run();
+  }), { threshold: .6 });
+  sections.forEach((s) => io.observe(s));
+  mark();
+})();
+</script>
+</html>
