@@ -1,0 +1,210 @@
+# Shared pieces for the Blender scenes: value noise in numpy, node helpers,
+# the snow-and-rock terrain material and a heightfield grid.
+import bpy, os
+import numpy as np
+
+TEX = os.path.expanduser('~/ff/tex')
+MODELS = os.path.expanduser('~/ff/models')
+
+def use_gpu(sc):
+    """Render on the PC's RTX card through CUDA (OptiX fails to compile its kernel for
+    this card under WSL); fall back to the CPU if there is no card."""
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    try:
+        prefs.compute_device_type = 'CUDA'; prefs.get_devices()
+        gpus = [d for d in prefs.devices if d.type == 'CUDA']
+        for d in prefs.devices: d.use = d in gpus
+        if gpus:
+            sc.cycles.device = 'GPU'
+            sc.render.use_persistent_data = True        # keep the built scene between frames and layers
+            try: sc.cycles.denoising_use_gpu = True     # denoise on the card too, not on the CPU between frames
+            except AttributeError: pass
+            print('RENDER ON', gpus[0].name); return True
+    except Exception as e:
+        print('no GPU:', e)
+    sc.cycles.device = 'CPU'; return False
+
+# ---------------------------------------------------------------- noise
+def vnoise(x, y, seed):
+    xi = np.floor(x).astype(np.int64); yi = np.floor(y).astype(np.int64)
+    xf = x - xi; yf = y - yi
+    def h(ix, iy):
+        n = (ix * 374761393 + iy * 668265263 + seed * 1442695041) & 0xffffffff
+        n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
+        return ((n ^ (n >> 16)) & 0xffff) / 65535.0
+    u = xf * xf * (3 - 2 * xf); v = yf * yf * (3 - 2 * yf)
+    a, b, c, d = h(xi, yi), h(xi + 1, yi), h(xi, yi + 1), h(xi + 1, yi + 1)
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+
+def fbm(x, y, octaves=5, seed=0):
+    s, amp, f = 0.0, 0.5, 1.0
+    for o in range(octaves):
+        s = s + vnoise(x * f, y * f, seed + o) * amp
+        f *= 2.03; amp *= 0.5
+    return s
+
+def ridged(x, y, octaves=8, seed=0):
+    s, amp, f, w = 0.0, 0.55, 1.0, 1.0
+    for o in range(octaves):
+        r = 1 - np.abs(vnoise(x * f, y * f, seed + o) * 2 - 1)
+        r = r * r * w
+        w = np.clip(r * 2.2, 0, 1)
+        s = s + r * amp
+        f *= 2.07; amp *= 0.5
+    return s
+
+def smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def at(fn, x, y):
+    """A height function evaluated at one point."""
+    return float(fn(np.array([float(x)]), np.array([float(y)]))[0])
+
+# ---------------------------------------------------------------- nodes
+def node(nt, kind, **kw):
+    n = nt.nodes.new(kind)
+    for k, v in kw.items():
+        if k in n.inputs: n.inputs[k].default_value = v
+        else: setattr(n, k, v)
+    return n
+
+def img(nt, name, coord, non_color=False, box=True):
+    t = nt.nodes.new('ShaderNodeTexImage')
+    t.image = bpy.data.images.load(os.path.join(TEX, name + '.jpg'), check_existing=True)
+    if non_color: t.image.colorspace_settings.name = 'Non-Color'
+    if box: t.projection = 'BOX'; t.projection_blend = 0.25
+    nt.links.new(coord, t.inputs['Vector'])
+    return t
+
+def fog_mix(nt, surf_out, fog_color, density, height_scale=900.0):
+    """Aerial perspective: blend the surface into the air colour with distance,
+    thicker low in the valleys. Returns the mixed shader output."""
+    L = nt.links.new
+    geo = node(nt, 'ShaderNodeNewGeometry'); cd = node(nt, 'ShaderNodeCameraData')
+    pos = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], pos.inputs['Vector'])
+    hz = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); hz.inputs[1].default_value = -1 / height_scale; L(pos.outputs['Z'], hz.inputs[0])
+    hexp = node(nt, 'ShaderNodeMath', operation='EXPONENT'); L(hz.outputs[0], hexp.inputs[0])
+    dd = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); dd.inputs[1].default_value = -density; L(cd.outputs['View Distance'], dd.inputs[0])
+    dh = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(dd.outputs[0], dh.inputs[0]); L(hexp.outputs[0], dh.inputs[1])
+    ex = node(nt, 'ShaderNodeMath', operation='EXPONENT'); L(dh.outputs[0], ex.inputs[0])
+    inv = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); inv.inputs[0].default_value = 1.0; L(ex.outputs[0], inv.inputs[1])
+    fog = node(nt, 'ShaderNodeEmission'); fog.inputs['Color'].default_value = (*fog_color, 1); fog.inputs['Strength'].default_value = 1.0
+    mix = node(nt, 'ShaderNodeMixShader'); L(inv.outputs[0], mix.inputs[0]); L(surf_out, mix.inputs[1]); L(fog.outputs[0], mix.inputs[2])
+    return mix.outputs[0]
+
+def snow_cover(nt, coord, snow_line, spread=0.06):
+    """0..1: how much snow the surface holds, from the geometric normal, broken by noise."""
+    L = nt.links.new
+    geo = node(nt, 'ShaderNodeNewGeometry')
+    sep = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sep.inputs['Vector'])
+    nz = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=8.0, Roughness=0.6); L(coord, nz.inputs['Vector'])
+    jit = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); jit.inputs[1].default_value = 0.35; jit.inputs[2].default_value = -0.17
+    L(nz.outputs['Fac'], jit.inputs[0])
+    zs = node(nt, 'ShaderNodeMath', operation='ADD'); L(sep.outputs['Z'], zs.inputs[0]); L(jit.outputs[0], zs.inputs[1])
+    cov = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
+    cov.inputs['From Min'].default_value = snow_line - spread; cov.inputs['From Max'].default_value = snow_line + spread
+    L(zs.outputs[0], cov.inputs['Value'])
+    return cov.outputs['Result']
+
+def snow_bsdf(nt, coord):
+    L = nt.links.new
+    snow = node(nt, 'ShaderNodeBsdfPrincipled')
+    snow.inputs['Base Color'].default_value = (0.86, 0.9, 0.96, 1)
+    snow.inputs['Subsurface Weight'].default_value = 0.25
+    snow.inputs['Subsurface Radius'].default_value = (0.4, 0.55, 0.9)
+    snow.inputs['Subsurface Scale'].default_value = 0.05
+    sn = img(nt, 'snow_02_nor_gl', coord, True); sr = img(nt, 'snow_02_Rough', coord, True)
+    snm = node(nt, 'ShaderNodeNormalMap', Strength=0.8); L(sn.outputs['Color'], snm.inputs['Color']); L(snm.outputs['Normal'], snow.inputs['Normal'])
+    L(sr.outputs['Color'], snow.inputs['Roughness'])
+    return snow
+
+def textured_bsdf(nt, coord, tex, tint=(1, 1, 1), saturation=1.0, value=1.0, normal=1.2):
+    L = nt.links.new
+    b = node(nt, 'ShaderNodeBsdfPrincipled')
+    d = img(nt, f'{tex}_Diffuse', coord); n = img(nt, f'{tex}_nor_gl', coord, True); r = img(nt, f'{tex}_Rough', coord, True)
+    hs = node(nt, 'ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = saturation; hs.inputs['Value'].default_value = value
+    L(d.outputs['Color'], hs.inputs['Color'])
+    mul = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mul.inputs['Factor'].default_value = 1.0
+    cin = [s for s in mul.inputs if s.type == 'RGBA']
+    L(hs.outputs['Color'], cin[0]); cin[1].default_value = (*tint, 1)
+    L([s for s in mul.outputs if s.type == 'RGBA'][0], b.inputs['Base Color']); L(r.outputs['Color'], b.inputs['Roughness'])
+    nm = node(nt, 'ShaderNodeNormalMap', Strength=normal); L(n.outputs['Color'], nm.inputs['Color']); L(nm.outputs['Normal'], b.inputs['Normal'])
+    return b
+
+def coords(nt, scale):
+    tc = node(nt, 'ShaderNodeTexCoord')
+    mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1 / scale,) * 3
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    return mp.outputs['Vector']
+
+def snowy_material(name, tex, scale, snow_line, fog_color, fog_density, tint=(1, 1, 1), saturation=0.22, value=0.85):
+    """A textured surface (rock, bark, wood) that holds snow wherever it is flat enough."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+    out = node(nt, 'ShaderNodeOutputMaterial')
+    co = coords(nt, scale)
+    base = textured_bsdf(nt, co, tex, tint, saturation, value)
+    snow = snow_bsdf(nt, co)
+    surf = node(nt, 'ShaderNodeMixShader'); L(snow_cover(nt, co, snow_line), surf.inputs[0])
+    L(base.outputs[0], surf.inputs[1]); L(snow.outputs[0], surf.inputs[2])
+    L(fog_mix(nt, surf.outputs[0], fog_color, fog_density) if fog_density else surf.outputs[0], out.inputs['Surface'])
+    return m
+
+def simple_material(name, color, rough=0.5, emit=None, strength=0.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    p = m.node_tree.nodes['Principled BSDF']
+    p.inputs['Base Color'].default_value = (*color, 1); p.inputs['Roughness'].default_value = rough
+    if emit:
+        p.inputs['Emission Color'].default_value = (*emit, 1); p.inputs['Emission Strength'].default_value = strength
+    return m
+
+# ---------------------------------------------------------------- geometry
+def unlink_all(o):
+    for c in list(o.users_collection): c.objects.unlink(o)
+    return o
+
+def grid(name, x0, x1, y0, y1, n, heights, mat):
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=n, y_subdivisions=n, size=1)
+    o = unlink_all(bpy.context.active_object); o.name = name
+    me = o.data
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    co[:, 0] = x0 + (co[:, 0] + 0.5) * (x1 - x0)
+    co[:, 1] = y0 + (co[:, 1] + 0.5) * (y1 - y0)
+    co[:, 2] = heights(co[:, 0].astype(np.float64), co[:, 1].astype(np.float64))
+    me.vertices.foreach_set('co', co.ravel())
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
+    me.update(); me.materials.append(mat)
+    return o
+
+def append_objects(asset, names):
+    """Objects from a Poly Haven .blend, not linked to any scene yet."""
+    path = os.path.join(MODELS, asset, asset + '.blend')
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects if n in names]
+    return {o.name: o for o in dst.objects}
+
+def snow_on_materials(obj, snow_line=0.35, amount=1.0):
+    """Dust the asset's own materials with snow on their upward faces."""
+    for slot in obj.material_slots:
+        m = slot.material
+        if not m or not m.use_nodes or m.get('snowed'): continue
+        nt = m.node_tree; L = nt.links.new
+        p = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if not p: continue
+        src = p.inputs['Base Color'].links[0].from_socket if p.inputs['Base Color'].links else None
+        mix = node(nt, 'ShaderNodeMix', data_type='RGBA'); cin = [s for s in mix.inputs if s.type == 'RGBA']
+        if src: L(src, cin[0])
+        else: cin[0].default_value = p.inputs['Base Color'].default_value[:]
+        cin[1].default_value = (0.82, 0.87, 0.94, 1)
+        geo = node(nt, 'ShaderNodeNewGeometry'); sep = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sep.inputs['Vector'])
+        nz = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=4.0); tc = node(nt, 'ShaderNodeTexCoord'); L(tc.outputs['Object'], nz.inputs['Vector'])
+        add = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); add.inputs[1].default_value = 0.4
+        L(nz.outputs['Fac'], add.inputs[0]); L(sep.outputs['Z'], add.inputs[2])
+        cov = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
+        cov.inputs['From Min'].default_value = snow_line; cov.inputs['From Max'].default_value = snow_line + .25
+        cov.inputs['To Max'].default_value = amount
+        L(add.outputs[0], cov.inputs['Value'])
+        L(cov.outputs['Result'], mix.inputs['Factor'])
+        L([s for s in mix.outputs if s.type == 'RGBA'][0], p.inputs['Base Color'])
+        m['snowed'] = True
