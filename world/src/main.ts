@@ -190,10 +190,11 @@ function skyTexture(): CanvasTexture {
   c.height = 512;
   const g = c.getContext('2d')!;
   const gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#4f6f86');
-  gr.addColorStop(0.38, '#93a9b4');
-  gr.addColorStop(0.62, palette.sky.horizon);
-  gr.addColorStop(1, palette.sky.below);
+  gr.addColorStop(0, '#2f5f8f');
+  gr.addColorStop(0.35, '#7fb0cc');
+  gr.addColorStop(0.58, '#f0c9a2');
+  gr.addColorStop(0.75, '#efd9c2');
+  gr.addColorStop(1, '#d9c3b8');
   g.fillStyle = gr;
   g.fillRect(0, 0, 2, 512);
   const tex = new CanvasTexture(c);

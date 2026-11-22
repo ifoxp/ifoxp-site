@@ -58,10 +58,12 @@ def heightfield(radius, cell, h_fn, mat_fn, mats, name="terrain"):
             for tri in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
                 f = bm.faces.new(tri)
                 f.normal_update()
+                if f.normal.z < 0:  # land always faces the sky
+                    f.normal_flip()
                 zc = sum(v.co.z for v in tri) / 3
                 slope = 1 - abs(f.normal.z)
                 f.material_index = mat_fn(zc, slope)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # no recalc_face_normals here: on an open surface it can flip the lot down
     return _obj(name, bm, mats)
 
 

@@ -8,9 +8,9 @@ export interface Framing {
   targetY: number;
 }
 
-const BASE: Framing = { distance: 62, height: 22, fov: 42, targetY: -4 };
-// Island circle radius plus the largest island radius, with 8% breathing room.
-const HALF_WIDTH = (15 + 7.6) * 1.08;
+const BASE: Framing = { distance: 48, height: 17, fov: 42, targetY: -2.5 };
+// Island circle radius plus the largest island radius: the islands fill the frame.
+const HALF_WIDTH = 15 + 7.6;
 
 /**
  * Where the overview camera stands for a screen shape. Landscape uses the
@@ -18,7 +18,7 @@ const HALF_WIDTH = (15 + 7.6) * 1.08;
  * step back until all three islands fit side to side.
  */
 export function framing(aspect: number): Framing {
-  const fov = aspect < 1 ? 55 : BASE.fov;
+  const fov = aspect < 1 ? 60 : BASE.fov;
   const needed = HALF_WIDTH / (Math.tan((fov * Math.PI) / 180 / 2) * aspect);
   const distance = Math.max(BASE.distance, needed);
   return { distance, height: BASE.height * (distance / BASE.distance), fov, targetY: BASE.targetY };

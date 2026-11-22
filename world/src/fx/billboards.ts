@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, Color, DataTexture, InstancedMesh, Matrix4, NormalBlending, PlaneGeometry,
+  AdditiveBlending, Color, DataTexture, InstancedMesh, LinearFilter, Matrix4, NormalBlending, PlaneGeometry,
   RGBAFormat, ShaderMaterial, Vector3, type Blending,
 } from 'three';
 
@@ -18,6 +18,8 @@ export function glowTexture(size = 64): DataTexture {
     }
   }
   const tex = new DataTexture(data, size, size, RGBAFormat);
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }
@@ -34,10 +36,10 @@ export class Billboards {
   private readonly v = new Vector3();
   private readonly s = new Vector3();
 
-  constructor(count: number, opts: { additive: boolean; opacity?: number }) {
+  constructor(count: number, opts: { additive: boolean; opacity?: number; texture?: DataTexture }) {
     const blending: Blending = opts.additive ? AdditiveBlending : NormalBlending;
     const material = new ShaderMaterial({
-      uniforms: { map: { value: GLOW }, uOpacity: { value: opts.opacity ?? 1 } },
+      uniforms: { map: { value: opts.texture ?? GLOW }, uOpacity: { value: opts.opacity ?? 1 } },
       transparent: true,
       depthWrite: false,
       blending,

@@ -1,10 +1,11 @@
 import {
-  Color, ConeGeometry, CylinderGeometry, Group, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BufferAttribute, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
   type Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture,
 } from 'three';
-import { Billboards } from './fx/billboards';
+import { Billboards, glowTexture } from './fx/billboards';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { closedLoop, pointsAlong, threeAxis } from './fx/paths';
-import { createStylizedMaterial } from './material';
+import { createOutlineMaterial, createStylizedMaterial } from './material';
 import type { Palette } from './palette';
 import type { Settings } from './quality';
 import { roleOf, type IslandId } from './roles';
@@ -59,18 +60,23 @@ function buildBackdrop(palette: Palette): { group: Group; update(t: number): voi
     under.rotateX(Math.PI);
     under.translate(0, -size, 0);
     const cap = new CylinderGeometry(size * 1.02, size, size * 0.18, 7);
-    const rockCol = new Color('#6a6470').lerp(haze, 0.35 + 0.45 * far);
-    const capCol = new Color('#7f9a64').lerp(haze, 0.35 + 0.45 * far);
+    const rockCol = new Color('#7a6878').lerp(haze, 0.25 + 0.4 * far);
+    const capCol = new Color('#79a35a').lerp(haze, 0.2 + 0.4 * far);
     const g = new Group();
     g.add(new MeshClass(under, new MeshBasicMaterial({ color: rockCol, fog: false })));
     g.add(new MeshClass(cap, new MeshBasicMaterial({ color: capCol, fog: false })));
+    for (let k = 0; k < 2; k++) {
+      const tree = new ConeGeometry(size * 0.22, size * 0.7, 5);
+      tree.translate((k - 0.5) * size * 0.7, size * 0.42, (rnd() - 0.5) * size * 0.6);
+      g.add(new MeshClass(tree, new MeshBasicMaterial({ color: capCol.clone().multiplyScalar(0.8), fog: false })));
+    }
     const y = -16 + rnd() * 16;
     g.position.set(Math.cos(a) * dist, y, Math.sin(a) * dist);
     g.rotation.y = rnd() * Math.PI;
     group.add(g);
     rocks.push({ m: g, y, phase: rnd() * 6.28 });
   }
-  const sun = new Billboards(2, { additive: true, opacity: 0.85 });
+  const sun = new Billboards(2, { additive: true, opacity: 0.8, texture: glowTexture(256) });
   sun.color(0, new Color('#ffb98a'));
   sun.color(1, new Color('#fff1dc'));
   sun.set(0, new Vector3(-70, 16, -170), 120);
@@ -83,6 +89,27 @@ function buildBackdrop(palette: Palette): { group: Group; update(t: number): voi
       for (const r of rocks) r.m.position.y = r.y + Math.sin(t * 0.25 + r.phase) * 0.8;
     },
   };
+}
+
+/** Three overlapping low-poly balls, coloured white on top and lilac below. */
+function cloudPuffGeometry() {
+  const parts = [
+    new IcosahedronGeometry(1, 1).translate(0, 0, 0),
+    new IcosahedronGeometry(0.75, 1).translate(0.9, -0.1, 0.2),
+    new IcosahedronGeometry(0.7, 1).translate(-0.85, -0.15, -0.1),
+  ];
+  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const top = new Color('#fffaf2');
+  const belly = new Color('#c9b8d6');
+  const c = new Color();
+  for (let i = 0; i < pos.count; i++) {
+    c.copy(belly).lerp(top, Math.min(1, Math.max(0, (pos.getY(i) + 0.6) / 1.4)));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new BufferAttribute(col, 3));
+  return g;
 }
 
 /** A cloud's slow wander around its home position: smooth, bounded, never wraps. */
@@ -100,15 +127,17 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   const cars: { obj: Object3D; path: string; index: number }[] = [];
   let sparksAt: { parent: Object3D; centre: Vector3 } | null = null;
   const disposables: { dispose(): void }[] = [];
+  const outlines: Mesh[] = [];
 
   scene.traverse((o) => {
     const mesh = o as Mesh;
     if (mesh.isMesh) {
       const map = (mesh.material as MeshStandardMaterial).map as Texture | null;
       if (map) {
-        const mat = createStylizedMaterial(map, { fogColor, fogNear: 75, fogFar: 200 });
+        const mat = createStylizedMaterial(map, { fogColor, fogNear: 95, fogFar: 260 });
         mesh.material = mat;
         disposables.push(mat);
+        if (s.bloom && !mesh.name.startsWith('pick_')) outlines.push(mesh);
       }
     }
     const role = roleOf(o);
@@ -143,6 +172,17 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
         break;
     }
   });
+
+  // a dark outline around every baked shape, on devices that can afford it
+  if (outlines.length) {
+    const om = createOutlineMaterial();
+    disposables.push(om);
+    for (const m of outlines) {
+      const hull = new MeshClass(m.geometry, om);
+      hull.name = 'outline';
+      m.add(hull);
+    }
+  }
 
   // emissive materials, gathered after the material swap
   scene.traverse((o) => {
@@ -192,17 +232,21 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
     (sparksAt as { parent: Object3D }).parent.add(sparks.mesh);
   }
 
-  // a sea of clouds under the islands
-  const clouds = new Billboards(s.clouds, { additive: false, opacity: 0.55 });
-  const cloudSeeds: { x: number; z: number; y: number; size: number; speed: number }[] = [];
+  // a sea of low-poly cloud puffs under the islands: white tops, lilac bellies
+  const puff = cloudPuffGeometry();
+  const cloudMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
+  const clouds = new InstancedMesh(puff, cloudMat, Math.max(1, s.clouds));
+  clouds.count = s.clouds;
+  disposables.push(puff, cloudMat);
+  const cloudSeeds: { x: number; z: number; y: number; size: number }[] = [];
   for (let i = 0; i < s.clouds; i++) {
     const a = i * 2.39996;
-    const r = 6 + ((i * 7.3) % 46);
-    cloudSeeds.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: -15 - (i % 4) * 1.6, size: 10 + (i % 5) * 3.5, speed: 0.15 + (i % 3) * 0.08 });
+    const r = 6 + ((i * 7.3) % 52);
+    cloudSeeds.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: -17 - (i % 4) * 1.4, size: 2.2 + (i % 5) * 0.9 });
   }
   const root = new Group();
   root.add(scene);
-  root.add(clouds.mesh);
+  root.add(clouds);
   const backdrop = buildBackdrop(palette);
   root.add(backdrop.group);
 
@@ -211,6 +255,9 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
 
   const tmp = new Vector3();
   const q = new Quaternion();
+  const cloudMatrix = new Matrix4();
+  const cloudQuat = new Quaternion();
+  const cloudScale = new Vector3();
   let hovered: IslandId | null = null;
   const hover = { systems: 0, ai: 0, games: 0 } as Record<IslandId, number>;
   let lastT = 0;
@@ -261,9 +308,10 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
       }
       cloudSeeds.forEach((c, i) => {
         tmp.set(c.x, c.y, c.z).add(cloudOffset(i, t));
-        clouds.set(i, tmp, c.size);
+        cloudMatrix.compose(tmp, cloudQuat, cloudScale.set(c.size * 1.6, c.size * 0.7, c.size));
+        clouds.setMatrixAt(i, cloudMatrix);
       });
-      clouds.commit();
+      clouds.instanceMatrix.needsUpdate = true;
       backdrop.update(t);
     },
     dispose() {

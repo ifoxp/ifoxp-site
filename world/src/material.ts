@@ -1,4 +1,4 @@
-import { Color, ShaderMaterial, type Texture } from 'three';
+import { BackSide, Color, ShaderMaterial, type Texture } from 'three';
 
 export interface StylizedOptions {
   fogColor: Color;
@@ -17,7 +17,7 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
     fogColor: new Color('#c9c2b1'),
     fogNear: 60,
     fogFar: 160,
-    rim: 0.18,
+    rim: 0.35,
     ...opts,
   };
   return new ShaderMaterial({
@@ -55,11 +55,32 @@ export function createStylizedMaterial(map: Texture, opts?: Partial<StylizedOpti
         vec3 n = normalize(vNormal);
         vec3 v = normalize(vView);
         float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-        vec3 col = base * (1.0 + uRim * rim) + base * uEmissiveBoost;
+        // a cool rim, as if the sky lit the edges: separates forms from the haze
+        vec3 col = base + vec3(0.55, 0.7, 1.0) * rim * uRim * 0.6 + base * uEmissiveBoost;
         col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.18);
         float fog = smoothstep(uFogNear, uFogFar, length(vView));
         gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
         #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** Inverted-hull outline: the back faces pushed out along the normals, drawn dark. */
+export function createOutlineMaterial(width = 0.05, colour = '#1d1630'): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uWidth: { value: width }, uColor: { value: new Color(colour) } },
+    side: BackSide,
+    vertexShader: /* glsl */ `
+      uniform float uWidth;
+      void main() {
+        vec3 p = position + normal * uWidth;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      void main() {
+        gl_FragColor = vec4(uColor, 1.0);
         #include <colorspace_fragment>
       }`,
   });

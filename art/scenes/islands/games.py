@@ -41,7 +41,7 @@ def _height(x, y):
 def build(root, ctx):
     rnd = random.Random(7)
     r = ctx.radius
-    mats = [ctx.mat("ground"), ctx.mat("dirt"), ctx.mat("stone"), ctx.mat("snow", emission=0.4)]
+    mats = [ctx.mat("ground"), ctx.mat("dirt"), ctx.mat("stone"), ctx.mat("snow")]
     top = lambda h: 3 if h > 5.0 else (2 if h > 2.6 else 0)
     land, hmap = terrain.voxel_columns(r, CELL, STEP, _height, top, 2, mats, name="games_land")
     land.parent = root
@@ -119,8 +119,8 @@ def build(root, ctx):
         chunk.rotation_euler = (rnd.uniform(0, 1), rnd.uniform(0, 1), rnd.uniform(0, 1))
         chunk.parent = root
 
-    for name, colour, power, loc in (("games_violet", (0.62, 0.42, 1.0), 2600, (0.6, -1.0, 4.5)),
-                                     ("games_orange", (1.0, 0.55, 0.25), 1800, (-4.5, -4.5, 4)),
+    for name, colour, power, loc in (("games_violet", (0.62, 0.42, 1.0), 1700, (0.6, -1.0, 4.5)),
+                                     ("games_orange", (1.0, 0.55, 0.25), 1300, (-4.5, -4.5, 4)),
                                      ("games_under", (0.6, 0.4, 1.0), 900, (0.0, 0.0, -9))):
         data = bpy.data.lights.new(name, "AREA")
         data.energy = power

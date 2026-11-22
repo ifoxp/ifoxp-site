@@ -29,9 +29,9 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
   const composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new BloomEffect({
-    luminanceThreshold: 0.82,
+    luminanceThreshold: 0.88,
     luminanceSmoothing: 0.12,
-    intensity: 1.15,
+    intensity: 0.8,
     mipmapBlur: true,
     resolutionScale: 0.5,
   });

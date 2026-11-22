@@ -12,8 +12,8 @@
     "trim": "#2c3238"
   },
   "systems": {
-    "ground": "#2b333b",
-    "rock": "#3a3f47",
+    "ground": "#323a46",
+    "rock": "#4d5868",
     "accent": "#e7a54b",
     "emit": "#5fe3d4",
     "trim": "#1a1f25",
@@ -27,7 +27,7 @@
     "car": "#e7a54b",
     "board": "#2b333b",
     "night_sky": "#1b2433",
-    "rock_dark": "#22272e",
+    "rock_dark": "#394351",
     "asphalt": "#252b33",
     "building_a": "#323a44",
     "building_b": "#3d4652",
@@ -35,7 +35,7 @@
     "window_cyan": "#6ff0e4",
     "road": "#1a1f26",
     "red": "#ff4b3a",
-    "basalt": "#1d2229"
+    "basalt": "#3a4452"
   },
   "ai": {
     "ground": "#86b06a",
@@ -68,7 +68,7 @@
     "accent": "#f08a3c",
     "emit": "#b88cff",
     "trim": "#3b2a4a",
-    "trunk": "#6b4a33",
+    "trunk": "#a0703f",
     "leaf_a": "#f08a3c",
     "leaf_b": "#8a5cc7",
     "stone": "#7a6a8e",

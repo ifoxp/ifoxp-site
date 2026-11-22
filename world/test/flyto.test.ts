@@ -53,6 +53,6 @@ describe('CameraRig.flyTo', () => {
     rig.update(2.1, still);
     rig.update(4, still);
     expect(rig.state).toBe('idle');
-    expect(cam.position.length()).toBeGreaterThan(55);
+    expect(cam.position.length()).toBeGreaterThan(45);
   });
 });
