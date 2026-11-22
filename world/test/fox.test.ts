@@ -6,7 +6,7 @@ import { foxPerch } from '../src/tour';
 
 function foxNode(): Object3D {
   const fox = new Group();
-  for (const n of ['fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br', 'fox_tail', 'fox_head', 'fox_ear_l', 'fox_ear_r', 'fox_ring']) {
+  for (const n of ['fox_body', 'fox_arm_l', 'fox_arm_r', 'fox_leg_l', 'fox_leg_r', 'fox_tail', 'fox_head', 'fox_ear_l', 'fox_ear_r', 'fox_ring']) {
     const o = new Object3D();
     o.name = n;
     fox.add(o);
@@ -66,6 +66,16 @@ describe('createFox', () => {
     for (let k = 0; k < 80; k++) fox.update(t + 0.1 + k * 0.05, 0.05);
     expect(onArrive).toHaveBeenCalledTimes(1);
     expect(fox.casting).toBe(0);  // the spell ends
+  });
+});
+
+describe('fox poses', () => {
+  it('raises its arm when the act asks', () => {
+    const node = foxNode();
+    const fox = createFox(node);
+    fox.pose({ armR: 2.5 });
+    for (let t = 0; t < 1; t += 0.05) fox.update(t, 0.05);
+    expect(node.getObjectByName('fox_arm_r')!.rotation.x).toBeLessThan(-2);
   });
 });
 

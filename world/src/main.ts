@@ -212,8 +212,8 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
             },
           };
         },
-        onStop: (at) => {
-          guide?.onStop(at);
+        onStop: (at, slug) => {
+          guide?.onStop(at, slug);
           if (!focusAt) focusCur.copy(at);  // the first stop is in focus at once
           focusAt = at.clone();
         },

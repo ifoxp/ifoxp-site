@@ -47,6 +47,12 @@ const BOARD_ROWS: [string, number, string][] = [
 const COLUMNS = ['Заплановано', 'В роботі', 'Готово'];
 const CARDS = ['Траса ЛЕП-110', 'Звіт для ERP', 'Опора №14', 'Кошторис', 'Перевірка норм', 'Тендер', 'Профіль траси', 'Акт приймання'];
 
+/** The fox's current line (meeting-notes act), drawn into the transcript. */
+let foxLine: string | null = null;
+export function setFoxLine(text: string | null): void {
+  foxLine = text;
+}
+
 const lines = (g: CanvasRenderingContext2D, w: number, h: number, bg: string, rows: [string, string][], t: number, speed = 0) => {
   g.fillStyle = bg;
   g.fillRect(0, 0, w, h);
@@ -102,6 +108,13 @@ export const SCREENS: Record<string, Screen> = {
     draw(g, w, h, t) {
       lines(g, w, h, '#06121a', [['Олена: давайте по трасі', '#bfe9f2'], ['Ігор: опори до п’ятниці', '#bfe9f2'],
         ['✓ Рішення: погодити профіль', '#5dff8a'], ['→ Задача: кошторис — Ігор', '#ffc34a'], ['Марта: тендер у вівторок', '#bfe9f2']], t, 18);
+      if (foxLine) {  // the fox is at the table: its line, highlighted, at the bottom
+        g.fillStyle = 'rgba(240,138,58,0.25)';
+        g.fillRect(0, h - 70, w, 70);
+        g.fillStyle = '#ffb06a';
+        g.font = `700 32px ${SANS}`;
+        g.fillText(foxLine, 24, h - 24);
+      }
     },
   },
   sheet: {

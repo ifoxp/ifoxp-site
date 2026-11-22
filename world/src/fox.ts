@@ -1,36 +1,44 @@
 import { Vector3, type Object3D } from 'three';
+import type { Pose } from './acts';
 
 const SPEED = 4.5;        // m/s along the flight
 const LIFT = 1.6;         // extra height at the top of the arc, plus a share of the distance
-const BOB = 0.08;         // hover bob, metres
-const CAST_S = 2.4;       // how long the magic lasts after landing
+const BOB = 0.06;         // hover bob, metres
+const CAST_S = 2.4;       // how long the plain spell lasts after landing
 
 /**
- * The fox guide flies by magic: it floats with a gentle bob, flies to each
- * stop on a smooth arc, leaning into the flight with its tail streaming, and
- * on arrival casts a spell at the project (sparkles from its paw to the
- * model; the island makes the model answer through onArrive). Parts come
- * from the scene by name (art/scenes/islands/fox.py).
+ * The fox guide: a chibi fox that stands like a little person and flies by
+ * magic. It floats with a gentle bob, flies to each stop on a smooth arc and
+ * then plays that project's act (acts.ts): poses are blended onto its pivots
+ * (art/scenes/islands/fox.py). The nose is three's +z: glTF turns Blender's
+ * -y (the modelled front) into +z.
  */
 export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): void } = {}): {
   /** Fly to `dest`; on arrival turn to face `look` (the project) if given. */
   flyTo(dest: Vector3, look?: Vector3): void;
+  /** The act's pose while perched (null: just float). */
+  pose(p: Pose | null): void;
   update(t: number, dt: number): void;
   readonly moving: boolean;
-  /** 0 when idle, else how far through its cast (0..1]. */
+  /** 0 when idle, else how far through its plain spell (0..1]. */
   readonly casting: number;
 } {
   const part = (n: string) => node.getObjectByName(n) ?? null;
-  const tail = part('fox_tail'), head = part('fox_head'), ring = part('fox_ring');
+  const body = part('fox_body'), head = part('fox_head'), tail = part('fox_tail'), ring = part('fox_ring');
   const ears = [part('fox_ear_l'), part('fox_ear_r')];
-  const paws = ['fox_leg_fl', 'fox_leg_fr', 'fox_leg_bl', 'fox_leg_br'].map(part);
-  const home = node.position.clone();   // where it hovers when not flying
+  const arms = [part('fox_arm_l'), part('fox_arm_r')];
+  const legs = [part('fox_leg_l'), part('fox_leg_r')];
+  const side = (o: Object3D | null) => (o && o.position.x < 0 ? -1 : 1);  // outward is away from the body's centre line
+  const bodyY = body?.position.y ?? 0;
+  const home = node.position.clone();
   let from = home.clone(), to = home.clone(), u = 1, length = 0;
   let cast = 0, target: Vector3 | null = null, look: Vector3 | null = null;
+  let act: Pose | null = null;
   const tmp = new Vector3(), prev = new Vector3();
+  const cur: Required<Pose> = { armL: 0, armR: 0, spreadL: 0, spreadR: 0, legs: 0, lean: 0, sit: 0, lift: 0, head: 0, turn: 0, jitter: 0, ears: 0 };
 
   const arc = (k: number, out: Vector3) => {
-    const s = k * k * (3 - 2 * k);  // ease in and out
+    const s = k * k * (3 - 2 * k);
     out.lerpVectors(from, to, s);
     out.y += Math.sin(Math.PI * k) * (LIFT + length * 0.12);
     return out;
@@ -39,6 +47,7 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
   return {
     get moving() { return u < 1; },
     get casting() { return cast > 0 ? Math.min(1, cast / CAST_S) : 0; },
+    pose(p) { act = p; },
     flyTo(dest, at) {
       look = at ? at.clone() : null;
       from = home.clone();
@@ -47,40 +56,54 @@ export function createFox(node: Object3D, opts: { onArrive?(target: Vector3): vo
       u = length < 0.05 ? 1 : 0;
       target = dest.clone();
       cast = 0;
+      act = null;
       if (u >= 1) { home.copy(to); cast = 1e-6; opts.onArrive?.(target); }
     },
     update(t, dt) {
-      if (u < 1) {
-        prev.copy(node.position);
+      const flying = u < 1;
+      if (flying) {
+        prev.copy(home);
         u = Math.min(1, u + (dt * SPEED) / Math.max(1, length * 1.2));
         arc(u, home);
         tmp.subVectors(home, prev);
-        // the nose is three's +z (Blender's -y after the glTF axis change)
         if (tmp.lengthSq() > 1e-8) node.rotation.y = Math.atan2(tmp.x, tmp.z);
-        node.rotation.x = Math.max(-0.35, Math.min(0.35, -tmp.y / Math.max(dt, 1e-3) * 0.08));
+        node.rotation.x = Math.max(-0.35, Math.min(0.35, (tmp.y / Math.max(dt, 1e-3)) * -0.08)) + 0.25;  // leaning into the flight
         if (u >= 1) { cast = 1e-6; node.rotation.x = 0; if (target) opts.onArrive?.(target); }
       } else if (cast > 0) {
         cast += dt;
         if (cast > CAST_S) cast = 0;
       }
-      if (u >= 1 && look) {  // perched: turn to face the project, smoothly
+      if (!flying && look) {  // perched: turn to face the project, smoothly
         const want = Math.atan2(look.x - home.x, look.z - home.z);
         let d = want - node.rotation.y;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         node.rotation.y += d * Math.min(1, dt * 6);
       }
-      // float: the hover bob rides on top of the flight
+      // the pose to reach: flying (arms back, legs together), the act, or a gentle idle
+      const want: Pose = flying ? { armL: -0.5, armR: -0.5, legs: 0.3, ears: -0.4 }
+        : act ?? { armL: 0.15 + 0.1 * Math.sin(t * 1.7), armR: 0.15 + 0.1 * Math.sin(t * 1.7 + 1), head: 0.05 * Math.sin(t * 0.8) };
+      const k = 1 - Math.exp(-dt * 12);
+      for (const key of Object.keys(cur) as (keyof Pose)[]) cur[key] += ((want[key] ?? 0) - cur[key]) * k;
+
       node.position.copy(home);
-      node.position.y += Math.sin(t * 2.2) * BOB;
-      const flying = u < 1;
-      if (tail) tail.rotation.x = flying ? 0.5 + Math.sin(t * 9) * 0.1 : Math.sin(t * 1.6) * 0.12;
-      if (tail) tail.rotation.y = Math.sin(t * (flying ? 7 : 1.3)) * (flying ? 0.12 : 0.25);
-      if (head) head.rotation.z = Math.sin(t * 0.9) * 0.06;
-      ears.forEach((e, i) => { if (e) e.rotation.x = Math.max(0, Math.sin(t * 3.1 + i * 2)) ** 8 * 0.4 - (flying ? 0.35 : 0); });
-      paws.forEach((p, i) => { if (p) p.rotation.x = flying ? 0.6 : Math.sin(t * 2.2 + i) * 0.1; });
-      // the front-right paw raises to cast
-      if (paws[1] && cast > 0) paws[1].rotation.x = -1.2 * Math.sin(Math.PI * Math.min(1, cast / CAST_S));
-      if (ring) { ring.rotation.y = t * 1.5; ring.scale.setScalar(1 + 0.08 * Math.sin(t * 3)); }
+      node.position.y += Math.sin(t * 2.2) * BOB * (1 - cur.sit) + cur.lift;
+      const j = cur.jitter;
+      if (body) {
+        body.rotation.set(cur.lean + j * Math.sin(t * 53), j * Math.sin(t * 47), j * Math.sin(t * 61));
+        body.position.y = bodyY - 0.15 * cur.sit;
+      }
+      // arms hang along -y; a negative x-rotation swings them forward, z-rotation spreads them out
+      const [al, ar] = arms;
+      if (al) al.rotation.set(-cur.armL, 0, side(al) * cur.spreadL);
+      if (ar) ar.rotation.set(-cur.armR, 0, side(ar) * cur.spreadR);
+      legs.forEach((l, i) => { if (l) l.rotation.x = -cur.legs + (flying ? 0 : 0.08 * Math.sin(t * 2 + i * Math.PI)) * (1 - cur.sit); });
+      if (head) head.rotation.set(cur.head, cur.turn, 0.05 * Math.sin(t * 0.9));
+      ears.forEach((e, i) => { if (e) e.rotation.x = -0.5 * cur.ears + Math.max(0, Math.sin(t * 3.1 + i * 2)) ** 8 * 0.3; });
+      if (tail) {
+        tail.rotation.x = flying ? 0.6 + Math.sin(t * 9) * 0.1 : Math.sin(t * 1.6) * 0.12 + j * Math.sin(t * 70);
+        tail.rotation.y = Math.sin(t * (flying ? 7 : 1.3)) * (flying ? 0.12 : 0.25);
+      }
+      if (ring) { ring.rotation.y = t * 1.5; ring.scale.setScalar((1 + 0.08 * Math.sin(t * 3)) * (1 - 0.7 * cur.sit)); }
     },
   };
 }

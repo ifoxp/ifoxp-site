@@ -115,7 +115,7 @@ def ai_chat():
         body.append(shapes.beveled_box(0.5, 1.1, 0.12, 0.04, _m("dark_steel"), "kiosk", p))
         screens.append((f"screen_ai_chat{k}", p + Vector((0, -0.065, 0.78)) if a == 0 else None, math.radians(a), (0.42, 0.55)))
     screens = [s for s in screens if s[1] is not None]
-    return {"body": body, "glow": glow, "screens": screens, "sparks": centre}
+    return {"act": (Vector((0, -1.3, 2.4)), Vector((0, 0.05, 3.44))), "body": body, "glow": glow, "screens": screens, "sparks": centre}
 
 
 def team_planning():
@@ -123,7 +123,7 @@ def team_planning():
     b, g, sc, size = kit.ops_centre(at=(0, 0.35, 0.14))
     body.append(b)
     glow.append(g)
-    return {"body": body, "glow": glow, "screens": [("screen_ai_tasks", sc, 0.0, size)]}
+    return {"act": (Vector((1.5, -1.6, 0.15)), Vector((0.8, -1.2, 1.4))), "body": body, "glow": glow, "screens": [("screen_ai_tasks", sc, 0.0, size)]}
 
 
 def power_lines():
@@ -149,7 +149,7 @@ def power_lines():
     for a, c in zip(tips, tips[1:]):
         mid = (a + c) / 2 + Vector((0, 0, -0.45))
         glow.append(shapes.beveled_box(0.3, 0.12, 0.02, 0.02, _m("holo", emission=3.0), "tag", mid + Vector((0, -0.05, -0.2))))
-    return {"body": body, "glow": glow,
+    return {"act": (Vector((0.85, 0.75, 0.95)), Vector((0.85, 1.0, 1.7))), "body": body, "glow": glow,
             "screens": [("screen_ai_profile", Vector((0, -0.78, 1.2)), 0.0, size, tilt)],
             "paths": {"span": span}}
 
@@ -159,7 +159,7 @@ def calc_generator():
     b, g, papers = kit.generator_machine(at=(0, 0, 0.14))
     body.append(b)
     glow.append(g)
-    return {"body": body, "glow": glow, "paths": {"papers": papers}}
+    return {"act": (Vector((-1.3, -0.7, 0.15)), Vector((-0.95, 0.0, 1.2))), "body": body, "glow": glow, "paths": {"papers": papers}}
 
 
 def research_assistant():
@@ -191,7 +191,7 @@ def research_assistant():
         if n:
             atoms.append(shapes.rope([pts[0], p], 0.022, _m("holo", emission=2.0), name="bond"))
     molecule = shapes._join(atoms, (0, 0.25, 1.9), "molecule")
-    return {"body": body, "glow": glow, "spins": [("spin_z_0.2", molecule, Vector((0, 0.25, 1.9)))]}
+    return {"act": (Vector((-0.55, -0.35, 0.15)), Vector((-0.55, 0.3, 1.0))), "body": body, "glow": glow, "spins": [("spin_z_0.2", molecule, Vector((0, 0.25, 1.9)))]}
 
 
 def meeting_notes():
@@ -211,7 +211,7 @@ def meeting_notes():
     body.append(_cyl(0.015, 0.22, _m("steel"), (0, 0.15, 0.86), name="mic"))
     glow.append(_ball(0.045, _m("bar_hot", emission=4.0), (0, 0.15, 1.1), "mic_head"))
     body.append(shapes.beveled_box(1.3, 0.8, 0.06, 0.02, _m("dark_steel"), "screen", (0, 1.25, 0.6)))
-    return {"body": body, "glow": glow, "screens": [("screen_ai_transcript", Vector((0, 1.215, 1.0)), 0.0, (1.2, 0.7))]}
+    return {"act": (Vector((-0.76, 0.86, 0.4)), Vector((0, 0.15, 0.9))), "body": body, "glow": glow, "screens": [("screen_ai_transcript", Vector((0, 1.215, 1.0)), 0.0, (1.2, 0.7))]}
 
 
 def company_bot():
@@ -226,7 +226,7 @@ def company_bot():
     body.append(shapes.beveled_box(0.08, 0.7, 0.08, 0.0, _m("steel"), "stand", (0.6, -0.1, 0.14)))
     body.append(shapes.beveled_box(0.42, 0.75, 0.05, 0.05, _m("dark_steel"), "phone", (0.6, -0.12, 0.8)))
     bubbles = [Vector((0.6, -0.2, 1.3)), Vector((0.3, -0.3, 1.75)), Vector((-0.1, -0.3, 1.7)), Vector((-0.4, -0.15, 1.3))]
-    return {"body": body, "glow": glow, "paths": {"chat": bubbles},
+    return {"act": (Vector((0.15, -0.6, 0.15)), Vector((-0.45, 0.1, 1.0))), "body": body, "glow": glow, "paths": {"chat": bubbles},
             "screens": [("screen_ai_bot", Vector((0.6, -0.15, 1.175)), 0.0, (0.38, 0.68))]}
 
 
@@ -248,7 +248,7 @@ def price_search():
     body.append(shapes.beveled_box(1.58, 0.08, 0.1, 0.0, _m("dark_steel"), "arch_top", (-0.37, -0.25, 1.54)))
     glow.append(shapes.beveled_box(1.4, 0.015, 0.015, 0.0, _m("bar_hot", emission=4.0), "laser", (-0.37, -0.25, 0.9)))
     body.append(shapes.beveled_box(0.9, 0.62, 0.06, 0.02, _m("dark_steel"), "sheet_frame", (0.95, 0.1, 0.5)))
-    return {"body": body, "glow": glow, "screens": [("screen_ai_sheet", Vector((0.95, 0.065, 0.81)), 0.0, (0.82, 0.54))],
+    return {"act": (Vector((-0.37, -0.25, 0.15)), Vector((-0.37, 0.5, 0.9))), "body": body, "glow": glow, "screens": [("screen_ai_sheet", Vector((0.95, 0.065, 0.81)), 0.0, (0.82, 0.54))],
             "paths": {"scan": [Vector((-0.37, -0.25, 0.3)), Vector((-0.37, -0.25, 1.45))]}}
 
 
@@ -263,7 +263,7 @@ def erp_agents():
         body += b
         glow += g
         docs.append(Vector((x, -0.1, 1.0)))
-    return {"body": body, "glow": glow, "paths": {"docs": docs + [Vector((0, 0.55, 1.2))]},
+    return {"act": (Vector((0, -0.75, 0.15)), Vector((0, -0.1, 0.7))), "body": body, "glow": glow, "paths": {"docs": docs + [Vector((0, 0.55, 1.2))]},
             "screens": [("screen_ai_erp", Vector((0, 0.72, 0.94)), 0.0, (1.4, 0.52))]}
 
 
@@ -284,7 +284,7 @@ def youth_hackathon():
             body += lb
             glow += lg
     glow.append(_cyl(0.08, 0.3, _m("bar_mid", emission=2.5), (0, 0.7, 0.34), name="trophy"))
-    return {"body": body, "glow": glow, "screens": [("screen_ai_hack", Vector((0, 0.93, 1.42)), 0.0, (1.7, 0.42))]}
+    return {"act": (Vector((0, 0.6, 0.34)), Vector((0, -2.0, 0.8))), "body": body, "glow": glow, "screens": [("screen_ai_hack", Vector((0, 0.93, 1.42)), 0.0, (1.7, 0.42))]}
 
 
 BUILDERS = {

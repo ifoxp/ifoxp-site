@@ -129,6 +129,11 @@ def _tail(orange, cream):
 
 
 def fox(at=(0, 0, 0), parent=None):
+    """A chibi fox standing upright like a little person: a big head, a small
+    body, two arms with paws that can hold and point, two short legs, a huge
+    tail. Pivots (empties, so the runtime can pose it): fox_body (hips: lean,
+    sit), fox_head, fox_ear_l/r, fox_arm_l/r (shoulders), fox_leg_l/r (hips),
+    fox_tail, fox_charm, fox_ring. About 0.9 m tall; nose to -y."""
     orange, deep, cream = _mat("orange", ORANGE), _mat("deep", DEEP), _mat("cream", CREAM)
     dark, hi = _mat("dark", DARK, rough=0.25), _mat("eyehi", EYE_HI, emission=2.0)
     magic = _mat("magic", MAGIC, emission=5.0)
@@ -140,52 +145,52 @@ def fox(at=(0, 0, 0), parent=None):
     if parent is not None:
         root.parent = parent
 
-    # body: a small soft pear with a cream belly
-    body = _join([_blob("body", 0.16, (0.95, 1.05, 1.05), orange, at=(0, 0, 0.22)),
-                  _blob("belly", 0.12, (0.8, 0.5, 0.95), cream, at=(0, -0.08, 0.22))], "fox_body")
-    body.parent = root
+    hips = _pivot("fox_body", root, (0, 0, 0.22))
+    torso = _join([_blob("torso", 0.15, (0.95, 0.85, 1.25), orange, at=(0, 0, 0.14)),
+                   _blob("belly", 0.11, (0.8, 0.45, 1.05), cream, at=(0, -0.075, 0.12))], "fox_torso")
+    torso.parent = hips
 
-    head = _pivot("fox_head", root, (0, -0.02, 0.4))
+    head = _pivot("fox_head", hips, (0, 0, 0.32))
     skull = _blob("skull", 0.23, (1.12, 0.98, 0.95), orange, at=(0, 0, 0.17))
     cheeks = _blob("cheeks", 0.17, (1.25, 0.7, 0.62), cream, at=(0, -0.11, 0.1))
     snout = _blob("snout", 0.08, (0.85, 1.6, 0.7), cream, at=(0, -0.23, 0.1))
     nose = _blob("nose", 0.032, (1.3, 0.9, 0.9), dark, at=(0, -0.35, 0.12), subdiv=2)
     parts = [skull, cheeks, snout, nose]
-    for s in (-1, 1):
-        parts.append(_blob("eye", 0.052, (0.85, 0.5, 1.15), dark, at=(s * 0.095, -0.2, 0.2), subdiv=2))
-        parts.append(_blob("glint", 0.016, (1, 0.5, 1), hi, at=(s * 0.095 - 0.012, -0.228, 0.225), subdiv=1))
-        parts.append(_blob("blush", 0.03, (1.2, 0.4, 0.7), deep, at=(s * 0.16, -0.17, 0.11), subdiv=1))
-    face = _join(parts, "fox_face")
-    face.parent = head
-    for s, side in ((-1, "l"), (1, "r")):
-        ear_pivot = _pivot(f"fox_ear_{side}", head, (s * 0.12, 0.02, 0.33))
-        e = _ear(s, orange, cream, dark)
-        e.parent = ear_pivot
+    for sgn in (-1, 1):
+        parts.append(_blob("eye", 0.052, (0.85, 0.5, 1.15), dark, at=(sgn * 0.095, -0.2, 0.2), subdiv=2))
+        parts.append(_blob("glint", 0.016, (1, 0.5, 1), hi, at=(sgn * 0.095 - 0.012, -0.228, 0.225), subdiv=1))
+        parts.append(_blob("blush", 0.03, (1.2, 0.4, 0.7), deep, at=(sgn * 0.16, -0.17, 0.11), subdiv=1))
+    _join(parts, "fox_face").parent = head
+    for sgn, side in ((-1, "l"), (1, "r")):
+        ear_pivot = _pivot(f"fox_ear_{side}", head, (sgn * 0.12, 0.02, 0.33))
+        _ear(sgn, orange, cream, dark).parent = ear_pivot
 
-    for name, x, y, z in (("fl", -0.08, -0.08, 0.1), ("fr", 0.08, -0.08, 0.1),
-                          ("bl", -0.09, 0.08, 0.1), ("br", 0.09, 0.08, 0.1)):
-        p = _pivot(f"fox_leg_{name}", root, (x, y, z))
-        paw = _blob(f"paw_{name}", 0.05, (0.9, 1.1, 0.85), dark if name[0] == "b" else orange, at=(0, 0, -0.04), subdiv=2)
-        tip = _blob(f"pawtip_{name}", 0.036, (1, 1, 0.7), cream, at=(0, -0.02, -0.075), subdiv=1)
-        _join([paw, tip], f"fox_paw_{name}").parent = p
+    for sgn, side in ((-1, "l"), (1, "r")):
+        shoulder = _pivot(f"fox_arm_{side}", hips, (sgn * 0.15, -0.01, 0.26))
+        arm = _blob(f"arm_{side}", 0.045, (0.9, 0.9, 2.3), orange, at=(0, 0, -0.09), subdiv=2)
+        paw = _blob(f"hand_{side}", 0.048, (1.0, 1.0, 0.95), cream, at=(0, -0.01, -0.2), subdiv=2)
+        _join([arm, paw], f"fox_armmesh_{side}").parent = shoulder
+        hip = _pivot(f"fox_leg_{side}", hips, (sgn * 0.07, 0.0, 0.02))
+        leg = _blob(f"leg_{side}", 0.055, (1.0, 1.0, 1.6), orange, at=(0, 0, -0.08), subdiv=2)
+        foot = _blob(f"foot_{side}", 0.06, (1.0, 1.5, 0.6), dark, at=(0, -0.03, -0.17), subdiv=2)
+        _join([leg, foot], f"fox_legmesh_{side}").parent = hip
 
-    tail = _pivot("fox_tail", root, (0, 0.13, 0.17))
+    tail = _pivot("fox_tail", hips, (0, 0.12, 0.02))
     _tail(orange, cream).parent = tail
 
-    charm = _pivot("fox_charm", root, (0, -0.15, 0.3))
+    charm = _pivot("fox_charm", hips, (0, -0.14, 0.2))
     bm = bmesh.new()
     star = []
     for k in range(10):
-        r = 0.045 if k % 2 == 0 else 0.02
+        r = 0.04 if k % 2 == 0 else 0.018
         a = math.pi / 2 + k * math.pi / 5
         star.append(bm.verts.new((r * math.cos(a), 0, r * math.sin(a))))
     bm.faces.new(star)
     bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.015)
-    emit_charm = _obj("emit_fox_charm", bm, magic, smooth=False)
-    emit_charm.parent = charm
+    _obj("emit_fox_charm", bm, magic, smooth=False).parent = charm
 
-    ring = _pivot("fox_ring", root, (0, 0, -0.06))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.012, major_segments=40, minor_segments=4)
+    ring = _pivot("fox_ring", root, (0, 0, -0.02))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.26, minor_radius=0.012, major_segments=40, minor_segments=4)
     torus = bpy.context.active_object
     torus.name = "emit_fox_ring"
     torus.data.materials.append(magic)

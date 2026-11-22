@@ -22,7 +22,7 @@ export interface IslandDeps {
   prepare(root: Group): { update(t: number, dt: number): void; dispose(): void };
   onProgress?(f: number): void;
   /** Called on every move of the tour (the fox runs there). */
-  onStop?(at: Vector3): void;
+  onStop?(at: Vector3, slug: string): void;
 }
 
 export interface IslandSession {
@@ -61,7 +61,7 @@ export async function enterIsland(d: IslandDeps, signal: AbortSignal): Promise<I
     const stop = tour.current;
     const { pos, look } = stopPose(stop.at, centre, d.aspect());
     d.flyToPose(pos, look, instant);
-    d.onStop?.(stop.at);
+    d.onStop?.(stop.at, stop.slug);
     const p = d.projects.find((x) => x.slug === stop.slug);
     if (p) d.panel.show(p, d.lang, { index: tour.index, total: tour.stops.length });
   };
