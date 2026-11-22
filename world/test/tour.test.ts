@@ -62,6 +62,11 @@ describe('stopPose', () => {
     const districtDist = stopPose(at, centre, 16 / 9).pos.distanceTo(at);
     expect(centreDist).toBeGreaterThan(districtDist * 1.5);
   });
+  it('a district is framed whole: aimed at its foot, from far enough back', () => {
+    const { pos, look } = stopPose(at, centre, 16 / 9);
+    expect(look.y).toBeLessThan(at.y);
+    expect(pos.distanceTo(at)).toBeGreaterThan(6.5);
+  });
   it('a stop at the centre is viewed from the arriving side', () => {
     const { pos } = stopPose(centre.clone(), centre, 16 / 9);
     expect(pos.z).toBeGreaterThan(0);  // three's +z is Blender's -y, the camera side

@@ -47,9 +47,9 @@ export function stopsFrom(root: Object3D): Stop[] {
   return out.sort((a, b) => a.order - b.order);
 }
 
-const OUT = 5;      // metres beyond the stop, away from the island centre
-const UP = 3.2;
-const LOOK_UP = 0.6;
+const OUT = 5.6;    // metres beyond the stop, away from the island centre
+const UP = 3.6;
+const LOOK_UP = -0.7;  // stops float above their dioramas: aim at the foot, so the whole scene is in frame
 const PORTRAIT = 1.45;
 const PANEL_SHIFT = 1.3;
 const SHEET_DROP = 3.2;
