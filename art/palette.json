@@ -63,15 +63,15 @@
     "battery": "#5fe0c8"
   },
   "games": {
-    "ground": "#6f8f4d",
-    "rock": "#5b4a6b",
+    "ground": "#3f7f6a",
+    "rock": "#4d3f63",
     "accent": "#f08a3c",
     "emit": "#b88cff",
     "trim": "#3b2a4a",
     "trunk": "#a0703f",
     "leaf_a": "#f08a3c",
     "leaf_b": "#8a5cc7",
-    "stone": "#7a6a8e",
+    "stone": "#5e4f72",
     "core": "#120c18",
     "track": "#3a3440",
     "line": "#f3e9d2",

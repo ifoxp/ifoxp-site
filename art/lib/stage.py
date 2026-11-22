@@ -10,7 +10,7 @@ from mathutils import Vector
 from lib import palette
 
 SUN_AZIMUTH = math.radians(135)
-SUN_ELEVATION = math.radians(35)
+SUN_ELEVATION = math.radians(22)  # low sun: long shadows, warm drama
 
 
 def empty_scene():

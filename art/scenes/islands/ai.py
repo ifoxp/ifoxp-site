@@ -45,7 +45,7 @@ def build(root, ctx):
 
     # turbines on the ridge, rotors separate so they can spin
     for k, (x, y, rps) in enumerate(((-2.0, 4.4, "0.2"), (0.8, 4.8, "0.25"), (3.4, 4.0, "0.3"))):
-        tower, rotor = shapes.turbine(5.6, ctx.mat("turbine"), location=(x, y, _height(x, y)), facing_deg=0, name=f"ai_turbine{k}")
+        tower, rotor = shapes.turbine(6.6, ctx.mat("turbine"), location=(x, y, _height(x, y)), facing_deg=0, name=f"ai_turbine{k}")
         roles.name(rotor, f"spin_z_{rps}")
         tower.parent = root
         rotor.parent = root
@@ -128,7 +128,7 @@ def build(root, ctx):
         a = 2 * math.pi * k / 10 + rnd.uniform(-0.15, 0.15)
         rho = r * 0.68
         z = -terrain.depth_under(r, rho) + 0.2
-        c = shapes.beveled_box(0.5, 0.9, 0.35, 0.04, ctx.mat("battery", emission=2.0), f"ai_cell{k}",
+        c = shapes.beveled_box(0.7, 1.2, 0.45, 0.04, ctx.mat("battery", emission=3.5), f"ai_cell{k}",
                                (rho * math.cos(a), rho * math.sin(a), z - 0.9))
         c.rotation_euler = (0, 0, a)
         cells.append(c)

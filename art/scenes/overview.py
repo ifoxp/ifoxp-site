@@ -94,7 +94,7 @@ def build(only=None, samples=64):
         col.objects.link(anchor)
         roles.name(anchor, f"anchor_{island}")
         anchor.parent = root
-        anchor.location = (0, 0, 9)
+        anchor.location = (0, 0, {"systems": 12.0, "ai": 11.0, "games": 9.5}[island])
 
         if only is None or only == island:
             builder.build(root, ctx)
@@ -141,7 +141,7 @@ def _bridges():
     for p in (s, e):
         parts.append(shapes.beveled_box(0.35, 2.6, 0.35, 0.04, mat, "link_mast", p))
     cable_pts = shapes.catenary(s + Vector((0, 0, 2.4)), e + Vector((0, 0, 2.4)), 3.2, 30)
-    parts.append(shapes.rope(cable_pts, 0.24, palette.material("systems", "trace", emission=0.6), name="link_cable"))
+    parts.append(shapes.rope(cable_pts, 0.1, palette.material("systems", "asphalt"), name="link_cable"))
     link = shapes._join(parts, (0, 0, 0), "bridge_systems_ai")
     roles.name(link, "bridge_systems_ai")
     for i, p in enumerate(cable_pts):
@@ -183,8 +183,8 @@ def _bridges():
 
     # Games - Systems: stepping stones with glowing runes, floating on a gentle arc
     s, e, d = ends("games", "systems", inset=0.2)
-    stone = palette.material("games", "stone")
-    glow = palette.material("games", "emit", emission=3.5)
+    stone = palette.material("games", "rock")
+    glow = palette.material("games", "crystal", emission=4.0)
     parts = []
     n = 11
     for i in range(n):
@@ -193,7 +193,7 @@ def _bridges():
         size = 0.9 if i % 2 else 0.75
         st = shapes.beveled_box(size, 0.35, size, 0.08, stone, "stone", p)
         st.rotation_euler = (0, 0, i * 0.7)
-        rune = shapes.beveled_box(size * 0.5, 0.04, size * 0.12, 0.0, glow, "rune", p + Vector((0, 0, 0.36)))
+        rune = shapes.beveled_box(size * 0.62, 0.05, size * 0.62, 0.0, glow, "rune", p + Vector((0, 0, 0.36)))
         rune.rotation_euler = (0, 0, i * 0.7)
         parts += [st, rune]
     stones = shapes._join(parts, (0, 0, 0), "bridge_games_systems")

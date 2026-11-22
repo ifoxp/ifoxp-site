@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BufferAttribute, Color, ConeGeometry, PlaneGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh as MeshClass, MeshBasicMaterial, Object3D, Quaternion, Vector3,
   type Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture,
 } from 'three';
 import { Billboards, glowTexture } from './fx/billboards';
@@ -35,6 +35,9 @@ const PULSE: Record<string, string> = {
   link: '#bff6ff',
 };
 const PULSES_PER_PATH = 6;
+// Direction to the sun the islands were baked with (Blender: azimuth 135 deg,
+// elevation 22 deg), in three's Y-up axes.
+const SUN_DIR = new Vector3(-0.656, 0.375, -0.656).normalize();
 const BOB = 0.5;
 const HOVER_LIFT = 0.6;
 const HOVER_GLOW = 0.6;
@@ -79,8 +82,10 @@ function buildBackdrop(palette: Palette): { group: Group; update(t: number): voi
   const sun = new Billboards(2, { additive: true, opacity: 0.8, texture: glowTexture(256) });
   sun.color(0, new Color('#ffb98a'));
   sun.color(1, new Color('#fff1dc'));
-  sun.set(0, new Vector3(-70, 16, -170), 120);
-  sun.set(1, new Vector3(-70, 16, -170), 26);
+  // the glow sits toward the baked sun, lowered so it stays in the frame
+  const sunAt = new Vector3(-118, 30, -128);
+  sun.set(0, sunAt, 130);
+  sun.set(1, sunAt, 24);
   sun.commit();
   group.add(sun.mesh);
   return {
@@ -100,12 +105,17 @@ function cloudPuffGeometry() {
   ];
   const g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
   const pos = g.attributes.position;
+  const nor = g.attributes.normal;
   const col = new Float32Array(pos.count * 3);
-  const top = new Color('#fffaf2');
-  const belly = new Color('#c9b8d6');
+  const top = new Color('#ffe2c4');
+  const belly = new Color('#8f86c6');
+  const sunlit = new Color('#ffc58f');
   const c = new Color();
   for (let i = 0; i < pos.count; i++) {
+    // peach tops, violet bellies, and a warm rim on the faces turned to the sun
     c.copy(belly).lerp(top, Math.min(1, Math.max(0, (pos.getY(i) + 0.6) / 1.4)));
+    const toSun = Math.max(0, nor.getX(i) * SUN_DIR.x + nor.getY(i) * SUN_DIR.y + nor.getZ(i) * SUN_DIR.z);
+    c.lerp(sunlit, toSun * 0.5);
     col.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new BufferAttribute(col, 3));
@@ -249,6 +259,18 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   root.add(clouds);
   const backdrop = buildBackdrop(palette);
   root.add(backdrop.group);
+
+  // soft shadows of the islands on the cloud sea
+  const g = glowTexture(128);
+  const shadowMat = new MeshBasicMaterial({ map: g, color: '#4a3d6e', transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  disposables.push(shadowMat, g);
+  for (const id of Object.keys(islands) as IslandId[]) {
+    const r = islands[id].root;
+    const sh = new MeshClass(new PlaneGeometry(20, 20), shadowMat);
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.set(r.position.x + 3, -15.2, r.position.z + 3);
+    root.add(sh);
+  }
 
   const bobBase = new Map<Object3D, number>();
   (Object.keys(islands) as IslandId[]).forEach((id) => bobBase.set(islands[id].root, islands[id].root.position.y));

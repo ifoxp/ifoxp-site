@@ -57,7 +57,7 @@ def build(root, ctx):
 
     # the portal at the mountain's foot, facing the overview camera (-y)
     plinth = shapes.beveled_box(3.0, 0.4, 1.3, 0.06, ctx.mat("stone"), "games_plinth", (PORTAL.x, PORTAL.y, 0))
-    ring, core = shapes.portal(1.35, ctx.mat("emit", emission=2.2), ctx.mat("core"),
+    ring, core = shapes.portal(1.35, ctx.mat("emit", emission=3.5), ctx.mat("core"),
                                location=(PORTAL.x, PORTAL.y, 1.75))
     roles.name(ring, "emit_games_2")
     for o in (plinth, ring, core):
@@ -67,9 +67,9 @@ def build(root, ctx):
     # a glowing river from the portal to the edge, then a fall into the clouds
     river_pts = [Vector(p) for p in ((PORTAL.x - 0.2, PORTAL.y - 0.7, 0.05), (-0.8, -0.3, 0.05), (-2.4, -0.9, 0.05),
                                      (-3.8, -1.2, 0.05), (-5.4, -1.5, 0.05), (-6.55, -1.7, 0.05))]
-    river = terrain.strip(river_pts, 0.7, ctx.mat("river", emission=1.6), name="games_river")
+    river = terrain.strip(river_pts, 0.95, ctx.mat("river", emission=2.6), name="games_river")
     fall_pts = [Vector((-6.7, -1.75, 0.0)), Vector((-6.95, -1.8, -1.5)), Vector((-7.1, -1.85, -4.0)), Vector((-7.15, -1.9, -7.5))]
-    fall = terrain.strip(fall_pts, 0.75, ctx.mat("river", emission=1.6), name="games_fall", up=True)
+    fall = terrain.strip(fall_pts, 0.9, ctx.mat("river", emission=2.6), name="games_fall", up=True)
     magic = shapes._join([river, fall], (0, 0, 0), "emit_games_3")
     roles.name(magic, "emit_games_3")
     magic.parent = root

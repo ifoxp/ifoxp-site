@@ -122,14 +122,14 @@ def build(root, ctx):
         p1 = Vector((r * 0.55 * math.cos(a + 0.9), r * 0.55 * math.sin(a + 0.9), -1.6))
         cable = shapes.rope(shapes.catenary(p0, p1, 3.5, 16), 0.07, ctx.mat("asphalt"), name=f"sys_cable{k}")
         cable.parent = root
-    pod = shapes.beveled_box(2.0, 1.4, 2.0, 0.08, ctx.mat("building_b"), "sys_pod", (0.4, -0.6, -11.0))
+    pod = shapes.beveled_box(2.8, 1.8, 2.8, 0.08, ctx.mat("building_b"), "sys_pod", (0.4, -0.6, -10.0))
     pod.parent = root
-    pod_win = [shapes.beveled_box(0.3, 0.3, 0.05, 0.0, ctx.mat("window_cyan", emission=2.5), f"sys_podwin{k}",
-                                  (-0.25 + k * 0.45, -1.62, -10.5)) for k in range(4)]
+    pod_win = [shapes.beveled_box(0.42, 0.42, 0.05, 0.0, ctx.mat("window_cyan", emission=3.5), f"sys_podwin{k}",
+                                  (-0.6 + k * 0.66, -2.02, -9.3)) for k in range(4)]
     pw = shapes._join(pod_win, (0, 0, 0), "emit_systems_7")
     roles.name(pw, "emit_systems_7")
     pw.parent = root
-    tether = shapes.rope([Vector((0.4, -0.6, -9.6)), Vector((0.4, -0.6, -4.0))], 0.06, ctx.mat("asphalt"), name="sys_tether")
+    tether = shapes.rope([Vector((0.4, -0.6, -8.2)), Vector((0.4, -0.6, -4.0))], 0.06, ctx.mat("asphalt"), name="sys_tether")
     tether.parent = root
 
     for name, colour, power, loc in (("sys_cyan", (0.35, 0.9, 1.0), 380, (-1.5, 1.5, 4.0)),
