@@ -24,8 +24,8 @@ def empty_scene():
 def use_device(kind=None):
     """Switches Cycles to a GPU backend: ART_BAKE_DEVICE for bakes, ART_DEVICE
     for renders. On the PC, OptiX bakes ~5x faster than CUDA but its preview
-    render crashes (the WSL OptiX libraries come from a slightly different
-    driver), so bakes use OptiX and renders CUDA."""
+    render crashes, and its bakes come out black (the WSL OptiX libraries come
+    from a slightly different driver), so both use CUDA for now."""
     bpy.context.scene.cycles.device = _device(kind)
 
 

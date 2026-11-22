@@ -36,6 +36,15 @@ for (const f of files) {
     const binStart = 20 + jsonLen;
     const binLen = buf.readUInt32LE(binStart);
     const bin = buf.subarray(binStart + 8, binStart + 8 + binLen);
+    // Images become data: URIs too: the page loads data: images but blocks the
+    // blob: URLs three.js would make from images stored in the buffer.
+    for (const img of gltf.images ?? []) {
+      if (img.bufferView === undefined) continue;
+      const bv = gltf.bufferViews[img.bufferView];
+      const bytes = bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
+      img.uri = `data:${img.mimeType};base64,${Buffer.from(bytes).toString('base64')}`;
+      delete img.bufferView;
+    }
     gltf.buffers[0].uri = `data:application/octet-stream;base64,${bin.toString('base64')}`;
     const out = f.replace(/\.glb$/, '.gltf.json');
     writeFileSync(join(OUT, out), JSON.stringify(gltf));

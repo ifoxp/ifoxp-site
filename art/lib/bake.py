@@ -51,6 +51,19 @@ def bake_each(objects, out_stem, size=512, samples=64):
         _bake(list(objects), [f"{out_stem}_{o.name}.png" for o in objects], size, samples)
 
 
+def _require_light(img, name):
+    """A GPU backend that is only half installed (OptiX in WSL on mismatched
+    driver libraries) finishes a bake without errors and writes pure black.
+    Stop the build instead of exporting a dark world."""
+    import numpy as np
+
+    px = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(px)
+    rgb = px.reshape(-1, 4)[::97, :3]
+    if float(rgb.max()) < 0.02:
+        raise RuntimeError(f"bake of {name} came out black: the render device produced no light")
+
+
 def _bake(objs, out_pngs, size, samples):
     """One Cycles bake for several objects, each into its own image.
 
@@ -102,6 +115,7 @@ def _bake(objs, out_pngs, size, samples):
           f"on {scene.cycles.device}, {size}px, {samples} samples")
 
     for (obj, img), out_png in zip(jobs, out_pngs):
+        _require_light(img, obj.name)
         os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
         img.filepath_raw = out_png
         img.file_format = "PNG"

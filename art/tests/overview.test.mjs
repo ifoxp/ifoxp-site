@@ -46,3 +46,29 @@ test('the Systems island has glowing monoliths, traces, a data beam and a night 
     assert.ok(all.filter((x) => x.startsWith(`path_${p}_`)).length >= 8, `path_${p}`);
   }
 });
+
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+
+// Decodes an 8-bit PNG far enough to find its brightest byte.
+function pngMax(path) {
+  const d = readFileSync(path);
+  let i = 8;
+  const idat = [];
+  while (i < d.length) {
+    const n = d.readUInt32BE(i);
+    const type = d.toString('ascii', i + 4, i + 8);
+    if (type === 'IDAT') idat.push(d.subarray(i + 8, i + 8 + n));
+    i += 12 + n;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  let max = 0;
+  for (let k = 0; k < raw.length; k += 31) max = Math.max(max, raw[k]);
+  return max;
+}
+
+test('every island bake actually holds light (a broken GPU backend writes black)', () => {
+  for (const id of ['systems', 'ai', 'games']) {
+    assert.ok(pngMax(`art/out/overview_${id}.png`) > 40, `overview_${id}.png is black`);
+  }
+});

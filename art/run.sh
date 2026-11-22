@@ -25,7 +25,7 @@ if [ "$NODE" != "local" ] && ssh -o ConnectTimeout=3 -o BatchMode=yes "$NODE" tr
   tar -C art --exclude=out --exclude='__pycache__' -cf - . | ssh "$NODE" 'tar -C ~/ifoxp/art -xf -'
   status=0
   remote_args=$(printf '%q ' "$script" "$@")
-  ssh "$NODE" "cd ~/ifoxp/art && ART_DEVICE=CUDA ART_BAKE_DEVICE=OPTIX blender -b --factory-startup -noaudio -P $remote_args" || status=$?
+  ssh "$NODE" "cd ~/ifoxp/art && ART_DEVICE=CUDA ART_BAKE_DEVICE=CUDA blender -b --factory-startup -noaudio -P $remote_args" || status=$?
   mkdir -p art/out
   ssh "$NODE" 'tar -C ~/ifoxp/art/out -cf - .' | tar -C art/out -xf -
   exit $status
