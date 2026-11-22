@@ -29,8 +29,11 @@ def srgb_to_linear(hex_colour):
 def material(island, swatch, emission=0.0):
     """One material per (island, swatch, emission); emission > 0 makes it glow."""
     key = (island, swatch, emission)
-    if key in _cache and _cache[key].name in bpy.data.materials:
-        return _cache[key]
+    try:
+        if key in _cache and _cache[key].name in bpy.data.materials:
+            return _cache[key]
+    except ReferenceError:  # a new scene freed it
+        pass
     colour = srgb_to_linear(load()[island][swatch])
     mat = bpy.data.materials.new(f"{island}_{swatch}" + (f"_e{emission:g}" if emission else ""))
     mat.use_nodes = True

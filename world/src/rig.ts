@@ -78,7 +78,8 @@ export class CameraRig {
       if (!island) return false;
       const dir = this.camera.position.clone().sub(island.position).setY(0).normalize();
       toPos = island.position.clone().addScaledVector(dir, island.radius * 2.4).add(new Vector3(0, island.radius * 1.15, 0));
-      toLook = island.position.clone().add(new Vector3(0, 0.8, 0));
+      // aim above the top so tall landmarks (the Games peak, the Systems mast) stay in frame
+      toLook = island.position.clone().add(new Vector3(0, island.radius * 0.3, 0));
     }
     this.flight = {
       target,

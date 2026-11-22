@@ -41,6 +41,8 @@ const SUN_DIR = new Vector3(-0.656, 0.375, -0.656).normalize();
 const BOB = 0.5;
 const HOVER_LIFT = 0.6;
 const HOVER_GLOW = 0.6;
+// emissive parts sit this far above their baked colour, so they cross the bloom threshold
+const EMIT_GLOW = 0.9;
 const HOVER_RATE = 4; // per second: ~250 ms to settle
 
 /**
@@ -195,11 +197,18 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
   }
 
   // emissive materials, gathered after the material swap
+  const flows: ShaderMaterial[] = [];
   scene.traverse((o) => {
     const role = roleOf(o);
     if (role?.kind === 'emit' && (o as Mesh).isMesh) {
       const h = islands[role.island];
-      (h.emissive ??= []).push((o as Mesh).material as ShaderMaterial);
+      const m = (o as Mesh).material as ShaderMaterial;
+      m.uniforms.uGlow.value = EMIT_GLOW;
+      if (role.flow) {
+        m.uniforms.uFlow.value = 1;
+        flows.push(m);
+      }
+      (h.emissive ??= []).push(m);
     }
   });
   for (const id of Object.keys(islands) as IslandId[]) islands[id].emissive ??= [];
@@ -299,6 +308,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings): Over
         r.position.y = bobBase.get(r)! + Math.sin(t * 0.6 + k * 2.1) * BOB + hover[id] * HOVER_LIFT;
         for (const m of islands[id].emissive) m.uniforms.uEmissiveBoost.value = hover[id] * HOVER_GLOW;
       });
+      for (const m of flows) m.uniforms.uTime.value = t;
       for (const sp of spins) {
         q.setFromAxisAngle(sp.axis, t * sp.rps * Math.PI * 2);
         sp.obj.quaternion.copy(sp.base).multiply(q);

@@ -1,5 +1,5 @@
 import {
-  AgXToneMapping, HalfFloatType, NoToneMapping,
+  ACESFilmicToneMapping, HalfFloatType, NoToneMapping,
   type Camera, type Scene, type WebGLRenderer,
 } from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
@@ -12,13 +12,14 @@ export interface Post {
 }
 
 /**
- * Tone mapping always (AgX, the same view transform as the Blender previews);
+ * Tone mapping always (ACES filmic: AgX on top of an already lit bake washed
+ * the islands out to pastel; ACES keeps the dusk colours deep);
  * bloom only where the tier allows, at half resolution, catching just the
  * glowing parts: strips, windows, pulses, sparks, the portal.
  */
 export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera, s: Settings): Post {
   if (!s.bloom) {
-    renderer.toneMapping = AgXToneMapping;
+    renderer.toneMapping = ACESFilmicToneMapping;
     return {
       render: () => renderer.render(scene, camera),
       setSize: () => {},
@@ -35,7 +36,7 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
     mipmapBlur: true,
     resolutionScale: 0.5,
   });
-  composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.AGX })));
+  composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
   return {
     render: (dt) => composer.render(dt),
     setSize: (w, h) => composer.setSize(w, h, false),

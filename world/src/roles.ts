@@ -6,7 +6,8 @@
 export type IslandId = 'systems' | 'ai' | 'games';
 
 export type Role =
-  | { kind: 'island' | 'pick' | 'anchor' | 'emit' | 'sparks'; island: IslandId }
+  | { kind: 'island' | 'pick' | 'anchor' | 'sparks'; island: IslandId }
+  | { kind: 'emit'; island: IslandId; flow?: true }
   | { kind: 'spin'; axis: 'x' | 'y' | 'z'; rps: number }
   | { kind: 'path'; path: string; index: number }
   | { kind: 'car'; path: string; index: number }
@@ -25,8 +26,9 @@ export function parseRole(rawName: string): Role | null {
   if ((m = name.match(/^(island|pick|anchor|sparks)_([a-z]+)$/)) && isIsland(m[2])) {
     return { kind: m[1] as 'island' | 'pick' | 'anchor' | 'sparks', island: m[2] };
   }
-  if ((m = name.match(/^emit_([a-z]+)_\d+$/)) && isIsland(m[1])) {
-    return { kind: 'emit', island: m[1] };
+  if ((m = name.match(/^(emit|flow)_([a-z]+)_\d+$/)) && isIsland(m[2])) {
+    // flowing water glows like any emissive part, and its light also runs
+    return m[1] === 'flow' ? { kind: 'emit', island: m[2], flow: true } : { kind: 'emit', island: m[2] };
   }
   if ((m = name.match(/^car_([a-z][a-z0-9_]*?)_(\d+)$/))) {
     return { kind: 'car', path: m[1], index: Number(m[2]) };

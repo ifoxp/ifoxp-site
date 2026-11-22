@@ -1,133 +1,335 @@
-"""The Games & creativity island: magic dusk over voxel mountains. A peak of
-stacked cubes (the Minecraft mods) with a crystal cap, a portal at its foot
-for the spell videos, a glowing river that runs from the portal and falls off
-the edge into the clouds, a valley with the learning-car track, game-jam
-trophies, and violet crystals hanging under the rock."""
+"""The Games & creativity island: a world of blocks at dusk, crumbling into
+the sky. Every part of it is cubes, the underside too: grass over dirt over
+banded stone with ore, breaking off at the edge into loose blocks that drift
+under the island. On it, a landmark per project: the portal (the spell
+mod), the learning-car track (the racing model), the jam trophies (7th and
+3rd), and the workshop with its chest stack (the Minecraft mods). A glowing
+river springs from the side hill, steps down the terraces and falls off the
+edge into the clouds.
+
+Builds its own base (OWN_BASE), so the overview skips the shared rock."""
 import math
 import random
 
 import bpy
 from mathutils import Vector
 
-from lib import roles, shapes, terrain
+from lib import roles, shapes, terrain, voxel
+from scenes.islands import games_kit as kit
 
-CELL = 0.6
-STEP = 0.45
-PORTAL = Vector((0.6, 0.9, 0.0))
+OWN_BASE = True
+C = 0.5  # the island's cube; props use kit.B, half of it
+PORTAL = Vector((0.0, 1.0, 0.0))
+WORKSHOP = Vector((3.5, -0.75, 0.0))
+TRACK = Vector((2.6, -3.6, 0.0))
+RIVER = [(-2.6, 1.7), (-2.3, 0.6), (-2.8, -0.4), (-4.2, -0.9), (-5.6, -1.0), (-7.8, -1.1)]
+# areas the crumbling edge must leave whole: (x0, y0, x1, y1)
+KEEP = [(2.9, -1.1, 6.6, 0.9), (0.2, -5.0, 5.0, -2.2), (-3.9, -4.9, -0.6, -3.0)]
+GRASS, GRASS_B, DIRT, STONE, STONE_B, DEEP, SNOW, GOLD, CRYSTAL, SAND = range(10)
+# footpaths from the two bridge landings to the portal
+PATHS = [[(4.6, -5.3), (5.3, -2.0), (4.0, -1.5), (1.6, -1.2), (0.0, -0.8)],
+         [(-3.9, -5.5), (-2.3, -5.0), (-0.6, -4.6), (-0.4, -2.2), (0.0, -0.8)]]
 
 
-def _empty(name, location, parent):
-    e = bpy.data.objects.new(name, None)
-    bpy.context.collection.objects.link(e)
-    roles.name(e, name)
-    e.parent = parent
-    e.location = location
-    return e
+def _gauss(dx, dy, sx, sy):
+    return math.exp(-((dx / sx) ** 2 + (dy / sy) ** 2))
 
 
-def _height(x, y):
-    peak = 6.6 * math.exp(-(((x - 0.4) / 2.3) ** 2 + ((y - 3.4) / 1.9) ** 2))
-    side = 4.0 * math.exp(-(((x + 3.2) / 1.7) ** 2 + ((y - 2.0) / 1.6) ** 2))
-    knoll = 2.2 * math.exp(-(((x - 4.4) / 1.3) ** 2 + ((y - 1.4) / 1.3) ** 2))
-    h = max(peak, side, knoll) + 0.5 * terrain.fbm(x * 0.35, y * 0.35, 4)
-    # keep the portal mouth, the river bed and the valley open
-    if math.hypot(x - PORTAL.x, y - PORTAL.y) < 1.7:
-        h = min(h, 0.0)
-    if y < -1.2:
-        h = min(h, 0.45 * max(0.0, terrain.fbm(x * 0.6, y * 0.6, 9)))
-    return h
+def _rim(theta):
+    """The island's outline: a lumpy circle, never closer than 6.7 m."""
+    n = terrain.fbm(math.cos(theta) * 1.4, math.sin(theta) * 1.4, 5, 3)
+    return 6.7 + 0.75 * (0.5 + 0.5 * max(-1.0, min(1.0, n)))
+
+
+def _surface(x, y):
+    """Ground height in cubes above the valley floor."""
+    if y < -0.6 or math.hypot(x - PORTAL.x, y - PORTAL.y + 0.2) < 3.1:
+        return 0
+    if 2.8 < x < 6.8 and -1.2 < y < 1.0:
+        return 0
+    peak = 13.5 * _gauss(x - 0.4, y - 3.4, 2.1, 1.7)
+    side = 8.5 * _gauss(x + 3.3, y - 2.2, 1.6, 1.4)
+    knoll = 4.5 * _gauss(x - 4.6, y - 2.4, 1.3, 1.0)
+    h = max(peak, side, knoll) + 1.3 * terrain.fbm(x * 0.45, y * 0.45, 4)
+    return max(0, int(round(h)))
+
+
+def _depth(x, y, rim):
+    t = max(0.0, 1 - math.hypot(x, y) / rim)
+    return max(1, int(round(2 + 17 * t ** 1.2 + 2.0 * terrain.fbm(x * 0.5, y * 0.5, 8))))
+
+
+def _layer(k, s, d, rnd):
+    depth = s - 1 - k  # 0 is the top cube
+    top = s * C
+    if depth == 0:
+        if top > 5.0:
+            return SNOW
+        if top > 3.0:
+            return STONE if rnd.random() < 0.65 else GRASS_B
+        return GRASS
+    if top > 3.0 or depth > 2:
+        if k == -d:
+            return DEEP
+        r = rnd.random()
+        if r < 0.025:
+            return GOLD
+        if r < 0.05:
+            return CRYSTAL
+        return STONE_B if (k // 3) % 2 else STONE
+    return DIRT
+
+
+def _kept(x, y):
+    return any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in KEEP)
+
+
+def _near_link(theta, links):
+    return any(abs((theta - a + math.pi) % (2 * math.pi) - math.pi) < 0.22 for a in links)
 
 
 def build(root, ctx):
-    rnd = random.Random(7)
-    r = ctx.radius
-    mats = [ctx.mat("ground"), ctx.mat("dirt"), ctx.mat("stone"), ctx.mat("snow")]
-    top = lambda h: 3 if h > 5.0 else (2 if h > 2.6 else 0)
-    land, hmap = terrain.voxel_columns(r, CELL, STEP, _height, top, 2, mats, name="games_land")
+    rnd = random.Random(37)
+    links = getattr(ctx, "links", [])
+    mat = lambda swatch, e=0.0: voxel.block_material("games", swatch, C, e)
+    mats = [mat("grass"), mat("grass_b"), mat("dirt"), mat("stone"), mat("stone_b"), mat("deep"),
+            mat("snow"), mat("gold", 0.6), mat("crystal", 2.2), mat("sand")]
+
+    g = voxel.Grid(C)
+    surf, depth, rims = {}, {}, {}
+    for i in range(-16, 16):
+        for j in range(-16, 16):
+            x, y = (i + 0.5) * C, (j + 0.5) * C
+            rho, theta = math.hypot(x, y), math.atan2(y, x)
+            link = _near_link(theta, links)
+            rim = max(_rim(theta), 7.1) if link else _rim(theta)
+            if rho > rim:
+                continue
+            edge = rho > rim - 1.0 and not link and not _kept(x, y)
+            s = 0 if (link and rho > 4.0) else _surface(x, y)
+            d = max(1, _depth(x, y, rim) - (rnd.randint(0, 2) if edge else 0))
+            surf[(i, j)], depth[(i, j)], rims[(i, j)] = s, d, (rim, edge)
+            for k in range(-d, s):
+                g.put(i, j, k, _layer(k, s, d, rnd))
+    # notches in the rim: only columns on the outline step down, so the
+    # edge looks broken without pitting the lawn
+    for (i, j), (rim, edge) in rims.items():
+        outline = any((i + di, j + dj) not in surf for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        if edge and outline and rnd.random() < 0.35:
+            s = surf[(i, j)]
+            for k in range(s - rnd.randint(1, 2), s):
+                g.drop(i, j, k)
+
+    water = _river(g, surf, depth)
+    _paths(g, surf)
+    _debris(g, rnd)
+    land = g.mesh("games_land", mats)
     land.parent = root
-    hz = lambda x, y: terrain.column_height(hmap, r, CELL, x, y)
+    w = water.mesh("flow_games_1", [mat("water", 1.3)])
+    roles.name(w, "flow_games_1")
+    w.parent = root
 
-    # trees on the lower slopes and in the valley
-    for i, (x, y) in enumerate(((-4.6, 0.4), (-3.0, -0.4), (3.6, -0.2), (4.9, -1.6), (-5.0, -2.2),
-                                (2.6, 3.9), (-1.6, 4.6), (-4.2, 3.8), (5.2, 2.8))):
-        leaves = ctx.mat("leaf_a") if i % 2 else ctx.mat("leaf_b")
-        t = shapes.voxel_tree(rnd.uniform(1.8, 2.8), 100 + i, (ctx.mat("trunk"), leaves),
-                              location=(x, y, hz(x, y)), name=f"games_tree{i}")
-        t.parent = root
+    hz = lambda x, y: surf.get((math.floor(x / C), math.floor(y / C)), 0) * C
 
-    # the portal at the mountain's foot, facing the overview camera (-y)
-    plinth = shapes.beveled_box(3.0, 0.4, 1.3, 0.06, ctx.mat("stone"), "games_plinth", (PORTAL.x, PORTAL.y, 0))
-    ring, core = shapes.portal(1.35, ctx.mat("emit", emission=3.5), ctx.mat("core"),
-                               location=(PORTAL.x, PORTAL.y, 1.75))
-    roles.name(ring, "emit_games_2")
-    for o in (plinth, ring, core):
-        o.parent = root
-    _empty("sparks_games", (PORTAL.x, PORTAL.y, 1.75), root)
-
-    # a glowing river from the portal to the edge, then a fall into the clouds
-    river_pts = [Vector(p) for p in ((PORTAL.x - 0.2, PORTAL.y - 0.7, 0.05), (-0.8, -0.3, 0.05), (-2.4, -0.9, 0.05),
-                                     (-3.8, -1.2, 0.05), (-5.4, -1.5, 0.05), (-6.55, -1.7, 0.05))]
-    river = terrain.strip(river_pts, 0.95, ctx.mat("river", emission=2.6), name="games_river")
-    fall_pts = [Vector((-6.7, -1.75, 0.0)), Vector((-6.95, -1.8, -1.5)), Vector((-7.1, -1.85, -4.0)), Vector((-7.15, -1.9, -7.5))]
-    fall = terrain.strip(fall_pts, 0.9, ctx.mat("river", emission=2.6), name="games_fall", up=True)
-    magic = shapes._join([river, fall], (0, 0, 0), "emit_games_3")
-    roles.name(magic, "emit_games_3")
-    magic.parent = root
-
-    # rune circle in the valley
-    runes = shapes.rune_ring(1.15, ctx.mat("emit", emission=2.5), location=(-1.6, -2.6, 0))
+    # the portal at the mountain's foot, facing the camera (-y)
+    frame, runes, rim, disc = kit.portal(at=PORTAL, parent=root)
     roles.name(runes, "emit_games_1")
-    runes.parent = root
+    roles.name(rim, "emit_games_2")
+    # the disc glows (an emit role) and turns: it rides a spinning empty
+    spin = bpy.data.objects.new("spin", None)
+    bpy.context.collection.objects.link(spin)
+    roles.name(spin, "spin_y_0.12")
+    spin.parent = root
+    spin.location = disc.location
+    disc.parent = spin
+    disc.location = (0, 0, 0)
+    roles.name(disc, "emit_games_8")
+    sparks = bpy.data.objects.new("sparks_games", None)
+    bpy.context.collection.objects.link(sparks)
+    roles.name(sparks, "sparks_games")
+    sparks.parent = root
+    sparks.location = PORTAL + Vector((0, 0, kit.PORTAL_CZ * kit.B))
 
-    # the learning-car track on the valley floor
-    centre = Vector((2.5, -3.5, 0.06))
-    pts = []
-    for i in range(28):
-        a = 2 * math.pi * i / 28
-        pts.append(centre + Vector(((2.1 + 0.25 * math.sin(3 * a)) * math.cos(a), (1.05 + 0.12 * math.cos(2 * a)) * math.sin(a), 0)))
-    track = shapes.track(pts, 0.55, ctx.mat("track"), name="games_track")
-    line = shapes.track([p + Vector((0, 0, 0.01)) for p in pts], 0.07, ctx.mat("line"), name="games_trackline")
-    track.parent = root
-    line.parent = root
-    for i, p in enumerate(pts):
-        _empty(f"path_track_{i:02d}", p + Vector((0, 0, 0.05)), root)
-    for k, colour in enumerate(("car_a", "car_b", "car_c")):
-        car = shapes.beveled_box(0.24, 0.2, 0.4, 0.04, ctx.mat(colour), f"car_track_{k}", pts[k * 9] + Vector((0, 0, 0.02)))
-        roles.name(car, f"car_track_{k}")
-        car.parent = root
+    kit.workshop(at=WORKSHOP, parent=root)
+    _dressing(root, surf, rnd)
+    for n, (place, h, size, x) in enumerate((("7", 4, 0.9, -3.0), ("3", 5, 1.0, -1.5))):
+        _, digit, _ = kit.trophy(place, h, size, at=(x, -3.75, 0), parent=root, name=f"games_t{place}")
+        roles.name(digit, f"emit_games_{5 + n}")
+    _track(root, ctx)
 
-    # two game-jam trophies on pedestals
-    for k, (x, y, h) in enumerate(((-2.9, -4.4, 1.0), (-1.9, -5.0, 0.8))):
-        base = shapes.beveled_box(0.7, 0.35, 0.7, 0.04, ctx.mat("stone"), f"games_cupbase{k}", (x, y, 0))
-        bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.15, radius2=0.4, depth=h, location=(x, y, 0.35 + h / 2))
-        cup = bpy.context.active_object
-        cup.name = f"games_cup{k}"
-        cup.data.materials.append(ctx.mat("gold"))
-        base.parent = root
-        cup.parent = root
+    for n, (x, y, kind) in enumerate(((-5.0, 1.5, "pine"), (-4.25, 3.5, "pine"), (-1.75, 4.75, "pine"),
+                                      (2.75, 4.25, "pine"), (5.0, 3.25, "autumn"), (3.75, 2.75, "magic"),
+                                      (-5.75, -0.25, "oak"), (-5.0, -3.0, "autumn"), (-3.75, -2.0, "magic"),
+                                      (5.5, -2.5, "teal"), (6.0, 1.25, "teal"), (-1.0, 3.0, "oak"))):
+        kit.tree(kind, 60 + n, at=(x, y, hz(x, y)), parent=root, name=f"games_tree{n}")
 
-    # underneath: violet crystals and loose voxel chunks
-    cr = terrain.crystals(r, 9, 21, ctx.mat("crystal", emission=1.8), name="emit_games_4")
+    cr = _crystals([(i, j, d) for (i, j), d in depth.items() if d > 9], rnd, mat("crystal", 2.2))
     roles.name(cr, "emit_games_4")
     cr.parent = root
-    for k in range(7):
-        a = rnd.uniform(0, 2 * math.pi)
-        d = r * rnd.uniform(1.05, 1.35)
-        s = rnd.uniform(0.5, 1.1)
-        chunk = shapes.beveled_box(s, s, s, 0.05, ctx.mat("stone" if k % 2 else "ground"), f"games_chunk{k}",
-                                   (d * math.cos(a), d * math.sin(a), rnd.uniform(-5.0, -1.0)))
-        chunk.rotation_euler = (rnd.uniform(0, 1), rnd.uniform(0, 1), rnd.uniform(0, 1))
-        chunk.parent = root
 
-    for name, colour, power, loc in (("games_violet", (0.62, 0.42, 1.0), 1700, (0.6, -1.0, 4.5)),
-                                     ("games_orange", (1.0, 0.55, 0.25), 1300, (-4.5, -4.5, 4)),
-                                     ("games_under", (0.6, 0.4, 1.0), 900, (0.0, 0.0, -9))):
+    for name, colour, power, loc in (("games_violet", (0.62, 0.42, 1.0), 1500, (0.6, -6.0, 6.0)),
+                                     ("games_orange", (1.0, 0.55, 0.25), 1100, (-5.0, -5.0, 4.0)),
+                                     ("games_under", (0.75, 0.5, 1.0), 2600, (0.0, -4.0, -13.0))):
         data = bpy.data.lights.new(name, "AREA")
         data.energy = power
         data.color = colour
-        data.size = 4
+        data.size = 5
         light = bpy.data.objects.new(name, data)
         bpy.context.collection.objects.link(light)
         light.parent = root
         light.location = loc
         light.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+
+def _river(g, surf, depth):
+    """Carves the river into the land and returns its water as a grid: it
+    never runs uphill, stacks into falls where the ground steps down, and
+    pours off the edge past the bottom of the island."""
+    water = voxel.Grid(C)
+    pts = [Vector(p) for p in RIVER]
+    cols = []
+    for a, b in zip(pts, pts[1:]):
+        steps = int((b - a).length / (C * 0.25)) + 1
+        for s in range(steps):
+            p = a.lerp(b, s / steps)
+            for off in (Vector((0, 0)), (b - a).normalized().orthogonal() * C * 0.9):
+                q = p + off
+                key = (math.floor(q.x / C), math.floor(q.y / C))
+                if key not in cols:
+                    cols.append(key)
+    level = None
+    last = None
+    for key in cols:
+        i, j = key
+        if key not in surf:
+            continue
+        s = surf[key]
+        level = s if level is None else min(level, s)
+        for k in range(level - 1, s):
+            g.drop(i, j, k)
+        water.put(i, j, level - 1, 0)
+        if last is not None and last[1] > level:  # a fall: stack water up the step
+            for k in range(level, last[1]):
+                water.put(i, j, k, 0)
+        surf[key] = level - 1 if level > 0 else 0
+        last = (key, level)
+    # over the edge: a column of water down the outside of the rock
+    (i, j), lvl = last
+    out = (i - 1, j)
+    rnd = random.Random(5)
+    bottom = -depth.get(last[0], 4) - 10
+    for k in range(bottom, lvl):
+        if k < bottom + 6 and rnd.random() < 0.45:
+            continue  # breaking into drops at the bottom
+        water.put(out[0], out[1], k, 0)
+    return water
+
+
+def _paths(g, surf):
+    """Sand footpaths: the top cube of each column along the way turns to sand."""
+    for line in PATHS:
+        pts = [Vector(p) for p in line]
+        for a, b in zip(pts, pts[1:]):
+            steps = int((b - a).length / (C * 0.25)) + 1
+            for n in range(steps):
+                p = a.lerp(b, n / steps)
+                key = (math.floor(p.x / C), math.floor(p.y / C))
+                s = surf.get(key)
+                if s is not None and g.has(key[0], key[1], s - 1) and g.cells[(key[0], key[1], s - 1)] == GRASS:
+                    g.put(key[0], key[1], s - 1, SAND)
+
+
+def _dressing(root, surf, rnd):
+    """Lanterns on thin posts along the paths, in eighth-metre cubes.
+    (Single-cube flowers read as dirt specks once outlined, so there are none.)"""
+    b = kit.B / 2
+    g = voxel.Grid(b)
+    colours = ["car_a", "car_c", "line", "leaf_b"]
+    mats = [voxel.block_material("games", c, b) for c in colours] + [
+        voxel.block_material("games", "trunk", b), voxel.block_material("games", "lantern", b, 6.0),
+        voxel.block_material("games", "grass_b", b)]
+    for line in PATHS:
+        for x, y in line[1:-1]:
+            i, j = math.floor((x + 0.6) / b), math.floor(y / b)
+            k0 = int(surf.get((math.floor((x + 0.6) / C), math.floor(y / C)), 0) * C / b)
+            for k in range(k0, k0 + 6):
+                g.put(i, j, k, 4)
+            g.box(i - 1, j - 1, k0 + 6, i + 2, j + 2, k0 + 8, 5)
+    obj = g.mesh("emit_games_7", mats)  # the lanterns glow
+    roles.name(obj, "emit_games_7")
+    obj.parent = root
+
+
+def _debris(g, rnd):
+    """Loose blocks drifting under the rim."""
+    for _ in range(18):
+        a = rnd.uniform(0, 2 * math.pi)
+        rho = rnd.uniform(7.4, 9.0)
+        i, j = math.floor(rho * math.cos(a) / C), math.floor(rho * math.sin(a) / C)
+        k = -rnd.randint(2, 16)
+        top = GRASS if rnd.random() < 0.4 else STONE
+        for di, dj, dk in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, -1))[:rnd.randint(1, 4)]:
+            g.put(i + di, j + dj, k + dk, top if dk == 0 else DIRT)
+
+
+def _crystals(bases, rnd, mat):
+    """Clusters of long crystals hanging from the deepest cubes."""
+    import bmesh
+
+    bm = bmesh.new()
+    rnd.shuffle(bases)
+    for i, j, d in bases[:14]:
+        base = Vector(((i + 0.5) * C, (j + 0.5) * C, -d * C + 0.1))
+        for _ in range(rnd.choice((2, 3, 4))):
+            length = rnd.uniform(1.2, 3.4)
+            w = length * rnd.uniform(0.12, 0.2)
+            tilt = Vector((rnd.uniform(-0.35, 0.35), rnd.uniform(-0.35, 0.35), -1)).normalized()
+            p0 = base + Vector((rnd.uniform(-0.25, 0.25), rnd.uniform(-0.25, 0.25), 0))
+            side = tilt.orthogonal().normalized()
+            side2 = tilt.cross(side)
+            mid = p0 + tilt * length * 0.25
+            ring = [bm.verts.new(mid + (side * math.cos(t) + side2 * math.sin(t)) * w)
+                    for t in [n * math.pi / 3 for n in range(6)]]
+            top = bm.verts.new(p0 - tilt * 0.2)
+            tip = bm.verts.new(p0 + tilt * length)
+            for n in range(6):
+                bm.faces.new((ring[n], ring[(n + 1) % 6], tip))
+                bm.faces.new((ring[(n + 1) % 6], ring[n], top))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("crystals")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat)
+    obj = bpy.data.objects.new("crystals", me)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def _track(root, ctx):
+    """The learning-car track: asphalt with white edges, a start gantry, the
+    path the cars follow and three cars."""
+    pts = []
+    for n in range(28):
+        a = 2 * math.pi * n / 28
+        pts.append(TRACK + Vector(((2.0 + 0.25 * math.sin(3 * a)) * math.cos(a),
+                                   (1.0 + 0.12 * math.cos(2 * a)) * math.sin(a), 0.02)))
+    edge = shapes.track(pts, 0.95, ctx.mat("line"), name="games_trackedge")
+    asphalt = shapes.track([p + Vector((0, 0, 0.01)) for p in pts], 0.8, ctx.mat("track"), name="games_track")
+    p0 = pts[0]
+    gantry = [shapes.beveled_box(0.08, 0.7, 0.08, 0.0, ctx.mat("anvil"), "post", p0 + Vector((0, s * 0.5, 0)))
+              for s in (-1, 1)]
+    gantry.append(shapes.beveled_box(0.1, 0.16, 1.1, 0.02, ctx.mat("line"), "banner", p0 + Vector((0, 0, 0.62))))
+    for o in [edge, asphalt, shapes._join(gantry, (0, 0, 0), "games_gantry")]:
+        o.parent = root
+    for n, p in enumerate(pts):
+        e = bpy.data.objects.new("p", None)
+        bpy.context.collection.objects.link(e)
+        roles.name(e, f"path_track_{n:02d}")
+        e.parent = root
+        e.location = p + Vector((0, 0, 0.05))
+    for k, colour in enumerate(("car_a", "car_b", "car_c")):
+        car = kit.car(colour, name=f"car_track_{k}")
+        roles.name(car, f"car_track_{k}")
+        car.parent = root
+        car.location = pts[k * 9] + Vector((0, 0, 0.02))
+        car.scale = (1.4, 1.4, 1.4)

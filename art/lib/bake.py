@@ -13,7 +13,7 @@ import bpy
 
 from lib import stage
 
-ANIMATED = ("spin_", "pick_", "emit_", "car_")
+ANIMATED = ("spin_", "pick_", "emit_", "flow_", "car_")
 
 
 def bake_island(collection, out_png, size=2048, samples=64):
@@ -23,7 +23,7 @@ def bake_island(collection, out_png, size=2048, samples=64):
         if o.name.startswith("pick_"):
             o.hide_render = True
     static = [o for o in meshes if not o.name.startswith(ANIMATED)]
-    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "car_"))]
+    moving = [o for o in meshes if o.name.startswith(("spin_", "emit_", "flow_", "car_"))]
     if not static:
         raise ValueError(f"collection {collection.name} has no static meshes")
 
@@ -40,6 +40,7 @@ def bake_island(collection, out_png, size=2048, samples=64):
     dec = joined.modifiers.new("planar", "DECIMATE")
     dec.decimate_type = "DISSOLVE"
     dec.angle_limit = math.radians(2)
+    dec.delimit = {"NORMAL", "MATERIAL"}  # merged faces keep their own colour for the bake
     bpy.ops.object.modifier_apply(modifier="planar")
     _bake([joined], [out_png], size, samples)
 

@@ -19,6 +19,20 @@ describe('CameraRig.flyTo', () => {
     expect(cam.position.distanceTo(island.position)).toBeLessThan(island.radius * 4);
   });
 
+  it('aims above the island top, so its tall landmarks stay in frame', () => {
+    const cam = new PerspectiveCamera();
+    const rig = new CameraRig(cam);
+    rig.setAspect(16 / 9);
+    rig.update(0, still);
+    rig.flyTo('games', island);
+    rig.update(0.1, still);
+    rig.update(1.8, still);
+    const ahead = new Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    // the ray from the camera passes the island's axis at least radius * 0.25 above its top
+    const t = (island.position.clone().sub(cam.position)).setY(0).length() / ahead.clone().setY(0).length();
+    expect(cam.position.y + ahead.y * t).toBeGreaterThan(island.position.y + island.radius * 0.25);
+  });
+
   it('ignores a second target while a flight is in progress', () => {
     const cam = new PerspectiveCamera();
     const rig = new CameraRig(cam);

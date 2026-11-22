@@ -20,7 +20,7 @@ ISLANDS = {
     # id: (radius m, angle on the 15 m circle, height m, seed, builder)
     "systems": (7.0, 200, -1.6, 11, systems),
     "ai": (7.6, 340, 0.0, 23, ai),
-    "games": (6.8, 90, 1.6, 37, games),
+    "games": (6.8, 90, 1.5, 37, games),  # 1.5: block seams land on world multiples of 0.5 m
 }
 CIRCLE = 15.0
 # Each island is baked under its own time of day: one sun direction for the
@@ -28,7 +28,7 @@ CIRCLE = 15.0
 LIGHTING = {
     "systems": {"sun": 0.9, "sun_colour": (0.55, 0.68, 1.0), "sky": "night_sky", "sky_strength": 0.85},
     "ai": {"sun": 3.2, "sun_colour": (1.0, 0.97, 0.92), "sky": "day_sky", "sky_strength": 1.0},
-    "games": {"sun": 1.5, "sun_colour": (1.0, 0.6, 0.38), "sky": "dusk_sky", "sky_strength": 0.75},
+    "games": {"sun": 1.25, "sun_colour": (1.0, 0.6, 0.38), "sky": "dusk_sky", "sky_strength": 0.55},
 }
 # The browser's default overview camera uses the same numbers (world/src/rig.ts):
 # 62 m away, 22 m up, looking 4 m below the origin, 42 degree vertical field of
@@ -80,9 +80,13 @@ def build(only=None, samples=64):
         root.location = centre
 
         ctx = Ctx(island, radius)
-        rock = shapes.rock_base(radius, seed, ctx.mat("ground"), ctx.mat("rock"), name=f"{island}_rock",
-                                band_mat=ctx.mat("rock_dark"))
-        rock.parent = root
+        # local directions of the links, so an island keeps its edge whole where a bridge lands
+        ctx.links = [math.atan2(*reversed((island_centre(o) - centre).to_2d())) for o in ISLANDS if o != island]
+        full = only is None or only == island
+        if not (full and getattr(builder, "OWN_BASE", False)):
+            rock = shapes.rock_base(radius, seed, ctx.mat("ground"), ctx.mat("rock"), name=f"{island}_rock",
+                                    band_mat=ctx.mat("rock_dark"))
+            rock.parent = root
 
         bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=3, location=(0, 0, 0.5))
         pick = bpy.context.active_object
@@ -96,19 +100,25 @@ def build(only=None, samples=64):
         anchor.parent = root
         anchor.location = (0, 0, {"systems": 12.0, "ai": 11.0, "games": 9.5}[island])
 
-        if only is None or only == island:
+        if full:
             builder.build(root, ctx)
 
     _bridges()
 
     for island in ISLANDS:
         _light_for(island)
-        bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=2048, samples=samples)
+        # the Games blocks need their seams sharp: twice the texels
+        size = 4096 if island == "games" else 2048
+        bake.bake_island(bpy.data.collections[island], f"out/overview_{island}.png", size=size, samples=samples)
     _light_for("ai")
     bake.bake_each([o for o in bpy.data.collections["bridges"].objects if o.type == "MESH"], "out/overview", size=512, samples=samples)
 
     export.glb("out/overview.glb")
     stage.preview("out/overview.png", location=CAMERA, target=TARGET, size=(1600, 900))
+    if only:  # and a close look at the island being worked on
+        c = island_centre(only)
+        stage.preview(f"out/close_{only}.png", location=c + Vector((-6.0, -19.0, 7.0)), target=c + Vector((0, 0, -1.0)),
+                      size=(1280, 760))
 
 
 def _light_for(island):
