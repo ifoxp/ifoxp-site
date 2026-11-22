@@ -30,6 +30,8 @@ const PARALLAX_AZ = 0.08;
 const PARALLAX_Y = 1.5;
 const EASE = 0.05;
 const FLIGHT_S = 1.6;
+const DRAG_LIMIT = 0.7; // radians either way: the islands stay in frame
+const DRAG_FRICTION = 4; // per second
 const STILL_FLIGHT_S = 0.3;
 
 const easeInOut = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
@@ -55,6 +57,9 @@ export class CameraRig {
   private az = 0;
   private lift = 0;
   private flight: Flight | null = null;
+  private userAz = 0;
+  private spin = 0;
+  private lastT: number | null = null;
   private readonly look = new Vector3(0, -4, 0);
   private readonly focusPos = new Vector3();
   private readonly focusLook = new Vector3();
@@ -88,6 +93,17 @@ export class CameraRig {
     return true;
   }
 
+  /** How far the visitor has turned the world by dragging, in radians. */
+  get userAzimuth(): number {
+    return this.userAz;
+  }
+
+  /** A drag of dx (fraction of the screen width) turns the world, with inertia. */
+  drag(dx: number): void {
+    if (this.state !== 'idle') return;
+    this.spin += dx * 6;
+  }
+
   private overviewPos(): Vector3 {
     const { distance, height } = this.f;
     return new Vector3(Math.sin(this.az) * distance, height + this.lift, Math.cos(this.az) * distance);
@@ -102,6 +118,13 @@ export class CameraRig {
 
   update(t: number, pointer: { x: number; y: number }): void {
     this.camera.up.set(0, 1, 0);
+    const dt = this.lastT === null ? 0 : Math.max(0, Math.min(0.1, t - this.lastT));
+    this.lastT = t;
+    if (this.spin !== 0) {
+      this.userAz = Math.max(-DRAG_LIMIT, Math.min(DRAG_LIMIT, this.userAz + this.spin * dt));
+      this.spin *= Math.exp(-DRAG_FRICTION * dt);
+      if (Math.abs(this.spin) < 1e-3) this.spin = 0;
+    }
     if (this.flight) {
       const fl = this.flight;
       fl.start ??= t;
@@ -128,7 +151,7 @@ export class CameraRig {
       return;
     }
     const drift = this.still ? 0 : DRIFT * Math.sin((2 * Math.PI * t) / DRIFT_PERIOD);
-    const targetAz = drift + PARALLAX_AZ * pointer.x;
+    const targetAz = drift + PARALLAX_AZ * pointer.x + this.userAz;
     const targetLift = -PARALLAX_Y * pointer.y;
     this.az += (targetAz - this.az) * (this.still ? 1 : EASE);
     this.lift += (targetLift - this.lift) * (this.still ? 1 : EASE);

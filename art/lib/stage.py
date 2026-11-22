@@ -21,9 +21,17 @@ def empty_scene():
     return scene
 
 
-def _device():
+def use_device(kind=None):
+    """Switches Cycles to a GPU backend: ART_BAKE_DEVICE for bakes, ART_DEVICE
+    for renders. On the PC, OptiX bakes ~5x faster than CUDA but its preview
+    render crashes (the WSL OptiX libraries come from a slightly different
+    driver), so bakes use OptiX and renders CUDA."""
+    bpy.context.scene.cycles.device = _device(kind)
+
+
+def _device(kind=None):
     """GPU when the render node asks for it (ART_DEVICE=CUDA/OPTIX), else CPU."""
-    kind = os.environ.get("ART_DEVICE", "")
+    kind = kind if kind is not None else os.environ.get("ART_DEVICE", "")
     if kind not in ("CUDA", "OPTIX"):
         return "CPU"
     prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -71,6 +79,7 @@ def preview(path, location, target, lens_fov_deg=42, size=(960, 540), samples=24
     cam.location = Vector(location)
     cam.rotation_euler = (Vector(target) - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
+    use_device(os.environ.get("ART_DEVICE", ""))
     swapped = _unlit_swap()
     scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.film_transparent = False

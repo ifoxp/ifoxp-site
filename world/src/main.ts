@@ -88,7 +88,27 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       select,
       hover: (id) => { if (rig.state === 'idle') overview.setHover(id); },
     });
+    // dragging turns the world; a press that barely moved still counts as a click
+    let dragFrom: number | null = null;
+    let lastX = 0;
+    let moved = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      dragFrom = lastX = e.clientX;
+      moved = 0;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (dragFrom === null) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      moved += Math.abs(dx);
+      if (moved > 6) rig.drag(-dx / (root.clientWidth || 1));
+    });
+    const endDrag = () => { dragFrom = null; };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
     createPicker(camera, picks, canvas, {
+      wasDrag: () => moved > 6,
       hover: (id) => { if (rig.state === 'idle') overview.setHover(id); },
       select: (id) => { if (rig.state === 'idle') select(id); },
     });

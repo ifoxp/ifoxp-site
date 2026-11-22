@@ -11,6 +11,8 @@ import time
 
 import bpy
 
+from lib import stage
+
 ANIMATED = ("spin_", "pick_", "emit_", "car_")
 
 
@@ -86,6 +88,7 @@ def _bake(objs, out_pngs, size, samples):
         jobs.append((obj, img))
 
     scene.render.engine = "CYCLES"
+    stage.use_device(os.environ.get("ART_BAKE_DEVICE") or os.environ.get("ART_DEVICE", ""))
     scene.cycles.samples = samples
     scene.render.bake.margin = 6
     scene.render.bake.use_clear = True

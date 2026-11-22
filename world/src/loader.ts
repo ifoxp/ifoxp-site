@@ -1,12 +1,53 @@
-import type { Group } from 'three';
+import { TextureLoader, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export class LoadError extends Error {
   constructor(message: string, readonly cause: 'network' | 'parse' | 'aborted') {
     super(message);
     this.name = 'LoadError';
   }
+}
+
+const GLB_MAGIC = 0x46546c67; // 'glTF'
+const CHUNK_JSON = 0x4e4f534a;
+const CHUNK_BIN = 0x004e4942;
+
+/**
+ * Re-packs glTF JSON whose buffer is an inlined data: URI into a binary glb.
+ * The private preview serves the scene as JSON (it refuses .glb files) but
+ * also forbids fetching data: URLs, which is how three.js would read the
+ * inlined buffer; decoding it here avoids that fetch. A glb passes through.
+ */
+export function inlineToGlb(input: ArrayBuffer): ArrayBuffer {
+  if (input.byteLength >= 4 && new DataView(input).getUint32(0, true) === GLB_MAGIC) return input;
+  const json = JSON.parse(new TextDecoder().decode(input));
+  const uri: string | undefined = json.buffers?.[0]?.uri;
+  if (!uri?.startsWith('data:')) return input;
+  const b64 = uri.slice(uri.indexOf(',') + 1);
+  const raw = atob(b64);
+  const bin = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+  delete json.buffers[0].uri;
+
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+  const jsonPad = (4 - (jsonBytes.length % 4)) % 4;
+  const binPad = (4 - (bin.length % 4)) % 4;
+  const total = 12 + 8 + jsonBytes.length + jsonPad + 8 + bin.length + binPad;
+  const out = new ArrayBuffer(total);
+  const view = new DataView(out);
+  const bytes = new Uint8Array(out);
+  view.setUint32(0, GLB_MAGIC, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, total, true);
+  view.setUint32(12, jsonBytes.length + jsonPad, true);
+  view.setUint32(16, CHUNK_JSON, true);
+  bytes.set(jsonBytes, 20);
+  bytes.fill(0x20, 20 + jsonBytes.length, 20 + jsonBytes.length + jsonPad);
+  const binAt = 20 + jsonBytes.length + jsonPad;
+  view.setUint32(binAt, bin.length + binPad, true);
+  view.setUint32(binAt + 4, CHUNK_BIN, true);
+  bytes.set(bin, binAt + 8);
+  return out;
 }
 
 /** Fetches and parses a glb, turning every failure into one of three causes. */
@@ -24,10 +65,19 @@ export async function loadScene(url: string, signal?: AbortSignal): Promise<Grou
     }
     throw new LoadError(`${url}: ${(e as Error).message}`, 'network');
   }
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // No meshopt decoder until scenes are actually compressed: it instantiates
+  // WebAssembly on load, which the preview page's security policy forbids.
+  const loader = new GLTFLoader();
+  // Textures through <img> instead of fetch(): the preview page lets images
+  // load from blob: URLs but blocks fetching them, which is what three's
+  // default ImageBitmapLoader does in Chrome.
+  loader.register((parser) => {
+    (parser as unknown as { textureLoader: TextureLoader }).textureLoader = new TextureLoader(parser.options.manager);
+    return { name: 'ifoxp_img_textures' };
+  });
   const base = url.slice(0, url.lastIndexOf('/') + 1);
   try {
-    const gltf = await loader.parseAsync(buffer, base);
+    const gltf = await loader.parseAsync(inlineToGlb(buffer), base);
     return gltf.scene;
   } catch (e) {
     throw new LoadError(`${url}: ${(e as Error).message}`, 'parse');

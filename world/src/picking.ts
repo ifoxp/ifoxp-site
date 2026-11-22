@@ -20,7 +20,7 @@ export function createPicker(
   camera: Camera,
   picks: Record<IslandId, Mesh>,
   el: HTMLElement,
-  on: { hover(id: IslandId | null): void; select(id: IslandId): void },
+  on: { hover(id: IslandId | null): void; select(id: IslandId): void; wasDrag?(): boolean },
 ): () => void {
   let current: IslandId | null = null;
   const ndcOf = (e: PointerEvent | MouseEvent) => {
@@ -36,6 +36,7 @@ export function createPicker(
     }
   };
   const click = (e: MouseEvent) => {
+    if (on.wasDrag?.()) return;
     const id = hitIsland(camera, picks, ndcOf(e));
     if (id) on.select(id);
   };
