@@ -214,6 +214,7 @@ def timed(keys, seconds, clear=None, warp=None):
         t = np.concatenate([[0], np.cumsum(dt)])
         print(f'climb squeezed x{1 / squeeze:.1f}')
     t *= seconds / t[-1]
+    global KEY_T; KEY_T = [float(t[i]) for i in range(0, len(pts), 60)]
     frames = int(round(seconds * FPS)); ft = np.linspace(0, seconds, frames)
     return np.stack([np.interp(ft, t, pts[:, j]) for j in range(3)], 1)
 
@@ -256,7 +257,10 @@ INTRO = [  # x, y, z, speed (m/s): gentle at the start and the end, fast where t
     *[(x, y, 3.2, 40) for x, y in RIVER[5:9]],                                                                 # downstream
     (RIVER[9][0], RIVER[9][1], 3.5, 38), (RIVER[10][0], RIVER[10][1], 4, 32),                                 # through the tunnel
     (RIVER[10][0] - 6, RIVER[10][1] - 16, 20, 26), (SX - 10, SY - 8, sz + 45, 16), (SX, SY + 10, sz + 60, 5)]       # straight up and round to the view
-VIEW = (-58 * K, 500 * K, 6)                                                                       # what the summit looks at: the whole location
+VIEW = (-58 * K, 500 * K, 6)
+INTRO_LABELS = ['поріг хатини', 'двері', 'галявина', 'ліс', 'ліс', 'ліс', 'ліс', 'над ущелиною', 'підліт до вікна', 'вікно вежі',
+                'всередині вежі', 'вихід на міст', 'обвалений міст', 'пірнання до ріки', 'опора мосту', 'за опорою',
+                'вздовж ріки', 'вздовж ріки', 'вздовж ріки', 'вздовж ріки', 'вхід у тунель', 'вихід з тунелю', 'зліт', 'розворот', 'вид з вершини']                                                                       # what the summit looks at: the whole location
 
 STATIONS = {   # name: (camera position, look at)
     'summit': ((SX, SY + 10, sz + 60), VIEW),
@@ -325,6 +329,10 @@ def clearance(x, y, u):
 CLIMB = ((len(INTRO) - 3.6) / (len(INTRO) - 1), (len(INTRO) - 1.5) / (len(INTRO) - 1))   # from the tunnel's mouth to just before the view
 route = timed(INTRO, INTRO_S, clearance, CLIMB)
 _n = len(route); _u = np.arange(_n) / (_n - 1)
+assert len(INTRO_LABELS) == len(INTRO)
+os.makedirs(OUT, exist_ok=True)
+json.dump([{'t': round(t_, 3), 'label': l} for t_, l in zip(KEY_T, INTRO_LABELS)], open(os.path.join(OUT, 'intro_keys.json'), 'w'), ensure_ascii=False)
+if MODE == 'keys': print('DONE keys'); sys.exit(0)
 _vz = np.gradient(route[:, 2]) * FPS
 PITCH = np.convolve(np.where(_vz < -6, .95, .45), np.ones(15) / 15, mode='same')    # where it dives on purpose, the gaze dives too
 for i in range(3400):

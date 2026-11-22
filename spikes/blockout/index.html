@@ -86,6 +86,22 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); }
 .slots { display: grid; gap: 8px; margin-top: 14px; }
 .slots div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 4px; background: rgba(255, 255, 255, .05); font-size: 14px; }
 .slots div span:last-child { color: var(--ink-dim); text-align: right; }
+
+/* ---------- review mode: pin a stretch of the intro by its time ---------- */
+.review-btn { position: fixed; z-index: 12; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--edge); background: var(--glass); color: var(--ink); font: 500 13px/1 var(--f-body); cursor: pointer; backdrop-filter: blur(6px); }
+html.review .review-btn, html.review .skip { display: none; }
+.review { position: fixed; z-index: 13; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: min(920px, calc(100% - 24px));
+  display: none; gap: 10px; padding: 14px 16px; border-radius: 8px; border: 1px solid var(--edge); background: rgba(8, 11, 16, .82); backdrop-filter: blur(8px); font-size: 14px; }
+html.review .review { display: grid; }
+.review .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.review button { padding: 8px 11px; border-radius: 6px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .06); color: var(--ink); font: 500 13px/1 var(--f-body); cursor: pointer; }
+.review button:hover { border-color: var(--gold); }
+.review button.main { background: var(--gold); color: #241405; border-color: var(--gold); font-weight: 600; }
+.review input[type=range] { width: 100%; accent-color: var(--gold); }
+.review .time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 14ch; }
+.review .beat { color: var(--gold); }
+.review .out { flex: 1 1 260px; min-width: 0; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, .06); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.review .hint { color: var(--ink-dim); font-size: 12.5px; }
 @media (max-width: 700px) {
   .bar nav { display: none; }
   .dots a span { display: none; }
@@ -102,6 +118,22 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); }
 <div class="badge">Чорновий макет · світ з кубів</div>
 <button class="skip" id="skip" type="button">Пропустити вступ</button>
 
+<button class="review-btn" id="reviewOpen" type="button">Режим правок</button>
+<div class="review" id="review" role="region" aria-label="Режим правок вступу">
+  <div class="row">
+    <button type="button" class="main" id="rvPlay">⏯ Пауза</button>
+    <button type="button" data-step="-1">−1 с</button><button type="button" data-step="-0.0333">−1 кадр</button>
+    <button type="button" data-step="0.0333">+1 кадр</button><button type="button" data-step="1">+1 с</button>
+    <span class="time" id="rvTime">0.00 с · кадр 0</span><span class="beat" id="rvBeat"></span>
+  </div>
+  <input type="range" id="rvSeek" min="0" max="30" step="0.0333" value="0" aria-label="Час у ролику">
+  <div class="row">
+    <button type="button" id="rvIn">Початок відрізка</button><button type="button" id="rvOut">Кінець відрізка</button>
+    <span class="out" id="rvText">Постав початок і кінець відрізка, потім натисни «Скопіювати»</span>
+    <button type="button" class="main" id="rvCopy">Скопіювати</button><button type="button" id="rvClose">Закрити</button>
+  </div>
+  <div class="hint">Пробіл — пауза, ← → — на кадр, Shift + ← → — на секунду. Скопійований рядок встав мені в чат і напиши, що змінити.</div>
+</div>
 <header class="bar">
   <a class="mark" href="#summit"><span aria-hidden="true">ᛁᚠᛟᚲᛊᛈ</span>ifoxp</a>
   <nav aria-label="Швидкі посилання"><a href="#house">Резюме</a><a href="#stones">Проєкти</a><a href="#house">Контакти</a></nav>
@@ -202,7 +234,7 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); }
     root.classList.remove('intro-on'); scrollTo({ top: 0, behavior: 'instant' });
     show(); preload();
   };
-  intro.addEventListener('ended', arrive); intro.addEventListener('error', arrive);
+  intro.addEventListener('ended', () => { if (!root.classList.contains('review')) arrive(); }); intro.addEventListener('error', arrive);
   document.getElementById('skip').addEventListener('click', () => { if (intro.readyState >= 1) arrive(); else intro.addEventListener('loadedmetadata', arrive, { once: true }); });
   intro.play().catch(() => setTimeout(arrive, 300));
 
@@ -253,6 +285,52 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); }
   }), { threshold: .6 });
   sections.forEach((s) => io.observe(s));
   mark();
+  // ---------- review mode ----------
+  const KEYS = [{"t": 0.0, "label": "поріг хатини"}, {"t": 0.444, "label": "двері"}, {"t": 1.382, "label": "галявина"}, {"t": 3.182, "label": "ліс"}, {"t": 4.214, "label": "ліс"}, {"t": 5.805, "label": "ліс"}, {"t": 7.182, "label": "ліс"}, {"t": 10.631, "label": "над ущелиною"}, {"t": 12.394, "label": "підліт до вікна"}, {"t": 13.25, "label": "вікно вежі"}, {"t": 13.975, "label": "всередині вежі"}, {"t": 14.828, "label": "вихід на міст"}, {"t": 15.65, "label": "обвалений міст"}, {"t": 16.811, "label": "пірнання до ріки"}, {"t": 17.767, "label": "опора мосту"}, {"t": 18.929, "label": "за опорою"}, {"t": 20.275, "label": "вздовж ріки"}, {"t": 22.386, "label": "вздовж ріки"}, {"t": 24.005, "label": "вздовж ріки"}, {"t": 25.166, "label": "вздовж ріки"}, {"t": 25.935, "label": "вхід у тунель"}, {"t": 27.157, "label": "вихід з тунелю"}, {"t": 27.941, "label": "зліт"}, {"t": 28.596, "label": "розворот"}, {"t": 30.0, "label": "вид з вершини"}];
+  const FPS = 30;
+  const beatAt = (t) => { let b = KEYS[0].label; for (const k of KEYS) if (k.t <= t + 1e-3) b = k.label; return b; };
+  const fmt = (t) => `${t.toFixed(2)} с · кадр ${Math.round(t * FPS)}`;
+  const $ = (id) => document.getElementById(id);
+  let mIn = null, mOut = null;
+  const sentence = () => {
+    if (mIn === null || mOut === null) return null;
+    const a = Math.min(mIn, mOut), b = Math.max(mIn, mOut);
+    const from = beatAt(a), to = beatAt(b);
+    return `Вступ, відрізок ${a.toFixed(2)}–${b.toFixed(2)} с (кадри ${Math.round(a * FPS)}–${Math.round(b * FPS)}): ${from === to ? from : from + ' → ' + to}`;
+  };
+  const paint = () => {
+    $('rvTime').textContent = fmt(intro.currentTime); $('rvBeat').textContent = beatAt(intro.currentTime);
+    $('rvSeek').value = intro.currentTime; $('rvPlay').textContent = intro.paused ? '▶ Грати' : '⏸ Пауза';
+    const s_ = sentence(); if (s_) $('rvText').textContent = s_;
+    else if (mIn !== null) $('rvText').textContent = `Початок: ${fmt(mIn)} (${beatAt(mIn)}). Тепер постав кінець.`;
+  };
+  function openReview() {
+    root.classList.add('review', 'intro-on'); hide(); current = target = 0; mark();
+    vids[1 - front].classList.remove('on'); intro.classList.add('on'); front = 0;
+    intro.src.endsWith('intro.mp4') || (intro.src = 'intro.mp4');
+    intro.currentTime = 0; intro.pause(); scrollTo({ top: 0, behavior: 'instant' }); paint();
+    if (intro.duration) $('rvSeek').max = intro.duration;
+  }
+  function closeReview() { root.classList.remove('review'); intro.pause(); arrive(); }
+  $('reviewOpen').addEventListener('click', openReview);
+  $('rvClose').addEventListener('click', closeReview);
+  $('rvPlay').addEventListener('click', () => { intro.paused ? intro.play() : intro.pause(); });
+  document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { intro.pause(); intro.currentTime = Math.max(0, intro.currentTime + +b.dataset.step); }));
+  $('rvSeek').addEventListener('input', (e) => { intro.pause(); intro.currentTime = +e.target.value; });
+  $('rvIn').addEventListener('click', () => { mIn = intro.currentTime; mOut = null; paint(); });
+  $('rvOut').addEventListener('click', () => { mOut = intro.currentTime; paint(); });
+  $('rvCopy').addEventListener('click', async () => {
+    const text = sentence() || `Вступ, ${fmt(intro.currentTime)}: ${beatAt(intro.currentTime)}`;
+    try { await navigator.clipboard.writeText(text); $('rvText').textContent = 'Скопійовано: ' + text; }
+    catch { const r = document.createRange(); r.selectNodeContents($('rvText')); $('rvText').textContent = text; getSelection().removeAllRanges(); getSelection().addRange(r); }
+  });
+  ['timeupdate', 'seeked', 'play', 'pause', 'loadedmetadata'].forEach((ev) => intro.addEventListener(ev, () => { if (root.classList.contains('review')) { if (intro.duration) $('rvSeek').max = intro.duration; paint(); } }));
+  addEventListener('keydown', (e) => {
+    if (!root.classList.contains('review')) return;
+    if (e.code === 'Space') { e.preventDefault(); intro.paused ? intro.play() : intro.pause(); }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); intro.pause(); intro.currentTime = Math.max(0, intro.currentTime + (e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / FPS)); }
+  });
+
 })();
 </script>
 </html>
