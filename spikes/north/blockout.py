@@ -134,7 +134,7 @@ RX_ = float(np.interp(TY, RIVER[::-1, 1], RIVER[::-1, 0]))                      
 for x in np.arange(RX_ - 30, TX - 22, 4): box((4.2, 5, 1), (x, TY, tz + 3), 'bridge')                 # the near end (by the tower) has fallen
 rz = float(level(np.array([TY]))[0])
 for x in (RX_ + 6, RX_ - 7): cyl(2.2, tz + 3 - rz, (x, TY, rz + (tz + 3 - rz) / 2), 'bridge', 10)
-for i in range(6): box((rng.uniform(2, 4),) * 3, (TX - 16 + rng.uniform(-6, 6), TY + rng.uniform(-4, 4), rz + 1.5), 'bridge')
+for i in range(6): box((rng.uniform(2, 4),) * 3, (TX - 16 + rng.uniform(-6, 6), TY + rng.uniform(-4, 4), rz + 1.5), 'bridge')['nudge'] = 1
 
 # --- the wood between the house and the gorge
 TREE_MESH = {}
@@ -151,7 +151,7 @@ def tree(x, y, s=1.0):
         sc.collection.objects.link(o)
 
 # --- stations: rune stones by the river below the gorge, ruins by the falls, the portal, the summit
-for i in range(5): box((2.2, 1.6, rng.uniform(3, 5)), (-95 * K + 14 + i * 6, 262 * K + rng.uniform(-2, 2), level(np.array([262 * K]))[0] + 2), 'moss', (0, 0, rng.uniform(-.3, .3)))
+for i in range(5): box((2.2, 1.6, rng.uniform(3, 5)), (-95 * K + 14 + i * 6, 262 * K + rng.uniform(-2, 2), level(np.array([262 * K]))[0] + 2), 'moss', (0, 0, rng.uniform(-.3, .3)))['nudge'] = 1
 for i in range(7): box((3, 3, rng.uniform(5, 16)), (250 * K + rng.uniform(-14, 14), 640 * K - 20 + rng.uniform(-10, 10), float(land(np.array([250 * K]), np.array([640 * K - 20]))[0]) + 4), 'ruin', (0, rng.uniform(-.2, .2), 0))
 PX, PY = 190 * K, 300 * K
 pz = float(land(np.array([PX]), np.array([PY]))[0])
@@ -246,11 +246,11 @@ def orient(pos, look_at=None, blend=None, bank=1.0):
 
 WX, WY = TX + math.cos(math.radians(65)) * TR, TY + math.sin(math.radians(65)) * TR       # the tower's window
 INTRO = [  # x, y, z, speed (m/s): gentle at the start and the end, fast where the land is open
-    (*at_house(0, 1.2, 1.8)[:2], hz + 1.8, 4), (*at_house(0, 4.5, 2)[:2], hz + 2, 8), (*at_house(0, 13, 2.4)[:2], hz + 2.4, 12),
+    (*at_house(0, -2.2, 1.7)[:2], hz + 1.7, 2.5), (*at_house(0, 1.5, 1.8)[:2], hz + 1.8, 5), (*at_house(0, 5.5, 2)[:2], hz + 2, 8), (*at_house(0, 14, 2.4)[:2], hz + 2.4, 12),
     # the wood lies on the line from the door to the tower; the lane weaves through it at eye height
     *[(*(np.array(at_house(0, 13, 0)[:2]) + (np.array([WX + 30, WY + 60]) - np.array(at_house(0, 13, 0)[:2])) * f + np.array([-.35, .94]) * w),
        ground(*(np.array(at_house(0, 13, 0)[:2]) + (np.array([WX + 30, WY + 60]) - np.array(at_house(0, 13, 0)[:2])) * f + np.array([-.35, .94]) * w)) + 2.4, 16)
-      for f, w in [(.12, -5), (.27, 5), (.42, -4), (.56, 3)]],
+      for f, w in [(.12, 0), (.27, 4), (.42, -4), (.56, 3)]],
     (WX + 24, WY + 48, tz + 24, 34), (WX + 8, WY + 16, tz + 22, 20), (WX, WY, tz + 21, 14),                  # over the gorge's rim to the window
     (TX, TY, tz + 15, 9), (TX - TR - 1, TY, tz + 9, 11), (TX - 16, TY + 2, tz + 6, 15),                         # through the tower and out onto the broken bridge
     (RX_ + 10, TY + 5, 8, 18), (RX_ + 2, TY + 7, 3, 16), (RX_ - 7, TY - 7, 3, 22),                           # down to the water, round one pier
@@ -258,7 +258,7 @@ INTRO = [  # x, y, z, speed (m/s): gentle at the start and the end, fast where t
     (RIVER[9][0], RIVER[9][1], 3.5, 38), (RIVER[10][0], RIVER[10][1], 4, 32),                                 # through the tunnel
     (RIVER[10][0] - 6, RIVER[10][1] - 16, 20, 26), (SX - 10, SY - 8, sz + 45, 16), (SX, SY + 10, sz + 60, 5)]       # straight up and round to the view
 VIEW = (-58 * K, 500 * K, 6)
-INTRO_LABELS = ['поріг хатини', 'двері', 'галявина', 'ліс', 'ліс', 'ліс', 'ліс', 'над ущелиною', 'підліт до вікна', 'вікно вежі',
+INTRO_LABELS = ['у хатині', 'поріг хатини', 'двері', 'галявина', 'ліс', 'ліс', 'ліс', 'ліс', 'над ущелиною', 'підліт до вікна', 'вікно вежі',
                 'всередині вежі', 'вихід на міст', 'обвалений міст', 'пірнання до ріки', 'опора мосту', 'за опорою',
                 'вздовж ріки', 'вздовж ріки', 'вздовж ріки', 'вздовж ріки', 'вхід у тунель', 'вихід з тунелю', 'зліт', 'розворот', 'вид з вершини']                                                                       # what the summit looks at: the whole location
 
@@ -322,7 +322,7 @@ if MODE == 'map':
     pass
 
 # plant the forest (after the camera route is known, so it can keep a corridor open)
-WOOD = (2.2 / (len(INTRO) - 1), 6.4 / (len(INTRO) - 1))   # the share of the curve that runs through the wood
+WOOD = (3.2 / (len(INTRO) - 1), 7.4 / (len(INTRO) - 1))   # the share of the curve that runs through the wood
 def clearance(x, y, u):
     if WOOD[0] <= u <= WOOD[1]: return 2.4                     # eye height above the ground
     return -1.8                                                # elsewhere: at least 1.8 m above it
@@ -332,7 +332,31 @@ _n = len(route); _u = np.arange(_n) / (_n - 1)
 assert len(INTRO_LABELS) == len(INTRO)
 os.makedirs(OUT, exist_ok=True)
 json.dump([{'t': round(t_, 3), 'label': l} for t_, l in zip(KEY_T, INTRO_LABELS)], open(os.path.join(OUT, 'intro_keys.json'), 'w'), ensure_ascii=False)
+for o in [o for o in sc.objects if o.get('nudge')]:
+    c = np.array(o.location[:2]); r = max(o.dimensions[:2]) * .75
+    d = np.linalg.norm(route[:, :2] - c, axis=1); i = int(d.argmin())
+    if d[i] < r + 1.5 and abs(route[i, 2] - o.location.z) < max(o.dimensions) + 2:
+        away = c - route[i, :2]; away = away / (np.linalg.norm(away) + 1e-6)
+        o.location.x, o.location.y = route[i, :2] + away * (r + 1.5)
 if MODE == 'keys': print('DONE keys'); sys.exit(0)
+def collisions(path, label, near=1.2):
+    """Every frame where the camera comes closer than `near` metres to anything but the ground: frame, distance, object."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get(); hits = []
+    lo, hi = path.min(0) - 20, path.max(0) + 20
+    for o in sc.objects:
+        if o.type != 'MESH' or o.name.startswith('Grid'): continue
+        c = o.matrix_world.translation
+        if not all(lo[j] - 30 < c[j] < hi[j] + 30 for j in range(2)): continue
+        d0 = np.min(np.linalg.norm(path[:, :2] - np.array(c[:2]), axis=1))
+        if d0 > max(o.dimensions) + 8: continue
+        bvh = BVHTree.FromObject(o, dg); inv = o.matrix_world.inverted()
+        for i, p in enumerate(path):
+            hit = bvh.find_nearest(inv @ Vector(p))
+            if hit[0] is None: continue
+            d = (o.matrix_world @ hit[0] - Vector(p)).length
+            if d < near: hits.append((i, round(d, 2), o.name))
+    hits.sort(); print(f'COLLISIONS {label}:', hits[:60] if hits else 'none')
 _vz = np.gradient(route[:, 2]) * FPS
 PITCH = np.convolve(np.where(_vz < -6, .95, .45), np.ones(15) / 15, mode='same')    # where it dives on purpose, the gaze dives too
 for i in range(3400):
@@ -369,6 +393,8 @@ elif MODE == 'hero':
     os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, 'hero.png'); bpy.ops.render.render(write_still=True)
 elif MODE == 'all':
     MODE_ALL = True
+if MODE == 'check':
+    collisions(route, 'intro')
 if MODE in ('intro', 'all'):
     n = len(route); blend = [max(0, (i - (n - 105)) / 105) for i in range(n)]; blend = [b * b * (3 - 2 * b) for b in blend]
     shoot(route, orient(route, VIEW, blend), os.path.join(OUT, 'intro'))
