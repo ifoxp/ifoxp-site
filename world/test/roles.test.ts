@@ -32,6 +32,9 @@ describe('parseRole', () => {
   it('reads an aviation beacon with its island and number', () => {
     expect(parseRole('beacon_ai_2')).toEqual({ kind: 'beacon', island: 'ai', index: 2 });
   });
+  it('reads a live screen with its island and content', () => {
+    expect(parseRole('screen_ai_board')).toEqual({ kind: 'screen', island: 'ai', content: 'board' });
+  });
   it('rejects unknown islands and plain names', () => {
     expect(parseRole('pick_moon')).toBeNull();
     expect(parseRole('baked_systems')).toBeNull();

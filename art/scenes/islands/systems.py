@@ -147,7 +147,7 @@ def build(root, ctx):
         body.parent = root
         roles.name(glow, role)
         glow.parent = root
-    body, screen = kit.phone(at=PHONE, facing=math.radians(-120))
+    body, screen = kit.phone(at=PHONE, facing=math.radians(-35))  # turned to the visitor
     _grow(body, PHONE, 2.0)
     _grow(screen, PHONE, 2.0)
     body.parent = root
@@ -160,6 +160,14 @@ def build(root, ctx):
     roles.name(glow, "emit_systems_3")
     glow.parent = root
 
+    # live screens (world/src/screens.ts): the computer's terminal and the phone's app
+    for name, at, facing, grow, centre, size in (
+            ("screen_systems_terminal", PC, -20, 1.8, Vector((0, 0.0, 1.22)), (0.86, 0.5)),
+            ("screen_systems_phone", PHONE, -35, 2.0, Vector((0, -0.07, 0.7)), (0.52, 1.0))):
+        rot = Matrix.Rotation(math.radians(facing), 4, "Z")
+        mark = _empty(name, at + (rot @ centre) * grow, root)
+        mark.rotation_euler = (0, 0, math.radians(facing))
+        mark.scale = (size[0] * grow, 1.0, size[1] * grow)
     _mast(root, ctx)
     runs = _traces(root, ctx)
     _components(root, ctx, rnd, runs, [(x, y, z1) for x, y, z0, z1, _ in columns if z1 < 0.35])

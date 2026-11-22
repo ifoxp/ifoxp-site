@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { Billboards, glowTexture } from './fx/billboards';
 import { buildBackdrop } from './backdrop';
+import { createScreens } from './screens';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { closedLoop, pointsAlong, threeAxis, carProgress, placeCar } from './fx/paths';
 import { createGrass, grassSpots, lightSampler } from './fx/grass';
@@ -114,6 +115,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   const cars: { obj: Object3D; path: string; index: number }[] = [];
   const sparksAt: { parent: Object3D; centre: Vector3; island: IslandId }[] = [];
   const beacons: { parent: Object3D; at: Vector3 }[] = [];
+  const screenMarks: { obj: Object3D; content: string }[] = [];
   const disposables: { dispose(): void }[] = [];
   const outlines: Mesh[] = [];
 
@@ -164,6 +166,9 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         break;
       case 'beacon':
         beacons.push({ parent: o.parent!, at: o.position.clone() });
+        break;
+      case 'screen':
+        screenMarks.push({ obj: o, content: role.content });
         break;
       default:
         break;
@@ -253,6 +258,8 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     set.at.forEach((_, i) => set.bb.color(i, new Color('#ff3a2a')));
     parent.add(set.bb.mesh);
   }
+
+  const screens = createScreens(screenMarks);
 
   // grass swaying on the block island's lawns, and fireflies drifting over it
   let seed = 7;
@@ -344,6 +351,7 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         for (const m of islands[id].emissive) m.uniforms.uEmissiveBoost.value = hover[id] * HOVER_GLOW;
       });
       for (const m of flows) m.uniforms.uTime.value = t;
+      screens.update(t);
       for (const sp of spins) {
         q.setFromAxisAngle(sp.axis, t * sp.rps * Math.PI * 2);
         sp.obj.quaternion.copy(sp.base).multiply(q);

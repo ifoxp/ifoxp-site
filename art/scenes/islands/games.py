@@ -158,6 +158,13 @@ def build(root, ctx):
     roles.name(sparks, "sparks_games")
     sparks.parent = root
     sparks.location = PORTAL + Vector((0, 0, kit.PORTAL_CZ * kit.B))
+    # the live rune ring over the disc (world/src/screens.ts)
+    runes_mark = bpy.data.objects.new("runes", None)
+    bpy.context.collection.objects.link(runes_mark)
+    roles.name(runes_mark, "screen_games_runes")
+    runes_mark.parent = root
+    runes_mark.location = PORTAL + Vector((0, -0.08, kit.PORTAL_CZ * kit.B))
+    runes_mark.scale = (5.0, 1.0, 5.0)  # the glyph ring lands on the stone arch, outside the disc
 
     kit.workshop(at=WORKSHOP, parent=root)
     _dressing(root, surf, rnd)

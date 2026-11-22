@@ -95,6 +95,9 @@ def build(root, ctx):
     frame.parent = root
     roles.name(screen, "emit_ai_5")
     screen.parent = root
+    # the live board (world/src/screens.ts) in front of the baked one
+    mark = _empty("screen_ai_board", BOARD + Vector((0, -0.035, 0.9 + 0.65)), root)
+    mark.scale = (2.4, 1.0, 1.3)
     pad, coils = kit.substation(at=SUBSTATION)
     pad.parent = root
     roles.name(coils, "emit_ai_6")
