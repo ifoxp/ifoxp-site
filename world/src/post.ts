@@ -50,10 +50,10 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
   // darker corners pull the eye in (the overview has no tilt-shift: its islands
   // fill the frame top to bottom, so it blurred them)
   const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.55 });
-  // inside an island: real depth of field, focused on the stop (focus()); nearer and
-  // farther things soften with their distance from it, not by screen region
+  // inside an island: real depth of field, focused on the stop (focus()); the whole
+  // diorama (about 7 m deep from the camera's view) stays sharp, beyond it things soften
   const dof = names.includes('dof')
-    ? new DepthOfFieldEffect(camera, { worldFocusRange: 3.5, bokehScale: 6, resolutionScale: 0.5 })
+    ? new DepthOfFieldEffect(camera, { worldFocusRange: 7, bokehScale: 4, resolutionScale: 0.5 })
     : null;
   if (dof) composer.addPass(new EffectPass(camera, dof));
   composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));

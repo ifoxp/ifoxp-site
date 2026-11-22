@@ -129,21 +129,41 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     let session: IslandSession | null = null;
     let guide: ReturnType<typeof foxGuide> = null;
     let focusAt: import('three').Vector3 | null = null;
+    // the depth-of-field focus glides to the new stop instead of jumping
+    const focusCur = new (camera.position.constructor as typeof import('three').Vector3)();
     let entering: AbortController | null = null;
     // leaving is an idempotent reset: whatever state we are in (loading, gliding,
     // a failed load showing the list), everything inside-island goes away
     const iris = root.querySelector<HTMLElement>('.world-iris');
-    const backToIslands = () => {
+    const IRIS_MS = 700;  // the CSS transition of .world-iris
+    let leaving = false;
+    const reset = () => {
       entering?.abort();
       entering = null;
       if (session) setPost(false);
       session?.leave();
       session = null;
+      focusAt = null;
       panel.hide();
-      iris?.classList.remove('world-iris--cover');
       if (card) card.hidden = true;
       arriving = null;
       rig.flyTo('overview');
+    };
+    const backToIslands = () => {
+      if (leaving) return;
+      if (!session) {  // still loading, or a failed load: nothing to hide behind the iris
+        reset();
+        iris?.classList.remove('world-iris--cover', 'world-iris--now');
+        return;
+      }
+      // from inside an island: the iris closes, the island goes, the iris opens on the overview
+      leaving = true;
+      panel.hide();
+      iris?.classList.add('world-iris--cover', 'world-iris--now');
+      setTimeout(() => {
+        reset();
+        setTimeout(() => { iris?.classList.remove('world-iris--cover', 'world-iris--now'); leaving = false; }, 250);
+      }, IRIS_MS);
     };
     const panel = createPanel(root, {
       next: () => session?.goTo('next'),
@@ -157,6 +177,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       // the transition: a magic iris closes over the screen while the island loads
       const status = iris?.querySelector('span');
       if (status) status.textContent = '';
+      const started = performance.now();
       iris?.classList.add('world-iris--cover');
       const result = await enterIsland({
         url: SCENE_URL.replace('overview', `island_${id}`),
@@ -191,15 +212,21 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
             },
           };
         },
-        onStop: (at) => { guide?.onStop(at); focusAt = at.clone(); post.focus?.(at); },
+        onStop: (at) => {
+          guide?.onStop(at);
+          if (!focusAt) focusCur.copy(at);  // the first stop is in focus at once
+          focusAt = at.clone();
+        },
         onProgress: (f) => { if (status) status.textContent = `${Math.round(f * 100)}%`; },
       }, mine.signal);
       if (entering !== mine) { result?.leave(); return; }  // the visitor left meanwhile
       entering = null;
       session = result;
       if (session) setPost(true);
-      // let the first frame of the island render behind the iris, then open it
-      setTimeout(() => iris?.classList.remove('world-iris--cover'), 120);
+      // open the iris once it has fully closed (its 350 ms delay plus the close) and the
+      // island's first frames are drawn behind it, however fast the scene loaded
+      const wait = Math.max(150, 350 + IRIS_MS + 150 - (performance.now() - started));
+      setTimeout(() => iris?.classList.remove('world-iris--cover'), wait);
     };
     card?.querySelector('button')?.addEventListener('click', backToIslands);
 
@@ -257,6 +284,10 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       }
       overview.update(t, dt);
       session?.update(t, dt);
+      if (session && focusAt) {
+        focusCur.lerp(focusAt, 1 - Math.exp(-dt * 2.5));
+        post.focus?.(focusCur);
+      }
       const was = rig.state;
       rig.update(t, rig.state === 'idle' ? pointer : { x: 0, y: 0 });
       if (was === 'flying' && rig.state === 'focused' && arriving === 'ai' && !session && !entering) {
