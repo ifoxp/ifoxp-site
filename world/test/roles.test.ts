@@ -29,6 +29,9 @@ describe('parseRole', () => {
   it('reads flowing water as a glowing part that also flows', () => {
     expect(parseRole('flow_games_1')).toEqual({ kind: 'emit', island: 'games', flow: true });
   });
+  it('reads an aviation beacon with its island and number', () => {
+    expect(parseRole('beacon_ai_2')).toEqual({ kind: 'beacon', island: 'ai', index: 2 });
+  });
   it('rejects unknown islands and plain names', () => {
     expect(parseRole('pick_moon')).toBeNull();
     expect(parseRole('baked_systems')).toBeNull();

@@ -1,17 +1,33 @@
-"""The AI-in-business island (Kness Group): bright engineering daylight on
-rocky terraces. Wind turbines stand on a ridge, a solar field fills the lower
-terrace, the company building sits on a plateau with its ERP bridge, a power
-line climbs the slope, and a stream falls off the edge (hydro power). Under
-the rock: strata, glowing battery cells and hanging pipes."""
+"""The AI-in-business island (Kness Group), built like a topographic model:
+smooth contour terraces with pale risers and faint teal contour lines, and
+an underside of stepped sandstone layers with glowing battery modules. On it,
+clean engineering at night: wind turbines on the ridge with red beacons, a
+power line down to the substation, a solar field on the front terrace, the
+glass headquarters and the data centre joined by the ERP bridge (wagons
+carry requests), the AI core hologram with its agents in orbit, and the
+team-capacity board.
+
+Builds its own base (OWN_BASE), so the overview skips the shared rock."""
 import math
 import random
 
+import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Vector, noise
 
 from lib import roles, shapes, terrain
+from scenes.islands import ai_kit as kit
 
-TERRACE = 0.8
+OWN_BASE = True
+STEP = 0.4      # contour interval, m
+CELL = 0.15     # terrain grid, m: fine enough for smooth contour curves
+PLATEAU = 1.2   # height of the campus plateau
+HQ = Vector((-2.3, 1.0, PLATEAU))
+DC = Vector((2.4, 1.2, PLATEAU))
+TURBINES = [(-3.0, 4.4), (0.2, 4.8), (3.3, 4.3)]
+PYLONS = [(-4.4, 3.6), (-5.4, 1.2), (-5.0, -1.2)]
+SUBSTATION = Vector((-3.9, -2.6, 0))
+BOARD = Vector((4.0, -2.4, 0))
 
 
 def _empty(name, location, parent):
@@ -23,125 +39,336 @@ def _empty(name, location, parent):
     return e
 
 
-def _height(x, y):
-    ridge = 3.6 * math.exp(-((y - 4.0) / 2.0) ** 2) * (0.75 + 0.25 * math.cos(x / 2.6))
-    plateau = 0.8 * math.exp(-(((x + 1.0) / 2.4) ** 2 + ((y - 1.2) / 1.6) ** 2))
-    h = max(ridge, plateau) + 0.35 * terrain.fbm(x * 0.4, y * 0.4, 2)
-    if y < -1.0:  # the solar terrace stays flat
+def _raw(x, y):
+    """Smooth ground height before the contour steps: a ridge at the back, the
+    flat campus plateau in the middle, the solar terrace at the front."""
+    ridge = 3.4 * math.exp(-((y - 4.3) / 1.8) ** 2) * (0.8 + 0.2 * math.cos(x / 2.4))
+    e = (x / 4.4) ** 2 + ((y - 1.0) / 1.8) ** 2
+    plateau = PLATEAU * max(0.0, min(1.0, (1.3 - e) / 0.3))
+    h = max(ridge, plateau) + 0.25 * terrain.fbm(x * 0.35, y * 0.35, 6)
+    if y < -1.9:
         h = min(h, 0.0)
-    return max(0.0, round(h / TERRACE) * TERRACE)
+    return max(0.0, h)
+
+
+LINKS = []
+
+
+def _height(x, y):
+    """The ground under a point: the top of the contour slab it stands on."""
+    return math.floor(_ground(x, y) / STEP) * STEP
+
+
+def _ground(x, y):
+    """The smooth ground, flattened where the bridges land."""
+    h = _raw(x, y)
+    rho, theta = math.hypot(x, y), math.atan2(y, x)
+    for a in LINKS:  # bridges land on the bottom terrace
+        if abs((theta - a + math.pi) % (2 * math.pi) - math.pi) < 0.28 and rho > 4.6:
+            h = min(h, max(0.0, (6.0 - rho) / 1.4) * h)
+    return h
 
 
 def build(root, ctx):
     rnd = random.Random(5)
+    LINKS[:] = getattr(ctx, "links", [])
     r = ctx.radius
-    mats = [ctx.mat("ground"), ctx.mat("grass_hi"), ctx.mat("cliff")]
-    mat_fn = lambda z, slope: 2 if slope > 0.45 else (1 if z > 1.5 else 0)
-    # the land covers the rock's top edge and sits a hair above it, so the flat
-    # rock face underneath never shows (it bakes black, shadowed by the land)
-    land = terrain.heightfield(r + 0.15, 0.42, _height, mat_fn, mats, name="ai_land")
-    land.location.z = 0.03
+    land, lines = _contours(r, ctx)
     land.parent = root
+    lines.parent = root
+    _underside(r, rnd, ctx, root)
 
-    # turbines on the ridge, rotors separate so they can spin
-    for k, (x, y, rps) in enumerate(((-2.0, 4.4, "0.2"), (0.8, 4.8, "0.25"), (3.4, 4.0, "0.3"))):
-        tower, rotor = shapes.turbine(6.6, ctx.mat("turbine"), location=(x, y, _height(x, y)), facing_deg=0, name=f"ai_turbine{k}")
-        roles.name(rotor, f"spin_z_{rps}")
-        tower.parent = root
-        rotor.parent = root
+    # the campus: headquarters and data centre on the plateau, the ERP bridge between
+    body, lit, mast = kit.hq_tower(at=HQ)
+    body.parent = root
+    roles.name(lit, "emit_ai_1")
+    lit.parent = root
+    _empty("beacon_ai_0", mast, root)
+    hall, core, centre = kit.data_center(at=DC)
+    hall.parent = root
+    roles.name(core, "emit_ai_4")
+    core.parent = root
+    _empty("sparks_ai", centre, root)
+    _erp_bridge(root, ctx)
 
-    # the solar field on the flat lower terrace
-    for i in range(5):
-        for j in range(3):
-            p = shapes.solar_panel(1.15, 0.75, 28, ctx.mat("panel_frame"), ctx.mat("cells"),
-                                   location=(-5.0 + i * 1.3, -4.6 + j * 1.15, 0), name=f"ai_panel{i}{j}")
-            p.parent = root
+    frame, screen = kit.capacity_board(at=BOARD)
+    frame.parent = root
+    roles.name(screen, "emit_ai_5")
+    screen.parent = root
+    pad, coils = kit.substation(at=SUBSTATION)
+    pad.parent = root
+    roles.name(coils, "emit_ai_6")
+    coils.parent = root
 
-    # the company building on its plateau
-    base_z = _height(-1.0, 1.2)
-    hq = [
-        shapes.beveled_box(3.0, 2.2, 2.0, 0.06, ctx.mat("building"), "ai_hq", (-1.0, 1.0, base_z)),
-        shapes.beveled_box(1.4, 4.2, 1.4, 0.06, ctx.mat("building"), "ai_hq_tower", (-1.9, 1.4, base_z)),
-        shapes.beveled_box(3.1, 0.2, 2.1, 0.04, ctx.mat("roof"), "ai_hq_roof", (-1.0, 1.0, base_z + 2.2)),
-    ]
-    for o in hq:
-        o.parent = root
-    win = []
-    for row in range(2):
-        for col in range(4):
-            win.append(shapes.beveled_box(0.4, 0.4, 0.05, 0.0, ctx.mat("emit", emission=1.6), f"ai_win{row}{col}",
-                                          (-2.1 + col * 0.74, -0.02, base_z + 0.5 + row * 0.9)))
+    _solar_field(root, ctx)
+    _turbines(root, ctx)
+    _power_line(root, ctx)
+
+    for name, colour, power, loc in (("ai_moonfill", (0.55, 0.7, 1.0), 300, (0.0, -6.0, 6.0)),):
+        data = bpy.data.lights.new(name, "AREA")
+        data.energy, data.color, data.size = power, colour, 6
+        light = bpy.data.objects.new(name, data)
+        bpy.context.collection.objects.link(light)
+        light.parent = root
+        light.location = loc
+        light.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+
+def _loops(grid, n, r, level):
+    """Closed contour loops of the ground at one level (marching squares,
+    segments chained through the grid edges they cross)."""
+    def at(e):
+        kind, i, j = e
+        a = grid[i][j]
+        b = grid[i + 1][j] if kind == "h" else grid[i][j + 1]
+        t = (level - a) / (b - a)
+        x, y = -r + i * CELL, -r + j * CELL
+        return Vector((x + CELL * t, y)) if kind == "h" else Vector((x, y + CELL * t))
+
+    links = {}
+    for i in range(n - 1):
+        for j in range(n - 1):
+            edges = [("h", i, j), ("v", i + 1, j), ("h", i, j + 1), ("v", i, j)]
+            ends = [(grid[i][j], grid[i + 1][j]), (grid[i + 1][j], grid[i + 1][j + 1]),
+                    (grid[i][j + 1], grid[i + 1][j + 1]), (grid[i][j], grid[i][j + 1])]
+            crossed = [e for e, (a, b) in zip(edges, ends) if (a < level) != (b < level)]
+            for p, q in zip(crossed[0::2], crossed[1::2]):
+                links.setdefault(p, []).append(q)
+                links.setdefault(q, []).append(p)
+    loops, seen = [], set()
+    for start in links:
+        if start in seen:
+            continue
+        loop, prev, cur = [], None, start
+        while cur not in seen:
+            seen.add(cur)
+            loop.append(at(cur))
+            nxt = [e for e in links[cur] if e != prev and e not in seen]
+            if not nxt:
+                break
+            prev, cur = cur, nxt[0]
+        if len(loop) >= 8:
+            loops.append(loop)
+    return loops
+
+
+def _smooth(loop, rounds=2):
+    for _ in range(rounds):  # Chaikin: rounder curves, same shape
+        out = []
+        for a, b in zip(loop, loop[1:] + loop[:1]):
+            out += [a * 0.75 + b * 0.25, a * 0.25 + b * 0.75]
+        loop = out
+    return loop
+
+
+def _contours(r, ctx):
+    """The land as a stack of contour slabs, like a topographic model: each
+    level a flat plate following the ground's contour, with straight pale
+    sides; a faint teal line runs along each plate's top edge."""
+    n = int(2 * r / CELL) + 1
+    grid = [[_ground(-r + i * CELL, -r + j * CELL) if math.hypot(-r + i * CELL, -r + j * CELL) < r - 0.45 else -1.0
+             for j in range(n)] for i in range(n)]
+    top = max(max(row) for row in grid)
+    land, lines = bmesh.new(), bmesh.new()
+    # the board: a disc at the bottom terrace, edge to edge
+    rim = [land.verts.new((r * math.cos(a), r * math.sin(a), 0.0)) for a in (2 * math.pi * k / 96 for k in range(96))]
+    land.faces.new(rim).material_index = 0
+    for k in range(1, int(top / STEP) + 1):
+        level = k * STEP
+        for loop in _loops(grid, n, r, level - 1e-3):
+            loop = _smooth(loop[::2], rounds=1)  # every other point, rounded once: smooth enough, half the vertices
+            area = sum(a.x * b.y - b.x * a.y for a, b in zip(loop, loop[1:] + loop[:1])) / 2
+            if abs(area) < 0.3:
+                continue
+            if area < 0:
+                loop.reverse()
+            tops = [land.verts.new((p.x, p.y, level)) for p in loop]
+            bots = [land.verts.new((p.x, p.y, level - STEP)) for p in loop]
+            land.faces.new(tops).material_index = 2 if level > 2.0 else 0
+            m = len(loop)
+            for i in range(m):
+                land.faces.new((bots[i], bots[(i + 1) % m], tops[(i + 1) % m], tops[i])).material_index = 1
+            # the contour line along the top edge, a hair above it: one strip per loop
+            inner, outer = [], []
+            for i in range(m):
+                d = loop[(i + 1) % m] - loop[i - 1]
+                side = Vector((-d.y, d.x)).normalized() * 0.02 if d.length > 1e-6 else Vector((0, 0))
+                inner.append(lines.verts.new((loop[i].x - side.x, loop[i].y - side.y, level + 0.008)))
+                outer.append(lines.verts.new((loop[i].x + side.x, loop[i].y + side.y, level + 0.008)))
+            for i in range(m):
+                lines.faces.new((inner[i], inner[(i + 1) % m], outer[(i + 1) % m], outer[i]))
+    for bm in (land, lines):
+        for f in bm.faces:
+            f.normal_update()
+    for f in lines.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    out = []
+    for bm, name, mats in ((land, "ai_land", [ctx.mat("grass"), ctx.mat("contour"), ctx.mat("grass_b")]),
+                           (lines, "emit_ai_3", [ctx.mat("teal", emission=0.8)])):
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        for m_ in mats:
+            me.materials.append(m_)
+        obj = bpy.data.objects.new(name, me)
+        bpy.context.collection.objects.link(obj)
+        out.append(obj)
+    roles.name(out[1], "emit_ai_3")
+    return out
+
+
+def _underside(r, rnd, ctx, root):
+    """The island's underside as a topographic model turned over: layers of
+    sandstone stepping inwards as they go down, a pale board edge at the top,
+    and battery modules glowing on the layer walls."""
+    bm = bmesh.new()
+    segs, layers = 72, 9
+    rings = []
+    for k in range(layers + 1):
+        z = -0.02 if k == 0 else -0.35 - (k - 1) * 1.05
+        base = r * (1.0 if k == 0 else (1 - ((k - 1) / layers) ** 1.35) * 0.98)
+        ring = []
+        for s in range(segs):
+            a = 2 * math.pi * s / segs
+            wob = 1 + 0.05 * noise.noise(Vector((math.cos(a) * 2.1, math.sin(a) * 2.1, k * 0.9))) if k else 1
+            ring.append((base * wob * math.cos(a), base * wob * math.sin(a), z))
+        rings.append(ring)
+    mats = [ctx.mat("contour"), ctx.mat("strata_a"), ctx.mat("strata_b"), ctx.mat("strata_c")]
+    prev = None
+    for k, ring in enumerate(rings):
+        top = [bm.verts.new(p) for p in ring]
+        bottom_z = ring[0][2] - (0.33 if k == 0 else 1.05)
+        bot = [bm.verts.new((p[0], p[1], bottom_z)) for p in ring]
+        for s in range(segs):
+            f = bm.faces.new((top[s], bot[s], bot[(s + 1) % segs], top[(s + 1) % segs]))
+            f.material_index = 0 if k == 0 else 1 + k % 3
+        if prev is not None:  # the ledge between the layer above and this one
+            for s in range(segs):
+                f = bm.faces.new((prev[s], prev[(s + 1) % segs], top[(s + 1) % segs], top[s]))
+                f.material_index = 1 + k % 3
+        prev = bot
+    centre = bm.verts.new((0, 0, prev[0].co.z - 0.6))
+    for s in range(segs):
+        f = bm.faces.new((prev[(s + 1) % segs], prev[s], centre))
+        f.material_index = 3
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("ai_underside")
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    under = bpy.data.objects.new("ai_underside", me)
+    bpy.context.collection.objects.link(under)
+    under.parent = root
+
+    cells = []
+    for k in (2, 3, 4, 5):
+        for n in range(3):
+            a = rnd.uniform(-math.pi * 0.95, -math.pi * 0.05)  # on the side the camera sees
+            ring = rings[k]
+            s = int((a % (2 * math.pi)) / (2 * math.pi) * segs)
+            p = Vector(ring[s])
+            out = Vector((p.x, p.y, 0)).normalized()
+            cell = shapes.beveled_box(0.5, 0.7, 0.12, 0.03, ctx.mat("teal", emission=2.5), "cell",
+                                      p + out * 0.04 + Vector((0, 0, -0.9)))
+            cell.rotation_euler = (0, 0, math.atan2(out.y, out.x) + math.pi / 2)
+            cells.append(cell)
+    bc = shapes._join(cells, (0, 0, 0), "emit_ai_2")
+    roles.name(bc, "emit_ai_2")
+    bc.parent = root
+    # cables hanging between the layers
+    for k in range(5):
+        a = -math.pi * (0.15 + 0.17 * k)
+        p0 = Vector(rings[2][int((a % (2 * math.pi)) / (2 * math.pi) * segs)]) + Vector((0, 0, -0.5))
+        p1 = Vector(rings[4][int(((a - 0.3) % (2 * math.pi)) / (2 * math.pi) * segs)]) + Vector((0, 0, -0.5))
+        shapes.rope(shapes.catenary(p0, p1, 0.9, 10), 0.03, ctx.mat("dark_steel"), name="cable").parent = root
+
+
+def _erp_bridge(root, ctx):
+    """An elevated beam from the tower to the data centre; small wagons loop
+    along it carrying requests (a car path, 'erp')."""
+    z = PLATEAU + 1.5
+    x0, x1 = HQ.x + 1.15, DC.x - 1.55
+    y = (HQ.y + DC.y) / 2
+    beam = shapes.beveled_box(x1 - x0, 0.1, 0.32, 0.02, ctx.mat("concrete"), "erp_beam", ((x0 + x1) / 2, y, z))
+    pillar = shapes.beveled_box(0.14, 1.5, 0.14, 0.02, ctx.mat("slab"), "erp_pillar", ((x0 + x1) / 2, y, PLATEAU))
+    rail = shapes.beveled_box(x1 - x0, 0.02, 0.04, 0.0, ctx.mat("teal", emission=2.0), "erp_rail", ((x0 + x1) / 2, y - 0.17, z + 0.06))
+    shapes._join([beam, pillar], (0, 0, 0), "ai_erp").parent = root
+    roles.name(rail, "emit_ai_7")
+    rail.parent = root
+    loop = []
+    n = 12
+    for i in range(n):
+        loop.append(Vector((x0 + 0.12 + (x1 - x0 - 0.24) * i / (n - 1), y - 0.08, z + 0.1)))
+    for i in range(n):
+        loop.append(Vector((x1 - 0.12 - (x1 - x0 - 0.24) * i / (n - 1), y + 0.08, z + 0.1)))
+    for i, p in enumerate(loop):
+        _empty(f"path_erp_{i:02d}", p, root)
+    for k in range(2):
+        w = kit.wagon(f"car_erp_{k}")
+        roles.name(w, f"car_erp_{k}")
+        w.parent = root
+        w.location = loop[k * n]
+        w.scale = (0.6, 0.6, 0.6)
+
+
+def _solar_field(root, ctx):
+    panels = []
     for row in range(4):
-        win.append(shapes.beveled_box(0.48, 0.48, 0.05, 0.0, ctx.mat("emit", emission=1.6), f"ai_twin{row}",
-                                      (-1.9, 0.68, base_z + 2.6 + row * 0.42)))
-    w = shapes._join(win, (0, 0, 0), "emit_ai_1")
-    roles.name(w, "emit_ai_1")
-    w.parent = root
+        for col in range(7):
+            x = -2.4 + col * 0.95
+            y = -3.6 - row * 0.9
+            if math.hypot(x, y) > ctx.radius - 0.8:
+                continue
+            panels.append(shapes.solar_panel(0.85, 0.55, 28, ctx.mat("panel_frame"), ctx.mat("cells"),
+                                             location=(x, y, 0.0), name="panel"))
+    shapes._join(panels, (0, 0, 0), "ai_solar").parent = root
+    leds = [shapes.beveled_box(0.06, 0.06, 0.06, 0.0, ctx.mat("led", emission=4.0), "led", (2.9, -3.6 - k * 0.9, 0.3))
+            for k in range(4)]
+    boxes = [shapes.beveled_box(0.3, 0.35, 0.22, 0.03, ctx.mat("slab"), "inverter", (2.9, -3.6 - k * 0.9 + 0.15, 0))
+             for k in range(4)]
+    shapes._join(boxes, (0, 0, 0), "ai_inverters").parent = root
+    led = shapes._join(leds, (0, 0, 0), "emit_ai_8")
+    roles.name(led, "emit_ai_8")
+    led.parent = root
 
-    # the ERP bridge with request wagons, from the building to a data block
-    erp = shapes.beveled_box(1.2, 1.5, 1.2, 0.06, ctx.mat("glass"), "ai_erp", (2.4, -1.8, 0))
-    beam = shapes.beveled_box(0.45, 0.14, 3.4, 0.03, ctx.mat("roof"), "ai_erp_beam", (0.9, -0.5, 1.3))
-    beam.rotation_euler = (0, 0, math.atan2(-2.6, 3.1) + math.pi / 2)
-    wagons = [shapes.beveled_box(0.26, 0.2, 0.38, 0.03, ctx.mat("wagon_a" if k % 2 else "wagon_b"), f"ai_wagon{k}",
-                                 (0.0 + k * 0.6, 0.2 - k * 0.5, 1.44)) for k in range(4)]
-    for o in [erp, beam] + wagons:
-        o.parent = root
 
-    # the power line climbing from the front up to the ridge
-    scale, h = 0.62, 5.6
-    bases = [Vector((-6.0, 0.2, 0)), Vector((-5.0, 2.4, 0)), Vector((-3.8, 4.4, 0)), Vector((-1.0, 6.2, 0))]
+def _turbines(root, ctx):
+    for k, (x, y) in enumerate(TURBINES):
+        z = _height(x, y)
+        tower, rotor = shapes.turbine(4.2, ctx.mat("turbine"), location=(x, y, z), facing_deg=-10 + k * 8,
+                                      name=f"ai_turbine{k}")
+        tower.parent = root
+        roles.name(rotor, f"spin_z_{(0.18, 0.22, 0.26)[k]}")
+        rotor.parent = root
+        _empty(f"beacon_ai_{k + 1}", (x, y, z + 4.2 + 0.45), root)
+
+
+def _power_line(root, ctx):
+    """Pylons from the ridge down to the substation; wires sag on true
+    catenaries and carry energy pulses (the 'powerline' path)."""
+    scale, h = 0.55, 5.6
     tips = []
-    for k, b in enumerate(bases):
-        b.z = _height(b.x, b.y)
+    for k, (x, y) in enumerate(PYLONS):
+        b = Vector((x, y, _height(x, y)))
         py = shapes.pylon(h, ctx.mat("pylon"), location=b, name=f"ai_pylon{k}")
         py.scale = (scale, scale, scale)
-        py.rotation_euler = (0, 0, math.radians(70))
+        rot = math.radians(15)
+        py.rotation_euler = (0, 0, rot)
         py.parent = root
-        rot = math.radians(70)
-        tips.append([b + Vector((s * 2.4 * scale * math.cos(rot), s * 2.4 * scale * math.sin(rot), (h * 0.85 - 0.1) * scale)) for s in (-1, 1)])
+        tips.append([b + Vector((s * 2.4 * scale * math.cos(rot), s * 2.4 * scale * math.sin(rot), (h * 0.85 - 0.1) * scale))
+                     for s in (-1, 1)])
+    end = SUBSTATION + Vector((0, 0, 0.6))
+    tips.append([end + Vector((-0.4, 0, 0)), end + Vector((0.4, 0, 0))])
     wire_path = []
     for side in (0, 1):
         pts = []
         for k in range(len(tips) - 1):
-            span = shapes.catenary(tips[k][side], tips[k + 1][side], 0.5, 10)
+            span = shapes.catenary(tips[k][side], tips[k + 1][side], 0.45, 10)
             pts += span if k == 0 else span[1:]
-        wire = shapes.rope(pts, 0.025, ctx.mat("wire"), name=f"ai_wire{side}")
-        wire.parent = root
+        shapes.rope(pts, 0.022, ctx.mat("wire"), name=f"ai_wire{side}").parent = root
         if side == 0:
             wire_path = pts
     for i, p in enumerate(wire_path):
         _empty(f"path_powerline_{i:02d}", p, root)
-
-    # a stream from the ridge down the terraces and off the edge
-    stream = [Vector((4.6, 3.0, 0)), Vector((5.2, 1.8, 0)), Vector((5.9, 0.6, 0)), Vector((6.9, -0.2, 0))]
-    for p in stream:
-        p.z = _height(p.x, p.y) + 0.06
-    water = terrain.strip(stream, 0.6, ctx.mat("water", emission=0.35), name="ai_stream")
-    fall = terrain.strip([Vector((7.15, -0.35, 0.0)), Vector((7.4, -0.45, -2.0)), Vector((7.55, -0.5, -5.0)), Vector((7.6, -0.55, -8.5))],
-                         0.7, ctx.mat("water", emission=0.35), name="ai_fall", up=True)
-    for o in (water, fall):
-        o.parent = root
-
-    # underneath: glowing battery cells set into the rock, and hanging pipes
-    cells = []
-    for k in range(10):
-        a = 2 * math.pi * k / 10 + rnd.uniform(-0.15, 0.15)
-        rho = r * 0.68
-        z = -terrain.depth_under(r, rho) + 0.2
-        c = shapes.beveled_box(0.7, 1.2, 0.45, 0.04, ctx.mat("battery", emission=3.5), f"ai_cell{k}",
-                               (rho * math.cos(a), rho * math.sin(a), z - 0.9))
-        c.rotation_euler = (0, 0, a)
-        cells.append(c)
-    bc = shapes._join(cells, (0, 0, 0), "emit_ai_2")
-    roles.name(bc, "emit_ai_2")
-    bc.parent = root
-    for k in range(4):
-        a = 2 * math.pi * k / 4 + 0.6
-        top = Vector((r * 0.4 * math.cos(a), r * 0.4 * math.sin(a), -4.0))
-        pipe = shapes.rope([top, top + Vector((0, 0, -4.5))], 0.12, ctx.mat("pylon"), name=f"ai_pipe{k}")
-        pipe.parent = root
-
-    for i, (x, y) in enumerate(((-5.8, -1.6), (5.6, -2.8), (1.4, -5.6), (-3.2, 2.6), (4.8, 2.0))):
-        t = shapes.voxel_tree(rnd.uniform(1.5, 2.1), 300 + i, (ctx.mat("rock"), ctx.mat("ground")),
-                              location=(x, y, _height(x, y)), name=f"ai_tree{i}")
-        t.parent = root

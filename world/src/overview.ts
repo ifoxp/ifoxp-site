@@ -104,7 +104,8 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
   const spins: { obj: Object3D; axis: Vector3; rps: number; base: Quaternion }[] = [];
   const paths = new Map<string, { parent: Object3D; points: { i: number; p: Vector3; up: Vector3 }[] }>();
   const cars: { obj: Object3D; path: string; index: number }[] = [];
-  let sparksAt: { parent: Object3D; centre: Vector3 } | null = null;
+  const sparksAt: { parent: Object3D; centre: Vector3; island: IslandId }[] = [];
+  const beacons: { parent: Object3D; at: Vector3 }[] = [];
   const disposables: { dispose(): void }[] = [];
   const outlines: Mesh[] = [];
 
@@ -147,7 +148,10 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         cars.push({ obj: o, path: role.path, index: role.index });
         break;
       case 'sparks':
-        sparksAt = { parent: o.parent!, centre: o.position.clone() };
+        sparksAt.push({ parent: o.parent!, centre: o.position.clone(), island: role.island });
+        break;
+      case 'beacon':
+        beacons.push({ parent: o.parent!, at: o.position.clone() });
         break;
       default:
         break;
@@ -214,14 +218,28 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
     pulseSets.push({ bb, items });
   }
 
-  // sparks orbiting the portal
-  let sparks: Billboards | null = null;
-  if (sparksAt && s.sparks > 0) {
-    sparks = new Billboards(s.sparks, { additive: true });
-    const violet = new Color('#b88cff');
-    const amber = new Color('#ffcf8a');
-    for (let i = 0; i < s.sparks; i++) sparks.color(i, i % 3 ? violet : amber);
-    (sparksAt as { parent: Object3D }).parent.add(sparks.mesh);
+  // sparks orbiting the portal, agents orbiting the AI core
+  const sparkSets: { bb: Billboards; centre: Vector3; island: IslandId }[] = [];
+  if (s.sparks > 0) {
+    for (const at of sparksAt) {
+      const bb = new Billboards(s.sparks, { additive: true });
+      const [a, b] = at.island === 'ai' ? [new Color('#5fe8ff'), new Color('#ffffff')] : [new Color('#b88cff'), new Color('#ffcf8a')];
+      for (let i = 0; i < s.sparks; i++) bb.color(i, i % 3 ? a : b);
+      at.parent.add(bb.mesh);
+      sparkSets.push({ bb, centre: at.centre, island: at.island });
+    }
+  }
+  // aviation beacons: red lights that blink together, like the real ones
+  const beaconSets = new Map<Object3D, { bb: Billboards; at: Vector3[] }>();
+  for (const b of beacons) {
+    const set = beaconSets.get(b.parent) ?? { bb: null as unknown as Billboards, at: [] };
+    set.at.push(b.at);
+    beaconSets.set(b.parent, set);
+  }
+  for (const [parent, set] of beaconSets) {
+    set.bb = new Billboards(set.at.length, { additive: true });
+    set.at.forEach((_, i) => set.bb.color(i, new Color('#ff3a2a')));
+    parent.add(set.bb.mesh);
   }
 
   // grass swaying on the block island's lawns, and fireflies drifting over it
@@ -325,15 +343,28 @@ export function buildOverview(scene: Group, palette: Palette, s: Settings, opts:
         });
         set.bb.commit();
       }
-      if (sparks && sparksAt) {
-        const c = (sparksAt as { centre: Vector3 }).centre;
-        for (let i = 0; i < sparks.mesh.count; i++) {
-          const a = t * (0.8 + (i % 7) * 0.05) + i * 0.7;
-          const rr = 1.8 + (i % 5) * 0.25;
-          tmp.set(c.x + Math.cos(a) * rr, c.y + Math.sin(a * 1.3 + i) * 0.7, c.z + Math.sin(a) * rr * 0.5);
-          sparks.set(i, tmp, 0.18 + (i % 4) * 0.05);
+      for (const set of sparkSets) {
+        const c = set.centre;
+        const ai = set.island === 'ai';
+        for (let i = 0; i < set.bb.mesh.count; i++) {
+          const a = t * (0.8 + (i % 7) * 0.05) * (ai ? 0.7 : 1) + i * 0.7;
+          if (ai) {
+            // agents on tilted orbits round the core
+            const rr = 1.1 + (i % 4) * 0.22, tilt = (i % 3) * 0.9;
+            tmp.set(Math.cos(a) * rr, Math.sin(a) * rr * Math.sin(tilt), Math.sin(a) * rr * Math.cos(tilt)).add(c);
+            set.bb.set(i, tmp, 0.1 + (i % 3) * 0.04);
+          } else {
+            const rr = 1.8 + (i % 5) * 0.25;
+            tmp.set(c.x + Math.cos(a) * rr, c.y + Math.sin(a * 1.3 + i) * 0.7, c.z + Math.sin(a) * rr * 0.5);
+            set.bb.set(i, tmp, 0.18 + (i % 4) * 0.05);
+          }
         }
-        sparks.commit();
+        set.bb.commit();
+      }
+      const blink = (t % 1.6) < 0.25 ? 1 : 0.12;
+      for (const set of beaconSets.values()) {
+        set.at.forEach((p, i) => set.bb.set(i, p, 0.55 * blink + 0.05));
+        set.bb.commit();
       }
       (grass as ReturnType<typeof createGrass> | null)?.update(t);
       const ff = fireflies as { bb: Billboards; home: Vector3[] } | null;

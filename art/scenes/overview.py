@@ -148,7 +148,9 @@ def _night_lights(cell=2.0, factor=30.0, cap=400.0):
     from mathutils import Vector
 
     patches = {}
-    for obj in [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("emit_", "flow_"))]:
+    # faint lines (the Kness contours) glow but are too weak to light anything
+    for obj in [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("emit_", "flow_"))
+                and o.name not in ("emit_ai_3",)]:
         obj.visible_shadow = False
         mw = obj.matrix_world
         for poly in obj.data.polygons:
