@@ -33,6 +33,8 @@ const PULSE: Record<string, string> = {
   powerline: '#fff1c4',
   trace_a: '#ffb24a',
   trace_b: '#ffb24a',
+  trace_c: '#ffb24a',
+  trace_d: '#ffb24a',
   beam: '#7ff2e6',
   link: '#bff6ff',
   feed: '#7dffb0',

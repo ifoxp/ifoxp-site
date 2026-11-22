@@ -209,7 +209,7 @@ def _contours(r, ctx):
             f.normal_flip()
     out = []
     for bm, name, mats in ((land, "ai_land", [ctx.mat("grass"), ctx.mat("contour"), ctx.mat("grass_b")]),
-                           (lines, "emit_ai_3", [ctx.mat("teal", emission=2.5)])):
+                           (lines, "emit_ai_3", [ctx.mat("teal", emission=1.8)])):
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()

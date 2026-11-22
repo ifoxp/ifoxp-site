@@ -129,10 +129,10 @@ def build(root, ctx):
     for x, y in cells:
         z1 = _top(x, y, rnd, r)
         z0 = _bottom(x, y, rnd, r)
-        columns.append((x, y, z0, z1, 0))
+        columns.append((x, y, z0, z1, rnd.choice((0, 0, 3, 4))))
         if rnd.random() < 0.12:
             tips.append((x, y, z0 - 0.12, z0, 0))
-    mats = [ctx.mat("basalt_top"), ctx.mat("basalt_side"), ctx.mat("basalt_low")]
+    mats = [ctx.mat("basalt_top"), ctx.mat("basalt_side"), ctx.mat("basalt_low"), ctx.mat("basalt_top_b"), ctx.mat("basalt_top_c")]
     _prisms(columns, "systems_columns", mats).parent = root
     glow_tips = _prisms(tips, "emit_systems_8", [ctx.mat("neon_cyan", emission=4.0)] * 3)
     roles.name(glow_tips, "emit_systems_8")
@@ -147,14 +147,14 @@ def build(root, ctx):
         roles.name(glow, role)
         glow.parent = root
     body, screen = kit.phone(at=PHONE, facing=math.radians(-120))
-    _grow(body, PHONE)
-    _grow(screen, PHONE)
+    _grow(body, PHONE, 2.0)
+    _grow(screen, PHONE, 2.0)
     body.parent = root
     roles.name(screen, "emit_systems_2")
     screen.parent = root
     body, glow = kit.pc_station(at=PC, facing=math.radians(-20))
-    _grow(body, PC)
-    _grow(glow, PC)
+    _grow(body, PC, 1.8)
+    _grow(glow, PC, 1.8)
     body.parent = root
     roles.name(glow, "emit_systems_3")
     glow.parent = root
@@ -165,6 +165,7 @@ def build(root, ctx):
     _track(root, ctx)
 
     for name, colour, power, loc in (("systems_rim", (0.3, 0.9, 1.0), 400, (-7.0, -5.0, 3.0)),
+                                     ("systems_warm", (1.0, 0.7, 0.45), 500, (6.0, -6.0, 4.0)),
                                      ("systems_under", (1.0, 0.6, 0.3), 900, (0.0, -3.0, -12.0))):
         data = bpy.data.lights.new(name, "AREA")
         data.energy, data.color, data.size = power, colour, 6
@@ -214,17 +215,17 @@ def _traces(root, ctx):  # noqa: C901
             if d.length < 1e-3:
                 continue
             mid = (p + q) / 2
-            box = shapes.beveled_box(0.06, 0.012, d.length + 0.06, 0.0, ctx.mat("amber", emission=2.5), "trace", mid)
+            box = shapes.beveled_box(0.11, 0.014, d.length + 0.11, 0.0, ctx.mat("amber", emission=3.5), "trace", mid)
             box.rotation_euler = (0, 0, math.atan2(d.y, d.x) - math.pi / 2)
             strips.append(box)
         for p in pts:
-            strips.append(shapes.beveled_box(0.16, 0.016, 0.16, 0.02, ctx.mat("amber", emission=2.5), "pad", p))
-        if name in ("a", "b"):
+            strips.append(shapes.beveled_box(0.22, 0.018, 0.22, 0.02, ctx.mat("amber", emission=3.5), "pad", p))
+        if True:  # pulses run along every main trace
             for i, p in enumerate(dense):
                 _empty(f"path_trace_{name}_{i:02d}", p + Vector((0, 0, 0.04)), root)
     # the rest of the board: a lattice of dim traces ending in vias, in 45-degree runs
     rnd = random.Random(21)
-    dim = [ctx.mat("amber", emission=0.9), ctx.mat("neon_cyan", emission=0.9)]
+    dim = [ctx.mat("amber", emission=1.6), ctx.mat("neon_cyan", emission=1.6)]
     for _ in range(46):
         a = rnd.uniform(0, 2 * math.pi)
         p = Vector((math.cos(a), math.sin(a), 0)) * rnd.uniform(0.8, PLATEAU - 0.5)
@@ -235,20 +236,34 @@ def _traces(root, ctx):  # noqa: C901
             if q.length > PLATEAU - 0.3:
                 break
             d = q - p
-            box = shapes.beveled_box(0.035, 0.008, d.length, 0.0, mat, "lane", (p + q) / 2 + Vector((0, 0, 0.004)))
+            box = shapes.beveled_box(0.055, 0.008, d.length, 0.0, mat, "lane", (p + q) / 2 + Vector((0, 0, 0.004)))
             box.rotation_euler = (0, 0, ang - math.pi / 2)
             strips.append(box)
             p = q
-        strips.append(shapes.beveled_box(0.09, 0.012, 0.09, 0.02, mat, "via", p + Vector((0, 0, 0.004))))
+        strips.append(shapes.beveled_box(0.14, 0.014, 0.14, 0.03, mat, "via", p + Vector((0, 0, 0.004))))
     glow = shapes._join(strips, (0, 0, 0), "emit_systems_5")
+    # chip footprints on the board: dark packages with pin rows and a glowing ring
+    chips, rings = [], []
+    for x, y, w in ((0.6, -1.0, 0.7), (-3.2, 0.9, 0.5), (1.0, 2.0, 0.55), (-0.4, -2.6, 0.45)):
+        chips.append(shapes.beveled_box(w, 0.1, w, 0.02, ctx.mat("chip"), "package", (x, y, 0)))
+        for side in range(4):
+            for k in range(5):
+                t = -w / 2 + w * (k + 0.5) / 5
+                px, py = [(t, -w / 2 - 0.06), (w / 2 + 0.06, t), (t, w / 2 + 0.06), (-w / 2 - 0.06, t)][side]
+                chips.append(shapes.beveled_box(0.04, 0.03, 0.04, 0.0, ctx.mat("pin"), "pin", (x + px, y + py, 0)))
+        rings.append(shapes.beveled_box(w * 0.5, 0.012, w * 0.5, 0.0, ctx.mat("neon_cyan", emission=2.5), "core", (x, y, 0.1)))
+    shapes._join(chips, (0, 0, 0), "systems_chips").parent = root
+    ring = shapes._join(rings, (0, 0, 0), "emit_systems_9")
+    roles.name(ring, "emit_systems_9")
+    ring.parent = root
     roles.name(glow, "emit_systems_5")
     glow.parent = root
 
 
 def _beam(root):
     """The arc a data beam flies along between the phone and the computer."""
-    a = PHONE + Vector((-0.15, -0.3, 1.35))
-    b = PC + Vector((0.15, 0.15, 1.7))
+    a = PHONE + Vector((-0.2, -0.4, 1.8))
+    b = PC + Vector((0.18, 0.18, 2.05))
     for i in range(24):
         t = i / 23
         p = a.lerp(b, t) + Vector((0, 0, math.sin(math.pi * t) * 1.6))

@@ -44,10 +44,12 @@
     "pin": "#b8bcc4",
     "neon_pink": "#ff3fa4",
     "neon_cyan": "#3ff2ff",
-    "screen_cyan": "#1aa9c4",
+    "screen_cyan": "#22c4e0",
     "amber": "#ffb24a",
     "led_green": "#5dff8a",
-    "steel": "#7c8590"
+    "steel": "#7c8590",
+    "basalt_top_b": "#3d4656",
+    "basalt_top_c": "#2e3542"
   },
   "ai": {
     "ground": "#86b06a",
