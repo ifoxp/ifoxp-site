@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Object3D,
+  CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Object3D,
 } from 'three';
 
 /**
@@ -331,12 +331,10 @@ export const SCREENS: Record<string, Screen> = {
   },
 };
 
-const SHARP = 2;
-
 /** Puts a live screen on every screen_ empty; returns its per-frame update. */
-export function createScreens(marks: { obj: Object3D; content: string }[]): { update(t: number): void } {
+export function createScreens(marks: { obj: Object3D; content: string }[], opts: { sharp?: number } = {}): { update(t: number): void } {
   if (typeof document === 'undefined') return { update() {} };
-  const live: { screen: Screen; g: CanvasRenderingContext2D; tex: CanvasTexture; mesh: Mesh; last: number; seen: boolean; k: number }[] = [];
+  const live: { screen: Screen; g: CanvasRenderingContext2D; tex: CanvasTexture; mesh: Mesh; last: number; seen: boolean; near: boolean; k: number }[] = [];
   const paint = (s: { screen: Screen; g: CanvasRenderingContext2D; k: number }, t: number) => {
     s.g.setTransform(s.k, 0, 0, s.k, 0, 0);  // drawn in screen units, at k canvas pixels each
     s.screen.draw(s.g, s.screen.w, s.screen.h, t);
@@ -346,8 +344,8 @@ export function createScreens(marks: { obj: Object3D; content: string }[]): { up
     const canvas = document.createElement('canvas');
     const g = canvas.getContext('2d');
     if (!screen || !g) continue;
-    // twice the pixels, so the text stays crisp when the camera stands close
-    const k = screen.sharp ?? SHARP;
+    // more pixels where the camera stands close, so the text stays crisp
+    const k = screen.sharp ?? opts.sharp ?? 1;
     canvas.width = screen.w * k;
     canvas.height = screen.h * k;
     const tex = new CanvasTexture(canvas);
@@ -359,17 +357,21 @@ export function createScreens(marks: { obj: Object3D; content: string }[]): { up
     const mesh = new Mesh(new PlaneGeometry(1, 1), mat);
     mesh.position.set(0, 0, 0.012);  // just in front of the baked screen
     obj.add(mesh);
-    const entry = { screen, g, tex, mesh, last: 0, seen: false, k };
+    const entry = { screen, g, tex, mesh, last: 0, seen: false, near: false, k };
     paint(entry, 0);
-    // a screen out of view redraws rarely: its texture upload is the cost
-    mesh.onBeforeRender = () => { entry.seen = true; };
+    // texture uploads are the cost: a screen redraws often only while it is in view and near the camera
+    const at = new Vector3();
+    mesh.onBeforeRender = (_r, _s, camera) => {
+      entry.seen = true;
+      entry.near = camera.position.distanceTo(mesh.getWorldPosition(at)) < 9;
+    };
     live.push(entry);
   }
   return {
     update(t) {
       for (const s of live) {
         if (s.screen.spin) s.mesh.rotation.z = t * s.screen.spin;
-        if (!s.screen.animated || t - s.last < (s.seen ? 0.2 : 2)) continue;
+        if (!s.screen.animated || t - s.last < (!s.seen ? 3 : s.near ? 0.2 : 1)) continue;
         s.last = t;
         s.seen = false;
         paint(s, t);

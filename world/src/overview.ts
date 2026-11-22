@@ -277,7 +277,8 @@ export function buildOverview(
     parent.add(set.bb.mesh);
   }
 
-  const screens = createScreens(screenMarks);
+  // inside an island the camera stands close: twice the pixels there; the overview sees screens from afar
+  const screens = createScreens(screenMarks, { sharp: opts.interior ? 2 : 1 });
 
   // grass swaying on the block island's lawns, and fireflies drifting over it
   let seed = 7;
