@@ -52,8 +52,20 @@ def _dense(pl, step=2.0):
         out += [p + (q - p) * k / n for k in range(1, n + 1)]
     return np.array(out)
 RIV = _dense(RIVER)
+_KD = None
 def river_d(x, y):
     """Distance to the river's centre line, and the y of the nearest point on it (for the river's level)."""
+    global _KD
+    if x.size > 20000:                                          # big grids: a k-d tree instead of brute force
+        from mathutils.kdtree import KDTree
+        if _KD is None:
+            _KD = KDTree(len(RIV))
+            for i, (px, py) in enumerate(RIV): _KD.insert((px, py, 0), i)
+            _KD.balance()
+        fx, fy = x.ravel(), y.ravel(); d = np.empty(fx.size); ny = np.empty(fx.size)
+        for i in range(fx.size):
+            co, idx, dist = _KD.find((fx[i], fy[i], 0)); d[i] = dist; ny[i] = RIV[idx, 1]
+        return d.reshape(x.shape), ny.reshape(x.shape)
     d = np.full(x.shape, 1e9); ny = np.zeros(x.shape)
     for k in range(0, len(RIV), 400):
         seg = RIV[k:k + 400]
@@ -75,7 +87,8 @@ def land(x, y):
     base += 260 * smooth(800, 1500, np.hypot(x, y - 350))       # a ring of high ground far off
     w = 12
     x, y = xr_, yr_
-    wall = level(ny) + np.maximum(0, d - w) * (1.8 * gorge + .25 * (1 - gorge)) + 1.5
+    ex_ = np.maximum(0, d - w)                                     # a narrow shore before the wall rises
+    wall = level(ny) + 1.5 + np.where(ex_ < 3, ex_ * .15, .45 + (ex_ - 3) * (1.8 * gorge + .25 * (1 - gorge)))
     z = np.minimum(base, wall)
     return np.where(d < w, level(ny) - 2.5, z)
 
@@ -449,6 +462,133 @@ elif MODE in ('look_cycles', 'look_eevee'):
             except Exception as e: print('eevee setting', attr, e)
     os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.join(OUT, MODE + '.png')
     t0 = time.time(); bpy.ops.render.render(write_still=True); print('RENDER TIME', MODE, round(time.time() - t0, 1), 's')
+elif MODE == 'art':
+    # art pass, step 2 with the light fixes: detailed ground, patchy snow, water, a waterfall, sun, valley fog, clouds
+    import time
+    from lib import land_material, water_material, snowy_material, simple_material, snow_on_materials, node
+    FOGC = (.70, .75, .82)
+    # 1. the coarse ground drops 0.6 m and a fine one (0.8 m cells) covers everywhere the camera goes
+    grid_o = next(o for o in sc.objects if o.get('kind') == 'ground'); grid_o.location.z = -.6
+    X0, X1, Y0, Y1, NX, NY = -300, 300, -130, 470, 750, 750
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(grid_o.data)                     # cut the coarse ground away under the fine one
+    gone = [f for f in bm.faces if all(X0 + 6 < v.co.x < X1 - 6 and Y0 + 6 < v.co.y < Y1 - 6 for v in f.verts)]
+    bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(grid_o.data); bm.free()
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=NX, y_subdivisions=NY, size=1)
+    fine = bpy.context.active_object; me = fine.data
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    co[:, 0] = X0 + (co[:, 0] + .5) * (X1 - X0); co[:, 1] = Y0 + (co[:, 1] + .5) * (Y1 - Y0)
+    t0 = time.time(); z = land(co[:, 0], co[:, 1]); d_, _ = river_d(co[:, 0], co[:, 1])
+    bank = smooth(12, 20, d_)
+    z += bank * (fbm(co[:, 0] / 7, co[:, 1] / 7, 4, 41) - .5) * 1.0 + (fbm(co[:, 0] / 2.2, co[:, 1] / 2.2, 3, 43) - .5) * .25
+    co[:, 2] = z; me.vertices.foreach_set('co', co.ravel()); me.update()
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
+    print('fine ground', len(me.vertices), 'verts in', round(time.time() - t0, 1), 's')
+    groundm = land_material('ground', 0, FOGC)
+    fine.data.materials.append(groundm)
+    grid_o.data.materials.clear(); grid_o.data.materials.append(snowy_material('far_ground', 'cliff_side', 30, .55, FOGC, 0))   # far slopes: whole snow, rock only on the steep
+    # 2. the river: ice creeping from the banks; 3. the waterfall: a curved, streaming curtain with mist at its foot
+    riv = sc.objects['river']; rme = riv.data
+    rc = np.empty(len(rme.vertices) * 3); rme.vertices.foreach_get('co', rc); rc = rc.reshape(-1, 3)
+    edge = np.tile([1.0, 1.0], len(rc) // 2)                                    # both verts of each pair are on a bank
+    a_ = rme.attributes.new('edge', 'FLOAT', 'POINT'); a_.data.foreach_set('value', edge.astype(np.float32))
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(rme); bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-3 or True], cuts=6, use_grid_fill=True); bm.to_mesh(rme); bm.free()
+    rc = np.empty(len(rme.vertices) * 3); rme.vertices.foreach_get('co', rc); rc = rc.reshape(-1, 3)
+    dd, _ = river_d(rc[:, 0], rc[:, 1]); rme.attributes['edge'].data.foreach_set('value', np.clip(dd / 13, 0, 1).astype(np.float32))
+    riv.data.materials.clear(); riv.data.materials.append(water_material(FOGC))
+    fall_old = next(o for o in sc.objects if o.get('kind') == 'water' and o.name != 'river'); bpy.data.objects.remove(fall_old)
+    fm = bpy.data.materials.new('fall'); fm.use_nodes = True; nt = fm.node_tree; nt.nodes.clear(); L = nt.links.new
+    out = node(nt, 'ShaderNodeOutputMaterial'); tc = node(nt, 'ShaderNodeTexCoord')
+    mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (6, 6, .35); L(tc.outputs['Object'], mp.inputs['Vector'])
+    st = node(nt, 'ShaderNodeTexNoise', Scale=1.8, Detail=8.0, Roughness=.6); L(mp.outputs['Vector'], st.inputs['Vector'])
+    ramp = node(nt, 'ShaderNodeMapRange'); ramp.inputs['From Min'].default_value = .38; ramp.inputs['From Max'].default_value = .62; L(st.outputs['Fac'], ramp.inputs['Value'])
+    white = node(nt, 'ShaderNodeBsdfPrincipled'); white.inputs['Base Color'].default_value = (.85, .92, .97, 1); white.inputs['Roughness'].default_value = .35
+    white.inputs['Subsurface Weight'].default_value = .4
+    tr = node(nt, 'ShaderNodeBsdfTransparent'); mx = node(nt, 'ShaderNodeMixShader'); L(ramp.outputs['Result'], mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(white.outputs[0], mx.inputs[2])
+    L(mx.outputs[0], out.inputs['Surface'])
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=24, y_subdivisions=40, size=1)
+    fall = bpy.context.active_object; fme = fall.data
+    fc = np.empty(len(fme.vertices) * 3); fme.vertices.foreach_get('co', fc); fc = fc.reshape(-1, 3)
+    u, v = fc[:, 0] + .5, fc[:, 1] + .5                                            # u across, v down the fall
+    fc[:, 0] = (u - .5) * 24; fc[:, 2] = 46 - v * 46; fc[:, 1] = -np.sin(np.minimum(v * 3, 1) * math.pi / 2) * 3 - v * 1.5   # it leaves the lip, then drops
+    fme.vertices.foreach_set('co', fc.ravel()); fme.update(); fme.materials.append(fm)
+    fall.location = (315 * K, FALL_Y, 0); fall.rotation_euler = (0, 0, math.radians(-38) + math.pi)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1); mist = bpy.context.active_object
+    mist.scale = (18, 14, 10); mist.location = (315 * K, FALL_Y - 6, 3)
+    mm = bpy.data.materials.new('mist'); mm.use_nodes = True; mt = mm.node_tree; mt.nodes.clear()
+    mo = mt.nodes.new('ShaderNodeOutputMaterial'); mv = mt.nodes.new('ShaderNodeVolumePrincipled'); mv.inputs['Density'].default_value = .06
+    mt.links.new(mv.outputs[0], mo.inputs['Volume']); mist.data.materials.append(mm)
+    # 4. stones, wood, water's company: the same as step 1
+    mats = {'rock': snowy_material('rockm', 'cliff_side', 3, .72, FOGC, 0, tint=(.75, .77, .8)),
+            'house': snowy_material('logs', 'pine_bark', 1.2, .85, FOGC, 0, tint=(.55, .42, .32), saturation=.6, value=.7),
+            'tree': simple_material('needles', (.035, .09, .055), .85), 'trunk': simple_material('bark', (.12, .08, .05), .9),
+            'fire': simple_material('fire', (1, .5, .15), .5, (1, .45, .12), 30), 'vine': simple_material('vine', (.08, .2, .06), .8),
+            'moss': snowy_material('mossy', 'cliff_side', 2, .8, FOGC, 0, tint=(.45, .6, .35), saturation=.6)}
+    for k in ('tower', 'bridge', 'ruin', 'summit', 'portal'): mats[k] = mats['rock']
+    snow_on_materials(type('o', (), {'material_slots': [type('s', (), {'material': mats['tree']})()]})(), .25)
+    for o in sc.objects:
+        k = o.get('kind')
+        if k in mats and o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(mats[k])
+    # 5. the sun from the side and behind (about 20 degrees up): warm on the slopes facing us, blue in the shadows
+    w = sc.world; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputWorld'); bg = nt.nodes.new('ShaderNodeBackground'); sky = nt.nodes.new('ShaderNodeTexSky')
+    sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_elevation = math.radians(20); sky.sun_rotation = math.radians(-110); sky.sun_disc = False
+    sky.altitude = 400; sky.air_density = 1.2; sky.aerosol_density = 1.2
+    nt.links.new(sky.outputs[0], bg.inputs[0]); nt.links.new(bg.outputs[0], out.inputs[0]); bg.inputs[1].default_value = .5
+    for o in [o for o in sc.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
+    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 6.5; sun.color = (1, .82, .6); sun.angle = math.radians(.6)
+    so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
+    so.rotation_euler = Vector((-.83, -.42, -.36)).to_track_quat('-Z', 'Y').to_euler()   # light travels west and towards us
+    # 6. fog that lies in the valleys and over the water, thin above
+    bpy.ops.mesh.primitive_cube_add(size=1); fog = bpy.context.active_object; fog.scale = (1400, 1400, 220); fog.location = (0, 250, 100)
+    fmt = bpy.data.materials.new('fog'); fmt.use_nodes = True; ft = fmt.node_tree; ft.nodes.clear(); L = ft.links.new
+    fo = node(ft, 'ShaderNodeOutputMaterial'); vol = node(ft, 'ShaderNodeVolumePrincipled')
+    vol.inputs['Color'].default_value = (.95, .96, 1, 1); vol.inputs['Anisotropy'].default_value = .7
+    geo = node(ft, 'ShaderNodeNewGeometry'); sep = node(ft, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], sep.inputs[0])
+    m1 = node(ft, 'ShaderNodeMath', operation='MULTIPLY'); m1.inputs[1].default_value = -1 / 9; L(sep.outputs['Z'], m1.inputs[0])
+    ex = node(ft, 'ShaderNodeMath', operation='EXPONENT'); L(m1.outputs[0], ex.inputs[0])
+    nz = node(ft, 'ShaderNodeTexNoise', Scale=.015, Detail=3.0); L(geo.outputs['Position'], nz.inputs['Vector'])
+    wisp = node(ft, 'ShaderNodeMapRange'); wisp.inputs['From Min'].default_value = .35; wisp.inputs['From Max'].default_value = .7; L(nz.outputs['Fac'], wisp.inputs['Value'])
+    m2 = node(ft, 'ShaderNodeMath', operation='MULTIPLY'); L(ex.outputs[0], m2.inputs[0]); L(wisp.outputs['Result'], m2.inputs[1])
+    m3 = node(ft, 'ShaderNodeMath', operation='MULTIPLY_ADD'); m3.inputs[1].default_value = .14; m3.inputs[2].default_value = .0006; L(m2.outputs[0], m3.inputs[0])
+    L(m3.outputs[0], vol.inputs['Density']); L(vol.outputs[0], fo.inputs['Volume']); fog.data.materials.append(fmt)
+    # 7. clouds: a high sheet, broken by noise into wisps and heavier banks over the hills
+    bpy.ops.mesh.primitive_plane_add(size=1); cl = bpy.context.active_object; cl.scale = (6000, 6000, 1); cl.location = (0, 1500, 520)
+    cm = bpy.data.materials.new('clouds'); cm.use_nodes = True; ct = cm.node_tree; ct.nodes.clear(); L = ct.links.new
+    co_ = node(ct, 'ShaderNodeOutputMaterial'); ctc = node(ct, 'ShaderNodeTexCoord')
+    cmp = node(ct, 'ShaderNodeMapping'); cmp.inputs['Scale'].default_value = (1 / 700, 1 / 260, 1); L(ctc.outputs['Object'], cmp.inputs['Vector'])
+    cn = node(ct, 'ShaderNodeTexNoise', Scale=2.5, Detail=10.0, Roughness=.62); L(cmp.outputs['Vector'], cn.inputs['Vector'])
+    cr = node(ct, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); cr.inputs['From Min'].default_value = .5; cr.inputs['From Max'].default_value = .72; L(cn.outputs['Fac'], cr.inputs['Value'])
+    cw = node(ct, 'ShaderNodeBsdfPrincipled'); cw.inputs['Base Color'].default_value = (1, .97, .94, 1); cw.inputs['Roughness'].default_value = 1
+    cw.inputs['Emission Color'].default_value = (1, .93, .85, 1); cw.inputs['Emission Strength'].default_value = .35
+    ctr = node(ct, 'ShaderNodeBsdfTransparent'); cmx = node(ct, 'ShaderNodeMixShader'); L(cr.outputs['Result'], cmx.inputs[0]); L(ctr.outputs[0], cmx.inputs[1]); L(cw.outputs[0], cmx.inputs[2])
+    L(cmx.outputs[0], co_.inputs['Surface']); cl.data.materials.append(cm)
+    # grade: a touch of contrast; warmth and cold come from the lights themselves
+    sc.view_settings.view_transform = 'AgX'
+    for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
+        try: sc.view_settings.look = look; break
+        except TypeError: pass
+    sc.view_settings.exposure = -.7
+    # renders: the summit and three moments of the flight
+    sc.render.engine = 'BLENDER_EEVEE' if os.environ.get('ENGINE', 'eevee') == 'eevee' else 'CYCLES'
+    if sc.render.engine == 'BLENDER_EEVEE':
+        for attr, val in (('use_raytracing', True), ('volumetric_tile_size', '4'), ('volumetric_samples', 128), ('volumetric_end', 3000.0),
+                          ('use_volumetric_shadows', True), ('taa_render_samples', 64), ('use_shadows', True)):
+            try: setattr(sc.eevee, attr, val)
+            except Exception as e: print('eevee setting', attr, e)
+    else:
+        sc.cycles.samples = 96; sc.cycles.max_bounces = 6
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 864
+    rots = orient(route)
+    shots = {'summit': (STATIONS['summit'][0], Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y'))}
+    for f in (int(os.environ.get('F1', 120)), int(os.environ.get('F2', 430)), int(os.environ.get('F3', 600))):
+        shots[f'f{f:03d}'] = (tuple(route[f]), rots[f])
+    os.makedirs(OUT, exist_ok=True); cam.rotation_mode = 'QUATERNION'
+    for name, (p_, q_) in shots.items():
+        cam.location = p_; cam.rotation_quaternion = q_
+        sc.render.filepath = os.path.join(OUT, f'art_{name}.png'); t0 = time.time(); bpy.ops.render.render(write_still=True)
+        print('RENDER', name, round(time.time() - t0, 1), 's')
 elif MODE == 'hero':
     q = Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y')
     cam.location = STATIONS['summit'][0]; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q

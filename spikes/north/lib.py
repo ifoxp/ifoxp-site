@@ -208,3 +208,42 @@ def snow_on_materials(obj, snow_line=0.35, amount=1.0):
         L(cov.outputs['Result'], mix.inputs['Factor'])
         L([s for s in mix.outputs if s.type == 'RGBA'][0], p.inputs['Base Color'])
         m['snowed'] = True
+
+# ---------------------------------------------------------------- ground and water (shared by the scenes)
+def land_material(name, fog_density, FOG=(.66, .72, .8)):
+    """Forest floor on the flats, rock on the steep, snow lying in patches over both."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+    out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, 5)
+    ground = textured_bsdf(nt, co, 'forest_ground_04', saturation=.8, value=.8)
+    rockc = coords(nt, 30); rock = textured_bsdf(nt, rockc, 'cliff_side', tint=(.72, .74, .76), saturation=.25, value=.8)
+    steep = snow_cover(nt, co, .78, .08)                       # 1 on the flats, 0 on cliffs
+    base = node(nt, 'ShaderNodeMixShader'); L(steep, base.inputs[0]); L(rock.outputs[0], base.inputs[1]); L(ground.outputs[0], base.inputs[2])
+    snow = snow_bsdf(nt, co)
+    flat = snow_cover(nt, co, .6, .2)                       # a soft edge where snow gives way to rock
+    patches = node(nt, 'ShaderNodeTexNoise', Scale=.16, Detail=8.0, Roughness=.62); tc = node(nt, 'ShaderNodeTexCoord'); L(tc.outputs['Object'], patches.inputs['Vector'])
+    pr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pr.inputs['From Min'].default_value = .36; pr.inputs['From Max'].default_value = .43
+    L(patches.outputs['Fac'], pr.inputs['Value'])
+    cover = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(flat, cover.inputs[0]); L(pr.outputs['Result'], cover.inputs[1])
+    top = node(nt, 'ShaderNodeMixShader'); L(cover.outputs[0], top.inputs[0]); L(base.outputs[0], top.inputs[1]); L(snow.outputs[0], top.inputs[2])
+    L(fog_mix(nt, top.outputs[0], FOG, fog_density), out.inputs['Surface'])
+    return m
+
+def water_material(FOG=(.66, .72, .8)):
+    m = bpy.data.materials.new('water'); m.use_nodes = True
+    nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+    out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, 30)
+    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Base Color'].default_value = (.015, .035, .04, 1); w.inputs['Roughness'].default_value = .04
+    rip = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=4.0); L(co, rip.inputs['Vector'])
+    b = node(nt, 'ShaderNodeBump', Strength=.12); L(rip.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], w.inputs['Normal'])
+    ice = node(nt, 'ShaderNodeBsdfPrincipled'); ice.inputs['Base Color'].default_value = (.7, .8, .86, 1); ice.inputs['Roughness'].default_value = .25
+    cr = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE', Scale=2.0); L(co, cr.inputs['Vector'])
+    ib = node(nt, 'ShaderNodeBump', Strength=.3); L(cr.outputs['Distance'], ib.inputs['Height']); L(ib.outputs['Normal'], ice.inputs['Normal'])
+    edge = node(nt, 'ShaderNodeAttribute', attribute_name='edge')
+    jag = node(nt, 'ShaderNodeTexNoise', Scale=1.5, Detail=8.0); L(co, jag.inputs['Vector'])
+    s = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(jag.outputs['Fac'], s.inputs[0]); s.inputs[1].default_value = .5; L(edge.outputs['Fac'], s.inputs[2])
+    mr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); mr.inputs['From Min'].default_value = .95; mr.inputs['From Max'].default_value = 1.02
+    L(s.outputs[0], mr.inputs['Value'])
+    mx = node(nt, 'ShaderNodeMixShader'); L(mr.outputs['Result'], mx.inputs[0]); L(w.outputs[0], mx.inputs[1]); L(ice.outputs[0], mx.inputs[2])
+    L(fog_mix(nt, mx.outputs[0], FOG, .00006), out.inputs['Surface'])
+    return m
