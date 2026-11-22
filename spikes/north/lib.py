@@ -17,7 +17,7 @@ def use_gpu(sc):
         if gpus:
             sc.cycles.device = 'GPU'
             sc.render.use_persistent_data = True        # keep the built scene between frames and layers
-            try: sc.cycles.denoising_use_gpu = True     # denoise on the card too, not on the CPU between frames
+            try: sc.cycles.denoising_use_gpu = os.environ.get('GPU_DENOISE', '1') == '1'   # denoise on the card too, not on the CPU between frames
             except AttributeError: pass
             print('RENDER ON', gpus[0].name); return True
     except Exception as e:
@@ -98,8 +98,8 @@ def snow_cover(nt, coord, snow_line, spread=0.06):
     L = nt.links.new
     geo = node(nt, 'ShaderNodeNewGeometry')
     sep = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sep.inputs['Vector'])
-    nz = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=8.0, Roughness=0.6); L(coord, nz.inputs['Vector'])
-    jit = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); jit.inputs[1].default_value = 0.35; jit.inputs[2].default_value = -0.17
+    nz = node(nt, 'ShaderNodeTexNoise', Scale=0.9, Detail=3.0, Roughness=0.5); L(coord, nz.inputs['Vector'])
+    jit = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); jit.inputs[1].default_value = 0.3; jit.inputs[2].default_value = -0.15
     L(nz.outputs['Fac'], jit.inputs[0])
     zs = node(nt, 'ShaderNodeMath', operation='ADD'); L(sep.outputs['Z'], zs.inputs[0]); L(jit.outputs[0], zs.inputs[1])
     cov = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
@@ -221,9 +221,13 @@ def land_material(name, fog_density, FOG=(.66, .72, .8)):
     base = node(nt, 'ShaderNodeMixShader'); L(steep, base.inputs[0]); L(rock.outputs[0], base.inputs[1]); L(ground.outputs[0], base.inputs[2])
     snow = snow_bsdf(nt, co)
     flat = snow_cover(nt, co, .6, .2)                       # a soft edge where snow gives way to rock
-    patches = node(nt, 'ShaderNodeTexNoise', Scale=.16, Detail=8.0, Roughness=.62); tc = node(nt, 'ShaderNodeTexCoord'); L(tc.outputs['Object'], patches.inputs['Vector'])
-    pr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pr.inputs['From Min'].default_value = .36; pr.inputs['From Max'].default_value = .43
-    L(patches.outputs['Fac'], pr.inputs['Value'])
+    patches = node(nt, 'ShaderNodeTexNoise', Scale=.07, Detail=2.5, Roughness=.5); tc = node(nt, 'ShaderNodeTexCoord'); L(tc.outputs['Object'], patches.inputs['Vector'])
+    pr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pr.inputs['From Min'].default_value = .30; pr.inputs['From Max'].default_value = .37
+    g_ = node(nt, 'ShaderNodeNewGeometry'); warm = node(nt, 'ShaderNodeVectorMath', operation='DOT_PRODUCT')
+    L(g_.outputs['Normal'], warm.inputs[0]); warm.inputs[1].default_value = (.97, -.25, .12)      # how squarely the slope faces the sun
+    melt = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(warm.outputs['Value'], melt.inputs[0]); melt.inputs[1].default_value = -.05
+    L(patches.outputs['Fac'], melt.inputs[2])
+    L(melt.outputs[0], pr.inputs['Value'])                                                         # thaws open on the sunny slopes
     cover = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(flat, cover.inputs[0]); L(pr.outputs['Result'], cover.inputs[1])
     top = node(nt, 'ShaderNodeMixShader'); L(cover.outputs[0], top.inputs[0]); L(base.outputs[0], top.inputs[1]); L(snow.outputs[0], top.inputs[2])
     L(fog_mix(nt, top.outputs[0], FOG, fog_density), out.inputs['Surface'])
@@ -233,9 +237,9 @@ def water_material(FOG=(.66, .72, .8)):
     m = bpy.data.materials.new('water'); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, 30)
-    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Base Color'].default_value = (.015, .035, .04, 1); w.inputs['Roughness'].default_value = .04
-    rip = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=4.0); L(co, rip.inputs['Vector'])
-    b = node(nt, 'ShaderNodeBump', Strength=.12); L(rip.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], w.inputs['Normal'])
+    w = node(nt, 'ShaderNodeBsdfPrincipled'); w.inputs['Base Color'].default_value = (.006, .016, .02, 1); w.inputs['Roughness'].default_value = .12
+    rip = node(nt, 'ShaderNodeTexNoise', Scale=70.0, Detail=8.0, Roughness=.6); L(co, rip.inputs['Vector'])
+    b = node(nt, 'ShaderNodeBump', Strength=.6, Distance=.05); L(rip.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], w.inputs['Normal'])
     ice = node(nt, 'ShaderNodeBsdfPrincipled'); ice.inputs['Base Color'].default_value = (.7, .8, .86, 1); ice.inputs['Roughness'].default_value = .25
     cr = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE', Scale=2.0); L(co, cr.inputs['Vector'])
     ib = node(nt, 'ShaderNodeBump', Strength=.3); L(cr.outputs['Distance'], ib.inputs['Height']); L(ib.outputs['Normal'], ice.inputs['Normal'])
