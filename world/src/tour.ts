@@ -52,6 +52,7 @@ const UP = 3.2;
 const LOOK_UP = 0.6;
 const PORTRAIT = 1.45;
 const PANEL_SHIFT = 2.0;
+const SHEET_DROP = 3.2;
 
 /**
  * Where the camera stands for a stop: outside it, looking back across the
@@ -68,6 +69,8 @@ export function stopPose(at: Vector3, centre: Vector3, aspect: number): { pos: V
   const look = at.clone().add(new Vector3(0, LOOK_UP, 0));
   // on wide screens the case panel covers the right side: aim right of the stop
   // so it lands in the left part of the frame (screen right = view x up)
+  // on tall screens the bottom sheet covers the lower half: aim below the stop to lift it
+  if (aspect < 1) look.y -= SHEET_DROP;
   if (aspect >= 1) look.add(new Vector3().crossVectors(out.clone().negate(), new Vector3(0, 1, 0)).multiplyScalar(PANEL_SHIFT));
   return { pos, look };
 }

@@ -132,6 +132,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
     const backToIslands = () => {
       entering?.abort();
       entering = null;
+      if (session) setPost(false);
       session?.leave();
       session = null;
       if (card) card.hidden = true;
@@ -181,9 +182,15 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
       }, entering.signal);
       entering = null;
       if (session && card) card.hidden = true;
+      if (session) setPost(true);
     };
     card?.querySelector('button')?.addEventListener('click', backToIslands);
 
+    const setPost = (island: boolean) => {
+      post.dispose();
+      post = createPost(renderer, scene, camera, settings, { island });
+      post.setSize(root.clientWidth || 1, root.clientHeight || 1);
+    };
     const resize = () => {
       const w = root.clientWidth || 1;
       const h = root.clientHeight || 1;
@@ -224,7 +231,7 @@ export async function boot(root: HTMLElement): Promise<'running' | 'fallback'> {
           settings = settingsFor(next);
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
           post.dispose();
-          post = createPost(renderer, scene, camera, settings);
+          post = createPost(renderer, scene, camera, settings, { island: !!session });
           overview.applySettings(settings);  // e.g. no grass on a device that cannot keep up
           resize();
         }

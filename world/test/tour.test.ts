@@ -49,6 +49,9 @@ describe('stopPose', () => {
     expect(look.clone().sub(at).dot(right)).toBeGreaterThan(1);
     expect(stopPose(at, centre, 0.5).look.clone().sub(at).setY(0).length()).toBeLessThan(0.01);
   });
+  it('portrait poses aim below the stop, so it sits above the bottom sheet', () => {
+    expect(stopPose(at, centre, 0.5).look.y).toBeLessThan(at.y - 1);
+  });
   it('portrait poses stand further back', () => {
     const wide = stopPose(at, centre, 16 / 9).pos.distanceTo(at);
     const tall = stopPose(at, centre, 0.5).pos.distanceTo(at);

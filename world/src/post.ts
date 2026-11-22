@@ -3,7 +3,7 @@ import {
   type Camera, type Scene, type WebGLRenderer,
 } from 'three';
 import {
-  BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect,
+  BloomEffect, EffectComposer, EffectPass, RenderPass, TiltShiftEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import type { Settings } from './quality';
 
@@ -19,8 +19,15 @@ export interface Post {
  * bloom only where the tier allows, at half resolution, catching just the
  * glowing parts: strips, windows, pulses, sparks, the portal.
  */
-export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera, s: Settings): Post {
-  if (!s.bloom) {
+/** The passes a frame goes through: none without bloom; tilt-shift only inside an island. */
+export function postEffects(s: Settings, opts: { island: boolean }): string[] {
+  if (!s.bloom) return [];
+  return ['bloom', 'vignette', ...(opts.island ? ['tilt'] : []), 'tonemap'];
+}
+
+export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera, s: Settings, opts = { island: false }): Post {
+  const names = postEffects(s, opts);
+  if (!names.length) {
     renderer.toneMapping = ACESFilmicToneMapping;
     return {
       render: () => renderer.render(scene, camera),
@@ -38,11 +45,12 @@ export function createPost(renderer: WebGLRenderer, scene: Scene, camera: Camera
     mipmapBlur: true,
     resolutionScale: 0.5,
   });
-  // darker corners pull the eye in. (A tilt-shift blur was tried and dropped:
-  // the overview's islands fill the frame top to bottom, so it blurred them;
-  // it belongs to the close island scenes.)
+  // darker corners pull the eye in (the overview has no tilt-shift: its islands
+  // fill the frame top to bottom, so it blurred them)
   const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.55 });
-  composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+  // inside an island the camera is close: a miniature's soft top and bottom edges
+  const tilt = names.includes('tilt') ? [new TiltShiftEffect({ focusArea: 0.6, feather: 0.3, resolutionScale: 0.5 })] : [];
+  composer.addPass(new EffectPass(camera, bloom, vignette, ...tilt, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
   return {
     render: (dt) => composer.render(dt),
     setSize: (w, h) => composer.setSize(w, h, false),
