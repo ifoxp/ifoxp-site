@@ -67,18 +67,18 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Needle cards: `needle_material` cuts needles out of a ribbon by its u/v attributes; renders need transparent_max_bounces ~48.
 - Left for 8/10: juniper still a little pine-like; spruce tiers want gaps and flat sprays; umbel side stems are straight wires.
 
-## Trees (stage 2): middle ground done at 7/10, near trunks 5/10 — https://claude.ai/artifact/3FyE57vYvSJEtkwkjgrcRX
-- `trees.py -- sheet <seed>` | `-- one <species> <seed>` | `-- bark <species> <seed>` (a near trunk from 2.6 m).
+## Done: trees (stage 2) — 7/10, the whole set ready for a scene (owner chose hero trunks too): https://claude.ai/artifact/3FyE57vYvSJEtkwkjgrcRX
+- `trees.py -- sheet <seed>` | `-- one <species> <seed>` | `-- bark <species> <seed>` (near trunk from 2.6 m). `HERO=1` (or bark mode)
+  turns on near-camera detail: 192×140 trunk mesh, cellular bark plates (3-D, no seam) 10–20 cm with 3 cm furrows, a
+  `furrow` attribute (dark + snow in furrows, windward only), NURBS twigs with round sections.
 - Owner's rule (2026-11-25): before any asset, look at the GoW refs in `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`
-  (private, never commit/publish) and give them to the critic; what they show for trees is in BRIEF.md.
-- Reworked to the refs: 70 % of spruces ragged and dying (hairy dead lower crown, live clumps up top, snapped tops,
-  icicles), 30 % dense; pines with sparse drooping crowns and stubs; olive-amber larch in flat tiers; grey snags with
-  dead twigs hanging all the way up; every tree leans its own way; snow lines on limbs (`snow_line`) and patchy
-  wind-plastered frost on trunks.
-- Critic rounds: 4 → 6 → 5 → 6 → 6 → 6 (sheets 7, near trunks 5).
-- Left: hero trunks for the foreground (deep grey-brown plates 10–20 cm, 2–4 cm relief that breaks the outline, bark
-  texture 2× larger and cooler; tapered twigs with collars and splintered ends; frost in the furrows; snag wood silver-
-  grey 0.3–0.4 albedo); larch sprays into drooping sub-sprays; spruce snow ridges along upper branchlets.
+  (private, never commit/publish) and give them to the critic; what they show is in BRIEF.md.
+- Species to the refs: ragged dying spruces (70 %) / dense (30 %), sparse pines, olive-amber larch in flat tiers, grey
+  snags (own dead-wood shader: grain, checks, splits, knot holes, grime streaks, ~0.3 albedo) with twigs hanging all
+  the way up; `stiff` dead twigs (kinks, hard taper, dip 20–60°, log-normal lengths, a third snapped); snow lines on
+  limbs, patchy frost on ledges and in furrows; icicles.
+- Critic: trees 4 → 6 → 5 → 6 → 6 → 7; near trunks 5 → 5 → 6 → 6 → 6 → 7 (snag near 6.5).
+- Left for a hero shot of a near snag: twig bark texture spirals (align mapping to the twig axis); larch sprays a bit topiary.
 
 ## Next step
 The scatter tool:
@@ -89,4 +89,5 @@ The scatter tool:
   (kind, seed, position, rotation) the art pass instances;
 - the props sit on sloped terrain, not z=0: drift/bank/loaf assume flat ground at z=0, so place each asset in its own frame
   and tilt/sink it to the terrain, or rebuild the skirts against the terrain height;
-- first zone: the wood by the house, still render, critic, owner. Then trees (4 species: scraggly pine, dead snag, gold birch/larch, spruce).
+- first zone: the wood by the house (look at the refs first), still render, critic, owner. Then vignettes (fallen trees with
+  root plates, stumps with lingonberry in the lee, Viking fences/posts from annie-hsu-1).
