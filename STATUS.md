@@ -81,6 +81,7 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Left for a hero shot of a near snag: twig bark texture spirals (align mapping to the twig axis); larch sprays a bit topiary.
 
 ## Next step
+Owner's choice (2026-11-25 21:00): **the scatter tool and zone 1** (the wood by the house). Start by looking at the GoW refs.
 The scatter tool:
 - export the camera path from `blockout.py` (intro route + hops + stations: position and look direction per frame) and the
   terrain height function to a JSON/npz the scatter script reads;
