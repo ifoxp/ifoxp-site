@@ -279,8 +279,8 @@ def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2
         for _ in range(120):
             if inside(tb, p) and tb.find_nearest(p)[2] > .015: return p   # in the wood, not just touching a wall
             p.z -= .03 * sgn
-        print('FLOAT', name, tuple(round(x, 2) for x in p), flush=True)
-        return p
+        print('FLOAT', name, tuple(round(x, 2) for x in p), 'dropped', flush=True)
+        return None                                               # never place what cannot sit in the wood
     splines, spl = [], trees.Acc()
     zz = np.sort(rng.uniform(L * .2, max(L * .25, min(L * .97, L - jag - .1)), int(rng.integers(*stubs)))) if stubs[1] > 0 else []   # none on wood the break tore away
     longs_ = set(rng.choice(len(zz), min(longs, len(zz)), replace=False)) if len(zz) else set()
@@ -304,6 +304,7 @@ def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2
         pa = a0 + rng.normal(0, .3 if k == 0 else .45); f = min(1, max(0, .55 + .6 * math.cos(pa - a0))) ** .9; out = Vector((math.cos(pa), math.sin(pa), 0))
         ln = L * rng.uniform(*spike) if spike and k == 0 else jag * f * (rng.uniform(.2, .45) if k == 0 else rng.uniform(.1, .3))   # short: a long thin one reads as a pin
         b0 = c[-1] + out * Rt * rng.uniform(.78, .92) + Vector((0, 0, -jag + jag * f - .15)); b1 = rooted(b0)
+        if b1 is None: continue
         splinter(spl, b1, Vector((0, 0, 1)), out, ln + .15 + (b0 - b1).length, Rt * (rng.uniform(.3, .45) if spike and k == 0 else rng.uniform(.25, .4)), rng)   # the tall one is a broad slab of the wall
     fib = trees.Acc()
     def fibres(cen, a_, j_, Rr, sgn):
@@ -324,7 +325,8 @@ def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2
     if butt == 'snapped':                                        # the torn butt: splinters running on along the trunk, past the break
         for k in range(int(rng.integers(2, 5))):
             pa = ab + rng.normal(0, .5); out = Vector((math.cos(pa), math.sin(pa), 0))
-            splinter(spl, rooted(c[0] + out * R0 * rng.uniform(.7, .9) + Vector((0, 0, .15)), -1), Vector((0, 0, -1)), out, .15 + jb * rng.uniform(.3, .8), R0 * rng.uniform(.12, .25), rng)
+            b1 = rooted(c[0] + out * R0 * rng.uniform(.7, .9) + Vector((0, 0, .15)), -1)
+            if b1 is not None: splinter(spl, b1, Vector((0, 0, -1)), out, .15 + jb * rng.uniform(.3, .8), R0 * rng.uniform(.12, .25), rng)
     bow, oval = L * rng.uniform(.015, .04) * rng.choice([-1, 1]), rng.uniform(1.08, 1.22)
     def pre(co):                                                 # a gentle bow along the trunk and an oval section
         co = np.array(co, float); co[:, 0] = co[:, 0] * oval + bow * np.sin(np.pi * np.clip(co[:, 2] / L, 0, 1)); return co
