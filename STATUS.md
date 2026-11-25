@@ -43,32 +43,26 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Lessons: hole closing must stay off steep faces (a 25 cm closing on 78° faces made blankets); a drift rim a few mm above the ground reads as a dark crack, so tuck it under.
 - Left for 8/10: a visible leeward cornice/wind crest on cap tops (needs a geometry pass; do it in the scene under real light), a few small holes on sloped faces, one fully buried flat slab.
 
-## In progress: ground kit (`spikes/north/props.py -- sheet <seed>`, a row per kind: log, stump, branches)
-Assets on the PC at 2k: dead_tree_trunk, dead_tree_trunk_02, tree_stump_01/02, dry_branches_medium_01 (a/b/c), root_cluster_01
-(root plate: dropped until the fallen-tree vignettes, alone it reads as a shell). kit.snowcap now takes `island` (smallest patch),
-`shed` (slope falloff) and `peaks` (dusting on convex tops); its relax step can't move a vertex further than the layer's depth (no webs).
-**Owner's rule (2026-11-25):** what works for one kind must not get worse while tuning another. So wood gets its own copy:
-`woodsnow.py` (a copy of kit.snowcap/drift, reworked for wood: a loaf along the axis, at most ~0.6× the local diameter,
-no cornice, side banks instead of tails) used by props.py; boulders keep `kit.snowcap` untouched. Before every commit
-re-render `boulder.py -- sheet 1` and check it is unchanged (a pixel diff against a saved reference).
-Critic round 1: **4/10**. To fix, most important first:
-1. Stumps read as boulders: the Poly Haven stumps are rotten conical mounds with no cut top. Options: a procedural stump
-   (a bark cylinder from `pine_bark`/`bark_brown_02` with a flat or splintered top + 4–6 root flares), or cut the bottom of
-   dead_tree_trunk_02 upright. It needs a real cap on top and a small skirt that doesn't bury the roots.
-2. The loaf on logs/branches is a flat slab, sometimes wider than the wood: limit depth to ~0.6× the local diameter, round it,
-   taper it at the ends and over thin parts, break it into a few gaps.
-3. Snow runs past the wood (a free strip off a branch tip): almost certainly the leeward cornice `lip` in snowcap. Add a
-   `cornice` parameter (1 for rocks, 0 for wood).
-4. Logs too thin: scale logs by diameter (30–50 cm), not by length.
-5. Contact: sink logs 20–40 % of their diameter and add a low bank along both sides (a drift with no tail, e.g. a `tail` parameter);
-   keep branches partly buried.
-6. One branch stands upright like a sapling: align the longest axis horizontal before the tilt.
+## Done: ground kit (critic 7/10 after 3 rounds, shown to owner 2026-11-25): https://claude.ai/artifact/76GePVwRiJMUpfUt6HMBBR
+- `props.py -- sheet <seed>`: a row per kind. Logs (dead_tree_trunk, dead_tree_trunk_02 at 2k) are scaled by diameter (30–50 cm)
+  and sunk 20–40 % of it. Branches (dry_branches_medium_01 b, c; 'a' dropped: a 3-D fork that stands up) are laid flat.
+  Stumps are procedural (the scanned ones read as boulders): an oval leaning trunk; roots that swell under the snow; bark ridges
+  and ragged tears; clumpy moss and crisp lichen; a sawn top (radial checks, bark ring) or a broken one (uneven spikes); a thin
+  patchy cap.
+- `woodsnow.py` is wood's own copy of the snow tools (owner's rule: tuning one kind must not touch another): lay_flat (lowest
+  pose), thickness, loaf (≤0.6× the local diameter, rounded, end fade, gaps, floor, patches, inset), bank (no wind tail).
+- `imgdiff.py`: the boulder regression check. The reference is `~/ff/out/kit/ref/boulder_sheet_1.png`; it reads SAME after
+  all the wood work.
+- Left for 8/10: taper the long logs and add gaps in their loaf; blocky snow on thick stubs; reject branch variants that split
+  into islands under the snow; root plates (root_cluster_01) wait for the fallen-tree vignettes.
 
 ## Next step
-Fix the ground kit (above) until the critic gives 7+, then show the owner. Then the scatter tool:
+The scatter tool:
 - export the camera path from `blockout.py` (intro route + hops + stations: position and look direction per frame) and the
   terrain height function to a JSON/npz the scatter script reads;
 - `scatter.py`: candidates along the route, kept only if seen by some camera frame (frustum) within 30 m; clustered (noise
   mask + Poisson-disc spacing per kind), no overlaps, nothing in the camera corridor; output a placement list
   (kind, seed, position, rotation) the art pass instances;
-- first zone: the wood by the house, still render, critic, owner.
+- the props sit on sloped terrain, not z=0: drift/bank/loaf assume flat ground at z=0, so place each asset in its own frame
+  and tilt/sink it to the terrain, or rebuild the skirts against the terrain height;
+- first zone: the wood by the house, still render, critic, owner. Then dry grass and bare bushes, trees (4 species).
