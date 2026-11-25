@@ -214,7 +214,7 @@ def litter(objs, seed, R, keep=None, centre=(0, 0), clumps=(3, 6)):
         if any((p - q).length < .16 for q in spots): return False
         if keep is None: return True
         hit = keep.find_nearest(p + Vector((0, 0, .1)))
-        return not (hit[0] is not None and (hit[2] < .12 or inside(keep, p + Vector((0, 0, .1)))))
+        return not (hit[0] is not None and (hit[3] < .12 or inside(keep, p + Vector((0, 0, .1)))))
     def put(p, kind, s_):
         spots.append(p)
         if kind == 'grass': o, ps, _ = (plants.tuft if rng.random() < .75 else plants.matted)(s_)
@@ -277,7 +277,7 @@ def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2
         """Slide a splinter's foot back into the trunk until it sits in the wood: nothing may float."""
         p = p.copy()
         for _ in range(120):
-            if inside(tb, p) and tb.find_nearest(p)[2] > .015: return p   # in the wood, not just touching a wall
+            if inside(tb, p) and tb.find_nearest(p)[3] > .015: return p   # in the wood, not just touching a wall
             p.z -= .03 * sgn
         print('FLOAT', name, tuple(round(x, 2) for x in p), 'dropped', flush=True)
         return None                                               # never place what cannot sit in the wood
@@ -531,7 +531,7 @@ def rootplate(seed):
     L = rng.uniform(7, 10); R0 = rng.uniform(.24, .32)
     a = math.radians(rng.uniform(0, 360)); d = Vector((math.cos(a), math.sin(a), 0))
     td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=0, twigs=False, flare=.5, unwrap=True, top=.6)
-    fib, soil = td['fib'], trees.Acc()
+    fib, clumps = td['fib'], []                                  # clumps: (centre in the standing frame, radius), placed after the lay
     def rootline(p, dirn, ln, r0, rng_, dip):
         """A root as a polyline: kinks, a little twist, bending further down (old down = -z) as it goes; fast taper."""
         pts, rr = [p.copy()], [r0]; n_ = 10; dd = dirn.normalized()
@@ -539,7 +539,7 @@ def rootplate(seed):
             f = j / n_
             if rng_.random() < .25: dd = (Matrix.Rotation(rng_.uniform(-.5, .5), 3, dd.orthogonal()) @ dd).normalized()   # a kink
             dd = (dd + Vector(rng_.normal(0, .08, 3)) + Vector((0, 0, -dip / n_))).normalized()
-            p = p + dd * ln / n_; pts.append(p.copy()); rr.append(r0 * (1 - .6 * f) + .004)   # blunt: torn, not a thorn
+            p = p + dd * ln / n_; pts.append(p.copy()); rr.append(r0 * (1 - .8 * f) ** 1.3 + .004)   # thin and tapering: the owner preferred these
         return pts, rr, dd
     def snapped(pts, rr, dd):                                       # a torn end: pale splinters running on
         for q in range(int(rng.integers(2, 5))):
@@ -558,23 +558,30 @@ def rootplate(seed):
             q, qr, qd = rootline(pts[j], fd, ln * rng.uniform(.4, .7), rr[j] * .6, rng, rng.uniform(.3, 1.0)); td['splines'].append((q, qr))
             if rng.random() < .6: snapped(q, qr, qd)
         for j in range(1, 6):                                       # soil clinging along the root base
-            if rng.random() < .7: soil.blob(pts[j] + Vector(rng.normal(0, rr[j] * .2, 3)), min(.14, rr[j] * rng.uniform(1.1, 1.6)), int(rng.integers(999)), flat=rng.uniform(.6, .9), subdiv=3, rough=.3)
+            if rng.random() < .7: clumps.append((pts[j] + Vector(rng.normal(0, rr[j] * .2, 3)), min(.14, rr[j] * rng.uniform(1.1, 1.6))))
         for m_ in range(int(rng.integers(3, 7))):                   # rootlets
             j = int(rng.integers(2, 9)); fd = (pts[j] - pts[j - 1]).normalized() + Vector(rng.normal(0, .8, 3))
             q, qr, _ = rootline(pts[j], fd, rng.uniform(.15, .45), max(.006, rr[j] * .2), rng, .6); td['splines'].append((q, qr))
     for k in range(int(rng.integers(12, 22))):                      # the soil mass round the crown, under the butt
-        q = Vector((*rng.normal(0, R0 * 1.1, 2), rng.uniform(-.45, .0))); soil.blob(q, rng.uniform(.1, .2), int(rng.integers(999)), flat=rng.uniform(.6, .9), subdiv=3, rough=.3)
+        clumps.append((Vector((*rng.normal(0, R0 * 1.1, 2), rng.uniform(-.45, .0))), rng.uniform(.1, .2)))
     B = Vector((0, 0, R0 * rng.uniform(2.2, 3.0)))                   # the butt held up by its roots
     for drop in np.arange(0, 3, .05):
         path = Path(bezier([B, B + d * L * .35, B + d * L * 1.02 - Vector((0, 0, B.z + drop - td['R'](L) * .5))]))
         if path.map([[0, 0, L]])[0][2] < td['R'](L) * .6: break
+    objs = lay(td, path)
+    wo = [o for o in objs if o.name in (td['name'], td['name'] + '.limbs')]
+    wood = bvh_of(wo); soil = trees.Acc(); dropped = 0
+    for c_, r_ in clumps:                                           # soil only where it clings to wood: nothing floats
+        w = Vector(path.map(td['pre']([tuple(c_)]))[0]); hit = wood.find_nearest(w)
+        if hit[0] is None or hit[3] > r_ * .9 or w.z < -r_ * .3: dropped += 1; continue   # it must overlap the wood
+        soil.blob(w, r_, int(rng.integers(999)), flat=rng.uniform(.4, .65), subdiv=3, rough=.55)   # flat, rough crumbs, not balls
+    print('SOIL', td['name'], len(clumps) - dropped, 'clumps,', dropped, 'dropped (not touching wood)', flush=True)
     sl = soil.build(f'rootsoil.v{seed}', soil_material())          # clumps fused into one lumpy mass of soil
     tmp = joined_copy([sl], 'tmp.rootsoil'); rm = tmp.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = .02
     sm = tmp.modifiers.new('s', 'SMOOTH'); sm.factor = .6; sm.iterations = 3
     sl.data = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp)
     sl.data.materials.clear(); sl.data.materials.append(soil_material()); sl.data.polygons.foreach_set('use_smooth', np.ones(len(sl.data.polygons), bool))
-    bend(sl, path, td['pre'])
-    objs = [*lay(td, path), sl]
+    objs.append(sl)
     pit = -d * R0 * 3.5
     objs += earth_patch(f'pit.v{seed}', seed, pit, R0 * 3, R0 * 3.5, d)
     litter(objs, seed, L * .5, keep=bvh_of([td['tr'], sl]), centre=(d.x * L * .3, d.y * L * .3))
