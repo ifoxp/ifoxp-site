@@ -8,7 +8,7 @@ Read this first in every new session. Keep it short and current; update it befor
 - Approved blockout page (route, 6 stations, review mode): https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 (source `spikes/blockout/`).
 - Current art look (critic 4/10): https://claude.ai/artifact/JAVBQiJ5LY85day6ZoJo4m
 - Dressing kit: `spikes/north/kit.py` (variant, rock_look, snowcap, drift, stage, aim, sheet) + one script per asset (`boulder.py -- sheet <seed>` / `one <seed>`). Critic brief: `spikes/north/BRIEF.md`.
-- Snowy boulders (critic 7/10, shown to owner 2026-11-25): https://claude.ai/artifact/XARVvmhqWosgeYJkjSiE4c
+- Snowy boulders (critic 7/10 after 5 rounds, shown to owner 2026-11-25): https://claude.ai/artifact/XARVvmhqWosgeYJkjSiE4c
 - GoW reference photos: `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/` (private, never commit/publish). Downscaled PNGs were made on the PC in `~/gow/out`.
 
 ## The PC (all rendering)
@@ -39,8 +39,9 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 
 ## Done in stage 0 (2026-11-25)
 - Tools: variation, snow cap (voxel copy pulled onto the rock, depth from distance-to-edge and slope, islands dropped, holes closed, relaxed surface), drift skirt (short windward side, leeward tail, contact fillet, world-space snow texture so no seam), stage, contact sheet, critic brief.
-- Boulders: 7 Poly Haven scans (16 meshes) at 2k, 24 seeds checked. Critic rounds 4 → 6 → 7.
-- Critic's remaining wishes for boulders (8/10): wind signature on caps (crisp windward edge, small leeward cornice), thinner caps on flat slabs, a taller leeward tail with a crest, drop the stump-like block (namaqualand_boulder_06 or rock_moss_set_01_rock04).
+- Boulders: 7 Poly Haven scans (17 meshes, the cube rock_moss_set_01_rock04 dropped) at 2k, 24 seeds checked. Critic rounds 4 → 6 → 7 → 6 → 7 (the owner asked for the cheap 8/10 items: slope falloff, peak dusting, slab crusts, taller tails done).
+- Lessons: hole closing must stay off steep faces (a 25 cm closing on 78° faces made blankets); a drift rim a few mm above the ground reads as a dark crack, so tuck it under.
+- Left for 8/10: a visible leeward cornice/wind crest on cap tops (needs a geometry pass; do it in the scene under real light), a few small holes on sloped faces, one fully buried flat slab.
 
 ## Next step
 Owner's verdict on the boulders. Then: the scatter tool (rule-based along the camera route: dense within 30 m, clusters, no overlaps, frustum only) and the ground kit (logs/stumps/branches: Poly Haven dead_tree_trunk, tree_stump_01/02, dry_branches_medium_01, root_cluster; dry grass; bare bushes) through the same kit: snowcap works on any mesh.

@@ -16,7 +16,7 @@ OUT = os.path.expanduser('~/ff/out/kit'); os.makedirs(OUT, exist_ok=True)
 
 # (asset, objects, saturation range): the warm Namaqualand granite is pulled furthest towards grey
 BASES = [('boulder_01', ['boulder_01_LOD1'], (.1, .35)),
-         ('rock_moss_set_01', [f'rock_moss_set_01_rock0{i}' for i in range(1, 7)], (.1, .35)),
+         ('rock_moss_set_01', [f'rock_moss_set_01_rock0{i}' for i in (1, 2, 3, 5, 6)], (.1, .35)),   # no rock04: a cube reads as cut stone
          ('rock_moss_set_02', [f'rock_moss_set_02_rock{i:02d}' for i in range(7, 14)], (.1, .35)),
          ('namaqualand_boulder_03', ['namaqualand_boulder_03_LOD1'], (.05, .2)),
          ('namaqualand_boulder_04', ['namaqualand_boulder_04_LOD1'], (.05, .2)),
@@ -41,8 +41,9 @@ def boulder(src, seed):
     wind = (math.cos(a := rng.uniform(0, 2 * math.pi)) * .4, math.sin(a) * .4)
     r = kit.variant(src, seed, size)
     h = r.dimensions.z
-    cap = kit.snowcap(r, seed, depth=min(h * rng.uniform(.05, .08), .12 if size < 1 else .2), cover=rng.uniform(.2, .4), wind=wind)
-    dr = kit.drift(r, seed, height=size * rng.uniform(.04, .08), reach=size * rng.uniform(.3, .5), wind=wind)
+    slab = np.interp(h / max(r.dimensions.x, r.dimensions.y), [.25, .45], [.5, 1.0])   # a thin plate gets a thin crust, not a cushion
+    cap = kit.snowcap(r, seed, depth=max(.03, slab * min(h * rng.uniform(.05, .08), .12 if size < 1 else .2)), cover=rng.uniform(.2, .4), wind=wind)
+    dr = kit.drift(r, seed, height=min(size * rng.uniform(.04, .08), h * .25 * slab), reach=slab * size * rng.uniform(.3, .5), wind=wind, fillet=min(.04, h * .12))
     if os.environ.get("NODRIFT"): bpy.data.objects.remove(dr); return r, [cap], size
     return r, [cap, dr], size
 

@@ -81,7 +81,7 @@ def rock_look(mat, saturation=(.1, .35), value=(.95, 1.3), hue=.015, cool=(.82, 
     L(gz.outputs['Z'], gu.inputs['Value'])
     lf = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(lm.outputs['Result'], lf.inputs[0]); L(gu.outputs['Result'], lf.inputs[1])
     lmix = node(nt, 'ShaderNodeMix', data_type='RGBA'); li = [k for k in lmix.inputs if k.type == 'RGBA']
-    L(lf.outputs[0], lmix.inputs['Factor']); L(col, li[0]); li[1].default_value = (.46, .47, .33, 1)      # small green-ochre crust lichen on the exposed faces
+    L(lf.outputs[0], lmix.inputs['Factor']); L(col, li[0]); li[1].default_value = (.44, .46, .39, 1)      # small green-ochre crust lichen on the exposed faces
     ao = node(nt, 'ShaderNodeAmbientOcclusion', samples=8); ao.inputs['Distance'].default_value = .12
     am = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); am.inputs['From Min'].default_value = .75; am.inputs['From Max'].default_value = .35
     am.inputs['To Max'].default_value = .8; L(ao.outputs['AO'], am.inputs['Value'])
@@ -147,11 +147,13 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
     wv = Vector((wind[0], wind[1], 1)).normalized()
     for i in np.nonzero(hold > 0)[0]:
         if rock.ray_cast(Vector(co[i] + nr[i] * voxel * 1.5), wv)[0] is not None: hold[i] = 0
-    k = int(.08 / voxel) + 1                                   # close holes up to ~15 cm: a full cap is not cheese
-    closed = hold.copy()
-    for _ in range(k): np.maximum.at(closed, ed[:, 0], closed[ed[:, 1]].copy()); np.maximum.at(closed, ed[:, 1], closed[ed[:, 0]].copy())
-    for _ in range(k): np.minimum.at(closed, ed[:, 0], closed[ed[:, 1]].copy()); np.minimum.at(closed, ed[:, 1], closed[ed[:, 0]].copy())
-    hold = np.maximum(hold, closed * (nr[:, 2] > .2))
+    def closing(mask, r):
+        c = mask.copy(); k = int(r / voxel) + 1
+        for _ in range(k): np.maximum.at(c, ed[:, 0], c[ed[:, 1]].copy()); np.maximum.at(c, ed[:, 1], c[ed[:, 0]].copy())
+        for _ in range(k): np.minimum.at(c, ed[:, 0], c[ed[:, 1]].copy()); np.minimum.at(c, ed[:, 1], c[ed[:, 0]].copy())
+        return c
+    # a full cap is not cheese: close holes up to ~25 cm on flat tops, ~15 cm up to 40 degrees, never on the sides
+    hold = np.maximum(hold, np.maximum(closing(hold, .13) * smoothstep(.88, .94, nr[:, 2]), closing(hold, .08) * smoothstep(.6, .8, nr[:, 2])))
     for _ in range(3): hold = laplace(hold, ed, n, .5)          # no one-vertex holes: snow edges are curves
     # how far each vertex is from the edge of its patch, along the surface
     el = np.linalg.norm(co[ed[:, 0]] - co[ed[:, 1]], axis=1)
@@ -165,20 +167,32 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
     md = dist.copy(); inside = (hold[ed[:, 0]] > .5) & (hold[ed[:, 1]] > .5)
     for _ in range(int(.1 / voxel) + 3):
         np.maximum.at(md, ed[inside, 0], md[ed[inside, 1]]); np.maximum.at(md, ed[inside, 1], md[ed[inside, 0]])
-    lee = 1 + .35 * np.clip(-(nr[:, 0] * wind[0] + nr[:, 1] * wind[1]) / max(1e-6, math.hypot(*wind)), -1, 1)
-    d = depth * smoothstep(0, R, dist) * smoothstep(.05, .1, md) * lee * (.8 + .4 * fractal(co, seed + 7, 3 / size))
+    lee = 1 + .5 * np.clip(-(nr[:, 0] * wind[0] + nr[:, 1] * wind[1]) / max(1e-6, math.hypot(*wind)), -1, 1)
+    # wind signature: the windward edge is cut short and crisp, the leeward one carries a small cornice (below)
+    wn = np.array(wind[:2]) / max(1e-6, math.hypot(*wind))
+    cen = co[hold > .5, :2].mean(0) if (hold > .5).any() else co[:, :2].mean(0)
+    side = (co[:, :2] - cen) @ wn; side /= max(1e-6, np.abs(side).max())          # +1 windward .. -1 leeward
+    leeside = np.clip(-side, 0, 1)
+    Rl = R * (.45 + .55 * smoothstep(-.2, .4, -side))
+    d = depth * smoothstep(0, Rl, dist) * smoothstep(.05, .1, md) * lee * (.8 + .4 * fractal(co, seed + 7, 3 / size))
     nzs = nr[:, 2].copy()
     for _ in range(4): nzs = laplace(nzs, ed, n, .5)
     d *= .25 + .75 * smoothstep(.77, .94, nzs)                 # full depth up to ~20 degrees, a thin skin by ~40: shoulders go bare
+    sm = co.copy()
+    for _ in range(int(R / voxel) + 4): sm = laplace(sm, ed, n, .5)
+    peak = np.einsum('ij,ij->i', co - sm, nr) / max(R, 1e-6)                 # > 0 where the rock comes to a point or ridge
+    d *= 1 - .8 * smoothstep(.02, .08, peak)                    # peaks and ridges get a dusting, not a scoop
     for _ in range(3): d = laplace(d, ed, n, .5)
     # lift almost straight up; where the layer thins out it dives under the rock, so the visible
     # rim is the smooth line where the two surfaces cross, at a shallow angle - no wall, no overhang
     dirv = nr * .15 + np.array([0, 0, 1.0]) * .85; dirv /= np.linalg.norm(dirv, axis=1, keepdims=True)
     rim = smoothstep(0, depth * .12, d)
-    p = co + dirv * d[:, None] + nr * (voxel * (.9 * rim - .7))[:, None]
+    p = co + dirv * d[:, None] + nr * (voxel * (1.4 * rim - .7))[:, None]          # +0.7 voxel at full depth: covers knobs finer than the voxel copy
     q = p.copy(); w = rim[:, None]
     for _ in range(int(R / voxel) + 6): q = w * laplace(q, ed, n, .5) + (1 - w) * p   # snow bridges the rock's dips and bumps
     q[:, 2] = np.maximum(q[:, 2], p[:, 2] - d * .5)                                     # ...but never thins below half its depth
+    lip = depth * .7 * leeside ** 1.5 * rim * (1 - smoothstep(0, R, dist))               # the cornice: the leeward rim curls out past the rock
+    q[:, :2] -= wn * lip[:, None]; q[:, 2] += lip * .25
     p = q
     me.vertices.foreach_set('co', p.astype(np.float32).ravel())
     under = rim < .02
@@ -192,7 +206,7 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
 
 def drift(obj, seed, height=.14, reach=.6, wind=(0.4, 0.0), res=.03, fillet=.04):
     """A snow skirt around obj's base: highest against the rock, gone at `reach` metres out,
-    piled up to leeward. It ends where it is under a millimetre high."""
+    piled up to leeward. Its rim tucks a few millimetres under the ground snow."""
     co, _, _ = mesh_arrays(obj.data)
     band = co[np.abs(co[:, 2]) < max(.03, (co[:, 2].max() - co[:, 2].min()) * .04)]
     if len(band) < 8: band = co[np.argsort(np.abs(co[:, 2]))[:200]]
@@ -209,13 +223,14 @@ def drift(obj, seed, height=.14, reach=.6, wind=(0.4, 0.0), res=.03, fillet=.04)
     toward = gp[:, :2] - band[:, :2].mean(0); toward /= np.maximum(np.linalg.norm(toward, axis=1, keepdims=True), 1e-6)
     wn = np.array(wind) / max(1e-6, math.hypot(*wind))
     lee = toward @ -wn
-    amp = height * (1 + .5 * lee) * (.85 + .3 * fractal(gp, seed + 3, 1.2 / reach))
+    amp = height * (1.15 + .8 * lee) * (.85 + .3 * fractal(gp, seed + 3, 1.2 / reach))
+    amp = np.minimum(amp, height * 1.4)
     rch = reach * (.55 + .45 * smoothstep(-1, 0, lee) + 3.3 * np.clip(lee, 0, 1) ** 2) * (.85 + .3 * fractal(gp * [1, 1, 0], seed + 5, .8 / reach))   # short steep windward side, a long tail to leeward
     t = dist / rch
-    gp[:, 2] = amp * np.exp(-3 * t * t) + fillet * np.exp(-(dist / .08) ** 2)   # plus a small fillet where rock meets snow
+    gp[:, 2] = amp * np.exp(-3 * t * t) + fillet * np.exp(-(dist / .08) ** 2) - .006 * smoothstep(1.2, 1.6, t)   # a fillet at the rock; the rim tucks under the ground
     me.vertices.foreach_set('co', gp.astype(np.float32).ravel())
     bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(t[v.index] > 1.3 for v in f.verts)], context='FACES')   # ends a hair above the ground, where both are flat: no crease to see
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(t[v.index] > 1.6 for v in f.verts)], context='FACES')
     bm.to_mesh(me); bm.free()
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
     me.materials.append(snow_material()); g.parent = obj
