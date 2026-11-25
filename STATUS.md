@@ -112,6 +112,12 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
   Last fixes: laterals dominant (show .78, halve every 2.2 m, snapped 0.1-0.6 m past the rim), small roots mostly
   buried, thin lip, deeper notches, fewer dull stones, no snow flecks, 3/4 camera. Seed 1 now reads; seed 2's camera
   still sees the plate edge-on (roots hidden) — pick the camera side where the face shows.
+- Owner's photo (2026-11-25): a real uprooted tree = the TRUNK spreads at the butt into roots; the separate soil disc
+  was wrong. `rootplate` v3: roots are splines in the trunk's standing frame (`td['root_from']`: lay cuts them at the
+  ground instead of dropping them), thin + tapering (owner: the thicker blunt ones were worse), torn pale tips, butt
+  raised on the crown, pit beside. Soil clumps are placed AFTER the lay and kept only if they overlap wood (log line
+  SOIL n clumps, m dropped) — owner caught floating soil spheres. Bug fixed: BVHTree.find_nearest returns (co, normal,
+  index, DISTANCE) — [3] is the distance (splinter rooting and litter spacing used the index before).
 - Next (critic's list): rootplate face lumpier with stones/root holes, ragged overhanging top edge; tallstump crowns with
   one dominant shoulder + uneven teeth, pale inner faces; icicles clustered, varied; nook s2 white buttress strip; drift
   edge fade. Untried idea from research: Blender 5.0 GN SDF nodes (Mesh to SDF Grid, Offset, Fillet) for snow and soil.
