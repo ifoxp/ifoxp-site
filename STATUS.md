@@ -47,6 +47,10 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 Assets on the PC at 2k: dead_tree_trunk, dead_tree_trunk_02, tree_stump_01/02, dry_branches_medium_01 (a/b/c), root_cluster_01
 (root plate: dropped until the fallen-tree vignettes, alone it reads as a shell). kit.snowcap now takes `island` (smallest patch),
 `shed` (slope falloff) and `peaks` (dusting on convex tops); its relax step can't move a vertex further than the layer's depth (no webs).
+**Owner's rule (2026-11-25):** what works for one kind must not get worse while tuning another. So wood gets its own copy:
+`woodsnow.py` (a copy of kit.snowcap/drift, reworked for wood: a loaf along the axis, at most ~0.6× the local diameter,
+no cornice, side banks instead of tails) used by props.py; boulders keep `kit.snowcap` untouched. Before every commit
+re-render `boulder.py -- sheet 1` and check it is unchanged (a pixel diff against a saved reference).
 Critic round 1: **4/10**. To fix, most important first:
 1. Stumps read as boulders: the Poly Haven stumps are rotten conical mounds with no cut top. Options: a procedural stump
    (a bark cylinder from `pine_bark`/`bark_brown_02` with a flat or splintered top + 4–6 root flares), or cut the bottom of
