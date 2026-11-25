@@ -340,14 +340,15 @@ def lay(td, path, bv=None, standing=False, ice=.5, snow=True, cover=.45, depth=N
     sp = td['spl'].build(name + '.splinters', lit_bark(trees.bark_material('spruce'))); bend(sp, path, td['pre']); sp.parent = tr
     fb = td['fib'].build(name + '.fibres', trees.bark_material('snag')); bend(fb, path, td['pre']); fb.parent = tr   # pale torn wood
     splines = []
-    for pts, rr in td['splines']:
+    for si, (pts, rr) in enumerate(td['splines']):
+        is_root = si >= td.get('root_from', 1 << 30)
         w = path.map(td['pre']([tuple(p) for p in pts]))
         keep = len(w)
         for j, p in enumerate(w):
             if p[2] < .02 + rr[j] * .5 or (bv is not None and inside(bv, p)): keep = j + 1; break   # it dives into the snow here
         up_ = (w[-1] - w[0]) / max(1e-6, np.linalg.norm(w[-1] - w[0]))
-        if not standing and up_[2] > .7 and np.linalg.norm(w[-1] - w[0]) < .7: continue   # a short stub standing straight up reads as a pin
-        if keep == len(w) or keep > len(w) * .6: splines.append(([Vector(p) for p in w[:keep]], rr[:keep]))   # a limb that meets the ground early would stand as a prop: drop it
+        if not standing and not is_root and up_[2] > .7 and np.linalg.norm(w[-1] - w[0]) < .7: continue   # a short stub standing straight up reads as a pin
+        if keep == len(w) or keep > len(w) * .6 or (is_root and keep >= 3): splines.append(([Vector(p) for p in w[:keep]], rr[:keep]))   # a limb that meets the ground early would stand as a prop: drop it
     br = trees.tubes(name + '.limbs', splines, lit_bark(trees.bark_material('spruce', twig=True))); br.parent = tr   # the trunk's own bark
     h = br.data.attributes.new('h', 'FLOAT', 'POINT'); h.data.foreach_set('value', np.full(len(br.data.vertices), .6, np.float32))   # no moss on dead limbs
     parts = [sp, fb, br]
@@ -521,121 +522,63 @@ def soil_material(name='soil', value=.55):
     return trees.mat(name, make)
 
 def rootplate(seed):
-    """A wind-thrown spruce: its shallow root plate torn out and stood on edge, built to the measurements of real ones
-    (Stofko & Kodrik 2008: plate ~15x the trunk diameter wide, ~2.3:1 wide to tall, the stem in the lower third by the
-    hinge, 0.3 m thick at the stem thinning to nothing at the rim). The face towards the pit is the old underside:
-    mineral soil in clumps, 10-30 stones, sinker stubs snapped off, 3-5 thick laterals rising out of the soil and running
-    past the rim to pale splintered ends, ~15 medium and ~50 small roots off them, tufts of hair roots; notches between
-    the laterals. The back keeps the mossy litter of the old forest floor. Snow only on what faces up."""
+    """A tree blown over with its roots torn out of the ground (as in the owner's photo): the trunk itself spreads at
+    the butt into 6-9 thick roots that fan out sideways and back (the old 'down'), kinked and forking, snapped at the
+    ends into pale splinters; soil clings in clumps round the crown and the root bases; the butt rests raised on the
+    crown; the pit it came out of lies beside it, clods thrown round it. The roots are built in the trunk's standing
+    frame with the limbs, so they bend with it along the path and wear the same bark."""
     rng = np.random.default_rng(seed + 65000)
-    L = rng.uniform(7, 10); R0 = rng.uniform(.17, .24); D = 2 * R0
-    W = D * rng.uniform(5, 6.5); Hh = 2 * W / rng.uniform(2, 2.5); UP, DN = .67 * Hh, .33 * Hh; T0 = rng.uniform(.26, .34)
-    a = math.radians(215 + rng.uniform(-40, 40)); d = Vector((math.cos(a), math.sin(a), 0)); s_ = Vector((-d.y, d.x, 0)); up = Vector((0, 0, 1))
-    C = Vector((0, 0, DN * .85)); ph = rng.uniform(0, 100)
-    lat = np.sort(rng.uniform(0, 2 * math.pi, int(rng.integers(3, 6))))   # the laterals' directions in the plate
-    def gap(t):                                                     # 1 midway between two laterals that are far apart (a notch), 0 on a lateral
-        dd = np.abs((t - lat + np.pi) % (2 * np.pi) - np.pi); k = np.argsort(dd)[:2]; sp = dd[k[0]] + dd[k[1]]
-        return kit.smoothstep(.6, 1.6, sp) * (1 - abs(dd[k[0]] - dd[k[1]]) / max(sp, 1e-6))
-    def rim(t):
-        c_, s2 = math.cos(t), math.sin(t); b = UP if s2 > 0 else DN
-        e = 1 / math.sqrt((c_ / W) ** 2 + (s2 / b) ** 2)           # a wide fan, the stem low in it
-        return e * (1 - .45 * gap(t) + .1 * noise.noise(Vector((c_ * 2.5, s2 * 2.5, ph))) + .04 * noise.noise(Vector((c_ * 9, s2 * 9, ph + 3))))
-    def thick(rho): return T0 * max(0, 1 - rho) ** .7 + .03
-    def wf(r, t):
-        u, v = r * math.cos(t), r * math.sin(t); rho = min(r / rim(t), 1)
-        return -(.75 * thick(rho) + .07 * noise.noise(Vector((u * 2, v * 2, ph + 7))) + .03 * noise.noise(Vector((u * 6, v * 6, ph + 9))))
-    def wb(r, t):
-        u, v = r * math.cos(t), r * math.sin(t); rho = min(r / rim(t), 1)
-        return .25 * thick(rho) + .02 * noise.noise(Vector((u * 2, v * 2, ph + 11)))
-    def at(r, t, w): return C + s_ * (r * math.cos(t)) + up * (r * math.sin(t)) + d * w
-    NR, NS = 26, 140; ts = np.linspace(0, 2 * math.pi, NS, endpoint=False); vs, fs = [at(0, 0, wf(0, 0))], []
-    for i in range(1, NR + 1):
-        for t in ts: r = rim(t) * i / NR; vs.append(at(r, t, wf(r, t) if i < NR else (wf(r, t) + wb(r, t)) / 2))
-    for i in range(NR - 1, 0, -1):
-        for t in ts: r = rim(t) * i / NR; vs.append(at(r, t, wb(r, t)))
-    vs.append(at(0, 0, wb(0, 0))); ring = lambda k: 1 + k * NS
-    for k in range(NS): fs.append((0, ring(0) + (k + 1) % NS, ring(0) + k))
-    for j in range(2 * NR - 2):
-        for k in range(NS): fs.append((ring(j) + k, ring(j) + (k + 1) % NS, ring(j + 1) + (k + 1) % NS, ring(j + 1) + k))
-    for k in range(NS): fs.append((len(vs) - 1, ring(2 * NR - 2) + k, ring(2 * NR - 2) + (k + 1) % NS))
-    me = bpy.data.meshes.new(f'rootplate.v{seed}'); me.from_pydata([tuple(v) for v in vs], [], fs); me.update()
-    pl = bpy.data.objects.new(f'rootplate.v{seed}', me); objs = [pl]
-    splines, tips = [], []
-    def root(t, r_from, r0, past, re, wander=.08, keep_t=False, show=.55, halve=1.0):
-        """A root from radius r_from out to `past` metres beyond the rim: under the soil until re, then in and out of
-        it; diameter halves every metre; past the rim it carries on and bends towards the pit (old 'down')."""
-        pts, rr = [], []; n_ = 18; wr = None; Rr = rim(t) + past; php = rng.uniform(0, 100)
-        for j in range(n_):
-            f = j / (n_ - 1); r = r_from + (Rr - r_from) * f; t += rng.normal(0, wander / 4)
-            w_ = r0 * .5 ** ((r - r_from) / halve) + .003
-            expo = kit.smoothstep(re - .1, re + .1, r) * (show + .2 * noise.noise(Vector((r * 3, php, 0))))
-            if r <= rim(t): w = wf(r, t) - w_ * (expo - .5) - .1 * (r / W) ** 2; wr = w; p = at(r, t, w)
-            else: p = at(r, t, (wr if wr is not None else wf(rim(t), t)) - .6 * (r - rim(t))) - up * .04 * (r - rim(t)) ** 2
-            pts.append(p); rr.append(w_)
-        return pts, rr
-    mids = []
-    for t0 in lat:                                                  # 3-5 laterals 10-25 cm thick
-        r0 = rng.uniform(.06, .12); past = rng.uniform(.2, .6) if math.sin(t0) < .5 else rng.uniform(.1, .35)   # dominant, in strong relief, snapped short
-        pts, rr = root(t0, 0, r0, past, W * rng.uniform(.06, .2), show=.78, halve=2.2); splines.append((pts, rr)); tips.append((pts, rr))
-        for m in range(int(rng.integers(2, 5))):                    # ~15 medium roots, 3-9 cm, off the laterals
-            rb = rng.uniform(.2, .8) * rim(t0); tt = t0 + rng.choice([-1, 1]) * rng.uniform(.25, .7)
-            q, qr = root(tt, rb, rng.uniform(.015, .045), rng.uniform(.05, .3), rb, show=.6, halve=1.5); splines.append((q, qr)); mids.append((tt, rb, q, qr))
-            if rng.random() < .5: tips.append((q, qr))
-    for k in range(int(rng.integers(20, 30))):                      # small roots, 1-3 cm, near the rim, mostly in the soil (more read as worms)
-        t = rng.uniform(0, 2 * math.pi); rb = rim(t) * rng.uniform(.7, .92)
-        q, qr = root(t, rb, rng.uniform(.005, .012), rng.uniform(0, .15), rb + .05, wander=.05, show=.35); splines.append((q, qr))
-    for k in range(int(rng.integers(8, 14))):                       # sinker roots snapped off: stubs pointing into the pit
-        t0 = lat[k % len(lat)] + rng.normal(0, .15); r = rim(t0) * rng.uniform(.15, .6); p0 = at(r, t0, wf(r, t0) + .03); w_ = rng.uniform(.012, .035)
-        dn = (-d + Vector(rng.normal(0, .25, 3))).normalized(); ln = rng.uniform(.1, .4)
-        q = [p0, p0 + dn * ln * .5 + Vector(rng.normal(0, .015, 3)), p0 + dn * ln]; splines.append((q, [w_, w_ * .8, w_ * .6])); tips.append((q, [w_, w_ * .8, w_ * .6]))
-    for k in range(int(rng.integers(10, 18))):                      # tufts of hair roots hanging from the lower and side rim and the face
-        t = rng.uniform(math.pi * 1.05, math.pi * 1.95) if rng.random() < .65 else rng.uniform(0, 2 * math.pi)
-        p0 = at(rim(t) * rng.uniform(.75, 1.0), t, wf(rim(t), t) * .7)
-        for h_ in range(int(rng.integers(4, 9))):
-            ln = min(p0.z - .15, rng.uniform(.06, .22))   # short tufts, never wires down to the snow
-            if ln < .05: continue
-            o = p0 + Vector(rng.normal(0, .03, 3)); q = [o]
-            for m_ in range(1, 4): q.append(o + Vector((*(rng.normal(0, .015, 2) + np.array(-d.xy) * .03 * m_), -ln * m_ / 3)))
-            splines.append((q, [.005, .004, .003, .0015]))
-    rt = trees.tubes(f'roots.v{seed}', splines, lit_bark(trees.bark_material('spruce', twig=True), .4, 1.6)); objs.append(rt)
-    h = rt.data.attributes.new('h', 'FLOAT', 'POINT'); h.data.foreach_set('value', np.full(len(rt.data.vertices), .6, np.float32))
-    pale = trees.Acc()                                              # snapped ends: pale splintered wood
-    for pts, rr in tips:
-        e, dd = pts[-1], (pts[-1] - pts[-2]).normalized()
-        for q in range(int(rng.integers(2, 4))):
-            u_ = dd.orthogonal().normalized(); o = (Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, dd) @ u_) * rr[-1] * rng.uniform(0, .6)
-            splinter(pale, e - dd * .03 + o, dd, o.normalized() if o.length > 1e-6 else u_, rng.uniform(.04, .14) + rr[-1], max(.004, rr[-1] * rng.uniform(.5, .9)), rng)
-    pw = pale.build(f'roottips.v{seed}', rest_material(trees.bark_material('snag'))); objs.append(pw)
-    clumps = trees.Acc()                                            # soil clinging in clumps and overhangs, not smooth clay
-    for k in range(int(rng.integers(50, 80))):
-        t = rng.uniform(0, 2 * math.pi); r = rim(t) * math.sqrt(rng.uniform(.02, .95)); rad = rng.uniform(.05, .18) * (1 - .6 * kit.smoothstep(.7, 1, r / rim(t)))   # the lip stays thin
-        clumps.blob(at(r, t, wf(r, t) + rad * .3), rad, int(rng.integers(999)), flat=rng.uniform(.5, .9), subdiv=2, rough=.45)
-    cl = clumps.build('tmp.clumps', soil_material())
-    core = [(pts, [x * .8 for x in rr_]) for pts, rr_ in splines if rr_[0] > .012]
-    ct = trees.tubes('tmp.core', core, soil_material()); tmp = joined_copy([pl, cl, ct], 'tmp.soil')
-    rm = tmp.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = .022
-    sm = tmp.modifiers.new('s', 'SMOOTH'); sm.factor = .7; sm.iterations = 4
-    me2 = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp)
-    me2.materials.clear(); me2.materials.append(soil_material()); me2.materials.append(litter_material())
-    nr = np.empty(len(me2.polygons) * 3); me2.polygons.foreach_get('normal', nr); nr = nr.reshape(-1, 3)
-    me2.polygons.foreach_set('material_index', (nr @ np.array(d) > .35).astype(np.int32))   # the back keeps the old forest floor
-    me2.polygons.foreach_set('use_smooth', np.ones(len(me2.polygons), bool)); me2.update(); pl.data = me2
-    for k in range(int(rng.integers(6, 14))):                       # stones the roots tore out, half sunk in the face
-        st_ = rock(seed * 50 + k, rng.uniform(.05, .2)); co_, _, _ = kit.mesh_arrays(st_.data)
-        t = rng.uniform(0, 2 * math.pi); r = rim(t) * math.sqrt(rng.uniform(.05, .85))
-        st_.data.transform(Matrix.Translation(at(r, t, wf(r, t) + .03) - Vector(co_.mean(0)))); objs.append(st_)
-        for m_ in st_.data.materials: st_.data.materials[st_.data.materials.find(m_.name)] = greyed(m_, .3, .55)   # dull, soiled
-    td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=0, twigs=False, flare=.3, unwrap=True, top=.6)
-    B = C + d * (wb(0, 0) + .05)
+    L = rng.uniform(7, 10); R0 = rng.uniform(.24, .32)
+    a = math.radians(rng.uniform(0, 360)); d = Vector((math.cos(a), math.sin(a), 0))
+    td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=0, twigs=False, flare=.5, unwrap=True, top=.6)
+    fib, soil = td['fib'], trees.Acc()
+    def rootline(p, dirn, ln, r0, rng_, dip):
+        """A root as a polyline: kinks, a little twist, bending further down (old down = -z) as it goes; fast taper."""
+        pts, rr = [p.copy()], [r0]; n_ = 10; dd = dirn.normalized()
+        for j in range(1, n_ + 1):
+            f = j / n_
+            if rng_.random() < .25: dd = (Matrix.Rotation(rng_.uniform(-.5, .5), 3, dd.orthogonal()) @ dd).normalized()   # a kink
+            dd = (dd + Vector(rng_.normal(0, .08, 3)) + Vector((0, 0, -dip / n_))).normalized()
+            p = p + dd * ln / n_; pts.append(p.copy()); rr.append(r0 * (1 - .6 * f) + .004)   # blunt: torn, not a thorn
+        return pts, rr, dd
+    def snapped(pts, rr, dd):                                       # a torn end: pale splinters running on
+        for q in range(int(rng.integers(2, 5))):
+            u_ = dd.orthogonal().normalized(); o = (Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, dd) @ u_) * rr[-1] * rng.uniform(0, .7)
+            splinter(fib, pts[-1] - dd * .04 + o, dd, o.normalized() if o.length > 1e-6 else u_, rng.uniform(.05, .2) + rr[-1], max(.005, rr[-1] * rng.uniform(.6, 1.0)), rng)
+    td['root_from'] = len(td['splines']); nm = int(rng.integers(6, 10)); a0 = rng.uniform(0, 2 * math.pi)
+    for k in range(nm):
+        t = a0 + 2 * math.pi * k / nm + rng.normal(0, .25); out = Vector((math.cos(t), math.sin(t), 0))
+        z0 = rng.uniform(-.05, .35); p0 = trees.at_height(td['c'], max(z0, td['c'][0].z)) + out * td['R'](z0) * .6
+        r0 = R0 * rng.uniform(.3, .55); ln = rng.uniform(.9, 2.0)
+        pts, rr, dd = rootline(p0, out + Vector((0, 0, -rng.uniform(.3, 1.0))), ln, r0, rng, rng.uniform(.3, 1.2))
+        td['splines'].append((pts, rr))
+        if rng.random() < .75: snapped(pts, rr, dd)
+        for fk in range(int(rng.integers(1, 3))):                  # forks
+            j = int(rng.integers(3, 8)); fd = (Matrix.Rotation(rng.choice([-1, 1]) * rng.uniform(.4, .8), 3, Vector((0, 0, 1))) @ (pts[j] - pts[j - 1])).normalized()
+            q, qr, qd = rootline(pts[j], fd, ln * rng.uniform(.4, .7), rr[j] * .6, rng, rng.uniform(.3, 1.0)); td['splines'].append((q, qr))
+            if rng.random() < .6: snapped(q, qr, qd)
+        for j in range(1, 6):                                       # soil clinging along the root base
+            if rng.random() < .7: soil.blob(pts[j] + Vector(rng.normal(0, rr[j] * .2, 3)), min(.14, rr[j] * rng.uniform(1.1, 1.6)), int(rng.integers(999)), flat=rng.uniform(.6, .9), subdiv=3, rough=.3)
+        for m_ in range(int(rng.integers(3, 7))):                   # rootlets
+            j = int(rng.integers(2, 9)); fd = (pts[j] - pts[j - 1]).normalized() + Vector(rng.normal(0, .8, 3))
+            q, qr, _ = rootline(pts[j], fd, rng.uniform(.15, .45), max(.006, rr[j] * .2), rng, .6); td['splines'].append((q, qr))
+    for k in range(int(rng.integers(12, 22))):                      # the soil mass round the crown, under the butt
+        q = Vector((*rng.normal(0, R0 * 1.1, 2), rng.uniform(-.45, .0))); soil.blob(q, rng.uniform(.1, .2), int(rng.integers(999)), flat=rng.uniform(.6, .9), subdiv=3, rough=.3)
+    B = Vector((0, 0, R0 * rng.uniform(2.2, 3.0)))                   # the butt held up by its roots
     for drop in np.arange(0, 3, .05):
         path = Path(bezier([B, B + d * L * .35, B + d * L * 1.02 - Vector((0, 0, B.z + drop - td['R'](L) * .5))]))
         if path.map([[0, 0, L]])[0][2] < td['R'](L) * .6: break
-    objs += lay(td, path, bvh_of([pl]))
-    tmp = joined_copy([pl, rt], 'tmp.plate')                        # snow only on what faces up: the top rim and root tops
-    cap = kit.snowcap(tmp, seed, depth=.07, cover=.4, voxel=.03, island=.1); cap.parent = None; bpy.data.objects.remove(tmp); objs.append(cap)   # no flecks
-    objs += earth_patch(f'pit.v{seed}', seed, -d * (Hh * .3 + T0), Hh * .35, W * .9, d)   # the pit under the face, as wide as the plate
-    litter(objs, seed, L * .5, keep=bvh_of([pl, td['tr']]), centre=(d.x * L * .3, d.y * L * .3))
-    return objs, dict(target=(d.x * L * .1, d.y * L * .1, C.z + UP * .2), dist=W * 2.2 + 3, height=1.7, az=math.degrees(a) - 90 + rng.choice([-1, 1]) * rng.uniform(50, 65), lens=30)   # three-quarter: the trunk always shows
+    sl = soil.build(f'rootsoil.v{seed}', soil_material())          # clumps fused into one lumpy mass of soil
+    tmp = joined_copy([sl], 'tmp.rootsoil'); rm = tmp.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = .02
+    sm = tmp.modifiers.new('s', 'SMOOTH'); sm.factor = .6; sm.iterations = 3
+    sl.data = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp)
+    sl.data.materials.clear(); sl.data.materials.append(soil_material()); sl.data.polygons.foreach_set('use_smooth', np.ones(len(sl.data.polygons), bool))
+    bend(sl, path, td['pre'])
+    objs = [*lay(td, path), sl]
+    pit = -d * R0 * 3.5
+    objs += earth_patch(f'pit.v{seed}', seed, pit, R0 * 3, R0 * 3.5, d)
+    litter(objs, seed, L * .5, keep=bvh_of([td['tr'], sl]), centre=(d.x * L * .3, d.y * L * .3))
+    return objs, dict(target=(d.x * .6, d.y * .6, B.z * .7), dist=5.5, height=1.6, az=math.degrees(a) + 270 + rng.choice([-1, 1]) * rng.uniform(30, 50), lens=30)   # the crown in three-quarter, the trunk going away
 
 def litter_material():
     """The old forest floor on the back of a root plate: moss and needle litter (the soil photo tinted olive)."""
