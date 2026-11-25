@@ -56,6 +56,17 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Left for 8/10: taper the long logs and add gaps in their loaf; blocky snow on thick stubs; reject branch variants that split
   into islands under the snow; root plates (root_cluster_01) wait for the fallen-tree vignettes.
 
+## Done: plants (critic 7/10 after 3 rounds, shown to owner 2026-11-25): https://claude.ai/artifact/44veCFKHCyqCnnnQmcLTZf
+- `plants.py -- sheet <first_seed> herbs|shrubs` (6 kinds per set, 3 seeds per row). Owner's rule: small objects need MORE variety
+  than medium ones, so variety is by kind as well as by seed.
+- Herbs: tuft (habits upright/fountain/messy), matted (combed, half buried), plume (reed stand), umbel (nodes, side heads, snow
+  cushions), bracken (collapsed/snapped fronds), lingon (lingonberry + reindeer lichen, clumped outline).
+- Shrubs: bush (dogwood/willow/dark), leafy (winter-kept leaves, tone per bush), juniper (needle cards, column or dome, snow via
+  kit.snowcap on an unseen hull), sapling (spruce, some bowed), rosehip, dwarf (heather cushion / dense blueberry).
+- Snow: `mound` (irregular, leeward tail), `sheets` (feathered thin patches), `fork_snow` (ridges on level branches, fork clumps).
+- Needle cards: `needle_material` cuts needles out of a ribbon by its u/v attributes; renders need transparent_max_bounces ~48.
+- Left for 8/10: juniper still a little pine-like; spruce tiers want gaps and flat sprays; umbel side stems are straight wires.
+
 ## Next step
 The scatter tool:
 - export the camera path from `blockout.py` (intro route + hops + stations: position and look direction per frame) and the
@@ -65,4 +76,4 @@ The scatter tool:
   (kind, seed, position, rotation) the art pass instances;
 - the props sit on sloped terrain, not z=0: drift/bank/loaf assume flat ground at z=0, so place each asset in its own frame
   and tilt/sink it to the terrain, or rebuild the skirts against the terrain height;
-- first zone: the wood by the house, still render, critic, owner. Then dry grass and bare bushes, trees (4 species).
+- first zone: the wood by the house, still render, critic, owner. Then trees (4 species: scraggly pine, dead snag, gold birch/larch, spruce).

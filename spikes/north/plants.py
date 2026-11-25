@@ -30,17 +30,28 @@ def _snow_dust(nt, col, amount, lo=.45, hi=.8):
 def mound(name, seed, reach, height, res=.015):
     """A smooth low mound of snow round a plant's base (a bank around every blade would be lumpy); its rim tucks
     under the ground snow."""
-    n = int(2 * reach * 1.8 / res) + 1
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=n, y_subdivisions=n, size=reach * 3.6)
+    n = int(2 * reach * 3.4 / res) + 1
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=n, y_subdivisions=n, size=reach * 6.8)
     g = bpy.context.active_object
     for c in list(g.users_collection): c.objects.unlink(g)
     g.name = name + '.mound'; me = g.data; gp, _, _ = kit.mesh_arrays(me)
-    r = np.hypot(gp[:, 0], gp[:, 1]) / (reach * (.85 + .3 * kit.fractal(gp * [1, 1, 0], seed + 9, 1.2 / reach)))
+    wa = np.random.default_rng(seed + 77).uniform(0, 2 * math.pi); along = gp[:, 0] * math.cos(wa) + gp[:, 1] * math.sin(wa)
+    stretch = np.where(along > 0, 1.7, 1.0)                      # a tail to leeward
+    r = np.hypot(along / stretch, -gp[:, 0] * math.sin(wa) + gp[:, 1] * math.cos(wa)) / (reach * (.7 + .6 * kit.fractal(gp * [1, 1, 0], seed + 9, 1.5 / reach)))
     gp[:, 2] = height * np.exp(-2.5 * r * r) - .006 * kit.smoothstep(1.1, 1.5, r)
     me.vertices.foreach_set('co', gp.astype(np.float32).ravel())
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
     me.materials.append(kit.snow_material())
     return g
+
+def sheets(name, seed, R0, n, rng, h=(.006, .016), r=(.06, .15)):
+    """Thin patches of snow lying over a plant: little mounds that taper to nothing at their edges."""
+    out = []
+    for k in range(n):
+        a = rng.uniform(0, 2 * math.pi); rr = R0 * math.sqrt(rng.random())
+        m = mound(f'{name}.sheet{k}', seed * 31 + k, rng.uniform(*r), rng.uniform(*h), res=.01)
+        m.location = (rr * math.cos(a), rr * math.sin(a), 0); out.append(m)
+    return out
 
 # ---------------------------------------------------------------- dry grass
 _grass = None
@@ -71,25 +82,28 @@ def tuft(seed):
     """A clump of dry grass: blades lean out more the further from the centre they start, bend over towards the
     tip; some are broken, some pressed flat by snow. They rise out of the snow from 6 cm below it."""
     rng = np.random.default_rng(seed + 5000)
-    n = int(rng.integers(180, 420)); L0 = rng.uniform(.3, .65); R0 = rng.uniform(.05, .13)
+    n = int(rng.integers(140, 460)); L0 = rng.uniform(.25, .7); R0 = rng.uniform(.04, .16)
+    habit = rng.choice(['upright', 'fountain', 'messy']); tone, spread = rng.uniform(-.25, .25), rng.uniform(.4, 1.0)   # each clump its own build and colour
+    lean0, droop0, flop = {'upright': ((.02, .25), (.2, .9), .12), 'fountain': ((.15, .5), (1.2, 2.8), .2), 'messy': ((.05, .6), (.5, 2.2), .45)}[habit]
     verts, faces, rnd, ss = [], [], [], []
     SEG = 7
     for b in range(n):
         r = R0 * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi)
-        base = Vector((r * math.cos(a), r * math.sin(a), -.06))
+        base = Vector((r * math.cos(a), r * math.sin(a), -.1))
         length = L0 * rng.uniform(.5, 1.1)
-        lean = rng.uniform(.05, .45) + .7 * r / R0
-        az = a + rng.normal(0, .5)
-        droop = rng.uniform(.4, 2.0)
-        if rng.random() < .3: lean, droop = rng.uniform(.9, 1.4), rng.uniform(.2, .8)   # flopped over, pressed down by snow
+        lean = rng.uniform(*lean0) + .6 * r / R0
+        az = a + rng.normal(0, .7)
+        droop = rng.uniform(*droop0)
+        if rng.random() < flop: lean, droop = rng.uniform(.9, 1.4), rng.uniform(.2, .8)   # flopped over, pressed down by snow
+        kink_s, kink = rng.uniform(.3, .9), (rng.uniform(.4, 1.3) if rng.random() < .25 else 0)
         broken = rng.random() < .15
         if broken: length *= rng.uniform(.4, .7)
-        w = rng.uniform(.004, .009); twist = rng.uniform(0, math.pi); rv = rng.random()
+        w = rng.uniform(.004, .009); twist = rng.uniform(0, math.pi); rv = float(np.clip(.5 + tone + (rng.random() - .5) * spread, 0, 1))
         side = Vector((-math.sin(az), math.cos(az), 0)); side = Matrix.Rotation(twist * .3, 3, Vector((math.cos(az), math.sin(az), 0))) @ side
         p = base.copy(); k0 = len(verts)
         for k in range(SEG + 1):
             s = k / SEG
-            th = lean + droop * s * s + (1.6 if broken and k == SEG else 0)
+            th = lean + droop * s * s + (1.6 if broken and k == SEG else 0) + (kink if s > kink_s else 0)
             if k:
                 d = Vector((math.sin(th) * math.cos(az), math.sin(th) * math.sin(az), math.cos(th)))
                 p = p + d * (length / SEG)
@@ -103,7 +117,7 @@ def tuft(seed):
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
     me.materials.append(grass_material())
     o = bpy.data.objects.new(f'tuft.v{seed}', me); o['seed'] = seed
-    return o, [mound(o.name, seed, R0 + rng.uniform(.08, .16), rng.uniform(.03, .07))], max(L0, 2 * R0) + .2
+    return o, [mound(o.name, seed, R0 + rng.uniform(.05, .1), rng.uniform(.015, .04))], max(L0, 2 * R0) + .2
 
 # ---------------------------------------------------------------- bare bushes
 BARK = {'dogwood': (.30, .05, .035), 'willow': (.26, .24, .15), 'dark': (.10, .075, .06)}   # red stems, grey-olive, near black
@@ -129,7 +143,7 @@ def leaf_material():
     m = bpy.data.materials.new('dry_leaf'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out = node(nt, 'ShaderNodeOutputMaterial'); p = node(nt, 'ShaderNodeBsdfPrincipled'); p.inputs['Roughness'].default_value = .6
     rnd = node(nt, 'ShaderNodeAttribute', attribute_name='rnd')
-    ramp = node(nt, 'ShaderNodeValToRGB'); el_ = ramp.color_ramp.elements; el_[0].color = (.24, .11, .04, 1); el_[1].color = (.62, .50, .34, 1); el_.new(.45).color = (.50, .28, .10, 1)   # winter-kept beech/oak leaves: dark copper, rust, bleached tan
+    ramp = node(nt, 'ShaderNodeValToRGB'); el_ = ramp.color_ramp.elements; el_[0].color = (.16, .07, .03, 1); el_[1].color = (.72, .62, .46, 1); el_.new(.4).color = (.46, .24, .08, 1)   # winter-kept beech/oak leaves: dark copper, rust, bleached tan
     L(rnd.outputs['Fac'], ramp.inputs['Fac'])
     col, _ = _snow_dust(nt, ramp.outputs['Color'], .6, .6, .95)
     L(col, p.inputs['Base Color'])
@@ -143,7 +157,7 @@ def bush(seed, leaves=False):
     """A bare shrub 0.6-1.6 m: 3-8 stems from the snow, each branching three or four times, twigs reaching up to
     the light; optional dry leaves kept at the twig ends."""
     rng = np.random.default_rng(seed + 6000)
-    H = rng.uniform(.6, 1.6); kind = rng.choice(list(BARK))
+    H = rng.uniform(.6, 1.6); kind = rng.choice(['dogwood', 'willow', 'dark'])
     splines, tips = [], []
     def grow(p, d, length, rad, depth):
         pts, rr = [p.copy()], [rad]
@@ -173,10 +187,12 @@ def bush(seed, leaves=False):
     me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp); bpy.data.curves.remove(cu)
     me.name = f'bush.v{seed}'; me.materials.clear(); me.materials.append(bush_material(kind))
     o = bpy.data.objects.new(f'bush.v{seed}', me); o['seed'] = seed
-    parts = [woodsnow.bank(o, seed, height=rng.uniform(.04, .08), reach=.25, res=.02)]
+    parts = [mound(o.name, seed, .3, rng.uniform(.04, .08))]
+    fs = fork_snow(splines, rng, salt=seed)
+    if fs.v: f_ = fs.build(f'bushsnow.v{seed}', kit.snow_material()); f_.parent = o; parts.append(f_)
     if leaves:
         lv, lf, lr = [], [], []
-        zs = np.array([p.z for p, _ in tips]); zc = np.percentile(zs, 70)
+        zs = np.array([p.z for p, _ in tips]); zc = np.percentile(zs, 70); ltone = rng.uniform(0, 1)   # from dark rust to pale beige, per bush
         for (p, d) in tips:
             keep = .5 if p.z < zc else .15                    # marcescent leaves cling to the lower, inner twigs; winter has thinned them
             for _ in range(int(rng.integers(2, 6))):
@@ -184,7 +200,7 @@ def bush(seed, leaves=False):
                 c = p - d * rng.uniform(0, .12); sz = rng.uniform(.04, .08)
                 u = (Vector(rng.normal(0, 1, 3)) * .6 + Vector((0, 0, -1))).normalized()      # they hang
                 v = u.cross(Vector(rng.normal(0, 1, 3))).normalized(); nrm = u.cross(v)
-                k = len(lv); rv = rng.random(); cl = rng.uniform(.15, .45)
+                k = len(lv); rv = float(np.clip(ltone + (rng.random() - .5) * .3, 0, 1)); cl = rng.uniform(.15, .45)
                 ring = []
                 for a in np.linspace(0, 2 * math.pi, 9)[:-1]:     # an oval, curled along its midrib
                     x, y = (math.cos(a) + 1) * .5, math.sin(a) * .3
@@ -199,7 +215,7 @@ def bush(seed, leaves=False):
     return o, parts, H
 
 # ---------------------------------------------------------------- shared builders for the other kinds
-BARK.update({'rose': (.17, .06, .04), 'blueberry': (.11, .19, .045), 'heather': (.16, .07, .07), 'umbel': (.15, .12, .085),
+BARK.update({'rose': (.17, .06, .04), 'blueberry': (.11, .19, .045), 'heather': (.16, .07, .07), 'umbel': (.10, .085, .065),
              'juniper_wood': (.12, .09, .07), 'bracken_stem': (.22, .11, .05)})
 
 class Acc:
@@ -281,6 +297,21 @@ def leafy_material(name, c0, c1, translucent=.35, dust=.5):
     L(mx.outputs[0], out.inputs['Surface'])
     return m
 
+def fork_snow(splines, rng, chance=.02, r=(.01, .022), salt=0):
+    """Clumps of snow caught where twigs angle up from a branch, and a line of it along near-level branches."""
+    acc = Acc()
+    for pts, rr in splines:
+        for i in range(1, len(pts) - 1):
+            d = (pts[i + 1] - pts[i - 1]).normalized()
+            if abs(d.z) < .35 and rr[i] > .0025 and pts[i].z > .05 and rng.random() < .6:
+                for q in range(3):                              # beads that merge into a ridge on top of the branch
+                    c = pts[i] + (pts[i + 1] - pts[i]) * q / 3; rad = rr[i] * 1.6 + .003
+                    acc.blob(c + Vector((0, 0, rr[i] + rad * .25)), rad, int(rng.integers(0, 999)) + salt, flat=.5, subdiv=1, rough=.2)
+            if .15 < d.z < .85 and pts[i].z > .05 and rng.random() < chance:
+                rad = rng.uniform(*r) * min(1, rr[i] / .004 + .4)
+                acc.blob(pts[i] + Vector((0, 0, rad * .3)), rad, int(rng.integers(0, 999)) + salt, flat=.4, subdiv=2, rough=.35)
+    return acc
+
 _mats = {}
 def mat(key, fn):
     if key not in _mats: _mats[key] = fn()
@@ -290,32 +321,34 @@ def mat(key, fn):
 def matted(seed):
     """Short grass laid flat by snow in a wide patch, poking out of a low drift."""
     rng = np.random.default_rng(seed + 7000)
-    R0 = rng.uniform(.15, .35); acc = Acc()
+    R0 = rng.uniform(.15, .35); acc = Acc(); comb = rng.uniform(0, 2 * math.pi); snowp = Acc()
     for b in range(int(rng.integers(150, 350))):
         r = R0 * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi)
         p = Vector((r * math.cos(a), r * math.sin(a), -.03)); length = rng.uniform(.1, .3)
-        az = a + rng.normal(0, .9); lean = rng.uniform(.9, 1.45); droop = rng.uniform(.1, .6); w = rng.uniform(.003, .007); rv = rng.random()
+        az = comb + rng.normal(0, .45); lean = rng.uniform(1.1, 1.5); droop = rng.uniform(.1, .6); w = rng.uniform(.003, .007); rv = rng.random()
         side = Vector((-math.sin(az), math.cos(az), 0)); pts = [p.copy()]
         for k in range(1, 6):
             th = lean + droop * (k / 5) ** 2
-            p = p + Vector((math.sin(th) * math.cos(az), math.sin(th) * math.sin(az), math.cos(th))) * length / 5; pts.append(p.copy())
+            p = p + Vector((math.sin(th) * math.cos(az), math.sin(th) * math.sin(az), math.cos(th))) * length / 5
+            p.z = max(p.z, -.015 + .02 * noise.noise(p * 8)); pts.append(p.copy())          # combed flat, in and out of the snow
         acc.ribbon(pts, [w * (1 - k / 5) ** .7 + .0004 for k in range(6)], side, rnd=rv, s=[k / 5 for k in range(6) for _ in (0, 1)])
+
     o = acc.build(f'matted.v{seed}', grass_material())
-    return o, [mound(o.name, seed, R0 * 1.1, rng.uniform(.02, .04))], 2 * R0 + .2
+    return o, [*sheets(o.name, seed, R0, int(rng.integers(3, 9)), rng), mound(o.name, seed, R0 * 1.1, rng.uniform(.012, .025))], 2 * R0 + .2
 
 def plume(seed):
     """Tall reed grass: a low clump of curled leaves and 5-20 straight flowering stems with drooping pale plumes."""
     rng = np.random.default_rng(seed + 8000)
-    acc = Acc(); R0 = rng.uniform(.04, .1); Hs = rng.uniform(.6, 1.2)
-    for b in range(int(rng.integers(40, 90))):                  # the leaves at the base
+    acc = Acc(); R0 = rng.uniform(.08, .28); Hs = rng.uniform(.6, 1.3)
+    for b in range(int(rng.integers(20, 60))):                  # the leaves at the base
         r = R0 * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi); az = a + rng.normal(0, .5)
         p = Vector((r * math.cos(a), r * math.sin(a), -.05)); length = rng.uniform(.2, .45); lean = rng.uniform(.2, .7) + .5 * r / R0; droop = rng.uniform(.8, 2.2)
         side = Vector((-math.sin(az), math.cos(az), 0)); pts = [p.copy()]
         for k in range(1, 7):
             th = lean + droop * (k / 6) ** 2; p = p + Vector((math.sin(th) * math.cos(az), math.sin(th) * math.sin(az), math.cos(th))) * length / 6; pts.append(p.copy())
         acc.ribbon(pts, [.005 * (1 - k / 6) ** .7 + .0004 for k in range(7)], side, rnd=rng.random() * .6, s=[k / 6 for k in range(7) for _ in (0, 1)])
-    for b in range(int(rng.integers(5, 20))):                   # flowering stems with plumes
-        r = R0 * .7 * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi); az = a + rng.normal(0, .4)
+    for b in range(int(rng.integers(15, 55))):                  # flowering stems with plumes: reeds stand thick
+        r = R0 * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi); az = a + rng.normal(0, .4)
         p = Vector((r * math.cos(a), r * math.sin(a), -.05)); length = Hs * rng.uniform(.75, 1.1); lean = rng.uniform(.02, .25); bend = rng.uniform(.05, .45)
         side = Vector((-math.sin(az), math.cos(az), 0)); pts = [p.copy()]; dirs = []
         for k in range(1, 11):
@@ -336,31 +369,39 @@ def umbel(seed):
     spoked seed head; most heads carry a little cap of snow."""
     rng = np.random.default_rng(seed + 9000)
     splines, caps = [], Acc(); H = rng.uniform(.5, 1.4)
-    for st in range(int(rng.integers(1, 6))):
+    def head(top, up, rl, cap_ok, salt):
+        n_ray = int(rng.integers(9, 17)); spread = math.radians(rng.uniform(35, 60))
+        for j in range(n_ray):                                  # the spokes, a shallow cup
+            ang = 2 * math.pi * j / n_ray + rng.normal(0, .15); out = Matrix.Rotation(ang, 3, up) @ up.orthogonal().normalized()
+            sp = (up * math.cos(spread) + out * math.sin(spread)).normalized(); e = top + sp * rl * rng.uniform(.8, 1.1)
+            splines.append(([top, top + sp * rl * .5 + up * rl * .1, e], [.0018, .0015, .0012]))
+            for q in range(int(rng.integers(4, 8))):            # the little seed clusters at the spoke ends
+                o2 = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, up) @ up.orthogonal().normalized()
+                splines.append(([e, e + (up * .8 + o2 * .5).normalized() * rl * .25], [.0009, .0007]))
+        if cap_ok and up.z > .6 and rng.random() < .65:         # a small flat cushion of snow on the head, the spokes showing below
+            caps.blob(top + up * rl * .42, rl * rng.uniform(.38, .55), salt, flat=.38, subdiv=3, rough=.3)
+    for st in range(int(rng.integers(4, 9))):
         a = rng.uniform(0, 2 * math.pi); r = rng.uniform(0, .08); t = math.radians(rng.uniform(0, 15))
         d = Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)))
         p = Vector((r * math.cos(a), r * math.sin(a), -.06)); length = H * rng.uniform(.6, 1.05); rad = rng.uniform(.006, .012)
         snap = rng.uniform(.4, .8) if rng.random() < .3 else None
-        pts, rr = [p.copy()], [rad]
+        pts, rr = [p.copy()], [rad]; nodes_ = sorted(rng.uniform(.25, .8, int(rng.integers(1, 4))))
         for k in range(1, 13):
             s_ = k / 12
             if snap and abs(s_ - snap) < 1 / 24: d = (d + Vector((math.cos(a), math.sin(a), -1.6))).normalized()   # snapped: the top hangs
-            d = (d + Vector(rng.normal(0, .03, 3))).normalized(); p = p + d * length / 12; pts.append(p.copy()); rr.append(rad * (1 - .5 * s_))
+            d = (d + Vector(rng.normal(0, .03, 3))).normalized(); p = p + d * length / 12; pts.append(p.copy())
+            rr.append(rad * (1 - .5 * s_) * (1.35 if any(abs(s_ - nz_) < 1 / 24 for nz_ in nodes_) else 1))   # swollen nodes
         splines.append((pts, rr))
+        for nz_ in nodes_:                                      # side stems from the nodes, with smaller heads
+            if rng.random() < .55:
+                i = max(1, min(11, int(nz_ * 12))); b0 = pts[i]; sd = (Vector((math.cos(a + rng.uniform(-2, 2)), math.sin(a + rng.uniform(-2, 2)), 0)) * .6 + Vector((0, 0, 1))).normalized()
+                sl = length * rng.uniform(.15, .3); e = b0 + sd * sl
+                splines.append(([b0, b0 + sd * sl * .5, e], [rad * .45, rad * .35, rad * .3]))
+                head(e, sd, rng.uniform(.03, .06), True, seed + st + 50)
         top, up = pts[-1], (pts[-1] - pts[-2]).normalized()
-        n_ray = int(rng.integers(9, 17)); rl = rng.uniform(.05, .14); spread = math.radians(rng.uniform(35, 60))
-        ends = []
-        for j in range(n_ray):                                  # the spokes, a shallow cup
-            ang = 2 * math.pi * j / n_ray + rng.normal(0, .15); out = Matrix.Rotation(ang, 3, up) @ up.orthogonal().normalized()
-            sp = (up * math.cos(spread) + out * math.sin(spread)).normalized(); e = top + sp * rl * rng.uniform(.8, 1.1)
-            splines.append(([top, top + sp * rl * .5 + up * rl * .1, e], [.0018, .0015, .0012])); ends.append(e)
-            for q in range(int(rng.integers(4, 8))):            # the little seed clusters at the spoke ends
-                ang2 = rng.uniform(0, 2 * math.pi); o2 = Matrix.Rotation(ang2, 3, up) @ up.orthogonal().normalized()
-                splines.append(([e, e + (up * .8 + o2 * .5).normalized() * rl * .25], [.0009, .0007]))
-        if up.z > .6 and rng.random() < .75:                    # a cap of snow resting on the head
-            caps.blob(top + up * rl * .55, rl * rng.uniform(.45, .7), seed + st, flat=.6, subdiv=3, rough=.45)
+        head(top, up, rng.uniform(.05, .14), True, seed + st)
     o = tubes(f'umbel.v{seed}', splines, bush_material('umbel'))
-    parts = [mound(o.name, seed, .2, rng.uniform(.03, .05))]
+    parts = [mound(o.name, seed, .22, rng.uniform(.012, .03))]
     if caps.v: c = caps.build(f'umbelcap.v{seed}', kit.snow_material()); c.parent = o; parts.append(c)
     return o, parts, H * .9 + .2
 
@@ -368,13 +409,15 @@ def bracken(seed):
     """Dead bracken: 4-12 rust-gold fronds arching over, the lower ones pressed into the snow."""
     rng = np.random.default_rng(seed + 10000)
     acc = Acc(); stems = []
-    for fr in range(int(rng.integers(4, 13))):
+    for fr in range(int(rng.integers(8, 21))):
         a = rng.uniform(0, 2 * math.pi); r = rng.uniform(0, .12); az = a + rng.normal(0, .4)
         p = Vector((r * math.cos(a), r * math.sin(a), -.06)); length = rng.uniform(.4, .9)
         tilt = rng.uniform(.25, .9); droop = rng.uniform(.8, 2.3); col = rng.random()
+        if rng.random() < .35: tilt, droop = rng.uniform(1.0, 1.4), rng.uniform(.1, .5)        # collapsed onto the snow
+        snap_k = int(rng.integers(5, 12)) if rng.random() < .25 else 99
         pts, dirs = [p.copy()], []
         for k in range(1, 17):
-            th = tilt + droop * (k / 16) ** 1.5; d = Vector((math.sin(th) * math.cos(az), math.sin(th) * math.sin(az), math.cos(th)))
+            th = tilt + droop * (k / 16) ** 1.5 + (1.3 if k >= snap_k else 0); d = Vector((math.sin(th) * math.cos(az), math.sin(th) * math.sin(az), math.cos(th)))
             p = p + d * length / 16
             if p.z < -.02: p.z = -.02 + (p.z + .02) * .2         # pressed onto the snow, not through it
             pts.append(p.copy()); dirs.append(d)
@@ -385,7 +428,7 @@ def bracken(seed):
             s_ = k / 16; pl = length * (.26 * (1 - s_) ** .8 + .025)
             for sgn in (-1, 1):
                 if rng.random() < .12: continue                 # broken off
-                curl = rng.uniform(.15, .6); sd = (side0 * sgn + dk * rng.uniform(.2, .5) + Vector((0, 0, -rng.uniform(.1, .4)))).normalized()
+                curl = rng.uniform(.3, .9); sd = (side0 * sgn + dk * rng.uniform(.2, .5) + Vector((0, 0, -rng.uniform(.1, .4)))).normalized()
                 q = base.copy(); pp = [q.copy()]
                 for j in range(1, 7):
                     q = q + (sd + Vector((0, 0, -curl * j / 3)) + Vector(rng.normal(0, .08, 3))).normalized() * pl / 6; pp.append(q.copy())
@@ -393,38 +436,66 @@ def bracken(seed):
                 acc.ribbon(pp, halves, [dk] * 7, rnd=min(1, max(0, col + rng.normal(0, .1))))
     o = acc.build(f'bracken.v{seed}', mat('bracken', lambda: leafy_material('bracken', (.30, .11, .035), (.66, .42, .17), .3, .45)))
     st = tubes(f'brackenstem.v{seed}', stems, bush_material('bracken_stem')); st.parent = o
-    return o, [st, mound(o.name, seed, .3, rng.uniform(.03, .05))], 1.0
+    return o, [st, mound(o.name, seed, .3, rng.uniform(.02, .04)), *sheets(o.name, seed, .35, int(rng.integers(2, 6)), rng, h=(.01, .025), r=(.05, .12))], 1.0
+
+def needle_material(name, c0, c1):
+    """Cut-out needle cards: slanted needles either side of a stem, from the u (across) and v (along) attributes."""
+    if True:
+        m = leafy_material(name, c0, c1, .15, .45)
+        nt = m.node_tree; L = nt.links.new; outn = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); surf = outn.inputs['Surface'].links[0].from_socket
+        U = node(nt, 'ShaderNodeAttribute', attribute_name='u'); V = node(nt, 'ShaderNodeAttribute', attribute_name='v')
+        a_ = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); L(U.outputs['Fac'], a_.inputs[0]); a_.inputs[1].default_value = .5
+        ab = node(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(a_.outputs[0], ab.inputs[0])
+        a2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(ab.outputs[0], a2.inputs[0]); a2.inputs[1].default_value = 2.0      # 0 at the stem, 1 at the card edge
+        g = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(a2.outputs[0], g.inputs[0]); g.inputs[1].default_value = -1.6
+        vv = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(V.outputs['Fac'], vv.inputs[0]); vv.inputs[1].default_value = 26.0
+        L(vv.outputs[0], g.inputs[2])
+        fr = node(nt, 'ShaderNodeMath', operation='FRACT'); L(g.outputs[0], fr.inputs[0])
+        nee = node(nt, 'ShaderNodeMath', operation='LESS_THAN'); L(fr.outputs[0], nee.inputs[0]); nee.inputs[1].default_value = .32   # slanted needles
+        edge = node(nt, 'ShaderNodeMath', operation='LESS_THAN'); L(a2.outputs[0], edge.inputs[0]); edge.inputs[1].default_value = .92
+        stem = node(nt, 'ShaderNodeMath', operation='LESS_THAN'); L(a2.outputs[0], stem.inputs[0]); stem.inputs[1].default_value = .08
+        m1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(nee.outputs[0], m1.inputs[0]); L(edge.outputs[0], m1.inputs[1])
+        al = node(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(m1.outputs[0], al.inputs[0]); L(stem.outputs[0], al.inputs[1])
+        tr = node(nt, 'ShaderNodeBsdfTransparent'); mx = node(nt, 'ShaderNodeMixShader')
+        L(al.outputs[0], mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(surf, mx.inputs[2]); L(mx.outputs[0], outn.inputs['Surface'])
+        return m
+
+def needle_cards(acc, hull, pts, ax, rng, sl=(.08, .16), w=(.022, .036), n=2, tone=None, droop=.25):
+    """n sprigs of two crossed needle cards at pts, roughly along ax; a blob per sprig into hull for the snow."""
+    tone = rng.random() if tone is None else tone
+    for _ in range(n):
+        L_ = rng.uniform(*sl); W = rng.uniform(*w)
+        sd = (ax + Vector(rng.normal(0, .35, 3))).normalized(); c = pts + Vector(rng.normal(0, .015, 3))
+        dr = Vector((0, 0, -rng.uniform(0, droop) * L_))
+        spine = [c, c + sd * L_ * .5 + dr * .3, c + sd * L_ + dr]
+        roll = rng.uniform(0, math.pi)
+        for k2 in range(2):
+            side = Matrix.Rotation(roll + k2 * math.pi / 2, 3, sd) @ sd.orthogonal().normalized()
+            acc.ribbon(spine, [W * .5, W * .45, W * .2], side, rnd=tone, u=[0.0, 1.0] * 3, v=[0.0, 0.0, .5, .5, 1.0, 1.0])
+        if hull is not None: hull.blob(c + sd * L_ * .5 + Vector((0, 0, -.01)), L_ * .32, int(rng.integers(0, 999)), flat=.7, subdiv=1, rough=.2)
 
 # ---------------------------------------------------------------- shrubs
 def juniper(seed):
-    """A low common juniper: dense dark blue-green clumps on spreading branches, snow resting in pillows on top."""
+    """Common juniper, spreading low or upright: a branch skeleton clothed in sprigs of real needles (whorls of
+    three), grey-green with a frosty bloom; snow pillows built by kit.snowcap on an unseen hull round the foliage."""
     rng = np.random.default_rng(seed + 11000)
-    H = rng.uniform(.4, 1.0)
-    splines, tips, nodes = skeleton(rng, int(rng.integers(4, 9)), H, (35, 70), 2, .012, up=.05, grav=.08, kids=(2, 4), base_r=.1)
-    acc = Acc()
-    for p, d, lvl in nodes:                                     # many small clumps along the branches...
-        for _ in range(3):
-            acc.blob(p + Vector(rng.normal(0, .03, 3)), rng.uniform(.03, .06), int(rng.integers(0, 999)), flat=.7, subdiv=1, rough=.3)
-    def jmat():
-        m = leafy_material('juniper', (.02, .045, .03), (.06, .10, .08), .12, .0)
-        nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-        nz = node(nt, 'ShaderNodeTexNoise', Scale=260.0, Detail=3.0); vo = node(nt, 'ShaderNodeTexVoronoi', Scale=90.0)
-        mx = node(nt, 'ShaderNodeMath', operation='ADD'); nt.links.new(nz.outputs['Fac'], mx.inputs[0]); nt.links.new(vo.outputs['Distance'], mx.inputs[1])
-        b = node(nt, 'ShaderNodeBump', Strength=1.0, Distance=.004); nt.links.new(mx.outputs[0], b.inputs['Height']); nt.links.new(b.outputs['Normal'], p.inputs['Normal'])   # prickly needles
-        return m
-    raw = acc.build(f'jraw.v{seed}', mat('juniper', jmat)); bpy.context.scene.collection.objects.link(raw)
-    rm = raw.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = .012              # ...fused into one mass
-    me = bpy.data.meshes.new_from_object(raw.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(raw)
-    co, nr, _ = kit.mesh_arrays(me)
-    rough = (kit.fractal(co, seed, 9.0, 4) - .5) * .05 + (kit.fractal(co, seed + 3, 30.0, 2) - .5) * .02   # craggy, sprig-sized lumps
-    me.vertices.foreach_set('co', (co + nr * rough[:, None]).astype(np.float32).ravel())
-    rv = me.attributes.new('rnd', 'FLOAT', 'POINT'); rv.data.foreach_set('value', kit.fractal(co, seed + 5, 6.0).astype(np.float32))
-    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
-    me.materials.clear(); me.materials.append(mat('juniper', jmat))
-    fol = bpy.data.objects.new(f'juniper.v{seed}', me)
+    upright = rng.random() < .4
+    if upright:                                                 # a column of many stems
+        H = rng.uniform(.8, 1.6)
+        splines, tips, nodes = skeleton(rng, int(rng.integers(7, 13)), H, (2, 12), 2, .012, up=.25, grav=0, jit=.1, kids=(3, 5), angle=(15, 30), base_r=.12)
+    else:                                                       # one low dome
+        H = rng.uniform(.35, .7)
+        splines, tips, nodes = skeleton(rng, int(rng.integers(9, 15)), H, (35, 70), 2, .01, up=.12, grav=.05, jit=.15, kids=(3, 5), angle=(25, 45), base_r=.15)
+    nd, hull = Acc(), Acc()
+    for pts, rr in splines:
+        for i in range(1, len(pts)):
+            needle_cards(nd, hull, pts[i], (pts[i] - pts[i - 1]).normalized(), rng, sl=(.04, .08), w=(.014, .022), n=4, droop=.1)   # short awl needles, all the way down
+    fol = nd.build(f'juniper.v{seed}', mat('juniper', lambda: needle_material('juniper', (.08, .12, .12), (.24, .29, .28))))
     wood = tubes(f'juniperwood.v{seed}', splines, bush_material('juniper_wood')); wood.parent = fol
-    cap = kit.snowcap(fol, seed, depth=rng.uniform(.03, .06), cover=.45, voxel=.018, island=.03)
-    return fol, [wood, cap, mound(fol.name, seed, .45 * H + .3, rng.uniform(.04, .07))], H * 1.6 + .3
+    hobj = hull.build(f'jhull.v{seed}', kit.snow_material())   # never rendered: only the shape the snow rests on
+    cap = kit.snowcap(hobj, seed, depth=rng.uniform(.03, .06), cover=.5, voxel=.014, island=.04); cap.parent = None
+    bpy.data.objects.remove(hobj)
+    return fol, [wood, cap, mound(fol.name, seed, .45 * H + .3, rng.uniform(.04, .07))], H * 1.4 + .3
 
 def rosehip(seed):
     """Wild rose: dark red canes arching over, short side shoots, bright red hips."""
@@ -433,15 +504,17 @@ def rosehip(seed):
     splines, tips, nodes = skeleton(rng, int(rng.integers(8, 17)), H, (10, 40), 2, .011, up=.02, grav=.02, jit=.1, kids=(2, 4), angle=(30, 70), arch=.35)
     hips = Acc()
     for p, d, lvl in nodes:
-        if (lvl == 0 and rng.random() < .3) or rng.random() < .03:
-            for h_ in range(int(rng.integers(1, 4))):           # hips hang in little bunches
-                hips.blob(p + Vector(rng.normal(0, .012, 3)) + Vector((0, 0, -.015)), rng.uniform(.009, .014), int(rng.integers(0, 999)), flat=1.35, subdiv=2, rough=.08, rnd=rng.random())
+        if lvl == 0 and p.z > .08 and rng.random() < .3:
+            for h_ in range(int(rng.integers(1, 4))):           # hips hang in little bunches at the shoot ends
+                hips.blob(p + Vector(rng.normal(0, .01, 3)) + Vector((0, 0, -.012)), rng.uniform(.005, .011), int(rng.integers(0, 999)), flat=1.4, subdiv=2, rough=.08, rnd=rng.random())
     o = tubes(f'rose.v{seed}', splines, bush_material('rose'))
     def hmat():
         m = bpy.data.materials.new('hips'); m.use_nodes = True; pb = m.node_tree.nodes['Principled BSDF']
         pb.inputs['Base Color'].default_value = (.42, .025, .015, 1); pb.inputs['Roughness'].default_value = .3; pb.inputs['Coat Weight'].default_value = .4
         return m
     parts = [mound(o.name, seed, .3, rng.uniform(.04, .07))]
+    fs = fork_snow(splines, rng, salt=seed)
+    if fs.v: f_ = fs.build(f'rosesnow.v{seed}', kit.snow_material()); f_.parent = o; parts.append(f_)
     if hips.v: h = hips.build(f'hips.v{seed}', mat('hips', hmat)); h.parent = o; parts.append(h)
     return o, parts, H * 1.3 + .2
 
@@ -449,24 +522,100 @@ def dwarf(seed):
     """A mat of dwarf shrubs (blueberry or heather) 15-40 cm high, spreading wide and half under the snow."""
     rng = np.random.default_rng(seed + 13000)
     H = rng.uniform(.2, .45); kind = 'blueberry' if rng.random() < .5 else 'heather'
-    splines, tips, nodes = skeleton(rng, int(rng.integers(35, 70)), H, (30, 75), 2, .005, up=.18, grav=.02, jit=.25, kids=(3, 6), base_r=.3)
+    splines, tips, nodes = skeleton(rng, int(rng.integers(70, 130)) * (3 if kind == 'blueberry' else 1), H, (25, 70), 2, .004, up=.2, grav=.02, jit=.3, kids=(3, 6), base_r=.32)
     o = tubes(f'dwarf.v{seed}', splines, bush_material(kind), min_r=.0007)
-    parts = [mound(o.name, seed, .5, rng.uniform(.04, .08))]
-    if kind == 'heather':                                       # tiny dry flower spikes at the tips
+    parts = [mound(o.name, seed, .5, rng.uniform(.06, .11))]
+    if kind == 'heather':                                       # scale leaves in tiny clusters all along the twigs, rust or grey-purple
         acc = Acc()
-        for p, d in tips:
-            if rng.random() < .6: acc.blob(p, .006, int(rng.integers(0, 999)), flat=2.2, subdiv=1, rough=.3, rnd=rng.random())
-        if acc.v: f = acc.build(f'heathertips.v{seed}', mat('heathertips', lambda: leafy_material('heathertips', (.25, .14, .13), (.45, .32, .30), .2, .4))); f.parent = o; parts.append(f)
+        for p, d, lvl in nodes:
+            if lvl < 2 and rng.random() < .8: acc.blob(p, rng.uniform(.004, .008), int(rng.integers(0, 999)), flat=1.6, subdiv=1, rough=.35, rnd=rng.random())
+        if acc.v: f = acc.build(f'heathertips.v{seed}', mat('heathertips', lambda: leafy_material('heathertips', (.22, .09, .06), (.36, .27, .30), .2, .4))); f.parent = o; parts.append(f)
     return o, parts, .9
 
-HERBS = {'tuft': tuft, 'matted': matted, 'plume': plume, 'umbel': umbel, 'bracken': bracken}
-SHRUBS = {'bush': bush, 'leafy': lambda s: bush(s, leaves=True), 'juniper': juniper, 'rosehip': rosehip, 'dwarf': dwarf}
+def sapling(seed):
+    """A young spruce 0.5-1.6 m: whorls of branches shorter towards the top, dark needle cards, snow on each tier;
+    some bowed over by the snow's weight."""
+    rng = np.random.default_rng(seed + 14000)
+    H = rng.uniform(.5, 1.6); bow = rng.uniform(.0, .9) if rng.random() < .45 else 0.0; lean = Vector((*rng.normal(0, .05, 2), 0))
+    trunk, splines = [], []
+    for k in range(13):
+        t = k / 12; z = -.08 + t * H
+        trunk.append(Vector((0, 0, z)) + lean * z + Vector((bow * .35 * H * t ** 3, 0, -bow * .25 * H * t ** 4)))
+    splines.append((trunk, [rng.uniform(.012, .025) * (1 - .85 * k / 12) for k in range(13)]))
+    nd, hull = Acc(), Acc()
+    zs = np.arange(.1, H * .95, rng.uniform(.08, .14))
+    for zw in zs:
+        t = zw / H; i = min(11, int(t * 12)); base = trunk[i] + (trunk[i + 1] - trunk[i]) * (t * 12 - i)
+        bl = (.12 + .38 * (1 - t)) * H * .55 * rng.uniform(.8, 1.15)
+        for b in range(int(rng.integers(4, 7))):
+            a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), -rng.uniform(.1, .45)))
+            pts = [base + d * bl * j / 4 + Vector((0, 0, -.03 * (j / 4) ** 2 * bl * 4)) for j in range(5)]
+            splines.append((pts, [.006 * (1 - j / 5) for j in range(5)]))
+            for j in range(1, 5): needle_cards(nd, hull, pts[j], d.normalized(), rng, sl=(.06, .12), w=(.03, .045), n=4, droop=.35)
+    for j in range(9, 13): needle_cards(nd, None, trunk[j], (trunk[j] - trunk[j - 1]).normalized(), rng, sl=(.05, .09), n=3)
+    fol = nd.build(f'spruce.v{seed}', mat('spruce', lambda: needle_material('spruce', (.015, .04, .025), (.05, .09, .05))))
+    wood = tubes(f'sprucewood.v{seed}', splines, bush_material('juniper_wood')); wood.parent = fol
+    hobj = hull.build(f'shull.v{seed}', kit.snow_material())
+    cap = kit.snowcap(hobj, seed, depth=rng.uniform(.015, .035), cover=.5, voxel=.014, island=.04); cap.parent = None
+    bpy.data.objects.remove(hobj)
+    return fol, [wood, cap, mound(fol.name, seed, .35, rng.uniform(.04, .07))], H * 1.2 + .3
+
+def lichen_material():
+    """Reindeer lichen: pale grey-green, a fine coral texture of tiny branches."""
+    m = leafy_material('lichen', (.40, .42, .30), (.60, .60, .44), .05, .15)   # cream-sage, never snow-white
+    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    vo = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = 140.0
+    b = node(nt, 'ShaderNodeBump', Strength=1.0, Distance=.003); nt.links.new(vo.outputs['Distance'], b.inputs['Height']); nt.links.new(b.outputs['Normal'], p.inputs['Normal'])
+    return m
+
+def lingon(seed):
+    """A patch of the forest floor showing through thin snow: lingonberry (small glossy dark leaves, a few red
+    berries) and pale cushions of reindeer lichen."""
+    rng = np.random.default_rng(seed + 15000)
+    R0 = rng.uniform(.25, .5); leaves, berries, lichen, snow = Acc(), Acc(), Acc(), Acc(); stems = []
+    def spot():                                                 # a ragged outline and clumps with gaps, not a round even disc
+        while True:
+            x, y = rng.uniform(-R0 * 1.4, R0 * 1.4, 2)
+            if kit.fractal(np.array([[x, y, 0.0]]), seed + 21, 3 / R0)[0] - .35 * math.hypot(x, y) / R0 > .32: return math.atan2(y, x), math.hypot(x, y)
+    for st in range(int(rng.integers(150, 300))):
+        a, r = spot(); h = rng.uniform(.05, .15)
+        b0 = Vector((r * math.cos(a), r * math.sin(a), -.03)); d = (Vector((0, 0, 1)) + Vector(rng.normal(0, .3, 3))).normalized()
+        pts = [b0 + d * h * j / 4 for j in range(5)]; stems.append((pts, [.0016] * 5))
+        for j in range(1, 5):
+            for _ in range(2):                                  # small oval leaves along the stem
+                c = pts[j]; u = (Vector(rng.normal(0, 1, 3)) + Vector((0, 0, .6))).normalized(); v = u.cross(Vector((0, 0, 1))).normalized() if abs(u.z) < .95 else Vector((1, 0, 0))
+                sz = rng.uniform(.016, .026); k = len(leaves.v)
+                ring = [c + u * sz * (math.cos(t) + 1) * .5 + v * sz * .32 * math.sin(t) for t in np.linspace(0, 2 * math.pi, 7)[:-1]]
+                leaves.add([c + u * sz * .5] + ring, [(0, 1 + q, 1 + (q + 1) % 6) for q in range(6)], rnd=rng.random())
+        if rng.random() < .25:
+            for _ in range(int(rng.integers(1, 4))): berries.blob(pts[-1] + Vector(rng.normal(0, .008, 3)), rng.uniform(.004, .006), int(rng.integers(0, 999)), subdiv=1, rough=.05)
+    for _ in range(int(rng.integers(2, 7))):                    # reindeer lichen: pale, coral-like cushions
+        a, r = spot()
+        lichen.blob((r * math.cos(a), r * math.sin(a), .0), rng.uniform(.04, .08), int(rng.integers(0, 999)), flat=.42, subdiv=4, rough=.8, rnd=rng.random())
+
+    o = tubes(f'lingon.v{seed}', stems, bush_material('blueberry'))
+    parts = [mound(o.name, seed, R0 * 1.1, rng.uniform(.01, .025)), *sheets(o.name, seed, R0, int(rng.integers(3, 8)), rng)]
+    def gloss():
+        m = leafy_material('lingonleaf', (.02, .06, .025), (.06, .13, .05), .1, .35)
+        next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Roughness'].default_value = .3   # waxy, glossy leaves
+        return m
+    for acc, key, fn in ((leaves, 'lingonleaf', gloss), (lichen, 'lichen', lambda: lichen_material()),
+                         (berries, 'hips', None), (snow, 'snow', None)):
+        if not acc.v: continue
+        m_ = kit.snow_material() if key == 'snow' else (_mats.get('hips') or bpy.data.materials.get('hips')) if key == 'hips' else mat(key, fn)
+        if m_ is None:
+            m_ = bpy.data.materials.new('hips'); m_.use_nodes = True; pb = m_.node_tree.nodes['Principled BSDF']; pb.inputs['Base Color'].default_value = (.42, .025, .015, 1); pb.inputs['Roughness'].default_value = .3
+        x = acc.build(f'{key}.v{seed}', m_); x.parent = o; parts.append(x)
+    return o, parts, 2 * R0 + .3
+
+HERBS = {'tuft': tuft, 'matted': matted, 'plume': plume, 'umbel': umbel, 'bracken': bracken, 'lingon': lingon}
+SHRUBS = {'bush': bush, 'leafy': lambda s: bush(s, leaves=True), 'juniper': juniper, 'sapling': sapling, 'rosehip': rosehip, 'dwarf': dwarf}
 
 if MODE == 'sheet':
     SET = ARGS[2] if len(ARGS) > 2 else 'herbs'
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    kit.stage(sc)
+    kit.stage(sc); sc.cycles.transparent_max_bounces = 48       # needle cards stack many cut-out layers
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
     items = []
     for kind, fn in (HERBS if SET == 'herbs' else SHRUBS).items():
