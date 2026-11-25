@@ -80,15 +80,18 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Critic: trees 4 → 6 → 5 → 6 → 6 → 7; near trunks 5 → 5 → 6 → 6 → 6 → 7 (snag near 6.5).
 - Left for a hero shot of a near snag: twig bark texture spirals (align mapping to the twig axis); larch sprays a bit topiary.
 
-## Next step
-Owner's choice (2026-11-25 21:00): **the scatter tool and zone 1** (the wood by the house). Start by looking at the GoW refs.
-The scatter tool:
-- export the camera path from `blockout.py` (intro route + hops + stations: position and look direction per frame) and the
-  terrain height function to a JSON/npz the scatter script reads;
-- `scatter.py`: candidates along the route, kept only if seen by some camera frame (frustum) within 30 m; clustered (noise
-  mask + Poisson-disc spacing per kind), no overlaps, nothing in the camera corridor; output a placement list
-  (kind, seed, position, rotation) the art pass instances;
-- the props sit on sloped terrain, not z=0: drift/bank/loaf assume flat ground at z=0, so place each asset in its own frame
-  and tilt/sink it to the terrain, or rebuild the skirts against the terrain height;
-- first zone: the wood by the house (look at the refs first), still render, critic, owner. Then vignettes (fallen trees with
-  root plates, stumps with lingonberry in the lee, Viking fences/posts from annie-hsu-1).
+## Next step — stage 3: vignettes (owner, 2026-11-25: follow the plan; scatter + zone 1 come after)
+First look at the GoW refs again (`/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`, the whole folder) and write what
+each vignette looks like there into BRIEF.md before building it; give the critic the ref paths.
+Candidates seen in the refs (10–15 to build, each a script function with seeds, built from the existing kits):
+- a fallen dead tree arching over rocks with icicles hanging from it (aenok-en-oh-mid-03);
+- leaning and fallen trunks across each other, snow lines on top (annie-hsu-1, aenok);
+- a tall broken stump with long splinters, snow cap (annie-hsu-1 right);
+- a fallen tree with its root plate torn up (root_cluster_01 + a log);
+- a Viking fence of lashed poles and posts with rope bindings, snow on the rails (annie-hsu-1 centre);
+- a carved wooden post with knotwork (stephane-gaudette-bridgeforest05 right) — our own design, never the game's;
+- a stone pillar with an iron brazier (stephane);
+- a campfire ring with logs and crates (annie-hsu-1);
+- boulders with a stump and lingonberry/lichen in the lee; a rose or juniper against a rock;
+- a cluster of boulders bedded together with a shared drift.
+Then: the scatter tool + zone 1 (wood by the house), still, critic, owner.
