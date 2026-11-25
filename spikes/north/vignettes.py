@@ -558,7 +558,7 @@ def rootplate(seed):
             q, qr, qd = rootline(pts[j], fd, ln * rng.uniform(.4, .7), rr[j] * .6, rng, rng.uniform(.3, 1.0)); td['splines'].append((q, qr))
             if rng.random() < .6: snapped(q, qr, qd)
         for j in range(1, 6):                                       # soil clinging along the root base
-            if rng.random() < .7: clumps.append((pts[j] + Vector(rng.normal(0, rr[j] * .2, 3)), min(.14, rr[j] * rng.uniform(1.1, 1.6))))
+            pass                                                     # (no clumps on the roots: on their own they read as balls hanging there)
         for m_ in range(int(rng.integers(3, 7))):                   # rootlets
             j = int(rng.integers(2, 9)); fd = (pts[j] - pts[j - 1]).normalized() + Vector(rng.normal(0, .8, 3))
             q, qr, _ = rootline(pts[j], fd, rng.uniform(.15, .45), max(.006, rr[j] * .2), rng, .6); td['splines'].append((q, qr))
@@ -569,17 +569,18 @@ def rootplate(seed):
         path = Path(bezier([B, B + d * L * .35, B + d * L * 1.02 - Vector((0, 0, B.z + drop - td['R'](L) * .5))]))
         if path.map([[0, 0, L]])[0][2] < td['R'](L) * .6: break
     objs = lay(td, path)
-    wo = [o for o in objs if o.name in (td['name'], td['name'] + '.limbs')]
-    wood = bvh_of(wo); soil = trees.Acc(); dropped = 0
-    for c_, r_ in clumps:                                           # soil only where it clings to wood: nothing floats
-        w = Vector(path.map(td['pre']([tuple(c_)]))[0]); hit = wood.find_nearest(w)
-        if hit[0] is None or hit[3] > r_ * .9 or w.z < -r_ * .3: dropped += 1; continue   # it must overlap the wood
-        soil.blob(w, r_, int(rng.integers(999)), flat=rng.uniform(.4, .65), subdiv=3, rough=.55)   # flat, rough crumbs, not balls
-    print('SOIL', td['name'], len(clumps) - dropped, 'clumps,', dropped, 'dropped (not touching wood)', flush=True)
-    sl = soil.build(f'rootsoil.v{seed}', soil_material())          # clumps fused into one lumpy mass of soil
-    tmp = joined_copy([sl], 'tmp.rootsoil'); rm = tmp.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = .02
-    sm = tmp.modifiers.new('s', 'SMOOTH'); sm.factor = .6; sm.iterations = 3
-    sl.data = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp)
+    # the soil: one mass packed between the root bases at the butt, fused with thickened root bases so the roots come
+    # out of it (voxel union + smoothing); no loose clumps anywhere
+    core = []
+    for pts, rr in td['splines'][td['root_from']:]:
+        if rr[0] < R0 * .25: continue                              # main roots only
+        w = path.map(td['pre']([tuple(p) for p in pts[:5]])); core.append(([Vector(p) for p in w], [x * 1.35 for x in rr[:5]]))
+    ct = trees.tubes('tmp.rootcore', core, soil_material()); acc = trees.Acc()
+    for c_, r_ in clumps: acc.blob(Vector(path.map(td['pre']([tuple(c_)]))[0]), r_, int(rng.integers(999)), flat=.7, subdiv=3, rough=.35)
+    tmp = joined_copy([ct, acc.build('tmp.crown', soil_material())], 'tmp.rootsoil')
+    rm = tmp.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = .02
+    sm = tmp.modifiers.new('s', 'SMOOTH'); sm.factor = .7; sm.iterations = 6
+    sl = bpy.data.objects.new(f'rootsoil.v{seed}', bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))); bpy.data.objects.remove(tmp)
     sl.data.materials.clear(); sl.data.materials.append(soil_material()); sl.data.polygons.foreach_set('use_smooth', np.ones(len(sl.data.polygons), bool))
     objs.append(sl)
     pit = -d * R0 * 3.5
