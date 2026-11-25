@@ -371,7 +371,7 @@ def lay(td, path, bv=None, standing=False, ice=.5, snow=True, cover=.45, depth=N
                     if rng.random() < .35: hang(pts[j] - Vector((0, 0, rr[j] * .9)), rng.uniform(.05, .3))
     if acc.v: ic = acc.build(name + '.ice', trees.ice_material()); ic.parent = tr; parts.append(ic)
     if snow:
-        thick = [(p, r) for p, r in splines if r[0] > .025]
+        thick = [(p, r) for p, r in splines if r[0] > .025 and (p[-1] - p[0]).normalized().z > -.4]   # no snow sleeve on a limb hanging down
         tmp = joined_copy([tr, sp, fb] + ([trees.tubes(name + '.thick', thick, br.data.materials[0])] if thick else []), name + '.tmp')
         cap = woodsnow.loaf(tmp, td['seed'], depth=depth or min(.16, td['R0'] * .45), cover=cover, voxel=max(.015, td['R0'] / 14), island=.03,
                             gaps=.12, end_fade=0 if standing else .06, floor=(.5, .15) if standing else None, name=name + '.snow')   # no snowballs on the root flares
@@ -404,7 +404,7 @@ def arch(seed):
              rock(seed * 10 + 1, big * rng.uniform(.4, .6), (big * rng.uniform(.6, .9), big * rng.uniform(-.4, .4)))]
     if rng.random() < .6: rocks.append(rock(seed * 10 + 2, big * rng.uniform(.3, .45), (-big * rng.uniform(.5, .8), big * rng.uniform(-.5, .5))))
     rk, rparts = bed(rocks, seed, wind, f'outcrop.v{seed}', island=.15); bv = bvh_of([rk])
-    td = dead_trunk(f'arch.v{seed}', L, R0, seed, butt='snapped', stubs=(8, 14), longs=3)   # lying root flares read as a ship's bow
+    td = dead_trunk(f'arch.v{seed}', L, R0, seed, butt='snapped', stubs=(8, 14), longs=3, twigs=False)   # lying root flares read as a ship's bow
     ang = rng.uniform(-.4, .4) + (math.pi if rng.random() < .5 else 0); d = Vector((math.cos(ang), math.sin(ang), 0))
     B = -d * L * rng.uniform(.3, .4) + Vector((0, 0, td['R'](0) * .45))
     # the butt on the ground, the trunk resting on the highest point of the rock it crosses, the crown end
@@ -527,7 +527,7 @@ def rootplate(seed):
     rim and snapped there, branching; short snapped roots poking out of the face, fine roots hanging off the rim;
     stones and clods; snow on the upper rim; the trunk grows out of the back of the disc."""
     rng = np.random.default_rng(seed + 65000)
-    L = rng.uniform(6, 9); R0 = rng.uniform(.3, .4); Rp = R0 * 2 * rng.uniform(1.4, 1.8); T0 = rng.uniform(.45, .7)
+    L = rng.uniform(6, 9); R0 = rng.uniform(.3, .4); Rp = R0 * 2 * rng.uniform(1.5, 1.9); T0 = rng.uniform(.3, .45)   # a disc, not an egg
     a = math.radians(215 + rng.uniform(-40, 40)); d = Vector((math.cos(a), math.sin(a), 0)); s_ = Vector((-d.y, d.x, 0)); up = Vector((0, 0, 1))
     C = Vector((0, 0, Rp * rng.uniform(.62, .75))); ph = rng.uniform(0, 100)
     low = rng.uniform(0, 2 * math.pi)
@@ -566,22 +566,22 @@ def rootplate(seed):
         pts, rr = [], []; n_ = 16; wr = None
         for j in range(n_):
             f = j / (n_ - 1); r = r_from + (rim(t) * ext - r_from) * f; t += rng.normal(0, wander / 4); w_ = r0 * (1 - .85 * f) ** 1.2 + .006
-            expo = kit.smoothstep(re - .12, re + .12, r) * (.45 + .35 * noise.noise(Vector((r * 3, php, 0))))
+            expo = kit.smoothstep(re - .12, re + .12, r) * (.6 + .25 * noise.noise(Vector((r * 3, php, 0))))
             if r <= rim(t): w = wf(r, t) - w_ * (expo - .3 * (1 - kit.smoothstep(0, max(re, .01), r)) - .5) - .12 * (r / Rp) ** 2; wr = w; p = at(r, t, w)
             else: p = at(r, t, (wr if wr is not None else wf(rim(t), t)) - .7 * (r - rim(t))) - up * .05 * (r - rim(t)) ** 2
             pts.append(p); rr.append(w_)
         return pts, rr, t
     nm = int(rng.integers(4, 8))
     for k in range(nm):
-        t0 = sides[k % len(sides)] + rng.normal(0, .9); r0 = R0 * rng.uniform(.15, .4); ext = rng.uniform(.95, 1.25)
+        t0 = sides[k % len(sides)] + rng.normal(0, .9); r0 = R0 * rng.uniform(.25, .5); ext = rng.uniform(.95, 1.2)   # thick roots dominate
         re = Rp * rng.uniform(.15, .45); php = rng.uniform(0, 100)
         pts, rr, _ = root(t0, 0.0, r0, ext, re, php); splines.append((pts, rr))
         for fk in range(int(rng.integers(1, 4))):                   # forks: each a full root on to the rim
             j = int(rng.integers(5, 11)); rb = rim(t0) * ext * j / 15
             q, qr, _ = root(t0 + rng.choice([-1, 1]) * rng.uniform(.25, .6), rb, rr[j] * .7, ext * rng.uniform(.9, 1.1), rb, rng.uniform(0, 100))
             splines.append((q, qr))
-    for k in range(int(rng.integers(30, 50))):                       # a mat of fine tangled roots near the rim, half in the soil
-        t = rng.uniform(0, 2 * math.pi); q, qr, _ = root(t, rim(t) * rng.uniform(.55, .8), rng.uniform(.006, .016), rng.uniform(.95, 1.1), 0, rng.uniform(0, 100), wander=.5)
+    for k in range(int(rng.integers(10, 16))):                       # a few fine roots near the rim, half in the soil (more reads as a nest)
+        t = rng.uniform(0, 2 * math.pi); q, qr, _ = root(t, rim(t) * rng.uniform(.55, .8), rng.uniform(.006, .016), rng.uniform(.95, 1.05), 0, rng.uniform(0, 100), wander=.15)
         splines.append((q, qr))
     for k in range(int(rng.integers(6, 12))):                       # a few snapped roots poking out of the face towards the pit
         r = rim(0) * math.sqrt(rng.uniform(.05, .85)); t = rng.uniform(0, 2 * math.pi); p0 = at(r, t, wf(r, t) + .02); w_ = rng.uniform(.008, .025)

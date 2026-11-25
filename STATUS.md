@@ -98,7 +98,16 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
   tiles; no mirror/agate), breaks slant with a broad high shoulder and short broad splinters (a tall thin one reads as a
   pin — owner), nook uses the same stump. Critic r10: lean 7, nook 6-6.5 (7 at 8-15 m), tallstump 5.5, arch 6.5,
   cluster 6, rootplate 4 (the root_cluster_01 scan is a long bank, not a disc: the trunk's end shows, it reads narrow).
-- Left: rootplate needs its own disc (not the scan), tallstump break face pattern on seed 2, fallen tops read as drums.
+- Owner 2026-11-25: «процедурно з 0 + прогугли прийоми». Research (Houdini wood fracture, SpeedTree caps, Blender 5.0
+  SDF grid nodes, Real Snow, scatter rules) -> done: breaks are packed pale fibre slivers (`fibres()`), not fan caps;
+  `rootplate` built from scratch (polar disc in forest_ground_04 soil, 4-7 thick unequal roots gathered on 1-2 sides,
+  buried at the centre and rising out of the soil, forks, few fine roots, soil fused round roots by voxel union+smooth,
+  past the rim roots bend towards the pit = old 'down'; owner rejected roots from a ring round a central boss and roots
+  curling back). Unrootable splinters are dropped (log says FLOAT ... dropped).
+- Critic r12: lean 7; arch, cluster s1, nook s2 7 at 8-15 m; tallstump, nook s1 7 at 10-15 m; rootplate s2 ~7 at 12-15 m.
+- Next (critic's list): rootplate face lumpier with stones/root holes, ragged overhanging top edge; tallstump crowns with
+  one dominant shoulder + uneven teeth, pale inner faces; icicles clustered, varied; nook s2 white buttress strip; drift
+  edge fade. Untried idea from research: Blender 5.0 GN SDF nodes (Mesh to SDF Grid, Offset, Fillet) for snow and soil.
 - Then batch 2 (Viking traces: lashed fence, carved post, stone pillar + brazier, camp ring), scatter + zone 1.
 
 (done for batch 1) First look at the GoW refs again (`/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`, the whole folder) and write what
