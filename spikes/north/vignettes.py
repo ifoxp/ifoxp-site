@@ -539,7 +539,7 @@ def rootplate(seed):
     def rim(t):
         c_, s2 = math.cos(t), math.sin(t); b = UP if s2 > 0 else DN
         e = 1 / math.sqrt((c_ / W) ** 2 + (s2 / b) ** 2)           # a wide fan, the stem low in it
-        return e * (1 - .3 * gap(t) + .1 * noise.noise(Vector((c_ * 2.5, s2 * 2.5, ph))) + .04 * noise.noise(Vector((c_ * 9, s2 * 9, ph + 3))))
+        return e * (1 - .45 * gap(t) + .1 * noise.noise(Vector((c_ * 2.5, s2 * 2.5, ph))) + .04 * noise.noise(Vector((c_ * 9, s2 * 9, ph + 3))))
     def thick(rho): return T0 * max(0, 1 - rho) ** .7 + .03
     def wf(r, t):
         u, v = r * math.cos(t), r * math.sin(t); rho = min(r / rim(t), 1)
@@ -561,28 +561,29 @@ def rootplate(seed):
     me = bpy.data.meshes.new(f'rootplate.v{seed}'); me.from_pydata([tuple(v) for v in vs], [], fs); me.update()
     pl = bpy.data.objects.new(f'rootplate.v{seed}', me); objs = [pl]
     splines, tips = [], []
-    def root(t, r_from, r0, past, re, wander=.08, keep_t=False):
+    def root(t, r_from, r0, past, re, wander=.08, keep_t=False, show=.55, halve=1.0):
         """A root from radius r_from out to `past` metres beyond the rim: under the soil until re, then in and out of
         it; diameter halves every metre; past the rim it carries on and bends towards the pit (old 'down')."""
         pts, rr = [], []; n_ = 18; wr = None; Rr = rim(t) + past; php = rng.uniform(0, 100)
         for j in range(n_):
             f = j / (n_ - 1); r = r_from + (Rr - r_from) * f; t += rng.normal(0, wander / 4)
-            w_ = r0 * .5 ** ((r - r_from) / 1.0) + .003
-            expo = kit.smoothstep(re - .1, re + .1, r) * (.55 + .3 * noise.noise(Vector((r * 3, php, 0))))
+            w_ = r0 * .5 ** ((r - r_from) / halve) + .003
+            expo = kit.smoothstep(re - .1, re + .1, r) * (show + .2 * noise.noise(Vector((r * 3, php, 0))))
             if r <= rim(t): w = wf(r, t) - w_ * (expo - .5) - .1 * (r / W) ** 2; wr = w; p = at(r, t, w)
             else: p = at(r, t, (wr if wr is not None else wf(rim(t), t)) - .6 * (r - rim(t))) - up * .04 * (r - rim(t)) ** 2
             pts.append(p); rr.append(w_)
         return pts, rr
     mids = []
     for t0 in lat:                                                  # 3-5 laterals 10-25 cm thick
-        r0 = rng.uniform(.05, .12); pts, rr = root(t0, 0, r0, rng.uniform(.2, 1.0), W * rng.uniform(.08, .3)); splines.append((pts, rr)); tips.append((pts, rr))
+        r0 = rng.uniform(.06, .12); past = rng.uniform(.2, .6) if math.sin(t0) < .5 else rng.uniform(.1, .35)   # dominant, in strong relief, snapped short
+        pts, rr = root(t0, 0, r0, past, W * rng.uniform(.06, .2), show=.78, halve=2.2); splines.append((pts, rr)); tips.append((pts, rr))
         for m in range(int(rng.integers(2, 5))):                    # ~15 medium roots, 3-9 cm, off the laterals
             rb = rng.uniform(.2, .8) * rim(t0); tt = t0 + rng.choice([-1, 1]) * rng.uniform(.25, .7)
-            q, qr = root(tt, rb, rng.uniform(.015, .045), rng.uniform(.1, .5), rb); splines.append((q, qr)); mids.append((tt, rb, q, qr))
+            q, qr = root(tt, rb, rng.uniform(.015, .045), rng.uniform(.05, .3), rb, show=.6, halve=1.5); splines.append((q, qr)); mids.append((tt, rb, q, qr))
             if rng.random() < .5: tips.append((q, qr))
-    for k in range(int(rng.integers(40, 60))):                      # ~50 small roots, 1-3 cm, mostly towards the rim
-        t = rng.uniform(0, 2 * math.pi); rb = rim(t) * rng.uniform(.45, .9)
-        q, qr = root(t, rb, rng.uniform(.005, .015), rng.uniform(0, .35), rb + .05, wander=.12); splines.append((q, qr))
+    for k in range(int(rng.integers(20, 30))):                      # small roots, 1-3 cm, near the rim, mostly in the soil (more read as worms)
+        t = rng.uniform(0, 2 * math.pi); rb = rim(t) * rng.uniform(.7, .92)
+        q, qr = root(t, rb, rng.uniform(.005, .012), rng.uniform(0, .15), rb + .05, wander=.05, show=.35); splines.append((q, qr))
     for k in range(int(rng.integers(8, 14))):                       # sinker roots snapped off: stubs pointing into the pit
         t0 = lat[k % len(lat)] + rng.normal(0, .15); r = rim(t0) * rng.uniform(.15, .6); p0 = at(r, t0, wf(r, t0) + .03); w_ = rng.uniform(.012, .035)
         dn = (-d + Vector(rng.normal(0, .25, 3))).normalized(); ln = rng.uniform(.1, .4)
@@ -591,7 +592,7 @@ def rootplate(seed):
         t = rng.uniform(math.pi * 1.05, math.pi * 1.95) if rng.random() < .65 else rng.uniform(0, 2 * math.pi)
         p0 = at(rim(t) * rng.uniform(.75, 1.0), t, wf(rim(t), t) * .7)
         for h_ in range(int(rng.integers(4, 9))):
-            ln = min(p0.z - .03, rng.uniform(.08, .35))
+            ln = min(p0.z - .15, rng.uniform(.06, .22))   # short tufts, never wires down to the snow
             if ln < .05: continue
             o = p0 + Vector(rng.normal(0, .03, 3)); q = [o]
             for m_ in range(1, 4): q.append(o + Vector((*(rng.normal(0, .015, 2) + np.array(-d.xy) * .03 * m_), -ln * m_ / 3)))
@@ -607,7 +608,7 @@ def rootplate(seed):
     pw = pale.build(f'roottips.v{seed}', rest_material(trees.bark_material('snag'))); objs.append(pw)
     clumps = trees.Acc()                                            # soil clinging in clumps and overhangs, not smooth clay
     for k in range(int(rng.integers(50, 80))):
-        t = rng.uniform(0, 2 * math.pi); r = rim(t) * math.sqrt(rng.uniform(.02, .95)); rad = rng.uniform(.05, .2) * (1.4 if r > rim(t) * .8 and math.sin(t) > .3 else 1)
+        t = rng.uniform(0, 2 * math.pi); r = rim(t) * math.sqrt(rng.uniform(.02, .95)); rad = rng.uniform(.05, .18) * (1 - .6 * kit.smoothstep(.7, 1, r / rim(t)))   # the lip stays thin
         clumps.blob(at(r, t, wf(r, t) + rad * .3), rad, int(rng.integers(999)), flat=rng.uniform(.5, .9), subdiv=2, rough=.45)
     cl = clumps.build('tmp.clumps', soil_material())
     core = [(pts, [x * .8 for x in rr_]) for pts, rr_ in splines if rr_[0] > .012]
@@ -619,10 +620,11 @@ def rootplate(seed):
     nr = np.empty(len(me2.polygons) * 3); me2.polygons.foreach_get('normal', nr); nr = nr.reshape(-1, 3)
     me2.polygons.foreach_set('material_index', (nr @ np.array(d) > .35).astype(np.int32))   # the back keeps the old forest floor
     me2.polygons.foreach_set('use_smooth', np.ones(len(me2.polygons), bool)); me2.update(); pl.data = me2
-    for k in range(int(rng.integers(10, 30))):                      # stones the roots tore out, half sunk in the face
-        st_ = rock(seed * 50 + k, rng.uniform(.05, .3)); co_, _, _ = kit.mesh_arrays(st_.data)
+    for k in range(int(rng.integers(6, 14))):                       # stones the roots tore out, half sunk in the face
+        st_ = rock(seed * 50 + k, rng.uniform(.05, .2)); co_, _, _ = kit.mesh_arrays(st_.data)
         t = rng.uniform(0, 2 * math.pi); r = rim(t) * math.sqrt(rng.uniform(.05, .85))
-        st_.data.transform(Matrix.Translation(at(r, t, wf(r, t) - .02) - Vector(co_.mean(0)))); objs.append(st_)
+        st_.data.transform(Matrix.Translation(at(r, t, wf(r, t) + .03) - Vector(co_.mean(0)))); objs.append(st_)
+        for m_ in st_.data.materials: st_.data.materials[st_.data.materials.find(m_.name)] = greyed(m_, .3, .55)   # dull, soiled
     td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=0, twigs=False, flare=.3, unwrap=True, top=.6)
     B = C + d * (wb(0, 0) + .05)
     for drop in np.arange(0, 3, .05):
@@ -630,10 +632,10 @@ def rootplate(seed):
         if path.map([[0, 0, L]])[0][2] < td['R'](L) * .6: break
     objs += lay(td, path, bvh_of([pl]))
     tmp = joined_copy([pl, rt], 'tmp.plate')                        # snow only on what faces up: the top rim and root tops
-    cap = kit.snowcap(tmp, seed, depth=.07, cover=.4, voxel=.03, island=.04); cap.parent = None; bpy.data.objects.remove(tmp); objs.append(cap)
+    cap = kit.snowcap(tmp, seed, depth=.07, cover=.4, voxel=.03, island=.1); cap.parent = None; bpy.data.objects.remove(tmp); objs.append(cap)   # no flecks
     objs += earth_patch(f'pit.v{seed}', seed, -d * (Hh * .3 + T0), Hh * .35, W * .9, d)   # the pit under the face, as wide as the plate
     litter(objs, seed, L * .5, keep=bvh_of([pl, td['tr']]), centre=(d.x * L * .3, d.y * L * .3))
-    return objs, dict(target=(d.x * L * .1, d.y * L * .1, C.z + UP * .2), dist=W * 2.2 + 3, height=1.7, az=math.degrees(a) - 90 + rng.choice([-1, 1]) * rng.uniform(25, 45), lens=30)
+    return objs, dict(target=(d.x * L * .1, d.y * L * .1, C.z + UP * .2), dist=W * 2.2 + 3, height=1.7, az=math.degrees(a) - 90 + rng.choice([-1, 1]) * rng.uniform(50, 65), lens=30)   # three-quarter: the trunk always shows
 
 def litter_material():
     """The old forest floor on the back of a root plate: moss and needle litter (the soil photo tinted olive)."""

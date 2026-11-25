@@ -105,6 +105,13 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
   past the rim roots bend towards the pit = old 'down'; owner rejected roots from a ring round a central boss and roots
   curling back). Unrootable splinters are dropped (log says FLOAT ... dropped).
 - Critic r12: lean 7; arch, cluster s1, nook s2 7 at 8-15 m; tallstump, nook s1 7 at 10-15 m; rootplate s2 ~7 at 12-15 m.
+- Root research #2 (owner asked): real wind-thrown spruce plates (Stofko & Kodrik 2008) are ~15x DBH wide, 2-2.5:1,
+  stem in the lower third by the hinge, 0.3 m thick at the stem -> 0 at the rim; 3 roots 12-30 cm, ~15 of 3-9, ~50 of
+  1-3, hundreds of hairs; the pit-side face is the old underside (mineral soil, stones, snapped sinkers), the back keeps
+  moss/litter; pit ~plate-sized, 0.6-1 m deep. `rootplate` now follows this. Critic r13 (before the last fixes): 5-5.5.
+  Last fixes: laterals dominant (show .78, halve every 2.2 m, snapped 0.1-0.6 m past the rim), small roots mostly
+  buried, thin lip, deeper notches, fewer dull stones, no snow flecks, 3/4 camera. Seed 1 now reads; seed 2's camera
+  still sees the plate edge-on (roots hidden) — pick the camera side where the face shows.
 - Next (critic's list): rootplate face lumpier with stones/root holes, ragged overhanging top edge; tallstump crowns with
   one dominant shoulder + uneven teeth, pale inner faces; icicles clustered, varied; nook s2 white buttress strip; drift
   edge fade. Untried idea from research: Blender 5.0 GN SDF nodes (Mesh to SDF Grid, Offset, Fillet) for snow and soil.
