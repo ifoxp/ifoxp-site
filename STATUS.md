@@ -94,8 +94,11 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
   rootplate 5, nook 5-6. Lessons: rings-by-radius grain marbles on flares (keep flares small, butt swell tied to flare);
   a cap fanned up to tall wall teeth makes floating blades (tall teeth must be solid splinters); trees.trunk got a
   `plate_top` param (default 8 = unchanged) so long trunks have no bark seam.
-- Left: tallstump/nook bark shows a mirrored strip / agate bands up close (box projection), rootplate face reads as
-  granite, cluster seed 2 jigsaw snow, arch forks read as thorns since the break rework.
+- Owner chose (2026-11-25) «доробляй пеньки й корені». Rounds 9-10: stump bark unrolled (`barkuv` = angle × radius, whole
+  tiles; no mirror/agate), breaks slant with a broad high shoulder and short broad splinters (a tall thin one reads as a
+  pin — owner), nook uses the same stump. Critic r10: lean 7, nook 6-6.5 (7 at 8-15 m), tallstump 5.5, arch 6.5,
+  cluster 6, rootplate 4 (the root_cluster_01 scan is a long bank, not a disc: the trunk's end shows, it reads narrow).
+- Left: rootplate needs its own disc (not the scan), tallstump break face pattern on seed 2, fallen tops read as drums.
 - Then batch 2 (Viking traces: lashed fence, carved post, stone pillar + brazier, camp ring), scatter + zone 1.
 
 (done for batch 1) First look at the GoW refs again (`/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`, the whole folder) and write what
