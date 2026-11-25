@@ -120,7 +120,7 @@ def snow_material():
     _snow_mat = m
     return m
 
-def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=None):
+def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), island=.05, shed=(.77, .94), peaks=.8, name=None):
     """A snow layer resting on obj: on faces that look up (cover = how steep it still holds, 0..1),
     not where something above shades it from the falling snow, thicker in hollows and to leeward,
     with soft round edges. Built from a voxel copy of obj pulled back onto its surface, so the
@@ -153,7 +153,7 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
         for _ in range(k): np.minimum.at(c, ed[:, 0], c[ed[:, 1]].copy()); np.minimum.at(c, ed[:, 1], c[ed[:, 0]].copy())
         return c
     # a full cap is not cheese: close holes up to ~25 cm on flat tops, ~15 cm up to 40 degrees, never on the sides
-    hold = np.maximum(hold, np.maximum(closing(hold, .13) * smoothstep(.88, .94, nr[:, 2]), closing(hold, .08) * smoothstep(.6, .8, nr[:, 2])))
+    hold = np.maximum(hold, np.maximum(closing(hold, 2.6 * island) * smoothstep(.88, .94, nr[:, 2]), closing(hold, 1.6 * island) * smoothstep(.6, .8, nr[:, 2])))
     for _ in range(3): hold = laplace(hold, ed, n, .5)          # no one-vertex holes: snow edges are curves
     # how far each vertex is from the edge of its patch, along the surface
     el = np.linalg.norm(co[ed[:, 0]] - co[ed[:, 1]], axis=1)
@@ -163,9 +163,9 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
         nd = dist.copy(); np.minimum.at(nd, ed[:, 0], dist[ed[:, 1]] + el); np.minimum.at(nd, ed[:, 1], dist[ed[:, 0]] + el)
         dist = nd
     dist = np.minimum(dist, R)
-    # islands under ~20 cm across (a knob, a small ledge) keep only the frost in the rock shader
+    # islands under ~4x `island` across (a knob, a small ledge) keep only the frost in the rock shader
     md = dist.copy(); inside = (hold[ed[:, 0]] > .5) & (hold[ed[:, 1]] > .5)
-    for _ in range(int(.1 / voxel) + 3):
+    for _ in range(int(2 * island / voxel) + 3):
         np.maximum.at(md, ed[inside, 0], md[ed[inside, 1]]); np.maximum.at(md, ed[inside, 1], md[ed[inside, 0]])
     lee = 1 + .5 * np.clip(-(nr[:, 0] * wind[0] + nr[:, 1] * wind[1]) / max(1e-6, math.hypot(*wind)), -1, 1)
     # wind signature: the windward edge is cut short and crisp, the leeward one carries a small cornice (below)
@@ -174,14 +174,14 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
     side = (co[:, :2] - cen) @ wn; side /= max(1e-6, np.abs(side).max())          # +1 windward .. -1 leeward
     leeside = np.clip(-side, 0, 1)
     Rl = R * (.45 + .55 * smoothstep(-.2, .4, -side))
-    d = depth * smoothstep(0, Rl, dist) * smoothstep(.05, .1, md) * lee * (.8 + .4 * fractal(co, seed + 7, 3 / size))
+    d = depth * smoothstep(0, Rl, dist) * smoothstep(island, 2 * island, md) * lee * (.8 + .4 * fractal(co, seed + 7, 3 / size))
     nzs = nr[:, 2].copy()
     for _ in range(4): nzs = laplace(nzs, ed, n, .5)
-    d *= .25 + .75 * smoothstep(.77, .94, nzs)                 # full depth up to ~20 degrees, a thin skin by ~40: shoulders go bare
+    d *= .25 + .75 * smoothstep(*shed, nzs)                    # rock: full depth up to ~20 degrees, a thin skin by ~40, shoulders bare (a log keeps its loaf)
     sm = co.copy()
     for _ in range(int(R / voxel) + 4): sm = laplace(sm, ed, n, .5)
     peak = np.einsum('ij,ij->i', co - sm, nr) / max(R, 1e-6)                 # > 0 where the rock comes to a point or ridge
-    d *= 1 - .8 * smoothstep(.02, .08, peak)                    # peaks and ridges get a dusting, not a scoop
+    d *= 1 - peaks * smoothstep(.02, .08, peak)                # peaks and ridges get a dusting, not a scoop
     for _ in range(3): d = laplace(d, ed, n, .5)
     # lift almost straight up; where the layer thins out it dives under the rock, so the visible
     # rim is the smooth line where the two surfaces cross, at a shallow angle - no wall, no overhang
@@ -191,6 +191,8 @@ def snowcap(obj, seed, depth=.08, cover=.45, voxel=None, wind=(0.4, 0.0), name=N
     q = p.copy(); w = rim[:, None]
     for _ in range(int(R / voxel) + 6): q = w * laplace(q, ed, n, .5) + (1 - w) * p   # snow bridges the rock's dips and bumps
     q[:, 2] = np.maximum(q[:, 2], p[:, 2] - d * .5)                                     # ...but never thins below half its depth
+    mv = q - p; ln = np.linalg.norm(mv, axis=1); lim = d * .6 + voxel * .3
+    q = p + mv * np.minimum(1, lim / np.maximum(ln, 1e-9))[:, None]                    # ...and never strays further than its own depth: no webs across gaps
     lip = depth * .7 * leeside ** 1.5 * rim * (1 - smoothstep(0, R, dist))               # the cornice: the leeward rim curls out past the rock
     q[:, :2] -= wn * lip[:, None]; q[:, 2] += lip * .25
     p = q

@@ -8,7 +8,7 @@ Read this first in every new session. Keep it short and current; update it befor
 - Approved blockout page (route, 6 stations, review mode): https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 (source `spikes/blockout/`).
 - Current art look (critic 4/10): https://claude.ai/artifact/JAVBQiJ5LY85day6ZoJo4m
 - Dressing kit: `spikes/north/kit.py` (variant, rock_look, snowcap, drift, stage, aim, sheet) + one script per asset (`boulder.py -- sheet <seed>` / `one <seed>`). Critic brief: `spikes/north/BRIEF.md`.
-- Snowy boulders (critic 7/10 after 5 rounds, shown to owner 2026-11-25): https://claude.ai/artifact/XARVvmhqWosgeYJkjSiE4c
+- Snowy boulders (critic 7/10 after 5 rounds, shown to owner 2026-11-25, owner: «ок, давай далі»): https://claude.ai/artifact/XARVvmhqWosgeYJkjSiE4c
 - GoW reference photos: `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/` (private, never commit/publish). Downscaled PNGs were made on the PC in `~/gow/out`.
 
 ## The PC (all rendering)
@@ -43,5 +43,28 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Lessons: hole closing must stay off steep faces (a 25 cm closing on 78° faces made blankets); a drift rim a few mm above the ground reads as a dark crack, so tuck it under.
 - Left for 8/10: a visible leeward cornice/wind crest on cap tops (needs a geometry pass; do it in the scene under real light), a few small holes on sloped faces, one fully buried flat slab.
 
+## In progress: ground kit (`spikes/north/props.py -- sheet <seed>`, a row per kind: log, stump, branches)
+Assets on the PC at 2k: dead_tree_trunk, dead_tree_trunk_02, tree_stump_01/02, dry_branches_medium_01 (a/b/c), root_cluster_01
+(root plate: dropped until the fallen-tree vignettes, alone it reads as a shell). kit.snowcap now takes `island` (smallest patch),
+`shed` (slope falloff) and `peaks` (dusting on convex tops); its relax step can't move a vertex further than the layer's depth (no webs).
+Critic round 1: **4/10**. To fix, most important first:
+1. Stumps read as boulders: the Poly Haven stumps are rotten conical mounds with no cut top. Options: a procedural stump
+   (a bark cylinder from `pine_bark`/`bark_brown_02` with a flat or splintered top + 4–6 root flares), or cut the bottom of
+   dead_tree_trunk_02 upright. It needs a real cap on top and a small skirt that doesn't bury the roots.
+2. The loaf on logs/branches is a flat slab, sometimes wider than the wood: limit depth to ~0.6× the local diameter, round it,
+   taper it at the ends and over thin parts, break it into a few gaps.
+3. Snow runs past the wood (a free strip off a branch tip): almost certainly the leeward cornice `lip` in snowcap. Add a
+   `cornice` parameter (1 for rocks, 0 for wood).
+4. Logs too thin: scale logs by diameter (30–50 cm), not by length.
+5. Contact: sink logs 20–40 % of their diameter and add a low bank along both sides (a drift with no tail, e.g. a `tail` parameter);
+   keep branches partly buried.
+6. One branch stands upright like a sapling: align the longest axis horizontal before the tilt.
+
 ## Next step
-Owner's verdict on the boulders. Then: the scatter tool (rule-based along the camera route: dense within 30 m, clusters, no overlaps, frustum only) and the ground kit (logs/stumps/branches: Poly Haven dead_tree_trunk, tree_stump_01/02, dry_branches_medium_01, root_cluster; dry grass; bare bushes) through the same kit: snowcap works on any mesh.
+Fix the ground kit (above) until the critic gives 7+, then show the owner. Then the scatter tool:
+- export the camera path from `blockout.py` (intro route + hops + stations: position and look direction per frame) and the
+  terrain height function to a JSON/npz the scatter script reads;
+- `scatter.py`: candidates along the route, kept only if seen by some camera frame (frustum) within 30 m; clustered (noise
+  mask + Poisson-disc spacing per kind), no overlaps, nothing in the camera corridor; output a placement list
+  (kind, seed, position, rotation) the art pass instances;
+- first zone: the wood by the house, still render, critic, owner.
