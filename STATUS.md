@@ -67,14 +67,18 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Needle cards: `needle_material` cuts needles out of a ribbon by its u/v attributes; renders need transparent_max_bounces ~48.
 - Left for 8/10: juniper still a little pine-like; spruce tiers want gaps and flat sprays; umbel side stems are straight wires.
 
-## In progress: trees (stage 2) — `trees.py -- sheet <first_seed>` (3 per species, 240x360 cells) / `-- one <species> <seed>`
-- Own generator (no add-on): lofted trunk with root flares and bark attribute `h`; limbs as tubes; needle cards; snow from
-  kit.snowcap over an unseen hull (spruce: slabs along each branch, raised above the needles; pine: flat cloud tops).
-- Species: spruce (comb branches, curtains), Scots pine (grey→orange bark, crown in the top third, needle clouds), larch
-  (gold, translucent, 30 % branch dropout), snag (broken splintered top, thick stubs, long dead limbs, beard lichen).
-- Critic: 4 → 6. Still to check after the last edits: the snag bark was too white (weathered wood now (.16,.15,.13), bark
-  value .38) — re-render and re-score. Then the owner.
-- The thin dark streak at the bottom of far-camera cells is the test ground's noise, not the trees.
+## Trees (stage 2): middle ground done at 7/10, near trunks 5/10 — https://claude.ai/artifact/3FyE57vYvSJEtkwkjgrcRX
+- `trees.py -- sheet <seed>` | `-- one <species> <seed>` | `-- bark <species> <seed>` (a near trunk from 2.6 m).
+- Owner's rule (2026-11-25): before any asset, look at the GoW refs in `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`
+  (private, never commit/publish) and give them to the critic; what they show for trees is in BRIEF.md.
+- Reworked to the refs: 70 % of spruces ragged and dying (hairy dead lower crown, live clumps up top, snapped tops,
+  icicles), 30 % dense; pines with sparse drooping crowns and stubs; olive-amber larch in flat tiers; grey snags with
+  dead twigs hanging all the way up; every tree leans its own way; snow lines on limbs (`snow_line`) and patchy
+  wind-plastered frost on trunks.
+- Critic rounds: 4 → 6 → 5 → 6 → 6 → 6 (sheets 7, near trunks 5).
+- Left: hero trunks for the foreground (deep grey-brown plates 10–20 cm, 2–4 cm relief that breaks the outline, bark
+  texture 2× larger and cooler; tapered twigs with collars and splintered ends; frost in the furrows; snag wood silver-
+  grey 0.3–0.4 albedo); larch sprays into drooping sub-sprays; spruce snow ridges along upper branchlets.
 
 ## Next step
 The scatter tool:

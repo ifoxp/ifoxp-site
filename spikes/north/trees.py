@@ -108,6 +108,12 @@ class Acc:
         me.materials.append(mat)
         return bpy.data.objects.new(name, me)
 
+def set_h(o, H):
+    """Height share as the 'h' attribute, so the bark shader knows where moss and frost belong on branches too."""
+    co, _, _ = kit.mesh_arrays(o.data)
+    at = o.data.attributes.new('h', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.clip(co[:, 2] / max(H, 1e-6), 0, 1).astype(np.float32))
+    return o
+
 def tubes(name, splines, mat, min_r=.001):
     """Round stems from (points, radii) polylines."""
     cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 1.0; cu.bevel_resolution = 1; cu.use_fill_caps = True
@@ -191,8 +197,8 @@ def mat(key, fn):
 
 # ---------------------------------------------------------------- bark
 BARKS = {   # texture, tint, value; the pine also turns orange towards the top, the snag goes silver-grey
-    'spruce': ('bark_brown_02', (.62, .55, .5), .75), 'pine': ('pine_bark', (.7, .62, .55), .8),
-    'larch': ('pine_bark', (.75, .55, .45), .75), 'snag': ('bark_brown_02', (.45, .38, .32), .38)}
+    'spruce': ('bark_brown_02', (.46, .41, .37), .5), 'pine': ('pine_bark', (.55, .5, .47), .5),
+    'larch': ('pine_bark', (.75, .55, .45), .75), 'snag': ('bark_brown_02', (.5, .49, .47), .5)}
 def bark_material(species):
     def make():
         tex, tint, val = BARKS[species]
@@ -200,7 +206,7 @@ def bark_material(species):
         out = node(nt, 'ShaderNodeOutputMaterial')
         tc = node(nt, 'ShaderNodeTexCoord'); mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1.4, 1.4, .6)
         oi = node(nt, 'ShaderNodeObjectInfo'); L(oi.outputs['Random'], mp.inputs['Location']); L(tc.outputs['Object'], mp.inputs['Vector'])
-        b = textured_bsdf(nt, mp.outputs['Vector'], tex, tint=tint, saturation=.85, value=val, normal=1.8)
+        b = textured_bsdf(nt, mp.outputs['Vector'], tex, tint=tint, saturation=.85, value=val, normal=2.6)   # deep furrows: the near trunks carry the frame
         col = b.inputs['Base Color'].links[0].from_socket
         RGBA = lambda n: [k for k in n.inputs if k.type == 'RGBA']; OUTC = lambda n: [k for k in n.outputs if k.type == 'RGBA'][0]
         def mixc(fac, a, c):
@@ -209,12 +215,13 @@ def bark_material(species):
         if species == 'pine':                                                         # thin flaking orange bark up the crown
             r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .45; r.inputs['From Max'].default_value = .7
             L(h.outputs['Fac'], r.inputs['Value'])
-            gl = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); gl.inputs[0].default_value = 1.0; L(r.outputs['Result'], gl.inputs[1])
-            col = mixc(gl.outputs[0], col, (.20, .18, .16)); col = mixc(r.outputs['Result'], col, (.58, .27, .09))   # grey plates below, orange flakes above
+            some = node(nt, 'ShaderNodeMath', operation='GREATER_THAN'); L(oi.outputs['Random'], some.inputs[0]); some.inputs[1].default_value = .8
+            m_ = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(r.outputs['Result'], m_.inputs[0]); L(some.outputs[0], m_.inputs[1])
+            col = mixc(m_.outputs[0], col, (.45, .22, .09))                         # one pine in five keeps an orange top
         if species == 'snag':                                                         # bark gone in sheets: silver weathered wood
             nz = node(nt, 'ShaderNodeTexNoise', Scale=.6, Detail=6.0); L(tc.outputs['Object'], nz.inputs['Vector'])
             r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .5; r.inputs['From Max'].default_value = .56
-            L(nz.outputs['Fac'], r.inputs['Value']); col = mixc(r.outputs['Result'], col, (.16, .15, .13))   # weathered grey with warmth, well below snow
+            L(nz.outputs['Fac'], r.inputs['Value']); col = mixc(r.outputs['Result'], col, (.27, .27, .26))   # weathered silver-grey, well below snow
         # moss and lichen low on the trunk, on the side away from the sun
         low = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); low.inputs['From Min'].default_value = .08; low.inputs['From Max'].default_value = .0
         L(h.outputs['Fac'], low.inputs['Value'])
@@ -223,6 +230,22 @@ def bark_material(species):
         mo = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(low.outputs['Result'], mo.inputs[0]); L(mm.outputs['Result'], mo.inputs[1])
         col = mixc(mo.outputs[0], col, (.06, .09, .035))
         col, _ = _snow_dust(nt, col, .7, .5, .85)
+        gw = node(nt, 'ShaderNodeNewGeometry'); dw = node(nt, 'ShaderNodeVectorMath', operation='DOT_PRODUCT'); L(gw.outputs['Normal'], dw.inputs[0]); dw.inputs[1].default_value = (.85, .3, 0)
+        wn = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=8.0); L(tc.outputs['Object'], wn.inputs['Vector'])
+        wa = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wn.outputs['Fac'], wa.inputs[0]); wa.inputs[1].default_value = .6; L(dw.outputs['Value'], wa.inputs[2])
+        wr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); wr.inputs['From Min'].default_value = .95; wr.inputs['From Max'].default_value = 1.2
+        wr.inputs['To Max'].default_value = .8; L(wa.outputs[0], wr.inputs['Value'])
+        pz = node(nt, 'ShaderNodeTexNoise', Scale=9.0, Detail=6.0); L(tc.outputs['Object'], pz.inputs['Vector'])
+        pm = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pm.inputs['From Min'].default_value = .5; pm.inputs['From Max'].default_value = .58; L(pz.outputs['Fac'], pm.inputs['Value'])
+        hf = node(nt, 'ShaderNodeMapRange'); hf.inputs['From Min'].default_value = .1; hf.inputs['From Max'].default_value = .8; hf.inputs['To Min'].default_value = 1.0; hf.inputs['To Max'].default_value = .2
+        L(h.outputs['Fac'], hf.inputs['Value'])
+        m1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(wr.outputs['Result'], m1.inputs[0]); L(pm.outputs['Result'], m1.inputs[1])
+        zmp = node(nt, 'ShaderNodeMapping'); zmp.inputs['Scale'].default_value = (.05, .05, 1.0); L(tc.outputs['Object'], zmp.inputs['Vector'])
+        zn = node(nt, 'ShaderNodeTexNoise', Scale=1.2, Detail=2.0); L(zmp.outputs['Vector'], zn.inputs['Vector'])
+        zr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); zr.inputs['From Min'].default_value = .45; zr.inputs['From Max'].default_value = .6; L(zn.outputs['Fac'], zr.inputs['Value'])
+        m15 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(m1.outputs[0], m15.inputs[0]); L(zr.outputs['Result'], m15.inputs[1])   # patches 1-2 m tall, not a band
+        m2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(m15.outputs[0], m2.inputs[0]); L(hf.outputs['Result'], m2.inputs[1])
+        col = mixc(m2.outputs[0], col, (.62, .66, .72))                         # patchy frost plastered by the wind, fading up the trunk
         L(col, b.inputs['Base Color'])
         L(b.outputs[0], out.inputs['Surface'])
         return m
@@ -232,7 +255,7 @@ def trunk(name, centre, radius, H, seed, flare=(4, 7), flare_amp=.7, mat_=None):
     """A lofted trunk along a centreline: radius(t) per ring, root flares spreading at the base, bark noise;
     point attribute h = height share (for bark that changes up the tree). Closed at both ends."""
     rng = np.random.default_rng(seed + 300)
-    NT = 48; nl = int(rng.integers(*flare)); la = np.sort(rng.uniform(0, 2 * math.pi, nl)); ls = rng.uniform(.5, 1.3, nl); lw = rng.uniform(.15, .3, nl)
+    NT = 96; nl = int(rng.integers(*flare)); la = np.sort(rng.uniform(0, 2 * math.pi, nl)); ls = rng.uniform(.5, 1.3, nl); lw = rng.uniform(.15, .3, nl)
     def angd(a, b): return (a - b + math.pi) % (2 * math.pi) - math.pi
     th = np.linspace(0, 2 * math.pi, NT, endpoint=False)
     verts, hh = [], []
@@ -244,7 +267,8 @@ def trunk(name, centre, radius, H, seed, flare=(4, 7), flare_amp=.7, mat_=None):
             g = sum(s_ * math.exp(-(angd(t, a_) / w_) ** 2) for a_, s_, w_ in zip(la, ls, lw))
             fl = flare_amp * g * (math.exp(-max(z, 0) / (.25 + rad)) + .8 * math.exp(-((z + .15) / .2) ** 2))
             q = Vector((math.cos(t), math.sin(t), z * .4))
-            rr = rad * (1 + fl) * (1 + .06 * noise.noise(q * 3 + Vector((seed, 0, 0))) + .03 * abs(noise.noise(Vector((math.cos(t) * 14, math.sin(t) * 14, z * 1.5)))))
+            plates = abs(noise.noise(Vector((math.cos(t) * 6, math.sin(t) * 6, z * .4)) + Vector((seed, 3, 0)))) - .3   # long vertical bark plates and furrows
+            rr = rad * (1 + fl) * (1 + .06 * noise.noise(q * 3 + Vector((seed, 0, 0))) + .06 * plates + .05 * (abs(noise.noise(Vector((math.cos(t) * 18, math.sin(t) * 18, z * .9)) + Vector((seed, 7, 0)))) - .3) + .03 * abs(noise.noise(Vector((math.cos(t) * 14, math.sin(t) * 14, z * 1.5)))))
             verts.append(c + (u * math.cos(t) + v * math.sin(t)) * rr); hh.append(max(0.0, z) / H)
     faces = []
     for j in range(nR - 1):
@@ -260,7 +284,9 @@ def trunk(name, centre, radius, H, seed, flare=(4, 7), flare_amp=.7, mat_=None):
 
 def centreline(H, rng, lean=.02, wobble=.015, n=40, base=-.3, broken=None):
     top = H if broken is None else H * broken
-    c, d = [], Vector((*rng.normal(0, lean, 2), 1)).normalized()
+    if rng.random() < .2: lean = rng.uniform(.17, .35)            # some trees lean hard (10-20 degrees)
+    a_ = rng.uniform(0, 2 * math.pi); l_ = abs(rng.normal(0, lean))
+    c, d = [], Vector((math.cos(a_) * l_, math.sin(a_) * l_, 1)).normalized()
     p = Vector((0, 0, base))
     for k in range(n):
         c.append(p.copy()); d = (d + Vector((*rng.normal(0, wobble, 2), 0))).normalized(); p = p + d * (top - base) / (n - 1)
@@ -272,12 +298,12 @@ def at_height(c, z):
         if c[j + 1].z >= z: f = (z - c[j].z) / max(1e-6, c[j + 1].z - c[j].z); return c[j] + (c[j + 1] - c[j]) * f
     return c[-1]
 
-def limb(p, d, length, rad, rng, segs=8, droop=.0, up_tip=.0, jit=.06):
+def limb(p, d, length, rad, rng, segs=8, droop=.0, up_tip=.0, jit=.06, floor=.08):
     pts, rr = [p.copy()], [rad]
     for k in range(1, segs + 1):
         t = k / segs
         d = (d + Vector(rng.normal(0, jit, 3)) + Vector((0, 0, -droop * (1 - t) + up_tip * t * t))).normalized()
-        p = p + d * length / segs; pts.append(p.copy()); rr.append(rad * (1 - .8 * t) + .002)
+        p = p + d * length / segs; p.z = max(p.z, floor); pts.append(p.copy()); rr.append(rad * (1 - .8 * t) + .002)
     return pts, rr
 
 def tier(acc, base, L, drop, rng, z_off=.12):
@@ -292,42 +318,91 @@ def tier(acc, base, L, drop, rng, z_off=.12):
             acc.blob(base + Vector((math.cos(a) * rr, math.sin(a) * rr, z_off - drop * rr / max(L, 1e-6))), rng.uniform(.18, .28), int(rng.integers(0, 999)), flat=.35, subdiv=1, rough=.25)
         r += .28
 
+def snow_line(hull, pts, rng, r=(.09, .13), frac=.55, lift=.1, clear=None):
+    """A line of snow along the top of the outer part of a limb: lumps the snow tool fuses into a ridge."""
+    n = len(pts)
+    for j in range(max(1, int(n * (1 - frac))), n - 1):
+        for q in range(3):
+            pq = pts[j] + (pts[j + 1] - pts[j]) * q / 3
+            if clear is not None and (pq - clear).length < .6: continue
+            hull.blob(pq + Vector((0, 0, lift)), rng.uniform(*r), int(rng.integers(0, 999)), flat=.35, subdiv=1, rough=.2)
+
+def icicles(acc, pts, rng, chance=.4, size=(.05, .25)):
+    """Thin hanging cones of ice under a limb."""
+    for i in range(1, len(pts)):
+        if rng.random() > chance: continue
+        c = pts[i] + (pts[i - 1] - pts[i]) * rng.random(); ln = rng.uniform(*size); r = ln * rng.uniform(.06, .1)
+        vs = [c + Vector((math.cos(a) * r, math.sin(a) * r, 0)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] + [c + Vector((*rng.normal(0, .01, 2), -ln))]
+        acc.add(vs, [(k, (k + 1) % 6, 6) for k in range(6)] + [tuple(range(5, -1, -1))])
+
+def ice_material():
+    def make():
+        m = bpy.data.materials.new('ice'); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
+        p.inputs['Base Color'].default_value = (.8, .9, 1, 1); p.inputs['Roughness'].default_value = .08
+        p.inputs['Transmission Weight'].default_value = .85; p.inputs['IOR'].default_value = 1.31
+        return m
+    return mat('ice', make)
+
+def dead_whorls(splines, c, z0, z1, rng, H, ice=None, rem=None, rem_col=None, step=(.25, .5), n=(3, 6)):
+    """Thin dead branches hanging down all along a stretch of trunk, as on the dying spruces of the references;
+    a few keep brown needle remnants; icicles under some."""
+    z = z0; ph = rng.uniform(0, 100)
+    while z < z1:
+        t = z / H; base = at_height(c, z)
+        dens = noise.noise(Vector((z * .35, ph, 0))) * .5 + .5      # bare stretches and denser clumps up the trunk
+        for b in range(int(rng.integers(*n) * (.2 + 1.3 * dens))):
+            a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), -math.tan(math.radians(rng.uniform(20, 80))) * .5))
+            ln = rng.uniform(.6, 2.6) * (1.2 - t * .7) * (rng.uniform(.15, .4) if rng.random() < .25 else 1)   # some snapped short
+            pts, rr = limb(base, d, ln, rng.uniform(.008, .02), rng, segs=5, droop=.25, jit=.18)
+            splines.append((pts, rr))
+            for j in (2, 3, 4):                                  # bare twigs off it
+                if rng.random() < .5: splines.append(limb(pts[j], (d + Vector(rng.normal(0, .6, 3))).normalized(), rng.uniform(.1, .35), .005, rng, segs=2))
+            if rem is not None and rng.random() < .25:
+                for j in (3, 4, 5): needle_cards(rem, None, pts[j], d, rng, sl=(.15, .25), w=(.08, .12), n=1, droop=.4)
+            if ice is not None: icicles(ice, pts, rng, .15)
+        z += rng.uniform(*step)
+
 # ---------------------------------------------------------------- species
 def spruce(seed):
     """Norway spruce 10-22 m: a dense cone of whorls, branches dipping then lifting at the tips, branchlets hanging
     in curtains; heavy shelves of snow on every tier; the lowest metres dead and bare."""
     rng = np.random.default_rng(seed + 20000)
-    H = rng.uniform(10, 22); R0 = H * rng.uniform(.013, .019)
+    ragged = rng.random() < .7                                   # most spruces in the refs are thin, ragged and dying
+    H = rng.uniform(18, 30) if ragged else rng.uniform(10, 22); R0 = H * rng.uniform(.013, .019) * (1.4 if ragged else 1)
     c = centreline(H, rng, lean=.012, wobble=.004); rad = [R0 * (1 - k / len(c)) ** 1.1 + .01 for k in range(len(c))]
     tr = trunk(f'spruce.v{seed}', c, rad, H, seed, mat_=bark_material('spruce'))
     splines, cards, hull = [], Acc(), Acc()
-    dead = H * rng.uniform(.08, .2); Lmax = H * rng.uniform(.18, .26); z = dead
+    dead = H * (rng.uniform(.3, .55) if ragged else rng.uniform(.08, .2)); Lmax = H * rng.uniform(.18, .26) * (.75 if ragged else 1); z = dead
     cs = rng.uniform(.9, 1.6)                                    # card size: big trees, big sprigs
-    while z < H * .97:
+    top = H * (rng.uniform(.75, .9) if ragged and rng.random() < .2 else .97)   # sometimes the top has snapped off
+    ice = Acc()
+    while z < top:
         t = (z - dead) / (H - dead); base = at_height(c, z)
-        L = Lmax * (1 - t) ** 1.15 + .12; ct = cs * (1 - .55 * t)          # a slim spire: shorter branches and smaller sprigs up top
-        for b in range(int(rng.integers(4, 7))):
-            a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), -rng.uniform(.05, .35) * (1 - t) + .15 * t))
-            pts, rr = limb(base, d, L * rng.uniform(.8, 1.1) * (1 + .3 * (1 - t) ** 3), max(.01, R0 * .25 * (1 - t) + .008), rng, droop=.16 + .15 * (1 - t), up_tip=.5)   # the comb: sag, then the tips lift
+        L = Lmax * (1 - t) ** 1.15 + .12; ct = cs * ((1.3 if t > .6 else 1) if ragged else (1 - .55 * t))   # dense: a slim spire; ragged: the live clumps are up top
+        for b in range(int(rng.integers(2, 5) if ragged else rng.integers(4, 7))):
+            if ragged and rng.random() < .35: continue
+            a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), -rng.uniform(.05, .35) * (1 - t) + .15 * t - (.25 if ragged else 0)))
+            pts, rr = limb(base, d, L * rng.uniform(.8, 1.1) * (1 + .3 * (1 - t) ** 3), max(.01, R0 * .25 * (1 - t) + .008), rng, droop=(.3 if ragged else .16) + .15 * (1 - t), up_tip=.2 if ragged else .5, floor=.3)   # the comb: sag, then the tips lift
             splines.append((pts, rr))
-            for j in range(2, len(pts) - 1):                     # a slab of snow lying along the top of the branch
-                for q in range(3):
-                    pq = pts[j] + (pts[j + 1] - pts[j]) * q / 3
-                    hull.blob(pq + Vector((0, 0, .2 + .12 * ct)), rng.uniform(.18, .26) * (1.15 - j / len(pts) * .5), int(rng.integers(0, 999)), flat=.35, subdiv=1, rough=.2)
+            snow_line(hull, pts, rng, r=(.11, .16), frac=.6, lift=.17 + .08 * ct, clear=base)   # snow along the outer part of the branch
             for j in range(2, len(pts)):                         # branchlets hanging in curtains, with needle cards
+                if ragged and (j < len(pts) * .45 or rng.random() < .4): continue   # ragged: clumps on the outer part only
                 ax = (pts[j] - pts[j - 1]).normalized()
                 for sgn in (-1, 1):
                     side = ax.cross(Vector((0, 0, 1))).normalized() * sgn
                     bl = L * .28 * (1 - j / len(pts)) + .15
                     bp = [pts[j], pts[j] + (side * .8 + ax * .3 + Vector((0, 0, -.5))).normalized() * bl]
                     splines.append((bp, [.006, .003]))
-                    needle_cards(cards, None, bp[0] + (bp[1] - bp[0]) * .5, (bp[1] - bp[0]).normalized(), rng, sl=(.3 * ct, .5 * ct), w=(.14 * ct, .2 * ct), n=3, droop=.4)
+                    k_ = 1 if ragged else .6                         # dense spruce: short, fine sprays
+                    needle_cards(cards, None, bp[0] + (bp[1] - bp[0]) * .5, (bp[1] - bp[0]).normalized(), rng, sl=(.3 * ct * k_, .5 * ct * k_), w=(.14 * ct * k_, .2 * ct * k_), n=3 if ragged else 4, droop=.4)
                 if j < len(pts) - 1 or rng.random() < .5: needle_cards(cards, None, pts[j], ax, rng, sl=(.3 * ct, .45 * ct), w=(.16 * ct, .22 * ct), n=2, droop=.1)   # a thinner outer edge
-        z += rng.uniform(.4, .7)                                  # gaps between the tiers
-    for z in np.arange(.4, dead, .3):                            # dead stubs on the bare lower trunk
-        for b in range(int(rng.integers(2, 5))):
-            a = rng.uniform(0, 2 * math.pi); splines.append(limb(at_height(c, z), Vector((math.cos(a), math.sin(a), -.1)), rng.uniform(.15, .6), .012, rng, segs=3))
-    return finish(tr, splines, cards, hull, 'spruce', ((.012, .032, .02), (.04, .075, .042)), seed, rng, snow=(.05, .12), voxel=.05), H
+        z += rng.uniform(.4, .7) if ragged else rng.uniform(.28, .45)   # ragged: gaps between the tiers; dense: tiers merge
+    if ragged: dead_whorls(splines, c, 1.0, dead + 2, rng, H, ice=ice, rem=cards, step=(.12, .25), n=(4, 8))   # the dead lower crown: a hairy dark mass hanging down the trunk
+    else:
+        for z in np.arange(.4, dead, .3):                        # dead stubs on the bare lower trunk
+            for b in range(int(rng.integers(2, 5))):
+                a = rng.uniform(0, 2 * math.pi); splines.append(limb(at_height(c, z), Vector((math.cos(a), math.sin(a), -.1)), rng.uniform(.15, .6), .012, rng, segs=3))
+    return finish(tr, splines, cards, hull, 'spruce', ((.012, .032, .02), (.04, .075, .042)), seed, rng, snow=(.04, .07), voxel=.03, ice=ice, cover=.45), H
 
 def pine(seed):
     """Scots pine 12-20 m: a tall, slightly crooked trunk, grey below and orange up the crown; a flat-topped crown
@@ -338,51 +413,54 @@ def pine(seed):
     rad = [R0 * (1 - k / len(c)) ** .9 + .02 for k in range(len(c))]
     tr = trunk(f'pine.v{seed}', c, rad, H, seed, mat_=bark_material('pine'))
     splines, cards, hull = [], Acc(), Acc()
-    cb = H * rng.uniform(.65, .75); cs = rng.uniform(.9, 1.3)
-    for k in range(int(rng.integers(6, 11))):                    # heavy crooked limbs that bend up
+    cb = H * rng.uniform(.62, .78); cs = rng.uniform(.9, 1.3)
+    for k in range(int(rng.integers(5, 9))):                     # crooked limbs, most drooping under snow
         z = cb + (H - cb) * rng.random() ** .9; base = at_height(c, z); t = (z - cb) / (H - cb)
-        a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), rng.uniform(.15, .5)))
-        pts, rr = limb(base, d, H * rng.uniform(.26, .42) * (1.1 - t * .5), R0 * rng.uniform(.35, .55), rng, segs=7, droop=-.06, jit=.22)
-        splines.append((pts, rr))
+        a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), rng.uniform(-.1, .4)))
+        pts, rr = limb(base, d, H * rng.uniform(.27, .45) * (1.1 - t * .5), R0 * rng.uniform(.3, .5), rng, segs=7, droop=rng.uniform(-.04, .12), jit=.25)
+        splines.append((pts, rr)); snow_line(hull, pts, rng, r=(.1, .15), frac=.6, lift=rr[3] + .05)
         for j in (2, 3, 4, 5, 6, 7):                             # it splits all along, and each shoot carries a cloud of needles
             if rng.random() > .75: continue
             for q in range(int(rng.integers(1, 4))):
                 d2 = ((pts[j] - pts[j - 1]).normalized() + Vector(rng.normal(0, .5, 3)) + Vector((0, 0, .3))).normalized()
                 sp_, sr = limb(pts[j], d2, H * rng.uniform(.05, .1), rr[j] * .5, rng, segs=4, jit=.25); splines.append((sp_, sr))
-                hull.blob(sp_[-1] + Vector((0, 0, .25)), rng.uniform(.45, .75), int(rng.integers(0, 999)), flat=.35, subdiv=2, rough=.3)   # the top of a needle cloud, for snow
-                for e in sp_[2:]:
-                    for _ in range(int(rng.integers(22, 36))):     # a dense tuft, part of a flat-bottomed cloud
-                        needle_cards(cards, None, e + Vector((*rng.normal(0, .35, 2), abs(rng.normal(0, .18)))), (Vector(rng.normal(0, 1, 3)) + Vector((0, 0, 1.5))).normalized(), rng,
-                                     sl=(.18 * cs, .28 * cs), w=(.1 * cs, .14 * cs), n=1, droop=.05)
-    for z in np.arange(1.5, cb, .5):                             # dead stubs up the bare trunk
-        if rng.random() < .6:
-            a = rng.uniform(0, 2 * math.pi); splines.append(limb(at_height(c, z), Vector((math.cos(a), math.sin(a), .1)), rng.uniform(.1, .5), .015, rng, segs=3))
-    return finish(tr, splines, cards, hull, 'pine', ((.02, .045, .04), (.07, .11, .10)), seed, rng, snow=(.04, .1), voxel=.06), H
+                snow_line(hull, sp_, rng, r=(.07, .1), frac=.8, lift=.06)
+                for e in sp_[2:]:                                # drooping twiggy sprays, not puffs
+                    for _ in range(int(rng.integers(3, 6))):
+                        tw, _r = limb(e, (Vector(rng.normal(0, 1, 3)) + Vector((0, 0, -.6))).normalized(), rng.uniform(.3, .7), .006, rng, segs=3, droop=.2)
+                        splines.append((tw, _r))
+                        for te in tw[1:]: needle_cards(cards, None, te, (tw[-1] - tw[0]).normalized(), rng, sl=(.18 * cs, .28 * cs), w=(.1 * cs, .14 * cs), n=2, droop=.35)
+    dead_whorls(splines, c, 1.5, cb, rng, H, step=(.4, .9), n=(1, 3))   # broken stubs and short dead branches all the way up
+    for k in range(int(rng.integers(4, 7))):                     # a few long stubs that read from afar
+        z = rng.uniform(2, cb); a = rng.uniform(0, 2 * math.pi)
+        splines.append(limb(at_height(c, z), Vector((math.cos(a), math.sin(a), rng.uniform(-.3, .1))), rng.uniform(.3, .8), R0 * .25, rng, segs=3))
+    return finish(tr, splines, cards, hull, 'pine', ((.035, .05, .045), (.11, .14, .12)), seed, rng, snow=(.04, .07), voxel=.035), H
 
 def larch(seed):
     """Larch 12-20 m in late autumn: a sparse cone, branches level then drooping, long hanging branchlets with
     short golden needles; snow sits lightly on them."""
     rng = np.random.default_rng(seed + 22000)
-    H = rng.uniform(12, 20); R0 = H * rng.uniform(.011, .015)
+    H = rng.uniform(16, 26); R0 = H * rng.uniform(.014, .02)
     c = centreline(H, rng, lean=.03, wobble=.02); rad = [R0 * (1 - k / len(c)) ** 1.1 + .01 for k in range(len(c))]
     tr = trunk(f'larch.v{seed}', c, rad, H, seed, mat_=bark_material('larch'))
     splines, cards, hull = [], Acc(), Acc()
-    z = H * rng.uniform(.08, .2); Lmax = H * rng.uniform(.15, .35); cs = rng.uniform(1.0, 1.5); dens = rng.uniform(.7, 1.4)
+    z = H * rng.uniform(.3, .4); Lmax = H * rng.uniform(.15, .22); cs = rng.uniform(1.0, 1.5); dens = rng.uniform(.7, 1.4)
+    dead_whorls(splines, c, 1.0, z, rng, H, step=(.3, .6), n=(1, 4))   # a bare lower trunk with dead twigs
     while z < H * .97:
         t = z / H; base = at_height(c, z); L = Lmax * (1 - t) ** .9 + .3
-        for b in range(int(rng.integers(3, 7))):
-            if rng.random() < .3: continue                       # dropout: sky shows between the tiers
+        for b in range(int(rng.integers(2, 5))):
+            if rng.random() < .25: continue                      # dropout: sparse tiers, sky between them
             a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), rng.uniform(.0, .35)))
             pts, rr = limb(base, d, L * rng.uniform(.8, 1.2), max(.01, R0 * .22 * (1 - t) + .007), rng, droop=.04, up_tip=.15, jit=.1)
-            splines.append((pts, rr))
-            for j in range(2, len(pts)):
+            splines.append((pts, rr)); snow_line(hull, pts, rng, r=(.08, .12), frac=.5, lift=.08)
+            for j in range(2, len(pts), 2):
                 for q in range(int(rng.integers(2, 4) * dens)):  # long hanging branchlets
-                    hl = rng.uniform(.4, 1.0) * (1 - j / len(pts) * .5)
-                    hp = [pts[j], pts[j] + Vector((*rng.normal(0, .15, 2), -.5)) * hl * .5, pts[j] + Vector((*rng.normal(0, .25, 2), -1)) * hl]
+                    hl = rng.uniform(.5, 1.1) * (1 - j / len(pts) * .5); out_ = (pts[j] - base).normalized() * .9   # flat sprays, barely drooping
+                    hp = [pts[j], pts[j] + (out_ + Vector((*rng.normal(0, .5, 2), -.15))).normalized() * hl * .5, pts[j] + (out_ + Vector((*rng.normal(0, .6, 2), -.3))).normalized() * hl]
                     splines.append((hp, [.005, .004, .003]))
-                    for e in hp: needle_cards(cards, hull if rng.random() < .4 else None, e, (hp[-1] - hp[0]).normalized(), rng, sl=(.2 * cs, .32 * cs), w=(.12 * cs, .17 * cs), n=3, droop=.3)
-        z += rng.uniform(.4, .8)
-    return finish(tr, splines, cards, hull, 'larch', ((.50, .30, .02), (.95, .68, .12)), seed, rng, snow=(.02, .05), voxel=.06, glow=.7), H
+                    for e in hp: needle_cards(cards, None, e, (hp[-1] - hp[0]).normalized(), rng, sl=(.32 * cs, .52 * cs), w=(.2 * cs, .28 * cs), n=3, droop=.3)   # bigger sprays
+        z += rng.uniform(.9, 1.6)                                 # gaps between the tiers
+    return finish(tr, splines, cards, hull, 'larch', ((.17, .12, .04), (.42, .32, .09)), seed, rng, snow=(.02, .05), voxel=.06, glow=.55), H
 
 def snag(seed):
     """A dead conifer 6-16 m: the top snapped off in splinters, broken branch stubs, bark gone in sheets to silver
@@ -408,19 +486,24 @@ def snag(seed):
                     o = pts[int(rng.integers(1, len(pts)))] + Vector(rng.normal(0, .04, 3)); ln = rng.uniform(.15, .4)
                     lich.ribbon([o, o + Vector((0, 0, -ln * .5)) + Vector(rng.normal(0, .02, 3)), o + Vector((0, 0, -ln)) + Vector(rng.normal(0, .04, 3))],
                                 [.008, .006, .002], Vector(rng.normal(0, 1, 3)).normalized(), rnd=rng.random())
+    ice = Acc()
+    dead_whorls(splines, c, .8, Ht * .95, rng, H, ice=ice, step=(.15, .35), n=(3, 7))   # thin dead twigs hanging all the way up
+    for pts, rr in splines[:]:
+        if rr[0] > .06 and rng.random() < .5: icicles(ice, pts, rng, .5, (.1, .4))
     top = c[-1]                                                  # splinters standing up from the break
     for s in range(int(rng.integers(5, 10))):
         a = rng.uniform(0, 2 * math.pi); r0 = rad[-1] * rng.uniform(.3, .9)
         b0 = top + Vector((math.cos(a) * r0, math.sin(a) * r0, -.1)); splines.append(([b0, b0 + Vector((0, 0, rng.uniform(.3, 1.4))) + Vector(rng.normal(0, .08, 3))], [rad[-1] * .35, .015]))
-    br = tubes(f'snagbranches.v{seed}', splines, bark_material('snag')); br.parent = tr
+    br = set_h(tubes(f'snagbranches.v{seed}', splines, bark_material('snag')), Ht); br.parent = tr
     parts = [br, mound(tr.name, seed, rad[0] * 3 + .4, rng.uniform(.06, .12), res=.04)]
     if lich.v: l_ = lich.build(f'beard.v{seed}', mat('beard', lambda: leafy_material('beard', (.42, .46, .36), (.62, .66, .52), .3, .1))); l_.parent = tr; parts.append(l_)
     cap = kit.snowcap(tr, seed, depth=.05, cover=.3, voxel=max(.02, rad[-1] / 6), island=.05); parts.append(cap)   # snow on the broken top
+    if ice.v: ic = ice.build(f'snagice.v{seed}', ice_material()); ic.parent = tr; parts.append(ic)
     return (tr, parts), Ht
 
-def finish(tr, splines, cards, hull, species, needle_cols, seed, rng, snow=(.04, .1), voxel=.05, glow=None):
+def finish(tr, splines, cards, hull, species, needle_cols, seed, rng, snow=(.04, .1), voxel=.05, glow=None, ice=None, cover=.5):
     """Branches as tubes, needles as cards, snow from kit.snowcap over an unseen hull round the foliage."""
-    br = tubes(f'{species}branches.v{seed}', splines, bark_material(species)); br.parent = tr
+    br = set_h(tubes(f'{species}branches.v{seed}', splines, bark_material(species)), tr.dimensions.z); br.parent = tr
     def nm():
         m = needle_material(f'needles_{species}', *needle_cols)
         if glow is not None:                                   # backlit larch needles glow
@@ -429,22 +512,24 @@ def finish(tr, splines, cards, hull, species, needle_cols, seed, rng, snow=(.04,
         return m
     nd = cards.build(f'{species}needles.v{seed}', mat(f'needles_{species}', nm)); nd.parent = tr
     hobj = hull.build(f'{species}hull.v{seed}', kit.snow_material())
-    cap = kit.snowcap(hobj, seed, depth=rng.uniform(*snow), cover=.5, voxel=voxel, island=.1); cap.parent = None
+    cap = kit.snowcap(hobj, seed, depth=rng.uniform(*snow), cover=cover, voxel=voxel, island=.1); cap.parent = None
     bpy.data.objects.remove(hobj)
-    return tr, [br, nd, cap, mound(tr.name, seed, rng.uniform(1.5, 2.5), rng.uniform(.08, .16), res=.05)]
+    parts = [br, nd, cap, mound(tr.name, seed, rng.uniform(1.5, 2.5), rng.uniform(.08, .16), res=.05)]
+    if ice is not None and ice.v: ic = ice.build(f'{species}ice.v{seed}', ice_material()); ic.parent = tr; parts.append(ic)
+    return tr, parts
 
 SPECIES = {'spruce': spruce, 'pine': pine, 'larch': larch, 'snag': snag}
 
 def frame_tree(cam, tr, H):
     kit.aim(cam, (0, 0, H * .45), H * 1.25 + 3, H * .3 + 1.6, az=30, lens=35)
 
-if MODE in ('sheet', 'one'):
+if MODE in ('sheet', 'one', 'bark'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     kit.stage(sc); sc.cycles.transparent_max_bounces = 64
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
     cam.data.clip_end = 2000
-    jobs = [(ARGS[1], int(ARGS[2]))] if MODE == 'one' else [(k, int(ARGS[1] if len(ARGS) > 1 else 1) + i) for k in SPECIES for i in range(3)]
+    jobs = [(ARGS[1], int(ARGS[2]))] if MODE in ('one', 'bark') else [(k, int(ARGS[1] if len(ARGS) > 1 else 1) + i) for k in SPECIES for i in range(3)]
     items = []
     for kind, seed in jobs:
         (tr, parts), H = SPECIES[kind](seed)
@@ -455,6 +540,8 @@ if MODE in ('sheet', 'one'):
         tr, parts, H = item
         for o, ps, _ in items:
             for x in [o, *ps]: x.hide_render = o is not tr
-        frame_tree(cam, tr, H)
-    if MODE == 'one': kit.sheet(sc, items, frame, os.path.join(OUT, f'tree_{ARGS[1]}_{ARGS[2]}.png'), cols=1, size=(768, 1024))
+        if MODE == 'bark': kit.aim(cam, (0, 0, 1.4), 2.6, 1.5, az=30, lens=35)   # a near trunk, 2-5 m of it
+        else: frame_tree(cam, tr, H)
+    if MODE == 'bark': kit.sheet(sc, items, frame, os.path.join(OUT, f'bark_{ARGS[1]}_{ARGS[2]}.png'), cols=1, size=(1024, 768))
+    elif MODE == 'one': kit.sheet(sc, items, frame, os.path.join(OUT, f'tree_{ARGS[1]}_{ARGS[2]}.png'), cols=1, size=(768, 1024))
     else: kit.sheet(sc, items, frame, os.path.join(OUT, f'trees_sheet_{jobs[0][1]}.png'), cols=6, size=(240, 360))
