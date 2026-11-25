@@ -7,12 +7,14 @@ Read this first in every new session. Keep it short and current; update it befor
 - Scene scripts: `spikes/north/` — `lib.py` (noise, materials, `use_gpu`, `append_objects`, `snow_on_materials`, land/water materials), `blockout.py` (the whole world + camera route + stations + modes: `map|hero|intro|hops|encode|all|keys|check|art`; `art` = current art pass; `FILM=1` renders clips).
 - Approved blockout page (route, 6 stations, review mode): https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 (source `spikes/blockout/`).
 - Current art look (critic 4/10): https://claude.ai/artifact/JAVBQiJ5LY85day6ZoJo4m
+- Dressing kit: `spikes/north/kit.py` (variant, rock_look, snowcap, drift, stage, aim, sheet) + one script per asset (`boulder.py -- sheet <seed>` / `one <seed>`). Critic brief: `spikes/north/BRIEF.md`.
+- Snowy boulders (critic 7/10, shown to owner 2026-11-25): https://claude.ai/artifact/XARVvmhqWosgeYJkjSiE4c
 - GoW reference photos: `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/` (private, never commit/publish). Downscaled PNGs were made on the PC in `~/gow/out`.
 
 ## The PC (all rendering)
-- ssh `pc-render`; work dir `~/ff` (copy scripts there with scp); assets `~/ff/models/<asset>/` (Poly Haven .blend via `~/ff/models/get.py <asset...>`), textures `~/ff/tex`, HDRIs `~/ff/hdri`, real elevation tiles `~/ff/dem`.
+- ssh `pc-render`; work dir `~/ff` (copy scripts there with scp); assets `~/ff/models/<asset>/` (Poly Haven .blend via `~/ff/models/get.py <asset...>`; `RES=2k` → `<asset>_2k/`, used for near-camera props), textures `~/ff/tex`, HDRIs `~/ff/hdri`, real elevation tiles `~/ff/dem`.
 - Run Blender via `~/ff/bl` (wrapper: OpenGL through D3D12 → RTX 5070). Cycles uses CUDA (`use_gpu()` in lib.py; OptiX fails). nvidia-smi: `/usr/lib/wsl/lib/nvidia-smi`.
-- Contact sheet helper: `/tmp/sheet.py` on the PC (2x2 of 4 PNGs) — recreate if /tmp was cleared.
+- Contact sheets: `kit.sheet` (no PIL on the PC or here; it tiles with numpy inside Blender). Renders land in `~/ff/out/kit/`; a 12-variant sheet takes ~10 s.
 - Pitfalls met: comments pasted into code lines broke links (black fog, black frames); procedural-density volumes black out Cycles 5 — use constant densities; settings blocks must come after the code that would overwrite them; never `pkill -f` a pattern that matches your own ssh command.
 
 ## Decisions (owner)
@@ -35,5 +37,10 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 ## Open
 - BlenderKit API key (free account) would give many photoreal trees/bushes — owner not answered yet. If given, store it only in a secrets file, never in the repo or chat.
 
+## Done in stage 0 (2026-11-25)
+- Tools: variation, snow cap (voxel copy pulled onto the rock, depth from distance-to-edge and slope, islands dropped, holes closed, relaxed surface), drift skirt (short windward side, leeward tail, contact fillet, world-space snow texture so no seam), stage, contact sheet, critic brief.
+- Boulders: 7 Poly Haven scans (16 meshes) at 2k, 24 seeds checked. Critic rounds 4 → 6 → 7.
+- Critic's remaining wishes for boulders (8/10): wind signature on caps (crisp windward edge, small leeward cornice), thinner caps on flat slabs, a taller leeward tail with a crest, drop the stump-like block (namaqualand_boulder_06 or rock_moss_set_01_rock04).
+
 ## Next step
-Stage 0 — build the tools above; first check = one contact sheet of a snowy boulder with 12 variants.
+Owner's verdict on the boulders. Then: the scatter tool (rule-based along the camera route: dense within 30 m, clusters, no overlaps, frustum only) and the ground kit (logs/stumps/branches: Poly Haven dead_tree_trunk, tree_stump_01/02, dry_branches_medium_01, root_cluster; dry grass; bare bushes) through the same kit: snowcap works on any mesh.
