@@ -118,6 +118,13 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
   raised on the crown, pit beside. Soil clumps are placed AFTER the lay and kept only if they overlap wood (log line
   SOIL n clumps, m dropped) — owner caught floating soil spheres. Bug fixed: BVHTree.find_nearest returns (co, normal,
   index, DISTANCE) — [3] is the distance (splinter rooting and litter spacing used the index before).
+- Then (owner caught a soil ball hanging on a root): no loose clumps at all; soil = one mass fused (voxel+smooth) with the
+  thickened root bases at the butt. Critic r14: overall 6; lean 7 (5-15 m); arch 6.5, cluster s1 6.5, nook s2 6.5 (7 at
+  8-15 m); tallstump 6; rootplate 5 (s2 6). Gallery for the owner: https://claude.ai/artifact/Cwvg2aUVzaCB5DdwpRW6Xf
+  (source in the session scratchpad; republish from new renders).
+- Critic r14 top fixes: rootplate roots 0.5-1.5 m with blunt pale ends, none straight up or stabbing the snow, no snow
+  on steep roots, a modest torn soil mass; arch: no snow sleeves on hanging limbs, upward forks; tallstump teeth 1:3
+  heights + one shoulder; nook s2 white buttress strip + drift edge fade.
 - Next (critic's list): rootplate face lumpier with stones/root holes, ragged overhanging top edge; tallstump crowns with
   one dominant shoulder + uneven teeth, pale inner faces; icicles clustered, varied; nook s2 white buttress strip; drift
   edge fade. Untried idea from research: Blender 5.0 GN SDF nodes (Mesh to SDF Grid, Offset, Fillet) for snow and soil.
