@@ -80,8 +80,25 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Critic: trees 4 → 6 → 5 → 6 → 6 → 7; near trunks 5 → 5 → 6 → 6 → 6 → 7 (snag near 6.5).
 - Left for a hero shot of a near snag: twig bark texture spirals (align mapping to the twig axis); larch sprays a bit topiary.
 
-## Next step — stage 3: vignettes (owner, 2026-11-25: follow the plan; scatter + zone 1 come after)
-First look at the GoW refs again (`/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`, the whole folder) and write what
+## Stage 3: vignettes — in progress (batch 1: natural set pieces), critic 6/10 overall after 8 rounds
+- `vignettes.py -- sheet <seed> [kind,kind]` (2 seeds per kind) | `-- one <kind> <seed>`. Kinds: arch (dead tree fallen
+  over a waist-high block, icicle curtains), lean (trunk leaning in the torn top of a stout snag, log under its foot),
+  tallstump (stout broken stump + its fallen top), rootplate (root_cluster_01 scan on edge + roots + pit), cluster
+  (bedded boulders, one pillow), nook (boulder + broken stump + juniper/rosehip + lingonberry). `litter()` adds clumps
+  of grass/twigs/pebbles against each set piece. What each looks like in the refs is in BRIEF.md.
+- How trunks work: `dead_trunk` builds standing (photo bark bark_brown_02 lifted to ~0.25 albedo via `lit_bark`, plates
+  in the geometry), `tear` breaks an end on a 30-50° slant (pale dead wood on the end face = material slot 1), bark
+  splinters on the high side are BVH-rooted (prints FLOAT if one cannot be rooted — must stay empty), then `lay` bends
+  it along a `Path` (rest coords keep the bark), cuts limbs at ground/rock, hangs icicles, lays woodsnow.loaf, banks.
+- Critic per kind at the film's 5-15 m: lean 7 (both seeds), arch 7 at 8-15 m, cluster seed 1 7 at 8-15 m; tallstump 5,
+  rootplate 5, nook 5-6. Lessons: rings-by-radius grain marbles on flares (keep flares small, butt swell tied to flare);
+  a cap fanned up to tall wall teeth makes floating blades (tall teeth must be solid splinters); trees.trunk got a
+  `plate_top` param (default 8 = unchanged) so long trunks have no bark seam.
+- Left: tallstump/nook bark shows a mirrored strip / agate bands up close (box projection), rootplate face reads as
+  granite, cluster seed 2 jigsaw snow, arch forks read as thorns since the break rework.
+- Then batch 2 (Viking traces: lashed fence, carved post, stone pillar + brazier, camp ring), scatter + zone 1.
+
+(done for batch 1) First look at the GoW refs again (`/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/`, the whole folder) and write what
 each vignette looks like there into BRIEF.md before building it; give the critic the ref paths.
 Candidates seen in the refs (10–15 to build, each a script function with seeds, built from the existing kits):
 - a fallen dead tree arching over rocks with icicles hanging from it (aenok-en-oh-mid-03);

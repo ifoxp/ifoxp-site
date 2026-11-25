@@ -35,3 +35,23 @@ stephane-gaudette-bridgeforest05.jpg, images (1).jpg. What they show:
   leaning and fallen trees, icicles hanging from limbs, snow lying as lines along the tops of branches and logs.
 - Warm accents: olive-amber (not orange) needle sprays on sparse tiered conifers in sunlit valleys.
 - (A red-leaved birch grove exists too: an autumn area, not winter.)
+
+## Vignettes in the references (stage 3; same private folder)
+Look at aenok-en-oh-mid-03.jpg, annie-hsu-anniehsu-gow-midgard-1.jpg and -4.jpg, stephane-gaudette-bridgeforest05.jpg,
+stephane-gaudette-bfbc23bd-….jpg before judging. A vignette is a small staged cluster (3-12 m) that the camera passes.
+- Fallen arch (aenok): a huge dead conifer (trunk 0.5-0.8 m) fallen across a granite outcrop; the trunk curves over
+  the rocks, its broken ends splintered; thick limb stubs stick out at all angles, a few long forks rise up; a fat
+  rounded snow line runs along the top of trunk and limbs; long icicles (10-80 cm) hang in curtains from the underside.
+- Leaning across (annie-hsu-1): a long thin dead trunk leaning 20-35° from the ground, resting high on a standing
+  broken snag; an unbroken snow line on its top; logs under the snow at the foot.
+- Tall broken stump (annie-hsu-1 right, aenok left): 1.5-3 m of trunk, the top torn into long vertical splinters of
+  grey dead wood, one much taller than the rest; snow caps on the break; a drift round the foot.
+- Root plate (our own, no ref shot): a fallen tree whose roots tore out a vertical disc of earth and stones, roots
+  sticking out of its rim, snow on its upper edge.
+- Boulder cluster (annie-hsu-1 left, aenok right): granite blocks bedded together under one continuous pillow of
+  snow that rolls over their edges; vertical faces dark and bare.
+- Lee nook (annie-hsu-4): dry grass tufts, bare shrubs and twigs poke out of the snow at the foot of rocks and
+  trees; a stump or juniper sheltered in the lee of a boulder.
+- Viking traces (annie-hsu-1 centre; stephane): fences of lashed poles on X-posts with rope bindings and snow on the
+  rails; a carved post with knotwork (our own pattern); a stone pillar with an iron brazier glowing warm; a camp
+  ring of stones with crates and logs. Weathered grey wood, dark iron, no game symbols.

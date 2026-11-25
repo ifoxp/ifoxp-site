@@ -289,7 +289,7 @@ def bark_material(species, twig=False):
         return m
     return mat(f'bark_{species}{"_twig" if twig else ""}', make)
 
-def trunk(name, centre, radius, H, seed, flare=(4, 7), flare_amp=.7, mat_=None, hero=False, plate=.03, splits=0):
+def trunk(name, centre, radius, H, seed, flare=(4, 7), flare_amp=.7, mat_=None, hero=False, plate=.03, splits=0, plate_top=8):
     """A lofted trunk along a centreline: radius(t) per ring, root flares spreading at the base, bark noise;
     point attribute h = height share (for bark that changes up the tree). Closed at both ends."""
     rng = np.random.default_rng(seed + 300)
@@ -309,7 +309,7 @@ def trunk(name, centre, radius, H, seed, flare=(4, 7), flare_amp=.7, mat_=None, 
             plates = abs(noise.noise(Vector((math.cos(t) * 6, math.sin(t) * 6, z * .4)) + Vector((seed, 3, 0)))) - .3   # long vertical bark plates and furrows
             rr = rad * (1 + fl) * (1 + .06 * noise.noise(q * 3 + Vector((seed, 0, 0))) + (0 if hero else 1) * (.06 * plates + .05 * (abs(noise.noise(Vector((math.cos(t) * 18, math.sin(t) * 18, z * .9)) + Vector((seed, 7, 0)))) - .3)) + .03 * abs(noise.noise(Vector((math.cos(t) * 14, math.sin(t) * 14, z * 1.5)))))
             f_ = 0.0
-            if hero and z < 8:                                   # bark plates 10-20 cm across, 2-4 cm deep, furrows between
+            if hero and z < plate_top:                                   # bark plates 10-20 cm across, 2-4 cm deep, furrows between
                 q3 = Vector((math.cos(t) * rad / .12, math.sin(t) * rad / .12, z / .3 + seed * 1.7))   # plates about 1:2.5, broken across; 3-D, so no seam
                 dist_, _pts = noise.voronoi(q3, distance_metric='DISTANCE')
                 edge = (dist_[1] - dist_[0])
