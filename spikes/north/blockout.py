@@ -540,7 +540,14 @@ elif MODE == 'art':
         return me_
     near_m = [fir_objs['fir_tree_01_a_LOD1'].data, fir_objs['fir_tree_01_b_LOD1'].data]
     far_m = [fir_objs['fir_tree_01_a_LOD2'].data, fir_objs['fir_tree_01_b_LOD2'].data]
+    def decimated(mesh, ratio):                                     # a light copy for trees far from the camera
+        o_ = bpy.data.objects.new('dec', mesh.copy()); sc.collection.objects.link(o_)
+        md = o_.modifiers.new('d', 'DECIMATE'); md.ratio = ratio
+        dg_ = bpy.context.evaluated_depsgraph_get(); me_ = bpy.data.meshes.new_from_object(o_.evaluated_get(dg_))
+        bpy.data.objects.remove(o_); return me_
+    xfar_m = [decimated(m_, .12) for m_ in far_m]
     near_l, far_l = [larch_of(m_) for m_ in near_m], [larch_of(m_) for m_ in far_m]
+    xfar_l = [larch_of(m_) for m_ in xfar_m]
     rt_ = random.Random(31); swapped = 0
     for o_ in [o_ for o_ in sc.objects if o_.get('kind') in ('tree', 'trunk')]:
         if o_.get('kind') == 'trunk': bpy.data.objects.remove(o_); continue
@@ -551,8 +558,8 @@ elif MODE == 'art':
         s_ *= .75 + (clump - .4) * 1.6
         dr = float(river_d(np.array([x_]), np.array([y_]))[0][0])
         golden = (dr < 70 and rt_.random() < .45) or (math.hypot(x_ - HX, y_ - HY) < 80 and rt_.random() < .5) or rt_.random() < .1
-        close = float(np.min(np.hypot(route[:, 0] - x_, route[:, 1] - y_))) < 60
-        pool = (near_l if golden else near_m) if close else (far_l if golden else far_m)
+        dist_ = float(np.min(np.hypot(route[:, 0] - x_, route[:, 1] - y_)))
+        pool = (near_l if golden else near_m) if dist_ < 35 else (far_l if golden else far_m) if dist_ < 110 else (xfar_l if golden else xfar_m)
         n_ = bpy.data.objects.new('tree', pool[rt_.randrange(2)]); n_.location = (x_, y_, z_ - .4)
         k_ = s_ * rt_.uniform(.85, 1.25); n_.scale = (k_, k_, k_ * rt_.uniform(.9, 1.15)); n_.rotation_euler = (0, 0, rt_.uniform(0, 6.28))
         sc.collection.objects.link(n_); bpy.data.objects.remove(o_); swapped += 1
@@ -625,8 +632,22 @@ elif MODE == 'art':
     wisp = node(ft, 'ShaderNodeMapRange'); wisp.inputs['From Min'].default_value = .35; wisp.inputs['From Max'].default_value = .7; L(nz.outputs['Fac'], wisp.inputs['Value'])
     m2 = node(ft, 'ShaderNodeMath', operation='MULTIPLY'); L(ex.outputs['Result'], m2.inputs[0]); L(wisp.outputs['Result'], m2.inputs[1])
     m3 = node(ft, 'ShaderNodeMath', operation='MULTIPLY_ADD'); m3.inputs[1].default_value = float(os.environ.get('FOG_K', .14)); m3.inputs[2].default_value = float(os.environ.get('FOG_BASE', .000018)); L(m2.outputs[0], m3.inputs[0])   # fog in the low ground only; the sun must reach the slopes
-    L(m3.outputs[0], vol.inputs['Density']); L(vol.outputs[0], fo.inputs['Volume']); fog.data.materials.append(fmt)
-    fmt.cycles.volume_step_rate = 12          # smooth fog needs no fine steps; a 1.4 km box at fine steps ran out of steps and went black
+    vol.inputs['Density'].default_value = float(os.environ.get('HAZE', .00005)); L(vol.outputs[0], fo.inputs['Volume']); fog.data.materials.append(fmt)
+    # constant densities only: Cycles integrates them analytically instead of ray-marching a 6 km volume for every ray
+    def sleeve(half, top, dens, name):
+        bm3 = bmesh.new(); pts_ = RIV[::3]
+        for i in range(len(pts_) - 1):
+            (x0, y0), (x1, y1) = pts_[i], pts_[i + 1]; zf = float(level(np.array([y0]))[0]) - 3
+            t = np.array([x1 - x0, y1 - y0]); t /= np.linalg.norm(t) + 1e-9; n = np.array([-t[1], t[0]])
+            vs = [bm3.verts.new((px + n[0] * sd * half, py + n[1] * sd * half, zf + hz)) for (px, py) in ((x0, y0), (x1, y1)) for sd in (-1, 1) for hz in (0, top)]
+            for f_ in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4), (1, 5, 7, 3), (0, 4, 5, 1), (2, 3, 7, 6)): bm3.faces.new([vs[k] for k in f_])
+        me3 = bpy.data.meshes.new(name); bm3.to_mesh(me3); bm3.free()
+        m3_ = bpy.data.materials.new(name); m3_.use_nodes = True; t3 = m3_.node_tree; t3.nodes.clear()
+        o3 = t3.nodes.new('ShaderNodeOutputMaterial'); v3 = t3.nodes.new('ShaderNodeVolumePrincipled')
+        v3.inputs['Density'].default_value = dens; v3.inputs['Anisotropy'].default_value = .6; v3.inputs['Color'].default_value = (.95, .96, 1, 1)
+        t3.links.new(v3.outputs[0], o3.inputs['Volume']); me3.materials.append(m3_); sc.collection.objects.link(bpy.data.objects.new(name, me3))
+    sleeve(22, 10, .008, 'fog_low'); sleeve(45, 22, .003, 'fog_mid')
+    fmt.cycles.volume_step_rate = float(os.environ.get('FOGSTEP', 12))   # smooth fog needs no fine steps
     sc.cycles.volume_max_steps = 4096
     if os.environ.get('NOFOG'): bpy.data.objects.remove(fog)
     bm2 = bmesh.new()
@@ -689,9 +710,31 @@ elif MODE == 'art':
         sc.cycles.samples = 64; sc.cycles.max_bounces = 6; sc.cycles.volume_step_rate = 2
         sc.cycles.volume_biased = True        # Blender 5's unbiased volumes go black on our procedural valley fog; ray marching does not
     sc.render.resolution_x, sc.render.resolution_y = 1920, 864
+    if os.environ.get('FILM'):   # the art pass flown: intro and station flights, rendered as clips into out/film
+        OUT = os.path.join(os.path.dirname(OUT), 'film'); os.makedirs(OUT, exist_ok=True)
+        sc.render.engine = 'BLENDER_EEVEE' if os.environ.get('FILM_ENGINE') == 'eevee' else 'CYCLES'
+        if sc.render.engine == 'BLENDER_EEVEE':
+            for attr, val in (('use_raytracing', True), ('volumetric_tile_size', '8'), ('volumetric_samples', 64), ('volumetric_end', 6000.0),
+                              ('use_volumetric_shadows', True), ('taa_render_samples', int(os.environ.get('FILM_SAMPLES', 24))), ('use_shadows', True)):
+                try: setattr(sc.eevee, attr, val)
+                except Exception as e: print('eevee setting', attr, e)
+        sc.cycles.samples = int(os.environ.get('FILM_SAMPLES', 16)); sc.cycles.max_bounces = 3
+        sc.cycles.transparent_max_bounces = int(os.environ.get('TB', 3))      # twig cards: a few layers of needles are enough
+        sc.cycles.diffuse_bounces = 1; sc.cycles.glossy_bounces = 1; sc.cycles.volume_bounces = 0
+        sc.cycles.adaptive_threshold = .05
+        if os.environ.get('FILM_FRAMES'): route = route[:int(os.environ['FILM_FRAMES'])]; ORDER = ORDER[:1]
+        if os.environ.get('STATS'):
+            import time as _t
+            _last = [None, _t.time()]
+            def _st(txt):
+                head = txt.split('|')[-1].strip()[:60]
+                if head != _last[0]: print(f'STAT {_t.time() - _last[1]:6.1f}s -> {head}', flush=True); _last[0] = head; _last[1] = _t.time()
+            bpy.app.handlers.render_stats.append(_st)
+        sc.render.resolution_x, sc.render.resolution_y = W, H
+        MODE = 'all'
     rots = orient(route)
-    shots = {'summit': (STATIONS['summit'][0], Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y'))}
-    for f in (int(os.environ.get('F1', 120)), int(os.environ.get('F2', 430)), int(os.environ.get('F3', 600))):
+    shots = {} if os.environ.get('FILM') else {'summit': (STATIONS['summit'][0], Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y'))}
+    for f in (() if os.environ.get('FILM') else (int(os.environ.get('F1', 120)), int(os.environ.get('F2', 430)), int(os.environ.get('F3', 600)))):
         shots[f'f{f:03d}'] = (tuple(route[f]), rots[f])
     os.makedirs(OUT, exist_ok=True); cam.rotation_mode = 'QUATERNION'
     for name, (p_, q_) in shots.items():
