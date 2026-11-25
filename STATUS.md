@@ -67,6 +67,15 @@ Only large + one medium scale exist (terrain, one fir species ×1600, cubes). Mi
 - Needle cards: `needle_material` cuts needles out of a ribbon by its u/v attributes; renders need transparent_max_bounces ~48.
 - Left for 8/10: juniper still a little pine-like; spruce tiers want gaps and flat sprays; umbel side stems are straight wires.
 
+## In progress: trees (stage 2) — `trees.py -- sheet <first_seed>` (3 per species, 240x360 cells) / `-- one <species> <seed>`
+- Own generator (no add-on): lofted trunk with root flares and bark attribute `h`; limbs as tubes; needle cards; snow from
+  kit.snowcap over an unseen hull (spruce: slabs along each branch, raised above the needles; pine: flat cloud tops).
+- Species: spruce (comb branches, curtains), Scots pine (grey→orange bark, crown in the top third, needle clouds), larch
+  (gold, translucent, 30 % branch dropout), snag (broken splintered top, thick stubs, long dead limbs, beard lichen).
+- Critic: 4 → 6. Still to check after the last edits: the snag bark was too white (weathered wood now (.16,.15,.13), bark
+  value .38) — re-render and re-score. Then the owner.
+- The thin dark streak at the bottom of far-camera cells is the test ground's noise, not the trees.
+
 ## Next step
 The scatter tool:
 - export the camera path from `blockout.py` (intro route + hops + stations: position and look direction per frame) and the
