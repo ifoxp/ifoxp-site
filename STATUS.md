@@ -282,3 +282,7 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
 - Owner's rule: the review page keeps EVERY version as images (v1 -> vN, what changed, critic score):
   https://claude.ai/artifact/MvzXAedcft9tMVoezmdKfL (early shots stored in https://claude.ai/artifact/Aqhp4oDdSpYS8Jox6mVPTy).
 - NEXT: bridge (X posts, falls ruins), portal, rune stones; then scattered structures (large/medium) in the refs' style.
+- OWNER'S ORDER (2026-11-26, confirmed): finish stage 6 (bridge + falls ruins, portal, rune stones, scattered
+  large/medium structures) -> stage 7 final light/grade (back to the tower there) -> stage 5 generate the whole location
+  -> a REVIEW stage: walk through everything together (stills along the route) and list what is missing, then fix.
+  Next session starts with the BRIDGE (look at the refs first: stephane-gaudette-bridgeforest05, q7sz5ekv9dv2).
