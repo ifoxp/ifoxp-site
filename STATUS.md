@@ -161,4 +161,18 @@ Research (pros): hero organic props near camera are scan/sculpt + procedural glu
 Scruggs, Unity Book of the Dead); roots = skeleton + Perlin x2 + bark height, joints fused (Blender 5 SDF grid nodes);
 snow = one world-up shader mask everywhere + modeled caps only where they change the silhouette; uprooted spruce = thin
 near-vertical disc 3-5x DBH, roots snapped blunt at the rim, fine-root/soil/stone underside, pit beside it.
-Proposed plan (waiting for owner): see the chat/Telegram summary of this date.
+Owner approved the plan (2026-11-25 23:38), then (2026-11-26) said: work all night, never ask; critic loop to 7/10, then
+the next stage; after 3 runs under 7 research (web + agents). Show results only when he writes.
+### Stage 3 rework state (vignettes.py)
+- Context stage (CONTEXT=1 default): misty HDRI tinted blue, weak gold sun, fog = low slab volume (520 x 520 x 18 m,
+  density .012: a tall box blacks out the scene), ground snow with sparse brown bare patches, `backdrop()` = a granite wall
+  behind and aside + 6-9 instanced trees from `tree_pool()` (mostly snags).
+- Dead wood = `wood_material('snag')` = tree kit snag + `frosted()` (lifted grey, rime on all but the underside, darker
+  underside so logs read round). `antler()` limbs (few, thick, curving towards the crown) towards `limb_up` (-pi/2 = world
+  up for a lying trunk); blunt short stubs. Bow in a random direction. Snow loaf depth min(.18, R0*.32). Icicles 0.3-1 m.
+- arch: own broken stump (tall, spike) + top hinged at its break spanning down to a granite shelf, sagging (aenok ref).
+- lean: long trunk fallen against a tall snag from trees.SPECIES['snag'], resting on its side (raycast contact).
+- rootplate (research: Stofko & Kodrik 2008): root_cluster_01 scan stretched to 2.3:1, stood 80-85 deg, greyed podzol,
+  ragged outline (polar rim pulled in + 2-3 bites), snapped laterals in the plate plane with splinters, rootlet fringe,
+  butt a third up BEHIND the back face (raycast), snow-filled pit (berm only). Critic: 4 -> 4.5 before this rebuild.
+- Critic scores: r2 5.3, r3 5.5 (arch 6, lean 5.5, tallstump 5.5, rootplate 4.5, cluster 6, nook 5).

@@ -173,11 +173,11 @@ def rock(seed, size, at=(0, 0), sink=(.08, .25)):
     r.data.transform(Matrix.Translation((at[0], at[1], 0))); r.data.update()
     return r
 
-def tall_rock(seed, size, h, at=(0, 0)):
+def tall_rock(seed, size, h, at=(0, 0), sink=(.05, .12)):
     """A rock at least h metres tall: the first of a run of seeds whose shape stands that high at this size."""
     best = None
     for k in range(40):
-        r = rock(seed + 101 * k, size, at, sink=(.05, .12))
+        r = rock(seed + 101 * k, size, at, sink=sink)
         score = min(r.dimensions.z / h, 1) + min(max(r.dimensions.x, r.dimensions.y) / (1.5 * r.dimensions.z), 1)   # tall enough, but a block, not a pillar
         if best is None or score > best[0]:
             if best is not None: bpy.data.objects.remove(best[1])
@@ -187,14 +187,14 @@ def tall_rock(seed, size, h, at=(0, 0)):
     best = best[1]
     return best
 
-def bed(rocks, seed, wind, name, island=.05):
+def bed(rocks, seed, wind, name, island=.05, snow=(.05, .08)):
     """Rocks bedded together as one mesh, so one snow cap rolls over them all and one drift skirts them."""
     scene_link(rocks)
     with bpy.context.temp_override(active_object=rocks[0], selected_editable_objects=rocks, selected_objects=rocks): bpy.ops.object.join()
     r = rocks[0]; r.name = name
     rng = np.random.default_rng(seed + 51000)
     size = max(r.dimensions.x, r.dimensions.y); h = r.dimensions.z
-    cap = kit.snowcap(r, seed, depth=min(h * rng.uniform(.05, .08), .2), cover=rng.uniform(.25, .4), wind=wind, voxel=.03, island=island)
+    cap = kit.snowcap(r, seed, depth=min(h * rng.uniform(*snow), .22), cover=rng.uniform(.25, .4), wind=wind, voxel=.03, island=island)
     dr = kit.drift(r, seed, height=min(size * rng.uniform(.03, .05), h * .2), reach=size * rng.uniform(.15, .25), wind=wind, res=.04, fillet=.04)
     return r, [cap, dr]
 
@@ -420,7 +420,7 @@ def lay(td, path, bv=None, standing=False, ice=.5, snow=True, cover=.45, depth=N
     if snow:
         thick = [(p, r) for p, r in splines if r[0] > .025 and -.4 < (p[-1] - p[0]).normalized().z < .5]   # no snow sleeve on a limb hanging down or reaching up
         tmp = joined_copy([tr, sp, fb] + ([trees.tubes(name + '.thick', thick, br.data.materials[0])] if thick else []), name + '.tmp')
-        cap = woodsnow.loaf(tmp, td['seed'], depth=depth or min(.12, td['R0'] * .25), cover=cover, voxel=max(.015, td['R0'] / 14), island=.03,
+        cap = woodsnow.loaf(tmp, td['seed'], depth=depth or min(.18, td['R0'] * .32), cover=cover, voxel=max(.015, td['R0'] / 14), island=.03,
                             gaps=.12, end_fade=0 if standing else .06, floor=(.5, .15) if standing else None, name=name + '.snow')   # no snowballs on the root flares
         cap.parent = tr; bpy.data.objects.remove(tmp); parts.append(cap)
     co, _, _ = kit.mesh_arrays(tr.data)
@@ -459,7 +459,7 @@ def arch(seed):
     st = dead_trunk(f'archstump.v{seed}', Hs, Rs, seed + 5, butt='roots', taper=.2, stubs=(1, 3), longs=0, twigs=False, flare=.35,
                     unwrap=True, slope=(45, 60), spike=(.2, .3))
     objs = [rk, *rparts, *lay(st, Path([S, S + Vector((0, 0, Hs + 2))]), standing=True, ice=.1, cover=.22)]
-    objs.append(trees.mound(st['name'], seed, Rs * 3 + .5, rng.uniform(.08, .14), res=.04)); place([objs[-1]], S)
+    objs.append(trees.mound(st['name'], seed, Rs * 4 + .6, rng.uniform(.16, .26), res=.04)); place([objs[-1]], S)   # a drift round the stump's foot
     td = dead_trunk(f'arch.v{seed}', L, R0, seed, butt='snapped', stubs=(5, 9), longs=3, twigs=False, limb_up=-math.pi / 2)   # lying, standing -y is world up
     B = S + d * (Rs * .95 + R0 * .3) + Vector((0, 0, Hs - st['R'](Hs) * 1.1))   # the hinge: against the stump's torn top, on the rock's side
     bb = bvh_of([rk, st['tr']])
@@ -468,12 +468,12 @@ def arch(seed):
         q = B + d * x; hit = bv.ray_cast(Vector((q.x, q.y, 60)), Vector((0, 0, -1)))
         if hit[0] is not None and (hit[0].z + td['R'](x) * .9 - B.z) / x > up: up, xs = (hit[0].z + td['R'](x) * .9 - B.z) / x, x
     if up < -.9: up, xs = -.25, L * .6                             # no shelf under it: it falls to the ground
-    u = (d + Vector((0, 0, up))).normalized(); droop = rng.uniform(.03, .06)
+    u = (d + Vector((0, 0, up))).normalized(); droop = rng.uniform(.03, .06); sag = xs * rng.uniform(.05, .08)   # it hangs between its two supports
     for _ in range(20):
-        P = [B + u * t - Vector((0, 0, droop * max(0, t - xs) ** 2)) for t in np.linspace(0, L + 1, 240)]
+        P = [B + u * t - Vector((0, 0, droop * max(0, t - xs) ** 2 + sag * math.sin(math.pi * min(t / xs, 1)))) for t in np.linspace(0, L + 1, 240)]
         path = Path(P)
         if clearance(path, td['R'], L, bv) >= -.01: break
-        droop *= .6
+        droop *= .6; sag *= .7
     objs += lay(td, path, bb, ice=.9)
     mid, _ = path.at(xs * .5)
     litter(objs, seed, L * .55, keep=bvh_of([o for o in objs if o.type == 'MESH' and o.parent is None]), centre=(mid.x, mid.y))
@@ -481,37 +481,39 @@ def arch(seed):
 
 _logs = None
 def lean(seed):
-    """A long dead trunk leaning 20-35 degrees on a standing broken snag, a log under the snow at its foot."""
+    """As in the ref (annie-hsu-1): a long dead trunk fallen against a standing dead tree, leaning 25-40 degrees, resting
+    on its side below the first stubs; an older trunk lies under the snow at its foot. The standing tree is a snag from
+    the approved tree kit."""
     rng = np.random.default_rng(seed + 63000)
-    th = math.radians(rng.uniform(25, 40)); Lc = rng.uniform(4.5, 6.5); Rs = rng.uniform(.5, .62); Rl = rng.uniform(.3, .38)
-    hc = Lc * math.sin(th); H = hc + 1.2 * (Rs * .65 + .02)      # a stout broken snag, as tall as the trunk needs
-    st = dead_trunk(f'standing.v{seed}', H, Rs, seed, butt='roots', taper=.35, stubs=(3, 7), longs=0, twigs=False, top=1.0, flare=.15)   # tall splinters hold it
-    objs = lay(st, Path([[0, 0, 0], [0, 0, H + 2]]), standing=True, ice=.15)
-    objs.append(trees.mound(st['name'], seed, Rs * 3 + .5, rng.uniform(.06, .12), res=.04))
-    pa = st['peaks'][0][0]; sv = Vector((math.cos(pa), math.sin(pa), 0))   # the tallest spire: the trunk passes beside it, not through
-    ga = pa + math.pi / 2 * rng.choice([-1, 1]) + rng.uniform(-.3, .3); g = Vector((math.cos(ga), math.sin(ga), 0)); D = hc / math.tan(th)
-    off = -sv * st['R'](H) * .45
-    G = g * D + off + Vector((0, 0, Rl * .25)); C = Vector((0, 0, hc + Rl * .3)) + off   # the foot half buried; the top wedged in the torn snag
-    dirn = (C - G).normalized(); L = (C - G).length + rng.uniform(1.5, 2.5)
+    th = math.radians(rng.uniform(25, 40)); Rl = rng.uniform(.28, .36)
+    for k in range(20):                                           # a snag tall enough to hold it
+        (sn, sparts), Ht = trees.SPECIES['snag'](seed * 7 + k)
+        if Ht > 6: break
+        for o in [sn, *sparts]: bpy.data.objects.remove(o)
+    objs = [sn, *sparts]
+    hc = min(rng.uniform(3.0, 4.5), Ht * .6); D = hc / math.tan(th)
+    ga = rng.uniform(0, 2 * math.pi); g = Vector((math.cos(ga), math.sin(ga), 0))
+    sb = bvh_of([sn]); hit = sb.ray_cast(Vector((0, 0, hc)) + g * 5, -g)
+    rs = 5 - hit[3] if hit[0] is not None else .3
+    G = g * (D + rs) + Vector((0, 0, Rl * .25)); C = g * (rs + Rl * .95) + Vector((0, 0, hc))   # the foot half buried; the top against the snag's side
+    dirn = (C - G).normalized(); L = (C - G).length + Rl * .3
     lt = dead_trunk(f'leaning.v{seed}', L, Rl, seed + 1, butt='snapped', stubs=(3, 6), longs=2, twigs=False, limb_up=-math.pi / 2)
-    bv = bvh_of([objs[0]])
-    objs += lay(lt, Path([G, G + dirn * (L + 1)]), bv)
-    if True:                                                      # an older trunk lying across the foot
-        Lg = rng.uniform(3, 5); Rg = rng.uniform(.18, .28); b_ = ga + (math.pi / 2 + rng.uniform(-.5, .5)) * rng.choice([-1, 1])
-        e = Vector((math.cos(b_), math.sin(b_), 0)); o_ = g * (D - .8) + off - e * Lg * rng.uniform(.45, .55) + Vector((0, 0, Rg * .4))   # under the low end: it rests on it
-        ft = dead_trunk(f'lying.v{seed}', Lg, Rg, seed + 2, butt='snapped', stubs=(1, 4), longs=0, twigs=False)
-        objs += lay(ft, Path([o_, o_ + e * (Lg + 1)]))
+    objs += lay(lt, Path([G, G + dirn * (L + 1)]), sb)
+    Lg = rng.uniform(3, 5); Rg = rng.uniform(.18, .28); b_ = ga + (math.pi / 2 + rng.uniform(-.5, .5)) * rng.choice([-1, 1])   # an older trunk across the foot
+    e = Vector((math.cos(b_), math.sin(b_), 0)); o_ = g * (D + rs - .8) - e * Lg * rng.uniform(.45, .55) + Vector((0, 0, Rg * .4))
+    ft = dead_trunk(f'lying.v{seed}', Lg, Rg, seed + 2, butt='snapped', stubs=(1, 4), longs=0, twigs=False)
+    objs += lay(ft, Path([o_, o_ + e * (Lg + 1)]))
     litter(objs, seed, D * .6 + 1, keep=bvh_of([o for o in objs if o.type == 'MESH' and o.parent is None]), centre=(g.x * D * .4, g.y * D * .4))
-    return objs, dict(target=(g.x * D * .45, g.y * D * .45, H * .35), dist=max(H, D) * 1.0 + 3, height=1.6, az=math.degrees(ga) + rng.uniform(-30, 30), lens=28)
+    return objs, dict(target=(g.x * D * .45, g.y * D * .45, hc * .5), dist=max(hc * 1.6, D) + 3.5, height=1.6, az=math.degrees(ga) + rng.choice([-90, 90]) + rng.uniform(-30, 30), lens=28)
 
 def tallstump(seed):
     """A tall broken stump, its top torn into long splinters, the broken-off top lying beside it."""
     rng = np.random.default_rng(seed + 64000)
     R0 = rng.uniform(.42, .55); H = 2 * R0 * rng.uniform(2.6, 3.4)   # stout: 3-4 diameters tall
-    st = dead_trunk(f'tallstump.v{seed}', H, R0, seed, butt='roots', taper=.25, stubs=(0, 2), longs=0, twigs=False, flare=.45,
+    st = dead_trunk(f'tallstump.v{seed}', H, R0, seed, butt='roots', taper=.25, stubs=(0, 2), longs=0, twigs=False, flare=.9,
                     unwrap=True, slope=(40, 55), spike=(.18, .28))   # big flares marble the grain; no tall spike: on its own it reads as a rod stuck in
     tl = math.radians(rng.uniform(3, 8)); ta = rng.uniform(0, 2 * math.pi)   # a slight lean
-    objs = lay(st, Path([[0, 0, 0], [math.cos(ta) * math.tan(tl) * (H + 2), math.sin(ta) * math.tan(tl) * (H + 2), H + 2]]), standing=True, ice=.1, cover=.22)   # snow off the steep break
+    objs = lay(st, Path([[0, 0, 0], [math.cos(ta) * math.tan(tl) * (H + 2), math.sin(ta) * math.tan(tl) * (H + 2), H + 2]]), standing=True, ice=.1, cover=.35)   # snow caps on the ledges of the break
     objs.append(trees.mound(st['name'], seed, R0 * 3 + .4, rng.uniform(.08, .14), res=.03))
     a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); Lt = rng.uniform(2, 4); Rt = st['R'](H) * .95
     tp = dead_trunk(f'fallentop.v{seed}', Lt, Rt, seed + 1, butt='snapped', taper=.8, stubs=(0, 2), longs=0, twigs=False, top=.25, unwrap=True)
@@ -525,7 +527,7 @@ def earth_patch(name, seed, c, rx, ry, d, filled=False):
     bank of snow over the rim, so it reads as a hollow even on flat ground."""
     import bmesh
     s_ = Vector((-d.y, d.x, 0)); out = []
-    for kind in (('earth', 'fill', 'snow') if filled else ('earth', 'snow')):
+    for kind in ('earth', 'snow'):
         bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=90, y_segments=90, size=1.0)
         half = max(abs(v.co.x) for v in bm.verts); rr = []
         for v in bm.verts:
@@ -539,14 +541,14 @@ def earth_patch(name, seed, c, rx, ry, d, filled=False):
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(lo <= rr[v.index] <= hi for v in f.verts)], context='FACES')
         me = bpy.data.meshes.new(f'{name}.{kind}'); bm.to_mesh(me); bm.free()
         me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
-        me.materials.append(soil_material('pitsoil', .4) if kind == 'earth' else kit.snow_material())   # filled: snow in the hollow, torn soil at its rim
+        me.materials.append(cold_soil() if kind == 'earth' and not filled else kit.snow_material())   # filled: snow in the hollow, the rim berm shows it   # filled: snow in the hollow, torn soil at its rim
         out.append(bpy.data.objects.new(f'{name}.{kind}', me))
     rng = np.random.default_rng(seed + 71000); acc = trees.Acc()   # clods thrown out on the rim and the snow
     for k in range(int(rng.integers(14, 26))):
         a = rng.uniform(0, 2 * math.pi); r = rng.uniform(.75, 1.5); rad = rng.uniform(.04, .12)
         rad = .03 + .1 * rng.lognormal(-1, .6) * .5   # angular clods of mixed sizes, half sunk
         acc.blob(c + d * math.cos(a) * r * rx + s_ * math.sin(a) * r * ry + Vector((0, 0, .12 * math.exp(-((r - .95) / .25) ** 2) - rad * .2)), rad, int(rng.integers(999)), flat=rng.uniform(.4, .8), subdiv=1, rough=.5)
-    out.append(acc.build(f'{name}.clods', soil_material()))
+    out.append(acc.build(f'{name}.clods', cold_soil()))
     return out
 
 def earth_material():
@@ -573,39 +575,114 @@ def soil_material(name='soil', value=.55):
         return m
     return trees.mat(name, make)
 
+def cold_soil():
+    """Podzol under conifers: grey-brown, ash-grey streaks, never chocolate (for clods and the pit's torn wall)."""
+    def make():
+        m = bpy.data.materials.new('coldsoil'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+        out = node(nt, 'ShaderNodeOutputMaterial'); tc = node(nt, 'ShaderNodeTexCoord'); mp = node(nt, 'ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = (1.3, 1.3, 1.3); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        b = textured_bsdf(nt, mp.outputs['Vector'], 'forest_ground_04', tint=(.56, .58, .62), saturation=.35, value=.6, normal=1.6)
+        nt.links.new(b.outputs[0], out.inputs[0])
+        return m
+    return trees.mat('coldsoil', make)
+
 _plate = None
 def rootplate(seed):
-    """A wind-thrown spruce (forestry: a thin root-soil plate 3-5x the trunk across, torn up near vertical, a pit in front
-    of it, the trunk lying away on the far side). The plate is the root_cluster_01 photoscan - a real torn plate, roots in
-    the soil of its underside - stood up from the slant it was scanned at; the trunk's root-flared butt sits in its back,
-    the old forest floor on top of it carries the snow, and the pit it came out of lies in front, half full of snow."""
+    """A wind-thrown spruce, built to the forestry numbers (Stofko & Kodrik 2008: plates ~2.3:1 wide to tall, 0.3 m thick,
+    the stem axis a third of the way up, the lower third down in the pit; thick laterals snapped at the rim). The plate
+    is the root_cluster_01 photoscan stretched to those proportions and stood at 80-85 degrees, greyed to a podzol; snapped
+    laterals run out of its rim in the plate's plane and droop, ending in splinters; a fringe of fine rootlets hangs from
+    the lower rim; the trunk's flared butt sits in its back a third of the way up; the pit in front is snowed in."""
     global _plate
     rng = np.random.default_rng(seed + 65000)
     if _plate is None:
         _plate = append_objects('root_cluster_01_2k', ['root_cluster_01'])['root_cluster_01']
-        for m in _plate.data.materials: kit.rock_look(m, saturation=(.4, .55), value=(1.25, 1.45), cool=(.88, .92, 1.0), frost=.45)   # light enough that the roots in it read
+        for m in _plate.data.materials: kit.rock_look(m, saturation=(.3, .4), value=(1.25, 1.4), cool=(.8, .85, .94), frost=.55)
     L = rng.uniform(7, 10); R0 = rng.uniform(.3, .38)
+    W = 2 * R0 * rng.uniform(6.5, 7.5); Hg = W / rng.uniform(2.1, 2.5); sink = Hg * rng.uniform(.1, .15)
     pl = _plate.copy(); pl.data = _plate.data.copy(); pl.name = f'rootplate.v{seed}'
-    k = 2 * R0 * rng.uniform(4.6, 5.6) / 4.1                       # the scan is 4.1 m across
-    tilt = math.radians(rng.uniform(40, 52))                       # scanned at ~28 degrees: stand it at 70-80
-    pl.data.transform(Matrix.Rotation(rng.normal(0, .08), 4, 'Z') @ Matrix.Rotation(tilt, 4, 'X') @ Matrix.Diagonal((k, k, k, 1)) @
-                      Matrix.Translation((0, 1.69, 0))); pl.data.update()   # pivot on the hinge (its low edge, y = -1.69 in the scan)
-    co, _, _ = kit.mesh_arrays(pl.data)
-    pl.data.transform(Matrix.Translation((0, 0, -co[:, 2].min() - .12 * k))); pl.data.update()   # the hinge edge sits in the ground
-    co, _, _ = kit.mesh_arrays(pl.data); C = Vector(co.mean(0)); Hp = co[:, 2].max()
-    cap = kit.snowcap(pl, seed, depth=.07, cover=.35, voxel=.025, island=.06)   # snow on the old forest floor on top, the upper rim
-    objs = [pl, cap, kit.drift(pl, seed, height=.18, reach=.7, res=.04, fillet=.06)]   # it stands in the snow, not on it
-    td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=1, twigs=False, flare=.6, unwrap=True, top=.6, limb_up=-math.pi / 2)
-    d = Vector((0, 1, 0)); bv = bvh_of([pl])
-    B = Vector((C.x, C.y + .55, min(C.z, Hp * .55)))                # the butt against the plate's back: its flares end in the soil, never through the face
+    kx, kh = W / 4.1, Hg / 3.07                                   # the scan: 4.1 m across, its slab 3.07 m from hinge to top
+    tilt = math.radians(rng.uniform(52, 57))                       # scanned at ~28 degrees: stand it at 80-85
+    R = Matrix.Rotation(rng.normal(0, .06), 4, 'Z') @ Matrix.Rotation(tilt, 4, 'X')
+    pl.data.transform(Matrix.Translation((0, 0, -sink)) @ R @ Matrix.Diagonal((kx, kh, kh, 1)) @ Matrix.Translation((0, 1.69, 0))); pl.data.update()
+    co, _, _ = kit.mesh_arrays(pl.data); Pc = Vector(co.mean(0))
+    a1 = (R.to_3x3() @ Vector((1, 0, 0))).normalized(); a2 = (R.to_3x3() @ Vector((0, 2.68, 1.51))).normalized()   # across, and up the plate
+    nrm = a1.cross(a2).normalized(); nrm = -nrm if nrm.y > 0 else nrm            # the face, towards the pit
+    hinge = Vector((0, 0, -sink)) + R.to_3x3() @ Vector((0, 0, -.05))
+    # the outline in the plate's plane: how far the soil reaches at each angle round the centre
+    rel = co - np.array(Pc); u_, w_ = rel @ np.array(a1), rel @ np.array(a2); ang = np.arctan2(w_, u_); rad = np.hypot(u_, w_)
+    # a torn outline, not a shield: the rim pulled in by low noise round the plate and 2-3 bites out of the upper half
+    nb = 180; bi = ((ang + np.pi) / (2 * np.pi) * nb).astype(int) % nb
+    rim0 = np.zeros(nb); np.maximum.at(rim0, bi, rad); rim0 = np.maximum(rim0, np.roll(rim0, 1)); rim0 = np.maximum(rim0, np.roll(rim0, -1))
+    tb = (np.arange(nb) + .5) / nb * 2 * np.pi - np.pi; ph = rng.uniform(0, 100)
+    pull = np.array([.1 * (noise.noise(Vector((math.cos(t) * 1.3, math.sin(t) * 1.3, ph))) + .5) + .035 * noise.noise(Vector((math.cos(t) * 5, math.sin(t) * 5, ph + 9))) for t in tb])
+    for _ in range(int(rng.integers(2, 4))):
+        tc_ = rng.uniform(.4, math.pi - .4); wd = rng.uniform(.25, .4) / max(rim0.max(), 1)
+        pull += rng.uniform(.25, .4) / max(rim0.max(), 1) * np.exp(-(((tb - tc_ + np.pi) % (2 * np.pi) - np.pi) / wd) ** 2)
+    rim1 = rim0 * np.clip(1 - pull, .55, 1); inner = rim0 * .45; rv, rv1, iv = rim0[bi], rim1[bi], inner[bi]
+    k_ = np.where(rad > iv, (rv1 - iv) / np.maximum(rv - iv, 1e-6), 1.0); nr_ = np.where(rad > iv, iv + (rad - iv) * k_, rad)
+    sc_ = np.where(rad > 1e-6, nr_ / np.maximum(rad, 1e-6), 1.0)
+    co = np.array(Pc) + rel - (u_ * (1 - sc_))[:, None] * np.array(a1) - (w_ * (1 - sc_))[:, None] * np.array(a2)
+    pl.data.vertices.foreach_set('co', co.astype(np.float32).ravel()); pl.data.update()
+    rel = co - np.array(Pc); u_, w_ = rel @ np.array(a1), rel @ np.array(a2); ang = np.arctan2(w_, u_); rad = np.hypot(u_, w_)
+    def rim(t):
+        sel = np.abs((ang - t + np.pi) % (2 * np.pi) - np.pi) < .07
+        return float(rad[sel].max()) if sel.any() else float(rad.max()) * .8
+    wood = wood_material('snag', twig=True); racc, fine, fib = [], [], trees.Acc()
+    gap = rng.uniform(.3, math.pi - .3)                            # one sector with almost none
+    def root(t, r0, ext):
+        e = (a1 * math.cos(t) + a2 * math.sin(t)).normalized(); rr_ = rim(t)
+        if rr_ * math.sin(t) + Pc.z < .05: return                  # that part of the rim is under the snow
+        q = Pc + e * rr_ * .86; dd = (Matrix.Rotation(rng.normal(0, .25), 3, nrm) @ e).normalized()   # radial, +-15 degrees
+        side = nrm.cross(dd).normalized(); n_ = 7; ln = rr_ * .14 + ext; ph = rng.uniform(0, 6.3); wav = rng.uniform(2, 3)
+        pts, rr = [q.copy()], [r0]
+        for j in range(1, n_ + 1):
+            f = j / n_; droop = math.radians(5 + 15 * f) * min(1, ln / .6)
+            dj = (dd * math.cos(droop) - Vector((0, 0, math.sin(droop)))).normalized()
+            q = q + dj * ln / n_; pts.append(q + side * .04 * ln * math.sin(ph + wav * 2 * math.pi * f)); rr.append(r0 * (1 - .22 * f))   # a slow taper: snapped thick
+        return pts, rr, dj
+    ts = np.concatenate([rng.normal(0, .35, 4), rng.normal(math.pi, .35, 4), rng.normal(math.pi / 4, .3, 3), rng.normal(3 * math.pi / 4, .3, 3)])
+    ts = [t for t in ts if abs((t - gap + np.pi) % (2 * np.pi) - np.pi) > .5]
+    for k, t in enumerate(ts):                                     # thick laterals and medium roots
+        thick = k % 2 == 0
+        r = root(t, rng.uniform(.035, .075) if thick else rng.uniform(.012, .028), min(1.0, .25 * rng.lognormal(.4, .5)) if thick else rng.uniform(.15, .5))
+        if r is None: continue
+        pts, rr, dj = r; racc.append((pts, rr))
+        if thick:                                                  # torn, never cut: slivers fanning off the end
+            for _ in range(int(rng.integers(3, 7))):
+                o = dj.orthogonal().normalized(); o = (Matrix.Rotation(rng.uniform(0, 6.3), 3, dj) @ o).normalized()
+                splinter(fib, pts[-1] - dj * .03 + o * rr[-1] * rng.uniform(0, .6), (dj + o * rng.uniform(.15, .45)).normalized(), o,
+                         rng.uniform(.05, .2), rr[-1] * rng.uniform(.4, .8), rng)
+    for _ in range(int(rng.integers(90, 140))):                    # the fringe of fine rootlets hanging from the sides and the lower rim
+        t = rng.choice([rng.uniform(-.7, .5), rng.uniform(math.pi - .5, math.pi + .7)]); e = a1 * math.cos(t) + a2 * math.sin(t)
+        q = Pc + e * rim(t) * rng.uniform(.9, 1.0) + nrm * rng.uniform(-.05, .1)
+        if q.z < .03: continue
+        ln = rng.uniform(.1, .4); pts = [q]
+        for j in range(4): pts.append(pts[-1] + Vector((*rng.normal(0, .025, 2), -ln / 4)))
+        fine.append((pts, [.004, .0035, .003, .0025, .002]))
+    roots = trees.tubes(f'rimroots.v{seed}', racc + fine, wood); objs = [pl, roots]
+    if fib.v: objs.append(fib.build(f'rootends.v{seed}', trees.bark_material('snag')))
+    acc = trees.Acc()                                              # soil packed round where the roots leave the plate
+    for pts, rr in racc: acc.blob(pts[0] + (pts[1] - pts[0]) * .5, rr[0] * rng.uniform(1.5, 2.0), int(rng.integers(999)), flat=.6, subdiv=2, rough=.4)
+    objs.append(acc.build(f'rootsoil.v{seed}', cold_soil()))
+    tmp = joined_copy([pl, roots], f'tmp.plate{seed}')
+    cap = kit.snowcap(tmp, seed, depth=.07, cover=.35, voxel=.025, island=.05); cap.parent = None   # a bead on the top rim, lines on the roots
+    bpy.data.objects.remove(tmp); objs += [cap, kit.drift(pl, seed, height=.2, reach=.8, res=.04, fillet=.06)]
+    td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=1, twigs=False, flare=.45, unwrap=True, top=.6, limb_up=-math.pi / 2)
+    d = Vector((0, 1, 0))
+    Q = hinge + a2 * max(Hg * .33, R0 * 1.7 + .2 + sink); pb = bvh_of([pl]); f1 = pb.ray_cast(Q + nrm * 3, -nrm)   # the butt in the plate's back, a third of the way up (never so low the trunk is buried):
+    f2 = pb.ray_cast(f1[0] - nrm * .01, -nrm) if f1[0] is not None else (None,)        # find the back face, so the flares end in the soil
+    back = f2[0] if f2[0] is not None and f2[3] < .8 else (f1[0] - nrm * .3 if f1[0] is not None else Q - nrm * .3)
+    B = back - nrm * (R0 * .9 + .3)                               # the whole butt behind the back face: the flares spread along it, never through
     for drop in np.arange(0, 3, .05):
         path = Path(bezier([B, B + d * L * .35, B + d * L * 1.02 - Vector((0, 0, B.z + drop - td['R'](L) * .5))]))
         if path.map([[0, 0, L]])[0][2] < td['R'](L) * .6: break
     objs += lay(td, path)
-    objs += earth_patch(f'pit.v{seed}', seed, Vector((C.x, -Hp * .3, 0)), Hp * .42, Hp * .45, Vector((1, 0, 0)), filled=True)   # the pit in front of the face, snowed in
+    objs += earth_patch(f'pit.v{seed}', seed, Vector((0, -.8, 0)), W * .42, .85, Vector((1, 0, 0)), filled=True)   # a half-moon against the plate, snowed in
     litter(objs, seed, L * .45, keep=bvh_of([td['tr'], pl]), centre=(0, L * .2))
-    az = rng.choice([-1, 1]) * rng.uniform(45, 65)
-    return objs, dict(target=(0, .6, Hp * .45), dist=Hp * 1.6 + 4, height=1.6, az=az, lens=30)   # the face in three-quarter, the trunk going away
+    az = rng.choice([-1, 1]) * rng.uniform(30, 50)
+    Ht = max(v.co.z for v in pl.data.vertices)
+    return objs, dict(target=(0, .4, Ht * .45), dist=W * .9 + 3.5, height=1.6, az=az, lens=30)   # the face in three-quarter, the trunk going away
 
 def litter_material():
     """The old forest floor on the back of a root plate: moss and needle litter (the soil photo tinted olive)."""
@@ -621,11 +698,11 @@ def litter_material():
 def cluster(seed):
     """Three to five boulders bedded together under one pillow of snow, dry grass at their foot."""
     rng = np.random.default_rng(seed + 66000); wind, wa = wind_of(rng)
-    big = rng.uniform(2.0, 2.8); rocks = [rock(seed * 10, big)]
+    big = rng.uniform(2.0, 2.8); rocks = [rock(seed * 10, big, sink=(.18, .28))]   # bedded a fifth deep
     for i in range(1, int(rng.integers(3, 6))):
         sz = big * rng.uniform(.5, .9); a = rng.uniform(0, 2 * math.pi); r_ = (big * .25 + sz * .2) * rng.uniform(.8, 1.0)   # bedded: they overlap
-        rocks.append(rock(seed * 10 + i, sz, (math.cos(a) * r_, math.sin(a) * r_)))
-    rk, parts = bed(rocks, seed, wind, f'cluster.v{seed}', island=.2); bv = bvh_of([rk]); objs = [rk, *parts]   # holes closed across the joints: one pillow
+        rocks.append(rock(seed * 10 + i, sz, (math.cos(a) * r_, math.sin(a) * r_), sink=(.15, .3)))
+    rk, parts = bed(rocks, seed, wind, f'cluster.v{seed}', island=.2, snow=(.08, .12)); bv = bvh_of([rk]); objs = [rk, *parts]   # holes closed across the joints: one pillow
     litter(objs, seed, big * 1.4, keep=bv)
     return objs, dict(target=(0, 0, big * .3), dist=big * 1.15 + 1.6, height=big * .5 + .5, az=rng.uniform(0, 360), lens=35)
 
@@ -636,9 +713,9 @@ def nook(seed):
     def put(fn, s, a, off):
         o, ps, _ = fn(s); place([o, *ps], foot(bv, a, off), rng.uniform(0, 6.3)); objs.extend([o, *ps]); return o
     def stump(s_):                                                 # a low broken stump with the same slanted break as the snags
-        r_ = np.random.default_rng(s_ + 68000); H = r_.uniform(.5, 1.1); R0 = r_.uniform(.22, .36)
+        r_ = np.random.default_rng(s_ + 68000); H = r_.uniform(.9, 1.6); R0 = r_.uniform(.25, .38)   # a snapped trunk, not a sawn stump
         td = dead_trunk(f'nookstump.v{s_}', H, R0, s_, butt='roots', taper=.15, stubs=(0, 2), longs=0, twigs=False, top=.5, flare=.4,
-                        unwrap=True, jag_max=H * .35)   # root buttresses into the snow   # a low stump: the break only takes its top third
+                        unwrap=True, jag_max=H * .55, spike=(.15, .25))   # root buttresses into the snow   # a low stump: the break only takes its top third
         os_ = lay(td, Path([[0, 0, 0], [0, 0, H + 2]]), standing=True, ice=0, cover=.22, depth=.05)   # a thin cap: the break shows
         return os_[0], [*os_[1:], trees.mound(td['name'], s_, R0 * 3 + .3, r_.uniform(.05, .1), res=.03)], R0 * 4
     st = put(stump, seed, lee + rng.uniform(-.6, .6), .6)
@@ -697,8 +774,8 @@ def backdrop(seed, v):
     rng = np.random.default_rng(seed + 90000); wind, _ = wind_of(rng)
     a = math.radians(v['az']); fwd = Vector((-math.sin(a), math.cos(a), 0)); side = Vector((fwd.y, -fwd.x, 0))
     T = Vector((v['target'][0], v['target'][1], 0)); objs = []
-    big = rng.uniform(7, 10); wc = T + fwd * (v['dist'] * .8 + big * .6) + side * rng.uniform(-4, 4)   # behind the set piece, never over it
-    w = tall_rock(seed * 31 + 5, big, 3.2, at=(wc.x, wc.y))
+    big = rng.uniform(7, 10); wc = T + fwd * (v['dist'] * .8 + big * .6) + side * rng.choice([-1, 1]) * rng.uniform(5, 9)   # behind and aside: never one silhouette with the set piece
+    w = tall_rock(seed * 31 + 5, big, 3.2, at=(wc.x, wc.y), sink=(.15, .25))   # bedded deep: a wall, never a slab hovering
     cap = kit.snowcap(w, seed, depth=.22, cover=.35, voxel=.07, wind=wind, island=.25)
     dr = kit.drift(w, seed, height=.35, reach=1.6, wind=wind, res=.08, fillet=.08)
     objs += [w, cap, dr]
