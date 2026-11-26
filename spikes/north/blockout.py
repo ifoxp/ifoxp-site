@@ -564,6 +564,14 @@ elif MODE == 'art':
         k_ = s_ * rt_.uniform(.85, 1.25); n_.scale = (k_, k_, k_ * rt_.uniform(.9, 1.15)); n_.rotation_euler = (0, 0, rt_.uniform(0, 6.28))
         sc.collection.objects.link(n_); bpy.data.objects.remove(o_); swapped += 1
     print('trees placed', swapped)
+    if os.environ.get('DRESS', '1') == '1':                       # stage 4: the ground along the wood lane dressed with the approved kits
+        import dress
+        hgt = route[:, 2] - land(route[:, 0], route[:, 1]); wood_f = np.nonzero(np.abs(hgt - 2.4) < .35)[0]
+        txy = [tuple(o_.location[:2]) for o_ in sc.objects if o_.name.startswith('tree')]
+        if len(wood_f): dress.dress(sc, route, land, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
+                                    house=(lambda lx, ly, lz: at_house(lx, ly, float(land(np.array([at_house(lx, ly, 0)[0]]), np.array([at_house(lx, ly, 0)[1]]))[0])), HROT),
+                                    views=[STATIONS['house']])
+        print('DRESS wood frames', int(wood_f[0]) if len(wood_f) else None, int(wood_f[-1]) if len(wood_f) else None, flush=True)
     groundm = land_material('ground', 0, FOGC)
     fine.data.materials.append(groundm)
     grid_o.data.materials.clear(); grid_o.data.materials.append(snowy_material('far_ground', 'cliff_side', 30, .55, FOGC, 0))   # far slopes: whole snow, rock only on the steep
@@ -736,6 +744,10 @@ elif MODE == 'art':
     shots = {} if os.environ.get('FILM') else {'summit': (STATIONS['summit'][0], Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y'))}
     for f in (() if os.environ.get('FILM') else (int(os.environ.get('F1', 120)), int(os.environ.get('F2', 430)), int(os.environ.get('F3', 600)))):
         shots[f'f{f:03d}'] = (tuple(route[f]), rots[f])
+    if not os.environ.get('FILM'):                                 # the house station: where the film ends
+        hp, hl = STATIONS['house'][0], STATIONS['house'][1]
+        shots['house'] = (hp, Vector(np.array(hl) - np.array(hp)).to_track_quat('-Z', 'Y'))
+    if os.environ.get('ONLY'): shots = {k_: v_ for k_, v_ in shots.items() if k_ in os.environ['ONLY'].split(',')}
     os.makedirs(OUT, exist_ok=True); cam.rotation_mode = 'QUATERNION'
     for name, (p_, q_) in shots.items():
         cam.location = p_; cam.rotation_quaternion = q_
