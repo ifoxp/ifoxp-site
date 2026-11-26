@@ -98,34 +98,84 @@ def stone_material(gran):
     tc = N(nt, 'ShaderNodeTexCoord'); s = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], s.inputs[0])
     ax = N(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(s.outputs['X'], ax.inputs[0]); az = N(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(s.outputs['Z'], az.inputs[0])
     lz = N(nt, 'ShaderNodeMath', operation='ADD'); L(ax.outputs[0], lz.inputs[0]); L(az.outputs[0], lz.inputs[1])
-    l1 = N(nt, 'ShaderNodeMath', operation='COMPARE'); l1.inputs[1].default_value = .16; l1.inputs[2].default_value = .03; L(lz.outputs[0], l1.inputs[0])
-    l2 = N(nt, 'ShaderNodeMath', operation='LESS_THAN'); l2.inputs[1].default_value = .05; L(lz.outputs[0], l2.inputs[0])
+    l1 = N(nt, 'ShaderNodeMath', operation='COMPARE'); l1.inputs[1].default_value = .12; l1.inputs[2].default_value = .022; L(lz.outputs[0], l1.inputs[0])
+    l2 = N(nt, 'ShaderNodeMath', operation='LESS_THAN'); l2.inputs[1].default_value = .035; L(lz.outputs[0], l2.inputs[0])
     mk = N(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(l1.outputs[0], mk.inputs[0]); L(l2.outputs[0], mk.inputs[1])
     mo = N(nt, 'ShaderNodeAttribute', attribute_type='OBJECT', attribute_name='mark'); mm = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mk.outputs[0], mm.inputs[0]); L(mo.outputs['Fac'], mm.inputs[1])
     nv = N(nt, 'ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT'); gm = N(nt, 'ShaderNodeNewGeometry'); L(gm.outputs['Normal'], nv.inputs[0])
     ns = N(nt, 'ShaderNodeSeparateXYZ'); L(nv.outputs[0], ns.inputs[0]); fy = N(nt, 'ShaderNodeMath', operation='LESS_THAN'); fy.inputs[1].default_value = -.7; L(ns.outputs['Y'], fy.inputs[0])
     mf = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mm.outputs[0], mf.inputs[0]); L(fy.outputs[0], mf.inputs[1])
     pre = N(nt, 'ShaderNodeValue'); pre.name = pre.label = 'pre'; glow = N(nt, 'ShaderNodeValue'); glow.name = glow.label = 'glow'
-    pr = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(pre.outputs[0], pr.inputs[0]); pr.inputs[1].default_value = 6.0
+    pr = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(pre.outputs[0], pr.inputs[0]); pr.inputs[1].default_value = 1.5
     sm = N(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(glow.outputs[0], sm.inputs[0]); sm.inputs[1].default_value = 12.0; L(pr.outputs[0], sm.inputs[2])
     em = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(sm.outputs[0], em.inputs[0]); L(mf.outputs[0], em.inputs[1])
     p.inputs['Emission Color'].default_value = (.12, .42, 1.0, 1); L(em.outputs[0], p.inputs['Emission Strength'])
     return m
 
-def slab(name, size, rng):
-    """A flat field stone for the stacks: a ragged slab, thinning to its edges, lumpy."""
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
-    ph = rng.uniform(0, 100)
-    for v in bm.verts:
-        q = v.co; e = max(abs(q.x) / (size[0] / 2), abs(q.y) / (size[1] / 2))
-        q.x *= 1 + .12 * noise.noise(Vector((q.x * .9, q.y * .9, ph))); q.y *= 1 + .12 * noise.noise(Vector((q.y * .9, q.x * .9, ph + 3)))
-        q.z *= 1 - .35 * e ** 3 + .1 * noise.noise(Vector((q.x * 1.6, q.y * 1.6, ph + 7)))
+# The frame, laid by hand: every stone is a row of this table, walked round the door's edge from the left foot, up,
+# over the head and down to the right foot. Each stone fills its stretch of the edge (its 'along' length) tight to the
+# door, its joints with its neighbours on the edge's normals (level courses up the sides, wedges round the head), and
+# reaches out ra / rm / rb metres at its lower joint, middle and upper joint, so the outer silhouette steps from stone
+# to stone like a laid frame. depth through the frame, dy pushed forward (-) or back (+), mark = our lozenge on it.
+#            along   ra    rm    rb   depth   dy   mark  clip at the lower/upper outer corner
+LEFT = [    (1.15, 2.40, 2.50, 2.15, 1.75,  .06, 0,   .10, .30),     # the foot stone, its top corner knocked off
+            ( .70, 1.70, 1.85, 1.95, 1.45, -.12, 0,   .25, .05),
+            (1.00, 2.10, 2.25, 1.80, 1.60,  .08, 1,   .05, .35),
+            ( .55, 1.45, 1.60, 1.70, 1.35, -.05, 0,   .20, .10),
+            ( .90, 1.95, 1.90, 1.65, 1.55,  .14, 0,   .00, .25),
+            ( .65, 1.50, 1.70, 1.60, 1.40, -.10, 0,   .30, .05),
+            ( .75, 1.70, 1.60, 1.40, 1.45,  .05, 1,   .05, .30),
+            ( .50, 1.30, 1.45, 1.40, 1.30, -.08, 0,   .15, .10)]     # up to the springing of the head
+HEAD = [    (1.00, 1.45, 1.60, 1.30, 1.45,  .06, 0,   .10, .25),     # round the head, left to right
+            ( .70, 1.20, 1.40, 1.35, 1.30, -.08, 0,   .20, .05),
+            ( .85, 1.35, 1.45, 1.20, 1.40,  .10, 1,   .05, .20),
+            ( .90, 1.55, 1.95, 1.55, 1.65, -.14, 1,   .25, .25),     # the keystone, standing proud, pointed
+            ( .75, 1.25, 1.40, 1.30, 1.35, -.02, 0,   .15, .05),
+            ( .80, 1.40, 1.50, 1.25, 1.40,  .09, 0,   .05, .25),
+            ( .95, 1.30, 1.50, 1.50, 1.50, -.06, 0,   .20, .10)]
+RIGHT = [   (1.05, 2.25, 2.40, 2.00, 1.70, -.05, 0,   .05, .30),     # the right side, foot upwards: its own stones, not a mirror
+            ( .85, 1.80, 2.05, 1.90, 1.50,  .10, 0,   .25, .10),
+            ( .60, 1.85, 1.80, 1.55, 1.40, -.08, 1,   .00, .20),
+            ( .95, 1.70, 1.95, 1.85, 1.60,  .06, 0,   .30, .05),
+            ( .50, 1.55, 1.60, 1.45, 1.35, -.12, 0,   .10, .15),
+            ( .85, 1.60, 1.85, 1.70, 1.50,  .07, 0,   .20, .25),
+            ( .75, 1.65, 1.60, 1.35, 1.45, -.04, 1,   .05, .30),
+            ( .65, 1.35, 1.55, 1.45, 1.35,  .08, 0,   .25, .10)]
+GAP, JOINT = .045, .025                 # the stones stand this far off the door, and off each other at the joints
+
+def edge(s):
+    """The door's edge as a path from the left foot (s = 0) up, over the head and down to the right foot: the point
+    (x, z above the dais) and its outward normal; at the springings the normal is the bisector."""
+    R = (W2 ** 2 + (HA - HS) ** 2) / (2 * (HA - HS)); c = HA - R; th = math.asin(W2 / R); arc = 2 * R * th
+    if s <= HS: p, n = Vector((-W2, s)), Vector((-1, 0))
+    elif s >= HS + arc: p, n = Vector((W2, HS - (s - HS - arc))), Vector((1, 0))
+    else:
+        ph = -th + (s - HS) / R; p, n = Vector((R * math.sin(ph), c + R * math.cos(ph))), Vector((math.sin(ph), math.cos(ph)))
+    for sk, nk in ((HS, Vector((-1, 0))), (HS + arc, Vector((1, 0)))):
+        if abs(s - sk) < 1e-6: n = (n + nk).normalized()
+    return p, n, arc
+
+def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch):
+    """One stone of the frame: its inner face follows the door's edge from s0 to s1, its joints run out along the
+    edge's normals, its outer face steps through ra, rm, rb; chamfered, then remeshed and lightly dented so it reads as
+    dressed field stone. Its origin sits at its middle (the mark is drawn there)."""
+    a, b = s0 + JOINT, s1 - JOINT; n_in = max(3, int((b - a) / .08))
+    inner = [edge(s)[0] + edge(s)[1] * GAP for s in np.linspace(a, b, n_in)]
+    q1, q3 = a + .22 * (b - a), b - .22 * (b - a)                        # the outer face: full out between, its corners clipped
+    outer = [edge(s)[0] + edge(s)[1] * r for s, r in ((b, rb - ch), (q3, rb), ((a + b) / 2, rm), (q1, ra), (a, ra - cl))]
+    poly = inner + outer; c2 = sum(poly, Vector((0, 0))) / len(poly)
+    bm = bmesh.new(); vs = [bm.verts.new((q.x - c2.x, -depth / 2, q.y - c2.y)) for q in poly]; f = bm.faces.new(vs)
+    ex = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=Vector((0, depth, 0)), verts=[v for v in ex['geom'] if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new(name, me); ss = o.modifiers.new('sub', 'SUBSURF'); ss.levels = ss.render_levels = 2
-    d = o.modifiers.new('lumps', 'DISPLACE'); tx = bpy.data.textures.new(name + '.n', 'CLOUDS'); tx.noise_scale = .35; d.texture = tx; d.strength = .06; d.texture_coords = 'LOCAL'
+    o = bpy.data.objects.new(name, me)
+    bv = o.modifiers.new('bevel', 'BEVEL'); bv.width = .035; bv.segments = 2; bv.limit_method = 'ANGLE'
+    rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
+    for amp, sc in ((.065, .4), (.025, .15), (.008, .05)):              # dents, chisel facets, grain
+        tx = bpy.data.textures.new(f'{name}.n{sc}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
+        d = o.modifiers.new(f'd{sc}', 'DISPLACE'); d.texture = tx; d.strength = amp; d.texture_coords = 'LOCAL'                 # the dents fly with the stone
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
-    return o
+    return o, Vector((c2.x, dy, c2.y + DAIS))
 
 def mist_material():
     """Mist pouring off the door: blue light in turning noise, fading to the edges; 'mist' brings it in."""
@@ -192,22 +242,19 @@ def build(seed):
             for sy_ in (-1, 1): ak.cbox(B, 'stone', Matrix.Translation((x + L_ / 2, sy_ * sy / 4, z0 + .15)), (L_ - .02, sy / 2 - .02, .3), .04, rng.uniform(), rng, tex=1.6, jitter=.006, chips=1, chip=(.03, .08))
             x += L_
     objs += B.build(f'dais{seed}', mats)
-    # the stacks: flat stones from the dais up both sides, splaying out, leaning in, meeting over the door
-    nl = 11
-    for sx_ in (-1, 1):
-        for k in range(nl):
-            t = k / (nl - 1); zc = DAIS + .3 + t * (HA + .5)
-            xin = W2 + .25 - 1.0 * kit.smoothstep(.55, 1.0, t) * (1 + .15 * t)   # their inner ends close round the door's head
-            L_ = rng.uniform(1.7, 2.6) * (1 - .25 * t); D = rng.uniform(1.3, 1.8); H = rng.uniform(.5, .8)
-            o = slab(f'slab{sx_}{k}', (L_, D, H), rng); o.data.materials.append(slabm)
-            o['mark'] = 1.0 if k in ((2, 6, 10) if sx_ < 0 else (4, 8, 11)) else 0.0
-            ang = sx_ * (-.15 + .55 * t ** 1.5 + rng.normal(0, .08))           # tipping inward higher up
-            Mw = Matrix.Translation((sx_ * (xin + L_ / 2 * math.cos(ang)), rng.normal(0, .08), zc)) @ Matrix.Rotation(ang, 4, 'Y') @ Matrix.Rotation(rng.normal(0, .12), 4, 'Z')
-            o.matrix_world = Mw; objs.append(o)
-            pieces.append(dict(objs=[o], centre=Mw.translation.copy(), seq=k * .5 + .25 * (sx_ > 0), kind='slab', size=H))
-    cap = slab('slabcap', (2.6, 1.5, .55), rng); cap.data.materials.append(slabm); cap['mark'] = 1.0
-    Mc = Matrix.Translation((0, 0, DAIS + HA + 1.05)) @ Matrix.Rotation(rng.normal(0, .05), 4, 'Y'); cap.matrix_world = Mc; objs.append(cap)
-    pieces.append(dict(objs=[cap], centre=Mc.translation.copy(), seq=nl * .5 + .3, kind='slab', size=.55))
+    # the frame: the hand-laid stones of the table, tight round the door
+    arc = edge(0)[2]; total = 2 * HS + arc; hs = sum(r[0] for r in HEAD)
+    runs = [('L', [(sum(r[0] for r in LEFT[:k]), r) for k, r in enumerate(LEFT)]),
+            ('H', [(HS + sum(r[0] for r in HEAD[:k]) * arc / hs, (r[0] * arc / hs,) + r[1:]) for k, r in enumerate(HEAD)]),
+            ('R', [(total - sum(r[0] for r in RIGHT[:k + 1]), r) for k, r in enumerate(RIGHT)])]
+    for side, rows in runs:
+        for k, (s0, (al, ra, rm, rb, depth, dy, mark, cl, ch)) in enumerate(rows):
+            if side == 'R': ra, rb, cl, ch = rb, ra, ch, cl                # the right side runs foot upwards in the table, downwards along the edge
+            o, c = frame_stone(f'stone{side}{k}', s0, s0 + al, ra, rm, rb, depth, dy, cl, ch)
+            o.location = c; o.data.materials.append(slabm); o['mark'] = float(mark); objs.append(o)
+            seq = {'L': k * .5, 'R': k * .5 + .25, 'H': 4.0 + .5 * min(k, len(HEAD) - 1 - k) + .2 * (k > len(HEAD) // 2)}[side]
+            pieces.append(dict(objs=[o], centre=c.copy(), seq=seq, kind='slab', size=.6))
+    nl = 12
     # the door: planks from the middle outwards, then the iron bands that clamp them
     for k in range(NP):
         o, c = plank(k, rng); o.data.materials.append(doorm); objs.append(o)
@@ -291,11 +338,12 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt):
 
 VIEW = ('front', (-6.5, -23.0, 3.4), (0, 0, 4.6), 30)
 MOMENTS = [0, 34, 60, 84, 108, 128, 146, 172]
+CLOSE = [('three', (-7.5, -8.5, 2.6), (-.5, 0, 4.4), 26), ('head', (2.2, -6.0, 6.6), (0, 0, 7.6), 30)]   # the finished frame up close, frame 124
 
-if MODE in ('sheet', 'one', 'anim'):
+if MODE in ('sheet', 'one', 'anim', 'close'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE in ('sheet', 'anim') and len(ARGS) > 1 else 1)
+    seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE in ('sheet', 'anim', 'close') and len(ARGS) > 1 else 1)
     gr, cam = ak.stage(sc, flat=40, sun_az=115.0, sun_el=14.0, sun_energy=3.0, fog=.008)
     objs = build(seed)
     objs += ak.trees_around(seed, 18, 90, 80, avoid=[(-6.5, -23, 6)])
@@ -309,6 +357,8 @@ if MODE in ('sheet', 'one', 'anim'):
         except (AttributeError, TypeError): pass
         sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
         sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{seed}.mp4'); bpy.ops.render.render(animation=True)
+    elif MODE == 'close':
+        sc.frame_set(124); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'portal_close_{seed}.png'), cols=2, size=(960, 864))
     elif MODE == 'one':
         kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
     else: kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{seed}.png'), cols=2, size=(960, 432))
