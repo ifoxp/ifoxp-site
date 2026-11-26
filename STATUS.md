@@ -144,3 +144,21 @@ Candidates seen in the refs (10–15 to build, each a script function with seeds
 - boulders with a stump and lingonberry/lichen in the lee; a rose or juniper against a rock;
 - a cluster of boulders bedded together with a shared drift.
 Then: the scatter tool + zone 1 (wood by the house), still, critic, owner.
+
+## Review of stage 3 (2026-11-25, fresh look + web research, owner asked)
+Differences from the GoW refs (all 17 readable refs re-checked):
+- Rootplate has NO reference in the folder: no uprooted tree in any GoW ref — we built it blind, hence the plateau.
+- Presentation: refs never show a lone prop; every set piece leans on a big rock mass, in fog, overcast blue-grey, ground with
+  bare dark patches, dry grass, twigs. Our renders = one object on an empty white plain under a sunset = product shot.
+- Dead wood in GoW: massive (0.6-1.2 m), weathered silver-grey debarked wood, frost on ALL sides + thin top line; thick
+  pillows only on wide flat tops. Ours: thin dark-brown photo-bark logs with a separate white slab on top.
+- Branches in GoW: few, thick, curved, antler-like, splintered ends. Ours: many thin straight spikes (read as thorns).
+- Arch in GoW rests on a rock SHELF/outcrop, base still standing; ours is a log on a small boulder (seesaw).
+- Tallstump in GoW: one dominant splinter, pale inner wood, weathered grey; ours: crown of equal teeth, dark.
+- We already have CC0 scans on the PC (~/ff/models: pine_roots, root_cluster_01, tree_stump_01/02, dead_tree_trunk/_02,
+  dry_branches_medium_01) — vignettes use none of them (all procedural).
+Research (pros): hero organic props near camera are scan/sculpt + procedural glue, never parameters alone (SpeedTree's
+Scruggs, Unity Book of the Dead); roots = skeleton + Perlin x2 + bark height, joints fused (Blender 5 SDF grid nodes);
+snow = one world-up shader mask everywhere + modeled caps only where they change the silhouette; uprooted spruce = thin
+near-vertical disc 3-5x DBH, roots snapped blunt at the rim, fine-root/soil/stone underside, pit beside it.
+Proposed plan (waiting for owner): see the chat/Telegram summary of this date.
