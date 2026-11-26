@@ -193,5 +193,18 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   larger, drift via a dense outline (box/post drifts comb); post band inset in grey wood (no red), chamfered cap + notched
   neck, no floating bead ring; camp: char black with thin ember cracks only, orange flames, light 1900 K -40%, thin bench
   snow, crates in a plank material (snag rings make them read as stumps).
+- Batch 2 DONE 2026-11-26 ~05:00: fence 7 (r3), brazier 7 (r5), post 7 (r6), camp 7 (r7). STAGE 3 COMPLETE.
+  Gallery (both batches, show the owner when he writes): https://claude.ai/artifact/Q1xLfdEz6Jrzn58Nq3HbBf
+  Fire recipe that worked (research): crossed cards (`flame_cards`, `flame_card_material`: UV gradient warped by 4D
+  noise Color, eroded by a 2nd noise, blackbody 1100-2300 K, Emission ADDED to Transparent, emission sampling NONE,
+  visible_shadow/visible_diffuse False); coals `coal_material(ashy)`: warped Voronoi cracks gated by noise, only on
+  undersides, blackbody; char dead matte (specular .08) or the lit snow's sheen turns it tan. Fire light linking: the
+  brazier bowl excluded as blocker (`light_linking.blocker_collection`, `collection_objects[0].light_linking.link_state
+  = 'EXCLUDE'`), the campfire's own wood excluded as receiver. Carving = shader pattern on a stored 'carve' attribute +
+  12 mm displacement (material displacement BOTH) on a SIMPLE subsurf level 4. Drifts round boxes/posts: `outline_drift`
+  from a dense outline (kit.drift combs on sparse feet).
+  Polish left (not blocking): camp fire on a melted dark ring + ember bed; crates greyer; brazier arrises chipped.
+- NEXT = stage 4: zone 1 (the wood by the house) fully dressed along the camera route with the approved kits
+  (boulders, trees, plants, props, vignettes incl. viking traces near the house) -> still -> critic -> owner.
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
