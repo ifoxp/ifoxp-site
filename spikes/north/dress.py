@@ -149,7 +149,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
             u, v = rng.normal(0, sd * ex / 1.6), rng.normal(0, sd / 1.6)
             x, y = cx + u * ca - v * sa, cy + u * sa + v * ca
             if not spots.free(x, y, .18): continue
-            kind = str(rng.choice(mix)); kind = 'tuft' if nomat[0] and kind == 'matted' else kind; objs, size = build(kind)
+            kind = str(rng.choice(mix)); objs, size = build(kind)
             put(objs, x, y, .18, sink=.04 if kind == 'twig' else .01)
     # 1. key shots: a set piece in the left or right third at 7-13 m, a foreground anchor at 2.5-4 m in a lower corner
     stream(1); kinds = ['rootplate', 'tallstump', 'arch', 'cluster', 'lean', 'nook']; rng.shuffle(kinds); kk = 0
@@ -269,7 +269,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
             if n >= 220: break
             d = 2 + 13 * rng.random() ** 1.6; p_ = bearing(f, rng.uniform(-.92, .92) * half, d)
             if not spots.free(p_[0], p_[1], .12): continue
-            kind = str(rng.choice(['twig', 'pebble', 'tuft', 'matted', 'dwarf'], p=[.38, .22, .25, .08, .07])); kind = 'tuft' if nomat[0] and kind == 'matted' else kind
+            kind = str(rng.choice(['twig', 'pebble', 'tuft', 'matted', 'dwarf'], p=[.38, .22, .25, .08, .07]))
             if kind == 'pebble':
                 objs, size = pool.get('pebble', 8, lambda sd: (lambda r_, ps: ([r_, *ps], 1.0))(*vg.pebble(sd, .5)))
                 k = rng.uniform(.12, .35); put(objs, p_[0], p_[1], k * .5, sink=k * .25, scale=k / .5)
@@ -329,7 +329,8 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
                 if abs(ang) + math.atan(k * .5 / d) < half * .92 and trees_ok:
                     objs, size = build('boulder'); put(objs, x, y, k * .5, sink=k * .12, scale=k / size, anchor=True)
                     for j in range(int(rng.integers(2, 5))):              # 2-4 small sunk stones round it
-                        a_ = rng.uniform(0, 2 * math.pi); dd = k * .5 + rng.uniform(.3, 1.3); o2, s2 = build('boulder'); k2 = rng.uniform(.25, .55)
+                        to_cam = math.atan2(c[1] - y, c[0] - x); a_ = to_cam + rng.uniform(-1.1, 1.1)   # on the camera's side: seen, not hidden
+                        dd = k * .5 + rng.uniform(.3, 1.1); o2, s2 = build('boulder'); k2 = rng.uniform(.3, .6)
                         put(o2, x + math.cos(a_) * dd, y + math.sin(a_) * dd, k2 * .45, sink=k2 * .3, scale=k2 / s2)
                     break
         stream(13, int(f))
@@ -356,7 +357,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         stream(14); hc = np.array(house_cam[0][:2]); ht = np.array(house_cam[1][:2]) - hc; ht /= np.linalg.norm(ht); rt = np.array([ht[1], -ht[0]])
         hd = near_edge(np.array(house_cam[0]), np.array(house_cam[1]) - np.array(house_cam[0])); dc = hd + 2.5; print('DRESS house ground enters at', round(hd, 1), flush=True)
         p_ = hc + ht * dc + rt * dc * math.tan(half * .5)
-        objs, _ = viking.camp(int(rng.integers(1, 99))); put(objs, p_[0], p_[1], 3.0, sink=.02, anchor=True, mode='median', stamp=False)
+        objs, _ = viking.camp(int(rng.integers(1, 99))); put(objs, p_[0], p_[1], 3.0, sink=.02, scale=1.35, anchor=True, mode='median', stamp=False)   # read from 16 m
         print('DRESS house camp at', np.round(p_, 1), 'cam', np.round(hc, 1), 'look', np.round(ht, 2), 'half', round(half, 3), 'objs', len(objs), flush=True)
         feats = [p_ + rt * 1.6, p_ - rt * 1.4]                         # at the camp, the woodpile, the wall corners and the fences' feet
         if house is not None:
