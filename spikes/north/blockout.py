@@ -574,6 +574,8 @@ elif MODE == 'art':
         _dressed = []
         if len(wood_f): _dressed = dress.dress(sc, route, fine_h, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
                                     house=(lambda lx, ly, lz: at_house(lx, ly, float(land(np.array([at_house(lx, ly, 0)[0]]), np.array([at_house(lx, ly, 0)[1]]))[0])), HROT),
+                                    cam_fwd={int(f_): tuple(q_ @ Vector((0, 0, -1))) for f_, q_ in enumerate(orient(route)) if f_ in (int(os.environ.get('F1', 120)), int(os.environ.get('F2', 430)), int(os.environ.get('F3', 600)))},
+                                    house_cam=STATIONS['house'],
                                     views=[STATIONS['house']], focus=[int(os.environ.get(k_, d_)) for k_, d_ in (('F1', 120), ('F2', 430), ('F3', 600)) if int(wood_f[0]) <= int(os.environ.get(k_, d_)) <= int(wood_f[-1])])
         print('DRESS wood frames', int(wood_f[0]) if len(wood_f) else None, int(wood_f[-1]) if len(wood_f) else None, flush=True)
     groundm = land_material('ground', 0, FOGC)
