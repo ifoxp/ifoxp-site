@@ -103,7 +103,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
     def stream(*key):                                                  # every layer (and every key shot) draws from its own stream: a change
         nonlocal rng; rng = np.random.default_rng([seed, *key]); pool.rng = rng   # in one layer never reshuffles the others
     if views: clear_view(sc, views); trees_xy = [tuple(o.location[:2]) for o in sc.objects if o.name.startswith('tree')]
-    spots = Spots(trees_xy, .7); pool = Pool(rng); anchors = []
+    spots = Spots(trees_xy, .7); pool = Pool(rng); anchors = []; nomat = [False]
     lane = route[frames[0]:frames[-1] + 1]
     if vg._srcs is None: vg._srcs = boulder.sources()                # loaded once: a second append renames them
     if vg._branches is None: vg._branches = props.scans(props.BRANCHES)
@@ -149,7 +149,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
             u, v = rng.normal(0, sd * ex / 1.6), rng.normal(0, sd / 1.6)
             x, y = cx + u * ca - v * sa, cy + u * sa + v * ca
             if not spots.free(x, y, .18): continue
-            kind = str(rng.choice(mix)); objs, size = build(kind)
+            kind = str(rng.choice(mix)); kind = 'tuft' if nomat[0] and kind == 'matted' else kind; objs, size = build(kind)
             put(objs, x, y, .18, sink=.04 if kind == 'twig' else .01)
     # 1. key shots: a set piece in the left or right third at 7-13 m, a foreground anchor at 2.5-4 m in a lower corner
     stream(1); kinds = ['rootplate', 'tallstump', 'arch', 'cluster', 'lean', 'nook']; rng.shuffle(kinds); kk = 0
@@ -183,8 +183,9 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         if not len(tr2): return False
         v = p_ - c_; L2 = float(v @ v); t = np.clip((tr2 - c_) @ v / max(L2, 1e-9), 0, 1)
         return bool(np.any(np.linalg.norm(tr2 - (c_ + t[:, None] * v), axis=1) < .6) & True)
+    locked = {int(v) for v in os.environ.get('LOCK', '').split(',') if v.strip()}
     for f in focus:
-        stream(2, int(f)); placed = 0
+        stream(2, int(f)); placed = 0; nomat[0] = int(f) not in locked
         for _ in range(60):
             if placed >= int(rng.integers(4, 6)): break
             p_ = bearing(f, rng.uniform(-.8, .8) * half, rng.uniform(5, 25))
@@ -257,18 +258,18 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
                 y0 = (k - (11 - (row > 3)) / 2) * .19 + rng.normal(0, .01); z0 = .1 + row * .17
                 wp.append((Vector((-.6, y0, z0)), Vector((.6, y0 + rng.normal(0, .02), z0)), rng.uniform(.08, .1)))
         wo = viking.split_logs('woodpile', wp, vg.wood_material('snag'), rng); p = at(5.3, 1.0, 0); put([wo], p[0], p[1], 1.0, rz=hrot, sink=0, anchor=True)
-        for q in ([-6, 7], [6, 6], [-8, 2], [8, 1], [-9, 9], [-7, 12], [-11, 5], [-5, 15]) + tuple([rng.uniform(-12, 12), rng.uniform(-6, 14)] for _ in range(12)):   # the dome's shoulders, then more
+        for q in ([-8, 2], [8, 1], [-11, 5], [10, 6]):                    # the dome's shoulders only: the path and the yard stay clean
             p = at(q[0], q[1], 0)
             clump(p[0], p[1], int(rng.integers(6, 14)), rng.uniform(.6, 1.4))
     # 7. fine detail last (owner: small details are the base of everything): 2-15 m ahead of every key shot, inside the
     #    frame, twigs, pebbles and dead grass in loose drifts, denser nearer; drawn last so nothing above moves
     for f in focus:
-        stream(11, int(f)); n = 0
+        stream(11, int(f)); n = 0; nomat[0] = int(f) not in locked
         for _ in range(900):
             if n >= 220: break
             d = 2 + 13 * rng.random() ** 1.6; p_ = bearing(f, rng.uniform(-.92, .92) * half, d)
             if not spots.free(p_[0], p_[1], .12): continue
-            kind = str(rng.choice(['twig', 'pebble', 'tuft', 'matted', 'dwarf'], p=[.38, .22, .25, .08, .07]))
+            kind = str(rng.choice(['twig', 'pebble', 'tuft', 'matted', 'dwarf'], p=[.38, .22, .25, .08, .07])); kind = 'tuft' if nomat[0] and kind == 'matted' else kind
             if kind == 'pebble':
                 objs, size = pool.get('pebble', 8, lambda sd: (lambda r_, ps: ([r_, *ps], 1.0))(*vg.pebble(sd, .5)))
                 k = rng.uniform(.12, .35); put(objs, p_[0], p_[1], k * .5, sink=k * .25, scale=k / .5)
@@ -278,8 +279,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
     # 8. unlocked key shots only (LOCK = frames the critic passed: nothing new is drawn there): a foreground boulder
     #    really in frame, then every cell of the frame's lower half (4 columns x 2 rows) holds a clump, a rock or a log;
     #    new clumps vary 0.5-2.5 m, tall dead grass at their core, the flat mat grass at most a quarter
-    locked = {int(v) for v in os.environ.get('LOCK', '').split(',') if v.strip()}
-    ntree = len(trees_xy)
+    nomat[0] = True; ntree = len(trees_xy)
     def tall_clump(cx, cy, size):
         n = int(np.clip(size * 9, 5, 24))
         for j in range(n):
@@ -301,6 +301,18 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
             q = p0[:2] + hz * t; z = p0[2] - t * math.tan(a)
             if z <= float(land(np.array([q[0]]), np.array([q[1]]))[0]): return float(t)
         return 80.0
+    def in_locked_view(x, y):
+        for g in locked:
+            if g not in [int(v) for v in focus]: continue
+            v = np.array([x, y]) - route[g][:2]; d = float(np.linalg.norm(v)); t = cam_t(g)
+            if d < 20 and abs(math.atan2(t[0] * v[1] - t[1] * v[0], t @ v)) < half + .08: return True   # farther it is small background
+        return False
+    _put = put
+    def put(objs, x, y, *a, **k):                                      # from here on: a locked shot gets nothing new in its view
+        if in_locked_view(x, y):
+            for o in objs: bpy.data.objects.remove(o)
+            return
+        _put(objs, x, y, *a, **k)
     def cam_bearing(f, ang, d):
         t = cam_t(f); c_, s_ = math.cos(ang), math.sin(ang); v = np.array([t[0] * c_ - t[1] * s_, t[0] * s_ + t[1] * c_]); return route[f][:2] + v * d
     for f in focus:
@@ -315,7 +327,11 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
                 trees_ok = all((x - a_) ** 2 + (y - b_) ** 2 > (k * .45 + .7) ** 2 for a_, b_, _ in spots.d[:ntree])   # only trees block it
                 print('DRESS anchor try', f, round(d, 1), 'k', round(k, 2), 'in frame', abs(ang) + math.atan(k * .5 / d) < half * .92, 'trees ok', trees_ok, flush=True)
                 if abs(ang) + math.atan(k * .5 / d) < half * .92 and trees_ok:
-                    objs, size = build('boulder'); put(objs, x, y, k * .5, sink=k * .12, scale=k / size, anchor=True); rocks(*cam_bearing(f, ang * 1.15, d + k * .9)); break
+                    objs, size = build('boulder'); put(objs, x, y, k * .5, sink=k * .12, scale=k / size, anchor=True)
+                    for j in range(int(rng.integers(2, 5))):              # 2-4 small sunk stones round it
+                        a_ = rng.uniform(0, 2 * math.pi); dd = k * .5 + rng.uniform(.3, 1.3); o2, s2 = build('boulder'); k2 = rng.uniform(.25, .55)
+                        put(o2, x + math.cos(a_) * dd, y + math.sin(a_) * dd, k2 * .45, sink=k2 * .3, scale=k2 / s2)
+                    break
         stream(13, int(f))
         for row, (d0, d1) in enumerate(((dmin * 1.05, dmin + 4), (dmin + 4, dmin + 12))):
             for col in range(4):
@@ -342,18 +358,12 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         p_ = hc + ht * dc + rt * dc * math.tan(half * .5)
         objs, _ = viking.camp(int(rng.integers(1, 99))); put(objs, p_[0], p_[1], 3.0, sink=.02, anchor=True, mode='median', stamp=False)
         print('DRESS house camp at', np.round(p_, 1), 'cam', np.round(hc, 1), 'look', np.round(ht, 2), 'half', round(half, 3), 'objs', len(objs), flush=True)
-        n = 0
-        for _ in range(700):
-            if n >= 180: break
-            d = hd + 14 * rng.random() ** 1.4; a = rng.uniform(-.9, .9) * half; v = np.array([ht[0] * math.cos(a) - ht[1] * math.sin(a), ht[0] * math.sin(a) + ht[1] * math.cos(a)])
-            x, y = hc + v * d
-            if not spots.free(x, y, .12): continue
-            kind = str(rng.choice(['twig', 'pebble', 'tuft', 'dwarf'], p=[.35, .2, .35, .1]))
-            if kind == 'pebble':
-                objs, size = pool.get('pebble', 8, lambda sd: (lambda r_, ps: ([r_, *ps], 1.0))(*vg.pebble(sd, .5)))
-                k = rng.uniform(.12, .3); put(objs, x, y, k * .5, sink=k * .25, scale=k / .5)
-            else: objs, size = build(kind); put(objs, x, y, .12, sink=.04 if kind == 'twig' else .01)
-            n += 1
+        feats = [p_ + rt * 1.6, p_ - rt * 1.4]                         # at the camp, the woodpile, the wall corners and the fences' feet
+        if house is not None:
+            at_, _ = house
+            feats += [np.array(at_(*q, 0)[:2]) for q in ((5.6, 2.4), (5.4, -3.4), (-5.4, -3.4), (-5.4, 3.4), (-3.6, 9.5), (3.9, 11))]
+        for q in feats:
+            if spots.free(q[0], q[1], .5): clump(q[0], q[1], int(rng.integers(9, 16)), rng.uniform(.7, 1.2), near=True)
     vg.feather(out)
     print(f'DRESS done: {len(out)} objects, {len(anchors)} anchors', flush=True)
     return out
