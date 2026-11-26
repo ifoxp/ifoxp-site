@@ -473,6 +473,111 @@ def fallen(p, rng, taken):
 def key_value(sock, pts):
     for f, v in pts: sock.default_value = v; sock.keyframe_insert('default_value', frame=f)
 
+VARIANT = next((a for a in ARGS if a in ('wave', 'heavy', 'vortex', 'rewind')), 'wave')   # which gathering: chosen on the command line
+
+def group_of(p):
+    """A stone's course in the frame (both sides of one level share it), the crown's pairs above, the keystone last."""
+    s = p['seq']
+    return int(s * 2 + 1e-6) if s < 5.2 else 10 + round((s - 5.2) / .5)
+
+def alt_motion(pieces, rng, centre, bez, ease):
+    """The other gatherings, as {piece: (pose(f), start, end, settle keys)}.
+    heavy  - the stones tear out of the ruin a course at a time, both sides at once, and slam home in a beat
+             (thud, thud, thud ... the keystone last and hardest); the planks in two heavy waves; the bands last.
+    vortex - everything is torn up into a slow whirl round the door, then spirals in to its place, low ones first.
+    rewind - the gate collapses and the film runs it backwards: every piece hops and flies on its real ballistic
+             path back up into its place, decelerating, the keystone last."""
+    out_ = {}; impacts = []
+    slabs = [p for p in pieces if p['kind'] == 'slab']; planks = [p for p in pieces if p['kind'] == 'plank']; bands = [p for p in pieces if p['kind'] == 'band']
+    def tumble(q0, q1, A, axis, t, done=.85):
+        tr = min(1.0, t / done); return Quaternion(axis, A * tr) @ q0.slerp(Quaternion(axis, -A) @ q1, tr)
+    def lane_flip(p, s, d, kick=2.0):                                      # a plank: straight up out of its lane, flipping about the cross axis, then home
+        l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion()
+        P = [l0, l0 + Vector((0, .3, kick)), l1 + Vector((0, -1.6, .8)), l1]; A = rng.uniform(1.0, 1.4) * math.pi * rng.choice([-1, 1]); ax = Vector((1, 0, 0))
+        def pose(f):
+            if f <= s: return l0, q0
+            u = min(1.0, (f - s) / d); t = u ** 1.5; return bez(P, t), tumble(q0, q1, A, ax, t)
+        return pose
+    if VARIANT == 'heavy':
+        beat = 3.5; fl = 12
+        for p in slabs:
+            g = group_of(p); s = 8 + g * beat + rng.uniform(0, 1.5) + (4 if g == 13 else 0); d = fl + (3 if g == 13 else 0)
+            l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion()
+            out = Vector((l1.x - centre.x, 0, l1.z - centre.z)).normalized()
+            P = [l0, l0 + Vector((0, -.4, 2.6)), l1 + out * .6 + Vector((0, -.7, 1.5)), l1]
+            A = rng.uniform(.25, .6) * math.pi * rng.choice([-1, 1]); ax = Vector(rng.normal(0, 1, 3)).normalized()
+            def pose(f, l0=l0, q0=q0, l1=l1, q1=q1, P=P, A=A, ax=ax, s=s, d=d):
+                if f <= s: return l0, q0
+                u = min(1.0, (f - s) / d); t = u ** 1.6                    # torn up fast, then slammed down harder and harder
+                return bez(P, t), tumble(q0, q1, A, ax, t)
+            b = .07 if g == 13 else .035
+            out_[id(p)] = (pose, s, s + d, [(2, l1 + Vector((0, 0, b))), (4, l1 - Vector((0, 0, b * .2))), (6, l1)]); impacts.append((s + d, 1.4 if g == 13 else .6))
+        last = max(v[2] for v in out_.values())
+        for p in planks:
+            outer = abs(p['centre'].x) > 1.0; s = last - 4 + (0 if outer else 7) + rng.uniform(0, 1.5); d = 15
+            out_[id(p)] = (lane_flip(p, s, d), s, s + d, [(2, p['centre'] + Vector((0, 0, .03))), (4, p['centre'])]); impacts.append((s + d, .4))
+    elif VARIANT == 'vortex':
+        w_ = 2 * math.pi / 52                                              # one turn of the whirl in a little over two seconds
+        for p in slabs:
+            l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion()
+            th0 = math.atan2(l0.y, l0.x); r0 = rng.uniform(6.0, 7.8); hz = l1.z + rng.uniform(-.4, 1.6)
+            s1 = 8 + rng.uniform(0, 10); a1 = s1 + rng.uniform(16, 20); s2 = 46 + (l1.z - DAIS) * 1.1 + rng.uniform(0, 3); a2 = s2 + rng.uniform(20, 24)
+            orbit = lambda f, th0=th0, r0=r0, hz=hz, s1=s1: Vector((r0 * math.cos(th0 + w_ * (f - s1)), r0 * math.sin(th0 + w_ * (f - s1)), hz + .25 * math.sin(f * .12 + th0)))
+            r1 = abs(l1.x); th1 = 0.0 if l1.x >= 0 else math.pi; ths = th0 + w_ * (s2 - s1)
+            th_end = th1 + 2 * math.pi * math.ceil((ths + math.pi / 2 - th1) / (2 * math.pi))   # it carries on round the same way to its place
+            A = rng.uniform(.8, 1.6) * math.pi * rng.choice([-1, 1]); ax = Vector(rng.normal(0, 1, 3)).normalized(); qw = Quaternion(Vector(rng.normal(0, 1, 3)).normalized(), rng.uniform(.6, 1.4))
+            def pose(f, l0=l0, q0=q0, l1=l1, q1=q1, s1=s1, a1=a1, s2=s2, a2=a2, orbit=orbit, r0=r0, hz=hz, ths=ths, th_end=th_end, r1=r1, A=A, ax=ax, qw=qw):
+                if f <= s1: return l0, q0
+                if f <= a1:                                                # torn up into the whirl
+                    u = (f - s1) / (a1 - s1); t = 1 - (1 - u) ** 2; return l0.lerp(orbit(f), t) + Vector((0, 0, 1.2 * math.sin(math.pi * u))), tumble(q0, qw, A, ax, t, 1.0)
+                if f <= s2: return orbit(f), Quaternion(ax, .02 * (f - a1)) @ qw   # riding the whirl, turning slowly
+                u = min(1.0, (f - s2) / (a2 - s2)); t = ease(u); th = ths + (th_end - ths) * t; r = r0 + (r1 - r0) * t
+                q_ = Quaternion(ax, .02 * (s2 - a1)) @ qw
+                p_ = Vector((r * math.cos(th), r * math.sin(th), hz + (l1.z - hz) * t)).lerp(l1, kit.smoothstep(.8, 1.0, u))
+                return p_, q_.slerp(q1, min(1.0, t / .85))
+            dn = Vector((-math.sin(th_end), math.cos(th_end), 0))
+            out_[id(p)] = (pose, s1, a2, [(2, l1 + dn * .05), (5, l1 - dn * .012), (8, l1)])
+        last = max(v[2] for v in out_.values())
+        for k_, p in enumerate(sorted(planks, key=lambda p: abs(p['centre'].x))):
+            s = last - 10 + 3 * k_ + rng.uniform(0, 1.5); d = 17
+            out_[id(p)] = (lane_flip(p, s, d), s, s + d, [(2, p['centre'] + Vector((0, -.04, 0))), (5, p['centre'])])
+    elif VARIANT == 'rewind':
+        g_ = 9.81 / 576.0; top = max(p['centre'].z for p in slabs); S0 = 10   # gravity per frame squared
+        col = {}
+        for p in slabs + planks + bands:                                   # the collapse, forwards: each falls on a real ballistic path, hops once, lies still
+            l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion()
+            c0 = (top - l1.z) * 1.6 + rng.uniform(0, 4) if p['kind'] != 'band' else rng.uniform(0, 4)
+            if p['kind'] == 'plank': c0 = 14 + abs(l1.x) * 2 + rng.uniform(0, 2)
+            hop = l0 + (l1 - l0).normalized() * .5; hop.z = l0.z
+            vz = rng.uniform(.03, .08); T = (vz + math.sqrt(vz * vz + 2 * g_ * max(l1.z - hop.z, .05))) / g_
+            vh = (hop - l1) / T; vh.z = 0
+            ax = Vector((1, 0, 0)) if p['kind'] == 'plank' else Vector(rng.normal(0, 1, 3)).normalized(); wr = rng.uniform(.06, .16) * rng.choice([-1, 1])
+            col[id(p)] = (l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr)
+        E = max(c0 + T + 9 for (l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr) in col.values())
+        for p in slabs + planks + bands:
+            l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr = col[id(p)]
+            def fwd(tau, l0=l0, q0=q0, l1=l1, q1=q1, c0=c0, T=T, vz=vz, vh=vh, hop=hop, ax=ax, wr=wr):
+                if tau <= c0: return l1, q1
+                t = tau - c0
+                if t <= T:                                                 # falling, spinning
+                    pos = l1 + vh * t + Vector((0, 0, vz * t - .5 * g_ * t * t)); return pos, (Quaternion(ax, wr * t) @ q1).slerp(q0, kit.smoothstep(.0, 1.0, t / (T + 9)))
+                u = min(1.0, (t - T) / 9)                                  # one low hop on the ground to where it lies
+                pos = hop.lerp(l0, u) + Vector((0, 0, .35 * math.sin(math.pi * u))); return pos, (Quaternion(ax, wr * T) @ q1).slerp(q0, kit.smoothstep(.0, 1.0, (T + 9 * u) / (T + 9)))
+            def pose(f, fwd=fwd):                                          # the film run backwards
+                return fwd(max(0.0, E - (f - S0)))
+            s = S0 + E - (c0 + T + 9); a2 = S0 + E - c0
+            out_[id(p)] = (pose, s, a2, [])
+        return out_, impacts
+    lp = max(v[2] for v in out_.values())
+    for r, p in enumerate(bands):                                          # the bands swing in from the side, last
+        sd = rng.choice([-1, 1]); l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion(); s = lp - 2 + 4 * r; d = 12
+        P = [l0, l0 + Vector((0, 0, 1.5)), l1 + Vector((sd * 2.4, -1.4, .5)), l1]
+        def pose(f, l0=l0, q0=q0, l1=l1, q1=q1, P=P, s=s, d=d, sd=sd):
+            if f <= s: return l0, q0
+            u = min(1.0, (f - s) / d); t = ease(u); return bez(P, t), tumble(q0, q1, sd * math.pi * .5, Vector((0, 0, 1)), t)
+        out_[id(p)] = (pose, s, s + d, [(2, l1 + Vector((0, -.03, 0))), (4, l1)])
+    return out_, impacts
+
 def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
     """The gathering as one wave, not a queue: all the stones rise together out of the ruin (each a little early or
     late, tumbling on its own axis) into an exploded arch hanging round the door's place, drift there turning slowly,
@@ -486,8 +591,9 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
     bez = lambda P, t: P[0] * (1 - t) ** 3 + P[1] * 3 * (1 - t) ** 2 * t + P[2] * 3 * (1 - t) * t * t + P[3] * t ** 3
     ease = lambda t: t * t * (3 - 2 * t)
     rnd_q = lambda a: Quaternion(Vector(rng.normal(0, 1, 3)).normalized(), a)
-    plan = {}
-    for p in pieces:
+    plan = {}; impacts = []
+    if VARIANT != 'wave': alt, impacts = alt_motion(pieces, rng, centre, bez, ease)
+    for p in (pieces if VARIANT == 'wave' else []):
         k = p['kind']; l1 = p['centre']
         if k == 'slab':
             out = Vector((l1.x - centre.x, 0, l1.z - centre.z)).normalized()
@@ -500,7 +606,7 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
                                A=rng.uniform(1.0, 1.6) * math.pi * rng.choice([-1, 1]), qh=Quaternion((1, 0, 0), rng.normal(0, .3)))
     wake = [p['R0'].translation for p in pieces if p['kind'] == 'slab' and any(c.name.endswith('.light') for o in p['objs'] for c in o.children)]
     origin = sum(wake, Vector()) / max(len(wake), 1)                       # the rise spreads out from the woken stones like a ring on water
-    for p in pieces:
+    for p in (pieces if VARIANT == 'wave' else []):
         v = plan.get(id(p))
         if v is None: continue
         lag = (p['R0'].translation - origin).length
@@ -508,34 +614,38 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
             v['s1'] = 10 + lag * .9 + rng.uniform(0, 2.5); v['s2'] = 50 + (p['centre'].z - DAIS) * 1.1 + rng.uniform(0, 2.5)   # the gather zips up the arch to the keystone
         else:
             v['s1'] = 22 + abs(p['centre'].x) * 1.5 + rng.uniform(0, 2); v['s2'] = 74 + abs(p['centre'].x) * 1.6 + rng.uniform(0, 2)   # the planks from the middle outwards
-    pl = max(v['s2'] + v['d2'] for v in plan.values())
-    for r, p in enumerate([p for p in pieces if p['kind'] == 'band']):
+    pl = max((v['s2'] + v['d2'] for v in plan.values()), default=0)
+    for r, p in enumerate([p for p in pieces if p['kind'] == 'band' and VARIANT == 'wave']):
         sd = rng.choice([-1, 1]); l1 = p['centre']
         plan[id(p)] = dict(s1=pl - 10 + 4 * r, d1=8, s2=pl - 2 + 4 * r, d2=10, h=l1 + Vector((sd * 2.4, -1.4, .5)), out=Vector((sd, 0, 0)), A=sd * math.pi, qh=Quaternion((0, 0, 1), sd * .6))
     for i, p in enumerate(pieces):
         e = bpy.data.objects.new(f'piv{i}', None); e.rotation_mode = 'QUATERNION'; F = Matrix.Translation(p['centre'])
         for o in p['objs']: o.parent = e; o.matrix_parent_inverse = F.inverted()
-        l0, q0, _ = p['R0'].decompose(); l1, q1, _ = F.decompose(); v = plan[id(p)]
-        qh = v['qh'] @ q1; axis = Vector(rng.normal(0, 1, 3)).normalized(); A = v['A']; qa = Quaternion(axis, -A) @ qh
-        pk = p['kind'] == 'plank'; seed_ = rng.uniform(0, 100)
-        if pk: axis = Vector((1, 0, 0))                                    # a plank only turns about the cross axis: it never sweeps into the next lane
-        h = v['h']; h2 = h + Vector((0 if pk else rng.normal(0, .15), 0, .25)); sway = Vector((1, 0, 0)) if pk else Vector(rng.normal(0, 1, 3)).normalized(); w = rng.uniform(.25, .6)
-        qa = Quaternion(axis, -A) @ qh
-        s1, a1, s2 = v['s1'], v['s1'] + v['d1'], max(v['s2'], v['s1'] + v['d1'] + 2); a2 = s2 + v['d2']
-        P1 = [l0, l0 + Vector((0 if pk else rng.normal(0, .4), rng.normal(-.3, .4), rng.uniform(1.4, 2.4))), h - Vector((0, 0, .6)), h]
-        def curl(f, amp):                                                  # a slow wandering drift laid over the path (noise, never in a plank's x)
-            n = noise.noise_vector(Vector((f * .035, seed_, 0))) * amp
-            return Vector((0 if pk else n.x, n.y, n.z))
-        P2 = [h2, h2 + Vector((0, -.15, .15)), l1 + v['out'] * .35 + Vector((0, -.25, 0)), l1]
-        def pose(f):
-            if f <= s1: return l0, q0
-            if f <= a1:                                                    # rising: quick off the ground, slowing into the hang, tumbling
-                u = (f - s1) / (a1 - s1); t = 1 - (1 - u) ** 2.2; return bez(P1, t) + curl(f, .25 * t), Quaternion(axis, A * t) @ q0.slerp(qa, t)
-            if f <= s2:                                                    # hanging in the exploded arch, breathing, turning slowly
-                u = (f - a1) / max(s2 - a1, 1e-3); return h.lerp(h2, ease(u)) + curl(f, .25), Quaternion(sway, w * u) @ qh
-            if f <= a2:                                                    # drawn in, faster and faster, like a magnet: settled by the last sixth
-                u = (f - s2) / (a2 - s2); t = u ** 1.8; return bez(P2, t) + curl(f, .25 * (1 - t)), (Quaternion(sway, w) @ qh).slerp(q1, min(1.0, t / .85))
-            return l1, q1
+        l0, q0, _ = p['R0'].decompose(); l1, q1, _ = F.decompose(); v = plan.get(id(p))
+        if VARIANT != 'wave':
+            pose, s1, a2, settle = alt[id(p)]
+        else:
+            qh = v['qh'] @ q1; axis = Vector(rng.normal(0, 1, 3)).normalized(); A = v['A']; qa = Quaternion(axis, -A) @ qh
+            pk = p['kind'] == 'plank'; seed_ = rng.uniform(0, 100)
+            if pk: axis = Vector((1, 0, 0))                                    # a plank only turns about the cross axis: it never sweeps into the next lane
+            h = v['h']; h2 = h + Vector((0 if pk else rng.normal(0, .15), 0, .25)); sway = Vector((1, 0, 0)) if pk else Vector(rng.normal(0, 1, 3)).normalized(); w = rng.uniform(.25, .6)
+            qa = Quaternion(axis, -A) @ qh
+            s1, a1, s2 = v['s1'], v['s1'] + v['d1'], max(v['s2'], v['s1'] + v['d1'] + 2); a2 = s2 + v['d2']
+            P1 = [l0, l0 + Vector((0 if pk else rng.normal(0, .4), rng.normal(-.3, .4), rng.uniform(1.4, 2.4))), h - Vector((0, 0, .6)), h]
+            def curl(f, amp):                                                  # a slow wandering drift laid over the path (noise, never in a plank's x)
+                n = noise.noise_vector(Vector((f * .035, seed_, 0))) * amp
+                return Vector((0 if pk else n.x, n.y, n.z))
+            P2 = [h2, h2 + Vector((0, -.15, .15)), l1 + v['out'] * .35 + Vector((0, -.25, 0)), l1]
+            def pose(f):
+                if f <= s1: return l0, q0
+                if f <= a1:                                                    # rising: quick off the ground, slowing into the hang, tumbling
+                    u = (f - s1) / (a1 - s1); t = 1 - (1 - u) ** 2.2; return bez(P1, t) + curl(f, .25 * t), Quaternion(axis, A * t) @ q0.slerp(qa, t)
+                if f <= s2:                                                    # hanging in the exploded arch, breathing, turning slowly
+                    u = (f - a1) / max(s2 - a1, 1e-3); return h.lerp(h2, ease(u)) + curl(f, .25), Quaternion(sway, w * u) @ qh
+                if f <= a2:                                                    # drawn in, faster and faster, like a magnet: settled by the last sixth
+                    u = (f - s2) / (a2 - s2); t = u ** 1.8; return bez(P2, t) + curl(f, .25 * (1 - t)), (Quaternion(sway, w) @ qh).slerp(q1, min(1.0, t / .85))
+                return l1, q1
+            dn = (P2[3] - P2[2]).normalized(); settle = [(2, l1 + dn * .06), (5, l1 - dn * .015), (8, l1)]   # a hair past its seat, and back
         frames = [0] + list(np.arange(math.floor(s1), math.ceil(a2) + 1, 2.0))
         prev = None
         for f in frames:
@@ -543,14 +653,14 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
             if prev is not None and prev.dot(q) < 0: q.negate()
             prev = q; e.location = l; e.rotation_quaternion = q
             e.keyframe_insert('location', frame=int(f)); e.keyframe_insert('rotation_quaternion', frame=int(f))
-        dn = (P2[3] - P2[2]).normalized(); fe = int(math.ceil(a2))             # it lands a hair past its seat and springs back
-        for f, l in ((fe + 2, l1 + dn * .06), (fe + 5, l1 - dn * .015), (fe + 8, l1)):
-            e.location = l; e.rotation_quaternion = prev; e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
+        fe = int(math.ceil(a2))
+        for df, l in settle:
+            e.location = l; e.rotation_quaternion = prev; e.keyframe_insert('location', frame=fe + df); e.keyframe_insert('rotation_quaternion', frame=fe + df)
         marked = any(o.name.startswith('stone') and any(c.name.endswith('.light') for c in o.children) for o in p['objs'])
         if marked:                                                         # the stir: a marked stone lifts off the snow and trembles
             for f in range(4, max(5, int(s1) - 1), 2):
                 e.location = l0 + Vector((rng.normal(0, .015), rng.normal(0, .015), .05 * min(1.0, (f - 4) / 6))); e.keyframe_insert('location', frame=f)
-        p['land'] = int(math.ceil(a2)) + 8; sc.collection.objects.link(e)
+        p['land'] = int(math.ceil(a2)) + (settle[-1][0] if settle else 0); sc.collection.objects.link(e)
     land = max(p['land'] for p in pieces)
     KEY.update(stir=(4, 16), sigil=(land + 2, land + 16), carve=(land + 8, land + 22), mist=(land + 10, land + 30), sparks=(land + 12, land + 40))
     END = land + 40; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
@@ -562,6 +672,9 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
         lh = bpy.data.objects.new(f'stir{sd_}', Lh); lh.location = sum(hp, Vector()) / len(hp) + Vector((0, 0, .3)); sc.collection.objects.link(lh)
         for f, v in ((0, 0), (4, 0), (10, 60), (18, 6), (28, 0)): Lh.energy = v; Lh.keyframe_insert('energy', frame=f)
     key_value(GLYPHM[0].node_tree.nodes['pre'].outputs[0], ((0, 0), (4, 0), (10, 2.6), (16, .5), (28, .04), (END, .04)))   # the stir: a pulse near sigil strength, then barely an ember
+    for f_, v_ in impacts:                                                 # heavy: the marks flare at every course that slams home
+        n_ = GLYPHM[0].node_tree.nodes['pre'].outputs[0]
+        for ff, vv in ((int(f_) - 1, .04), (int(f_) + 1, v_), (int(f_) + 6, .04)): n_.default_value = vv; n_.keyframe_insert('default_value', frame=ff)
     key_value(GLYPHM[0].node_tree.nodes['glow'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
     key_value(doorm.node_tree.nodes['sigil'].outputs[0], ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 1.0), (END, 1.0)))
     key_value(doorm.node_tree.nodes['ringpre'].outputs[0], ((0, 0), (KEY['sigil'][0] - 8, 0), (KEY['sigil'][0], 1.0), (END, 1.0)))   # the path glimmers only as the pen arrives
@@ -611,11 +724,11 @@ if MODE in ('sheet', 'one', 'anim', 'close'):
         try: sc.render.image_settings.media_type = 'VIDEO'                 # Blender 5: video is a media type before it is a format
         except (AttributeError, TypeError): pass
         sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
-        sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{seed}.mp4'); bpy.ops.render.render(animation=True)
+        sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{VARIANT}_{seed}.mp4'); bpy.ops.render.render(animation=True)
     elif MODE == 'close':
         sc.frame_set(KEY['sigil'][0] - 1); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'portal_close_{seed}.png'), cols=2, size=(960, 864))
     elif MODE == 'one':
         kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
     else:
         ld = KEY['sigil'][0] - 2; MOMENTS = [0, 10, int(ld * .33), int(ld * .55), int(ld * .8), KEY['sigil'][0] + 6, KEY['carve'][1], END]; print('MOMENTS', MOMENTS, flush=True)
-        kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{seed}.png'), cols=2, size=(960, 432))
+        kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{VARIANT}_{seed}.png'), cols=2, size=(960, 432))
