@@ -286,3 +286,18 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   large/medium structures) -> stage 7 final light/grade (back to the tower there) -> stage 5 generate the whole location
   -> a REVIEW stage: walk through everything together (stills along the route) and list what is missing, then fix.
   Next session starts with the BRIDGE (look at the refs first: stephane-gaudette-bridgeforest05, q7sz5ekv9dv2).
+
+## Stage 6: bridge done (2026-11-26, critic 7/10)
+- spikes/north/bridge.py: granite viaduct, tower forge door -> west bank, deck 11 m over the river (local frame: x along
+  the bridge, river centre x=0, tower west face XT=12.2; blockout RX_, TY). 3 piers (-18, -8, +2), 5% batter, corbels +
+  monolithic lintels, 2-step cornice, pilasters with our mark (sunk ochre panel, iron lozenge), ochre-timber cap with
+  straps, X-posts half-turned 45 deg, braziers (kit x1.9) at the west end; span by the tower fallen (shear above the
+  springing, pier +2 snapped), debris fan downstream. Versions v1-v5 on the history page (Version 9).
+- Lessons: a hand-wound volume box with inverted normals swallowed the sun (use primitive_cube_add); SDF snow offsets must
+  stay inside the narrow band (~3 voxels) or a thin coat vanishes - sink the balls (snow_points lift<.35) instead;
+  instanced prototypes stretched >2x in depth smear their chamfers into bright bands (keep skins ~1 m, dressed heart);
+  photo_material 'wet' patches read as blotches on paint - bridge has its own ochre_timber/ochre_stone.
+- New kit switches: masonry.library(dressed=True), granite_material(speckle=), per-piece 'rnd' tone; archkit.WEAR,
+  snow_points(breaks=, lift=), paint_material(wear=), flags(skip=). snowmass SSS cut to .35 (was pink in warm sun).
+- Bridge polish left for assembly/light: fresh fracture faces + spalls, icicles under cornice/lintels, drifts at parapet
+  feet, door-view gap lip, brazier pillar. NEXT: portal (About), then rune stones, then scattered structures.

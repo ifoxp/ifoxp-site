@@ -11,13 +11,14 @@ from mathutils import Vector, Matrix, noise
 
 CLASSES = [(.65, .95, .9), (1.0, .95, .9), (1.4, 1.0, .95), (1.9, 1.0, 1.0), (2.5, 1.05, 1.05), (3.1, 1.1, 1.1)]   # length, depth, height (m)
 
-def _stone(name, size, rng, broken=False, spalls=2):
-    """One prototype stone: a box with edges bevelled 0-9 cm each, corners spalled off, faces quarry-dressed."""
+def _stone(name, size, rng, broken=False, spalls=2, dressed=False):
+    """One prototype stone: a box with edges bevelled 0-9 cm each, corners spalled off, faces quarry-dressed; dressed:
+    ashlar, edges chamfered 2-4 cm, faces true, only the odd small spall."""
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
-    for _ in range(spalls + (3 if broken else 0)):                         # spalls: a jittered plane takes a corner (or, broken, an end) off
+    for _ in range((min(spalls, 1) if dressed else spalls) + (3 if broken else 0)):                         # spalls: a jittered plane takes a corner (or, broken, an end) off
         k = Vector(((rng.integers(2) * 2 - 1) * size[0] / 2, (rng.integers(2) * 2 - 1) * size[1] / 2, (rng.integers(2) * 2 - 1) * size[2] / 2))
         if broken and rng.random() < .6: k = Vector((rng.choice([-1, 1]) * size[0] / 2, rng.normal(0, size[1] * .2), rng.normal(0, size[2] * .2)))
-        n = (k.normalized() + Vector(rng.normal(0, .35, 3))).normalized(); depth = rng.uniform(.06, .18) * (2.2 if broken else 1) * min(size)
+        n = (k.normalized() + Vector(rng.normal(0, .35, 3))).normalized(); depth = rng.uniform(.06, .18) * (2.2 if broken else .5 if dressed else 1) * min(size)
         co = k - n * depth
         geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
         res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=n, clear_outer=True)
@@ -26,12 +27,12 @@ def _stone(name, size, rng, broken=False, spalls=2):
             f = bmesh.ops.edgeloop_fill(bm, edges=cut)
             for fc in f['faces']: fc.material_index = 1                       # a fresh break
     bw = bm.edges.layers.float.get('bevel_weight_edge') or bm.edges.layers.float.new('bevel_weight_edge')
-    for e in bm.edges: e[bw] = float(rng.uniform(0, 1) ** 1.5) if e.calc_face_angle(0) > .3 else 0.0
+    for e in bm.edges: e[bw] = (float(rng.uniform(.5, 1.0)) if dressed else float(rng.uniform(0, 1) ** 1.5)) if e.calc_face_angle(0) > .3 else 0.0
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
-    bv = o.modifiers.new('bevel', 'BEVEL'); bv.limit_method = 'WEIGHT'; bv.width = .09; bv.segments = int(rng.integers(1, 4)); bv.profile = float(rng.uniform(.3, .8)); bv.harden_normals = False
+    bv = o.modifiers.new('bevel', 'BEVEL'); bv.limit_method = 'WEIGHT'; bv.width = .04 if dressed else .09; bv.segments = 2 if dressed else int(rng.integers(1, 4)); bv.profile = .7 if dressed else float(rng.uniform(.3, .8)); bv.harden_normals = False
     ss = o.modifiers.new('sub', 'SUBSURF'); ss.subdivision_type = 'SIMPLE'; ss.levels = ss.render_levels = 5   # fine enough that the lumps bend smoothly, not fold like paper
-    for amp, sc in ((rng.uniform(.03, .06), rng.uniform(.35, .6)), (rng.uniform(.008, .014), .06)):   # block-sized lumps, then grain (pitting is in the bump)
+    for amp, sc in ((rng.uniform(.006, .012) if dressed else rng.uniform(.03, .06), rng.uniform(.35, .6)), (rng.uniform(.004, .007) if dressed else rng.uniform(.008, .014), .06)):   # block-sized lumps, then grain (pitting is in the bump)
         tx = bpy.data.textures.new(f'{name}.n{sc:.2f}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
         dm = o.modifiers.new(f'd{sc:.2f}', 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.mid_level = .5; dm.texture_coords = 'LOCAL'
     dg = bpy.context.evaluated_depsgraph_get(); me2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me2.name = name
@@ -39,13 +40,13 @@ def _stone(name, size, rng, broken=False, spalls=2):
     me2.polygons.foreach_set('use_smooth', np.ones(len(me2.polygons), bool)); me2.update()
     return me2
 
-def library(rng, mats, per_class=10, broken_per_class=3):
+def library(rng, mats, per_class=10, broken_per_class=3, dressed=False):
     """The prototype stones as objects in one (unlinked) collection; returns (collection, [(class, broken)] per index)."""
     col = bpy.data.collections.new('stoneprotos'); info = []
     for ci, size in enumerate(CLASSES):
         for k in range(per_class + broken_per_class):
             broken = k >= per_class
-            me = _stone(f'proto.{ci}.{k}', size, rng, broken=broken, spalls=int(rng.integers(1, 4)))
+            me = _stone(f'proto.{ci}.{k}', size, rng, broken=broken, spalls=int(rng.integers(1, 4)), dressed=dressed)
             me.materials.clear(); me.materials.append(mats[0]); me.materials.append(mats[1])
             o = bpy.data.objects.new(f'proto.{ci}.{k}', me); col.objects.link(o); info.append((ci, broken))
     return col, info
@@ -90,7 +91,7 @@ class Placer:
         print('MASONRY', name, len(pts), 'stones', flush=True)
         return o
 
-def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), base_z=0.0, fresh=False):
+def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), base_z=0.0, fresh=False, speckle=.6):
     """Granite with no direction: a blue-grey ground mottled at ~1.4 m, mineral speckle (biotite black, feldspar pale,
     quartz grey) at 3-8 mm, each stone its own tone and cast (Object Info: Random works per instance), lichen crust on
     tops and north faces, a wet dark band at the foot; fresh breaks paler and clean."""
@@ -102,6 +103,8 @@ def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), ba
             else: setattr(n, k, v)
         return n
     tc = nd('ShaderNodeTexCoord'); g = nd('ShaderNodeNewGeometry'); oi = nd('ShaderNodeObjectInfo')
+    ra = nd('ShaderNodeAttribute', attribute_name='rnd'); rs = nd('ShaderNodeMath', operation='ADD'); L(oi.outputs['Random'], rs.inputs[0]); L(ra.outputs['Fac'], rs.inputs[1])
+    rr = nd('ShaderNodeMath', operation='FRACT'); L(rs.outputs[0], rr.inputs[0]); rnd = rr.outputs[0]   # per instance, or per piece of a built mesh (its 'rnd')
     mo = nd('ShaderNodeTexNoise', Scale=.7, Detail=3.0, Roughness=.55); L(g.outputs['Position'], mo.inputs['Vector'])
     mr = nd('ShaderNodeValToRGB'); e = mr.color_ramp.elements
     e[0].position = .3; e[0].color = (*dark, 1); e[1].position = .72; e[1].color = (*light, 1); L(mo.outputs['Fac'], mr.inputs['Fac'])
@@ -109,11 +112,11 @@ def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), ba
     xr = nd('ShaderNodeValToRGB'); xr.color_ramp.interpolation = 'CONSTANT'; x = xr.color_ramp.elements
     x[0].position = 0; x[0].color = (.015, .015, .018, 1); x[1].position = .36; x[1].color = (.5, .5, .52, 1)
     x3 = xr.color_ramp.elements.new(.6); x3.color = (.9, .86, .84, 1); L(vx.outputs['Color'], xr.inputs['Fac'])
-    sp = nd('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); sp.inputs['Factor'].default_value = .6; si = [k for k in sp.inputs if k.type == 'RGBA']
+    sp = nd('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); sp.inputs['Factor'].default_value = speckle; si = [k for k in sp.inputs if k.type == 'RGBA']
     L(mr.outputs['Color'], si[0]); L(xr.outputs['Color'], si[1]); c = [k for k in sp.outputs if k.type == 'RGBA'][0]
     hs = nd('ShaderNodeHueSaturation'); L(c, hs.inputs['Color'])            # per stone: value +-14 %, hue +-0.02
-    tv = nd('ShaderNodeMapRange'); tv.inputs['To Min'].default_value = .78; tv.inputs['To Max'].default_value = 1.18; L(oi.outputs['Random'], tv.inputs['Value']); L(tv.outputs['Result'], hs.inputs['Value'])
-    fr = nd('ShaderNodeMath', operation='FRACT'); mu = nd('ShaderNodeMath', operation='MULTIPLY'); mu.inputs[1].default_value = 7.3; L(oi.outputs['Random'], mu.inputs[0]); L(mu.outputs[0], fr.inputs[0])
+    tv = nd('ShaderNodeMapRange'); tv.inputs['To Min'].default_value = .78; tv.inputs['To Max'].default_value = 1.18; L(rnd, tv.inputs['Value']); L(tv.outputs['Result'], hs.inputs['Value'])
+    fr = nd('ShaderNodeMath', operation='FRACT'); mu = nd('ShaderNodeMath', operation='MULTIPLY'); mu.inputs[1].default_value = 7.3; L(rnd, mu.inputs[0]); L(mu.outputs[0], fr.inputs[0])
     th = nd('ShaderNodeMapRange'); th.inputs['To Min'].default_value = .48; th.inputs['To Max'].default_value = .52; L(fr.outputs[0], th.inputs['Value']); L(th.outputs['Result'], hs.inputs['Hue'])
     c = hs.outputs['Color']
     if fresh:

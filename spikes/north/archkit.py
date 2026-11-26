@@ -98,7 +98,7 @@ def cbox(B, key, M, size, c, rnd, rng, grain=0, tex=1.0, jitter=0.0, chips=0, ta
 def _damage(layer, s, z, R, L, hc, top, cut, rng, wp):
     """How battered a block is (0 sound .. 1 shattered), or None when it has fallen out. Blocks on a ruined edge (the
     crown, a breach) are broken; elsewhere weathering varies in patches and a few blocks are missing from the face."""
-    base = .12 + .3 * max(0.0, noise.noise(wp * .25)) + .1 * rng.random()
+    base = (.12 + .3 * max(0.0, noise.noise(wp * .25)) + .1 * rng.random()) * WEAR
     edge = 0.0
     if top and top(s) - z < hc * 1.6: edge = 1.0
     if cut:
@@ -110,6 +110,7 @@ def _damage(layer, s, z, R, L, hc, top, cut, rng, wp):
     if layer < 2 and not edge and base > .34 and rng.random() < .035: return None   # a block fallen out of the face
     return d
 
+WEAR = 1.0    # how weathered sound walls are, away from ruined edges (a well-kept bridge: less)
 INST = None   # a masonry.Placer: when set, wall blocks render as prototype stone instances and the boxes become a hidden proxy
 
 def _block(B, key, M, layer, L, d, hc, dmg, chamfer, rng, taper=0.0):
@@ -127,7 +128,8 @@ def _block(B, key, M, layer, L, d, hc, dmg, chamfer, rng, taper=0.0):
         cbox(B, 'proxy', M, (L - gap, d, hc - gap), chamfer, 0.5, rng, taper=taper)
         return
     if layer == 2:
-        cbox(B, key, M, (L, d, hc), .02, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.03, taper=taper); return
+        dressed = key == 'stone'                                           # a dressed heart (a bridge's) shows in the reveals; a rubble core is rough
+        cbox(B, key, M, (L, d, hc), .05 if dressed else .02, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.006 if dressed else .03, taper=taper); return
     M = M @ Matrix.Translation((0, rng.normal(0, .004 + .03 * dmg ** 2), rng.normal(0, .01 * dmg))) @ Matrix.Rotation(rng.normal(0, .008 + .05 * dmg ** 2), 4, 'X') @ Matrix.Rotation(rng.normal(0, .008 + .04 * dmg ** 2), 4, 'Y') @ Matrix.Rotation(rng.normal(0, .02 * dmg ** 2), 4, 'Z')
     chips = int(rng.integers(0, 2) + dmg * rng.uniform(1.5, 4.5)) + (int(rng.integers(2, 5)) if dmg > .65 else 0)
     ragged = rng.uniform(.2, .55) if dmg > .65 and rng.random() < .75 else 0.0
@@ -464,7 +466,7 @@ def snowmass_material():
     def make():
         m = bpy.data.materials.new('snowmass'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
         p.inputs['Base Color'].default_value = (.86, .88, .9, 1); p.inputs['Roughness'].default_value = .55
-        p.inputs['Subsurface Weight'].default_value = 1.0; p.inputs['Subsurface Radius'].default_value = (.18, .23, .3); p.inputs['Subsurface Scale'].default_value = .08
+        p.inputs['Subsurface Weight'].default_value = .35; p.inputs['Subsurface Radius'].default_value = (.3, .4, .5); p.inputs['Subsurface Scale'].default_value = .04   # more glowed pink in a warm sun
         try: p.subsurface_method = 'RANDOM_WALK'
         except Exception: pass
         g = node(nt, 'ShaderNodeNewGeometry')
@@ -503,7 +505,7 @@ def snow_sdf(name, pts, radii, voxel=.05, close=.12, open_=.07, smooth=4, mat=No
     print('SNOWSDF', name, len(pts), 'balls', flush=True)
     return o
 
-def snow_points(objs, area, rng, step=.12, T=(.22, .4), up=.55, skip=None, lip=True, zmax=80.0):
+def snow_points(objs, area, rng, step=.12, T=(.22, .4), up=.55, skip=None, lip=True, zmax=80.0, breaks=True, lift=.35):
     """Balls for snow_sdf: rays straight down on a grid over area (x0, y0, x1, y1) find every up-facing surface open to
     the sky; each hit gets a ball sitting on it. Where the neighbouring hit drops away (an edge) the ball is pushed out
     and down and swollen: a lip that droops over the edge, broken by noise along it; patches thin out with the wind."""
@@ -555,10 +557,10 @@ def snow_points(objs, area, rng, step=.12, T=(.22, .4), up=.55, skip=None, lip=T
             near = sum(1 for dj in (-1, 0, 1) for di in (-1, 0, 1) if 0 <= j + dj < ny and 0 <= i + di < nx and not np.isnan(Z[j + dj, i + di]) and abs(Z[j + dj, i + di] - z) < .15)
             if near < 8: continue                                          # a ledge under ~35 cm deep: snow does not stay on it
             x, y = x0 + i * step, y0 + j * step
-            thin = float(kit.smoothstep(-.55, -.15, noise.noise(Vector((x * .7, y * .7, ph)))))       # wind breaks every half metre to two
+            thin = float(kit.smoothstep(-.55, -.15, noise.noise(Vector((x * .7, y * .7, ph))))) if breaks else 1.0   # wind breaks every half metre to two
             if thin < .05: continue
             t = rng.uniform(*T) * (.6 + .4 * thin)
-            p = Vector((x, y, z + t * .35)); r = t * .75
+            p = Vector((x, y, z + t * lift)); r = t * .75                  # lift < .35 sinks the balls: a thinner coat that still fuses
             if lip:
                 out = Vector((0, 0, 0))
                 for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -811,14 +813,14 @@ def endgrain_material(name='endgrain', base=(.24, .21, .17), soot=0.0, heart=.75
         return m
     return trees.mat(name, make)
 
-def paint_material(name='ochre', color=(.62, .42, .13)):
+def paint_material(name='ochre', color=(.62, .42, .13), wear=(1.45, 1.6)):
     """Gold-ochre paint on timber, worn back to grey wood on the edges and up-faces (pointiness + noise)."""
     def make():
         m = photo_material(name + '.base', 'rough_wood', tint=(.55, .55, .55), sat=.3, val=.9).copy(); m.name = name; nt = m.node_tree; L = nt.links.new
         p = nt.nodes['Principled BSDF']; wood = p.inputs['Base Color'].links[0].from_socket
         geo = node(nt, 'ShaderNodeNewGeometry'); nz = node(nt, 'ShaderNodeTexNoise', Scale=18.0, Detail=8.0, Roughness=.7); L(geo.outputs['Position'], nz.inputs['Vector'])
         pt = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(geo.outputs['Pointiness'], pt.inputs[0]); pt.inputs[1].default_value = 2.0; L(nz.outputs['Fac'], pt.inputs[2])
-        wr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); wr.inputs['From Min'].default_value = 1.45; wr.inputs['From Max'].default_value = 1.6; L(pt.outputs[0], wr.inputs['Value'])
+        wr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); wr.inputs['From Min'].default_value = wear[0]; wr.inputs['From Max'].default_value = wear[1]; L(pt.outputs[0], wr.inputs['Value'])
         mx = node(nt, 'ShaderNodeMix', data_type='RGBA'); mi = [k for k in mx.inputs if k.type == 'RGBA']
         L(wr.outputs['Result'], mx.inputs['Factor']); mi[0].default_value = (*color, 1); L(wood, mi[1])
         L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
