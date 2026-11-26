@@ -233,5 +233,13 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   use_gpu picks OptiX on Windows; art mode = Cycles 32 spp + OptiX denoise by default (owner: test and final in Cycles).
   A zone-1 round (build + 4 stills 1920x864) now takes 4 min (was 9.5-15).
 - PC: WSL now has 24 GB (owner set .wslconfig); all 4 zone stills in ONE process: ~9.5 min a round (peak 17 GB).
+- 2026-11-26 11:25: zone 1 stopped at critic 6/10 (f160 7; owner agreed: re-dressed in stage 5 after architecture and
+  light). Test flight done (frames 130-205): EEVEE vs Cycles page https://claude.ai/artifact/Ln5uWryv1q8mZJgR9VR2q8 ; zone-1
+  stills page https://claude.ai/artifact/11xUeyJ2LE3XkaNxfY9voV . Owner: render everything in Cycles OptiX 32 spp 1920x864.
+  WSL memory now 8 GB (Blender runs on Windows).
+- NEXT = STAGE 6 ARCHITECTURE, each building alone with its own critic loop to 7 (Cycles, test stage like the vignettes):
+  1 house (CV/contacts station; now a grey box), 2 tower-forge (Systems), 3 X-post bridge + falls ruins (Games),
+  4 portal (About), 5 rune stones (Kness). Look at the GoW refs first (use-references), our own designs, no game symbols.
+  Then stage 7 light/grade (tuned for Cycles), then stage 5 dress all zones (+ architecture in empty places).
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
