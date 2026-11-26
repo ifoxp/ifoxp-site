@@ -495,6 +495,9 @@ elif MODE == 'art':
     z += bank * (fbm(co[:, 0] / 7, co[:, 1] / 7, 4, 41) - .5) * 1.0 + (fbm(co[:, 0] / 2.2, co[:, 1] / 2.2, 3, 43) - .5) * .25
     co[:, 2] = z; me.vertices.foreach_set('co', co.ravel()); me.update()
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
+    def fine_h(x_, y_):                                              # the fine ground's own height (land + bank and small noise): props sit on it
+        x_, y_ = np.asarray(x_, float), np.asarray(y_, float); dd_, _ = river_d(x_, y_)
+        return land(x_, y_) + smooth(12, 20, dd_) * (fbm(x_ / 7, y_ / 7, 4, 41) - .5) * 1.0 + (fbm(x_ / 2.2, y_ / 2.2, 3, 43) - .5) * .25
     print('fine ground', len(me.vertices), 'verts in', round(time.time() - t0, 1), 's')
     # photoscanned cliffs line the gorge, faces to the river (the scan's face looks down its -Y, origin at its foot)
     from lib import append_objects, snow_on_materials as _snow
@@ -569,11 +572,15 @@ elif MODE == 'art':
         hgt = route[:, 2] - land(route[:, 0], route[:, 1]); wood_f = np.nonzero(np.abs(hgt - 2.4) < .35)[0]
         txy = [tuple(o_.location[:2]) for o_ in sc.objects if o_.name.startswith('tree')]
         _dressed = []
-        if len(wood_f): _dressed = dress.dress(sc, route, land, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
+        if len(wood_f): _dressed = dress.dress(sc, route, fine_h, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
                                     house=(lambda lx, ly, lz: at_house(lx, ly, float(land(np.array([at_house(lx, ly, 0)[0]]), np.array([at_house(lx, ly, 0)[1]]))[0])), HROT),
                                     views=[STATIONS['house']], focus=[int(os.environ.get(k_, d_)) for k_, d_ in (('F1', 120), ('F2', 430), ('F3', 600)) if int(wood_f[0]) <= int(os.environ.get(k_, d_)) <= int(wood_f[-1])])
         print('DRESS wood frames', int(wood_f[0]) if len(wood_f) else None, int(wood_f[-1]) if len(wood_f) else None, flush=True)
     groundm = land_material('ground', 0, FOGC)
+    if os.environ.get('DRESS', '1') == '1' and dress.STAMPS:           # drifts stamped into the ground itself round the dressed pieces
+        _lx = np.array([p_[0] for p_ in dress.STAMPS]); _ly = np.array([p_[1] for p_ in dress.STAMPS])
+        dress.stamp_terrain(fine, fine_h, (float(_lx.min()) - 6, float(_lx.max()) + 6, float(_ly.min()) - 6, float(_ly.max()) + 6),
+                            [tuple(o_.location[:2]) for o_ in sc.objects if o_.name.startswith('tree')], groundm)
     for o_ in (_dressed if os.environ.get('DRESS', '1') == '1' else []):   # snow skirts wear the ground's own material: no pale paper cut-outs
         if o_.type == 'MESH' and any(k_ in o_.name for k_ in ('drift', 'mound', 'bank', 'sheet', 'collar', 'pad')):
             for i_ in range(len(o_.data.materials)): o_.data.materials[i_] = groundm
