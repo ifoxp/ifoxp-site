@@ -474,6 +474,7 @@ def key_value(sock, pts):
     for f, v in pts: sock.default_value = v; sock.keyframe_insert('default_value', frame=f)
 
 VARIANT = next((a for a in ARGS if a in ('wave', 'heavy', 'vortex', 'rewind')), 'wave')   # which gathering: chosen on the command line
+PLV = next(('-' + a for a in ARGS if a in ('hinge', 'flip', 'glide')), '')   # the rewind's planks: hinge, flip or glide
 
 def group_of(p):
     """A stone's course in the frame (both sides of one level share it), the crown's pairs above, the keystone last."""
@@ -543,18 +544,51 @@ def alt_motion(pieces, rng, centre, bez, ease):
             out_[id(p)] = (lane_flip(p, s, d), s, s + d, [(2, p['centre'] + Vector((0, -.04, 0))), (5, p['centre'])])
     elif VARIANT == 'rewind':
         g_ = 9.81 / 576.0; top = max(p['centre'].z for p in slabs); S0 = 10   # gravity per frame squared
-        col = {}
-        for p in slabs + planks + bands:                                   # the collapse, forwards: each falls on a real ballistic path, hops once, lies still
+        col = {}; PL = next((a for a in ARGS if a in ('hinge', 'flip', 'glide')), 'hinge')
+        for p in slabs + bands:                                            # the collapse, forwards: each falls on a real ballistic path, hops once, lies still
             l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion()
             c0 = (top - l1.z) * 1.6 + rng.uniform(0, 4) if p['kind'] != 'band' else rng.uniform(0, 4)
-            if p['kind'] == 'plank': c0 = 14 + abs(l1.x) * 2 + rng.uniform(0, 2)
             hop = l0 + (l1 - l0).normalized() * .5; hop.z = l0.z
             vz = rng.uniform(.03, .08); T = (vz + math.sqrt(vz * vz + 2 * g_ * max(l1.z - hop.z, .05))) / g_
             vh = (hop - l1) / T; vh.z = 0
-            ax = Vector((1, 0, 0)) if p['kind'] == 'plank' else Vector(rng.normal(0, 1, 3)).normalized(); wr = rng.uniform(.06, .16) * rng.choice([-1, 1])
+            ax = Vector(rng.normal(0, 1, 3)).normalized(); wr = rng.uniform(.06, .16) * rng.choice([-1, 1]) * (.3 if p['kind'] == 'band' else 1)
             col[id(p)] = (l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr)
-        E = max(c0 + T + 9 for (l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr) in col.values())
-        for p in slabs + planks + bands:
+        X = Vector((1, 0, 0)); fw = {}
+        for p in planks:                                                   # the planks: one smooth turn about their cross axis only, never a wild spin
+            l1 = p['centre']; c0 = 12 + abs(l1.x) * 2 + rng.uniform(0, 2); foot = Vector((l1.x, -PT / 2, DAIS)); arm = l1 - foot
+            if PL == 'hinge':                                              # toppled about its foot like a felled board, a bounce, a slide over the snow
+                th = math.pi / 2 + rng.normal(0, .03); Tt, Tb, Ts = 22, 6, 14; sl = Vector((rng.normal(0, .05), -rng.uniform(.6, 1.4), 0)); yaw = rng.normal(0, .1)
+                def fwd(tau, l1=l1, c0=c0, foot=foot, arm=arm, th=th, Tt=Tt, Tb=Tb, Ts=Ts, sl=sl, yaw=yaw):
+                    t = tau - c0
+                    if t <= 0: return l1, Quaternion()
+                    if t <= Tt: a_ = th * (t / Tt) ** 2; R = Quaternion(X, a_); return foot + R @ arm, R
+                    if t <= Tt + Tb: a_ = th - .07 * math.sin(math.pi * (t - Tt) / Tb); R = Quaternion(X, a_); return foot + R @ arm, R
+                    u = min(1.0, (t - Tt - Tb) / Ts); k_ = 1 - (1 - u) ** 2; R = Quaternion((0, 0, 1), yaw * k_) @ Quaternion(X, th)
+                    return foot + Quaternion(X, th) @ arm + sl * k_, R
+                dur = Tt + Tb + Ts
+            elif PL == 'flip':                                             # thrown forward, three quarters of a turn at an even rate, down flat, a short slide
+                lie = Vector((l1.x * 1.6, -rng.uniform(4.6, 5.6), .17)); vz = rng.uniform(.04, .07); T = (vz + math.sqrt(vz * vz + 2 * g_ * (l1.z - lie.z))) / g_
+                vh = (lie - l1) / T; vh.z = 0; th = 1.5 * math.pi * rng.choice([-1, 1]); Ts = 10; sl = Vector((0, -.5, 0))
+                def fwd(tau, l1=l1, c0=c0, lie=lie, vz=vz, T=T, vh=vh, th=th, Ts=Ts, sl=sl):
+                    t = tau - c0
+                    if t <= 0: return l1, Quaternion()
+                    if t <= T: return l1 + vh * t + Vector((0, 0, vz * t - .5 * g_ * t * t)), Quaternion(X, th * t / T)
+                    u = min(1.0, (t - T) / Ts); return lie + sl * (1 - (1 - u) ** 2), Quaternion(X, th)
+                dur = T + Ts
+            else:                                                          # glide: no throw at all - eased down and laid flat, softly
+                lie = Vector((l1.x * 1.6, -rng.uniform(4.6, 5.6), .17)); Tg = 28
+                def fwd(tau, l1=l1, c0=c0, lie=lie, Tg=Tg):
+                    t = tau - c0
+                    if t <= 0: return l1, Quaternion()
+                    u = min(1.0, t / Tg); e_ = u * u * (3 - 2 * u)
+                    return l1.lerp(lie, e_) + Vector((0, 0, .8 * math.sin(math.pi * e_))), Quaternion(X, math.pi / 2 * e_)
+                dur = Tg
+            fw[id(p)] = (fwd, c0, dur)
+        E = max([c0 + T + 9 for (l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr) in col.values()] + [c0 + d for (f_, c0, d) in fw.values()])
+        for p in planks:
+            f_, c0, d = fw[id(p)]
+            out_[id(p)] = ((lambda f, f_=f_: f_(max(0.0, E - (f - S0)))), S0 + E - (c0 + d), S0 + E - c0, [])
+        for p in slabs + bands:
             l0, q0, l1, q1, c0, T, vz, vh, hop, ax, wr = col[id(p)]
             def fwd(tau, l0=l0, q0=q0, l1=l1, q1=q1, c0=c0, T=T, vz=vz, vh=vh, hop=hop, ax=ax, wr=wr):
                 if tau <= c0: return l1, q1
@@ -646,7 +680,7 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
                     u = (f - s2) / (a2 - s2); t = u ** 1.8; return bez(P2, t) + curl(f, .25 * (1 - t)), (Quaternion(sway, w) @ qh).slerp(q1, min(1.0, t / .85))
                 return l1, q1
             dn = (P2[3] - P2[2]).normalized(); settle = [(2, l1 + dn * .06), (5, l1 - dn * .015), (8, l1)]   # a hair past its seat, and back
-        frames = [0] + list(np.arange(math.floor(s1), math.ceil(a2) + 1, 2.0))
+        frames = [0] + list(np.arange(math.floor(s1), math.ceil(a2), 2.0)) + [math.ceil(a2) + 1]   # the last key exactly home
         prev = None
         for f in frames:
             l, q = pose(float(f)); q = q.copy()
@@ -724,11 +758,11 @@ if MODE in ('sheet', 'one', 'anim', 'close'):
         try: sc.render.image_settings.media_type = 'VIDEO'                 # Blender 5: video is a media type before it is a format
         except (AttributeError, TypeError): pass
         sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
-        sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{VARIANT}_{seed}.mp4'); bpy.ops.render.render(animation=True)
+        sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{VARIANT}{PLV}_{seed}.mp4'); bpy.ops.render.render(animation=True)
     elif MODE == 'close':
         sc.frame_set(KEY['sigil'][0] - 1); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'portal_close_{seed}.png'), cols=2, size=(960, 864))
     elif MODE == 'one':
         kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
     else:
         ld = KEY['sigil'][0] - 2; MOMENTS = [0, 10, int(ld * .33), int(ld * .55), int(ld * .8), KEY['sigil'][0] + 6, KEY['carve'][1], END]; print('MOMENTS', MOMENTS, flush=True)
-        kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{VARIANT}_{seed}.png'), cols=2, size=(960, 432))
+        kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{VARIANT}{PLV}_{seed}.png'), cols=2, size=(960, 432))
