@@ -268,7 +268,7 @@ def tear(o, c, sgn, jag, rng):
     return a0
 
 def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2, twigs=True, top=1.0, flare=.7, unwrap=False, jag_max=9.0, spike=None, slope=(30, 50),
-               limb_up=None, wood='snag'):
+               limb_up=None, wood='snag', teeth=None):
     """A dead conifer trunk built standing from z=0 to L: weathered silver-grey dead wood with a few bark remnants (as
     in the refs), a few big antler limbs (towards limb_up, an angle round the standing trunk: the side that ends up on
     top once it lies) and blunt snapped stubs, thin dead twigs, the top torn into splinters, root flares or a snapped butt."""
@@ -315,7 +315,7 @@ def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2
             j = int(rng.integers(3, len(pts) - 2))
             splines.append(antler(pts[j], (dd + Vector(rng.normal(0, .7, 3))).normalized(), ln * rng.uniform(.35, .55), rr[j] * .7, rng))
     if twigs: trees.dead_whorls(splines, c, max(.5, L * .15), L * .95, rng, L, step=(.25, .55), n=(2, 5), twig_len=(.4, 1.4))
-    for k in range(int(rng.integers(3, 5)) if spike else int(rng.integers(4, 8))):   # splinters: the wall carried on up the high side
+    for k in range(int(rng.integers(*teeth)) if teeth else int(rng.integers(3, 5)) if spike else int(rng.integers(4, 8))):   # splinters: the wall carried on up the high side
         pa = a0 + rng.normal(0, .3 if k == 0 else .45); f = min(1, max(0, .55 + .6 * math.cos(pa - a0))) ** .9; out = Vector((math.cos(pa), math.sin(pa), 0))
         ln = L * rng.uniform(*spike) if spike and k == 0 else jag * f * (rng.uniform(.2, .45) if k == 0 else rng.uniform(.1, .3))   # short: a long thin one reads as a pin
         b0 = c[-1] + out * Rt * rng.uniform(.78, .92) + Vector((0, 0, -jag + jag * f - .15)); b1 = rooted(b0)
@@ -509,20 +509,22 @@ def tallstump(seed):
     rng = np.random.default_rng(seed + 64000)
     R0 = rng.uniform(.42, .55); H = 2 * R0 * rng.uniform(2.2, 2.8)   # stout, and low enough that the camera sees the snow on its break
     st = dead_trunk(f'tallstump.v{seed}', H, R0, seed, butt='roots', taper=.25, stubs=(0, 2), longs=0, twigs=False, flare=.6,
-                    unwrap=False, slope=(22, 35), spike=(.1, .16))   # a flatter break holds snow
+                    unwrap=False, slope=(22, 35), spike=(.14, .22), teeth=(5, 8))   # uneven torn teeth round one taller spire   # a flatter break holds snow
     tl = math.radians(rng.uniform(3, 8)); ta = rng.uniform(0, 2 * math.pi)   # a slight lean
     phi = st['peaks'][0][0] + math.pi + rng.uniform(-.6, .6)        # the camera on the break's low side, where its snow shows
     co, _, _ = kit.mesh_arrays(st['tr'].data); ac = phi + rng.uniform(-.5, .5)   # a frost crack down the side it sees: a dark split 4-8 cm deep
     th_ = np.arctan2(co[:, 1], co[:, 0]); dth = (th_ - ac + np.pi) % (2 * np.pi) - np.pi; zr = co[:, 2] / H
-    k_ = np.exp(-(dth / .05) ** 2) * kit.smoothstep(.12, .3, zr) * kit.smoothstep(.95, .75, zr) * rng.uniform(.12, .2)
+    z0_ = (rng.uniform(.4, .6) + .3) / H; k_ = np.exp(-(dth / .022) ** 2) * kit.smoothstep(z0_, z0_ + .12, zr) * rng.uniform(.08, .12)   # 2-4 cm wide, shallow, from the break to ~0.5 m above the snow
     co[:, :2] *= (1 - k_)[:, None]; st['tr'].data.vertices.foreach_set('co', co.astype(np.float32).ravel()); st['tr'].data.update()
     fu = st['tr'].data.attributes['furrow']; f_ = np.empty(len(co), np.float32); fu.data.foreach_get('value', f_); fu.data.foreach_set('value', np.maximum(f_, (k_ > .02).astype(np.float32)))
     objs = lay(st, Path([[0, 0, 0], [math.cos(ta) * math.tan(tl) * (H + 2), math.sin(ta) * math.tan(tl) * (H + 2), H + 2]]), standing=True, ice=.1, cover=.35)   # snow caps on the ledges of the break
     top_ = kit.snowcap(st['tr'], seed, depth=.11, cover=.62, voxel=.02, island=.02, shed=(.45, .65), peaks=0); top_.parent = None; objs.append(top_)   # thick caps with round lips on the teeth and ledges
+    import bmesh                                                   # only on the break: lower down it fills the hollows between the flares as a tongue
+    bm = bmesh.new(); bm.from_mesh(top_.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < H * .6], context='FACES'); bm.to_mesh(top_.data); bm.free()
     objs.append(kit.drift(objs[0], seed, height=rng.uniform(.18, .28), reach=R0 * 1.8, res=.03, fillet=.06))   # a drift, not a mound (its flat skirt shows its edge in a low sun)
     a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); Lt = rng.uniform(2, 4); Rt = st['R'](H) * .95
     tp = dead_trunk(f'fallentop.v{seed}', Lt, Rt, seed + 1, butt='snapped', taper=.8, stubs=(0, 2), longs=0, twigs=False, top=.25, unwrap=True)
-    s0 = d * (R0 * 1.6 + .3) + Vector((0, 0, Rt * .45)); s1 = Vector((-d.y, d.x, 0)) * rng.uniform(-.6, .6)
+    s0 = d * (R0 * 2.4 + .7) + Vector((0, 0, Rt * .45)); s1 = Vector((-d.y, d.x, 0)) * rng.uniform(-.6, .6)   # clear of the stump's drift
     objs += lay(tp, Path([s0, s0 + (d + s1).normalized() * (Lt + 1)]), bvh_of([objs[0]]), ice=.3)
     litter(objs, seed, 3.0, keep=bvh_of([objs[0], tp['tr']]))
     return objs, dict(target=(d.x * .8, d.y * .8, H * .5), dist=H * 1.7 + 2.5, height=H * .9 + .6, az=math.degrees(phi + math.pi / 2), lens=35)   # aim() puts the camera at az - 90 degrees: on the low side of the break
@@ -622,7 +624,7 @@ def rootplate(seed):
         _plate = append_objects('root_cluster_01_2k', ['root_cluster_01'])['root_cluster_01']
         for i, m in enumerate(_plate.data.materials): _plate.data.materials[i] = frosted(m, val=1.7, frost=.3)   # soil, not rock: no lichen or moss; greyed, rimed
     L = rng.uniform(7, 10); R0 = rng.uniform(.3, .38)
-    W = 2 * R0 * rng.uniform(6, 7); Hg = W / rng.uniform(1.4, 1.7); sink = Hg * rng.uniform(.1, .15)   # forestry says 2.3:1, but that low it reads as a boulder
+    lift = rng.uniform(.5, .6); W = 2 * R0 * rng.uniform(6, 7); Hg = W / rng.uniform(1.4, 1.7) + lift * .7; sink = lift * .92 + Hg * .05   # its foot below the pit floor: a soil wall, no gap   # forestry says 2.3:1, but that low it reads as a boulder
     pl = _plate.copy(); pl.data = _plate.data.copy(); pl.name = f'rootplate.v{seed}'
     kx, kh = W / 4.1, Hg / 3.07                                   # the scan: 4.1 m across, its slab 3.07 m from hinge to top
     tilt = math.radians(rng.uniform(52, 57))                       # scanned at ~28 degrees: stand it at 80-85
@@ -699,6 +701,7 @@ def rootplate(seed):
         u, w = rng.uniform(-.6, .6) * W * .5, rng.uniform(-.5, .3) * Hg * .5; q = face_point(u, w)
         if q is None or q.z < .15: continue
         sz = rng.uniform(.12, .3); st_ = rock(seed * 50 + k, sz, sink=(0, 0)); st_.data.transform(Matrix.Translation(q + nrm * sz * .12 - Vector((0, 0, sz * .45)))); st_.data.update(); stones.append(st_)
+        stones.append(kit.snowcap(st_, seed + k, depth=.03, cover=.45, voxel=.01, island=.01)); stones[-1].parent = None   # a rim of snow: a stone, not a hole
     for _ in range(int(rng.integers(60, 100))):                    # rootlets hanging off the lower face
         u, w = rng.uniform(-.8, .8) * W * .5, rng.uniform(-.7, -.2) * Hg * .5; q = face_point(u, w)
         if q is None or q.z < .1: continue
@@ -736,7 +739,7 @@ def rootplate(seed):
         if path.map([[0, 0, L]])[0][2] < td['R'](L) * .6: break
     objs += lay(td, path)
     litter(objs, seed, L * .45, keep=bvh_of([td['tr'], pl]), centre=(0, L * .2), avoid=lambda p: ((p.x / (W * .5)) ** 2 + ((p.y + .75) / 1.15) ** 2) < 1)   # nothing in the pit: it would float over the bowl
-    lift = rng.uniform(.5, .6); place(objs, (0, 0, lift))
+    place(objs, (0, 0, lift))
     objs.append(pad(f'pitpad.v{seed}', seed, lift, Vector((0, -.75, 0)), W * .45, 1.0))   # the pit: a bowl with a berm, its inner wall in shadow
     # (az chosen with the trunk's direction above: nearly face-on, the pit reads)
     Ht = max(v.co.z for v in pl.data.vertices)
@@ -838,7 +841,7 @@ def backdrop(seed, v):
     big = rng.uniform(7, 10); wc = T + fwd * (v['dist'] * .8 + big * .6) + side * rng.choice([-1, 1]) * rng.uniform(5, 9)   # behind and aside: never one silhouette with the set piece
     w = tall_rock(seed * 31 + 5, big, 3.2, at=(wc.x, wc.y), sink=(.15, .25))   # bedded deep: a wall, never a slab hovering
     cap = kit.snowcap(w, seed, depth=.22, cover=.35, voxel=.07, wind=wind, island=.25)
-    dr = kit.drift(w, seed, height=.35, reach=1.6, wind=wind, res=.08, fillet=.08)
+    dr = kit.drift(w, seed, height=.35, reach=1.6, wind=wind, res=.04, fillet=.08)   # fine enough that its rim does not comb
     objs += [w, cap, dr]
     pool = tree_pool(); placed = []
     for k in range(int(rng.integers(6, 10))):
@@ -859,7 +862,7 @@ def feather(objs, h=.06):
         if o.type != 'MESH' or not o.data.materials or not any(m and m.name.startswith(('snow', 'groundsnow')) for m in o.data.materials): continue
         if not any(k in o.name for k in ('drift', 'mound', 'bank', 'pad')): continue
         M = o.matrix_world; me = o.data
-        if any(k in o.name for k in ('mound', 'drift', 'bank')):   # no wide band a few millimetres over the ground: it shows as a hard-edged pale patch
+        if 'mound' in o.name:                                       # no wide band a few millimetres over the ground: it shows as a hard-edged pale patch
             dz = (M.to_3x3().inverted_safe() @ Vector((0, 0, 1)))
             for v in me.vertices:
                 z = (M @ v.co).z
@@ -898,7 +901,7 @@ if MODE in ('sheet', 'one'):
         wn.links.new([k for k in tint.outputs if k.type == 'RGBA'][0], bg_.inputs['Color'])
         if os.environ.get('GROUND', '1') == '1': gr.data.materials[0] = ground_material()
         fog()
-    gp, _, _ = kit.mesh_arrays(gr.data); gp[:, 2] *= kit.smoothstep(10, 16, np.hypot(gp[:, 0], gp[:, 1]))   # flat under a whole vignette
+    gp, _, _ = kit.mesh_arrays(gr.data); gp[:, 2] *= kit.smoothstep(32, 48, np.hypot(gp[:, 0], gp[:, 1]))   # flat under a vignette and its backdrop: skirts on waves hover as black slits
     gr.data.vertices.foreach_set('co', gp.astype(np.float32).ravel()); gr.data.update()
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
     if MODE == 'one': jobs = [(ARGS[1], int(ARGS[2]))]
