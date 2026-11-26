@@ -110,7 +110,9 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         c = lane[i]; t = lane[min(i + 2, len(lane) - 1)] - lane[max(i - 2, 0)]; t = t[:2] / (np.linalg.norm(t[:2]) + 1e-9)
         n = np.array([-t[1], t[0]]); return c[:2] + n * off + t * rng.uniform(-2, 2)
     def put(objs, x, y, r, rz=None, sink=.05, scale=1.0, anchor=False):
-        settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale)
+        for o in [o for o in objs if o.type == 'MESH' and any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar'))]:   # no separate snow skirts: on a slope they
+            objs.remove(o); bpy.data.objects.remove(o)                                                    # always show as terraces; sunk deeper instead
+        settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink + .04 * scale, scale)
         spots.take(x, y, r); out.extend(objs); vg.scene_link(objs)
         if anchor: anchors.append((x, y, r))
     def build(kind):
@@ -129,10 +131,15 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
             a = rng.uniform(0, 2 * math.pi); d = k * size * .5 + rng.uniform(.3, 1.0); x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
             o2, s2 = build('boulder'); k2 = rng.uniform(.45, .9) / s2
             if spots.free(x, y, k2 * s2 * .4): put(o2, x, y, k2 * s2 * .45, sink=k2 * s2 * .1, scale=k2)
-    def clump(cx, cy, n, rad):
-        kinds, p = GROUND_MIX; mix = rng.choice(kinds, size=int(rng.integers(2, 4)), replace=False, p=p)
+    def clump(cx, cy, n, rad, near=False):
+        """An oval patch: a dense core and stragglers; near the camera (5-12 m) half of it tall (dead grass, bushes, reeds)."""
+        kinds, p = GROUND_MIX; mix = list(rng.choice(kinds, size=int(rng.integers(2, 4)), replace=False, p=p))
+        if near: mix += ['tuft', 'bush', 'plume'][:int(rng.integers(2, 4))]
+        a = rng.uniform(0, math.pi); ca, sa = math.cos(a), math.sin(a); ex = rng.uniform(1.4, 2.2)
         for j in range(n):
-            x, y = cx + rng.normal(0, rad * .5), cy + rng.normal(0, rad * .5)
+            core = rng.random() < .7; sd = rad * (.35 if core else .8)
+            u, v = rng.normal(0, sd * ex / 1.6), rng.normal(0, sd / 1.6)
+            x, y = cx + u * ca - v * sa, cy + u * sa + v * ca
             if not spots.free(x, y, .18): continue
             kind = str(rng.choice(mix)); objs, size = build(kind)
             put(objs, x, y, .18, sink=.04 if kind == 'twig' else .01)
@@ -156,12 +163,12 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
                 if dd < fp + 7: x, y = c_ + dv / dd * (fp + 7)             # its nearest part at least 7 m off
                 t = tangent(f); rz = math.atan2(t[1], t[0]) + rng.uniform(-.6, .6)
                 put(objs, x, y, 3.5, rz=rz, sink=.08, anchor=True); print('DRESS key vignette', kinds[kk % len(kinds)], f, flush=True); kk += 1
-        for _ in range(10):
-            x, y = bearing(f, -sgn * half * rng.uniform(.55, .75), rng.uniform(4.5, 6.5))   # a stump closer than ~4 m shows its texels
-            if spots.free(x, y, .8): break
+        for _ in range(20):                                             # fully in frame: its angular half-width inside the frame's edge
+            d = rng.uniform(5, 7); k = rng.uniform(1.4, 1.9)               # and >= 10 % of the frame's width
+            ang = -sgn * half * rng.uniform(.45, .65)
+            if abs(ang) + math.atan(k * .5 / d) < half * .9 and spots.free(*bearing(f, ang, d), k * .5): x, y = bearing(f, ang, d); break
         else: continue
-        kind = 'log' if rng.random() < .4 else 'boulder'
-        objs, size = build(kind); put(objs, x, y, .8, sink=.1, scale=(rng.uniform(1.2, 1.6) / size if kind == 'boulder' else 1.0), anchor=True)
+        objs, size = build('boulder'); put(objs, x, y, k * .5, sink=k * .15, scale=k / size, anchor=True)
     # 1b. 3-5 clumps >= 0.8 m across in the 5-25 m band of every key shot, not hidden behind a trunk
     tr2 = np.array(trees_xy) if len(trees_xy) else np.zeros((0, 2))
     def hidden(c_, p_):
@@ -174,7 +181,10 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
             if placed >= int(rng.integers(4, 6)): break
             p_ = bearing(f, rng.uniform(-.8, .8) * half, rng.uniform(5, 25))
             if hidden(route[f][:2], p_) or not spots.free(p_[0], p_[1], .9): continue
-            clump(p_[0], p_[1], int(rng.integers(10, 19)), rng.uniform(.8, 1.4)); placed += 1
+            clump(p_[0], p_[1], int(rng.integers(10, 19)), rng.uniform(.8, 1.4), near=float(np.linalg.norm(p_ - route[f][:2])) < 12); placed += 1
+        for _ in range(2):                                             # two in the lower third: 4-7 m ahead
+            p_ = bearing(f, rng.uniform(-.55, .55) * half, rng.uniform(4, 7))
+            if spots.free(p_[0], p_[1], .9): clump(p_[0], p_[1], int(rng.integers(10, 16)), rng.uniform(.9, 1.5), near=True)
     # 2. more set pieces along the lane, one every ~14 m, alternating sides
     if vignettes:
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(lane[:, :2], axis=0), axis=1))]); s_ = 1
@@ -207,8 +217,7 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         tx, ty = near[int(rng.integers(len(near)))]; a = rng.uniform(0, 2 * math.pi); x, y = tx + math.cos(a) * 2.5, ty + math.sin(a) * 2.5
         if spots.free(x, y, 1.0): objs, H = build('snag'); put(objs, x, y, 1.0, sink=.2, anchor=True)
     # 4. every trunk near the lane grounded: a snow collar and a little litter at its foot
-    for tx, ty in near:
-        objs, _ = build('collar'); k = rng.uniform(.8, 1.4); put(objs, tx, ty, 0, sink=0, scale=k); anchors.append((tx, ty, .5))
+    for tx, ty in near: anchors.append((tx, ty, .5))                 # trunks are anchors for litter (no collar meshes: they terrace)
     # 5. ground cover: 70 % in clumps of 8-20 at the feet of things, 30 % thin
     for (ax, ay, ar) in list(anchors):
         if rng.random() < .3: continue
@@ -221,19 +230,22 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
     if house is not None:
         at, hrot = house
         for lx in (-2.6, 2.6):
-            objs, _ = viking.brazier(int(rng.integers(1, 99))); p = at(lx, 5.5, 0); put(objs, p[0], p[1], 1.0, sink=.25, anchor=True)
+            objs, _ = viking.brazier(int(rng.integers(1, 99))); p = at(lx, 5.5, 0); put(objs, p[0], p[1], 1.0, sink=.06, anchor=True)
         pa = math.atan2(at(0, 1, 0)[1] - at(0, 0, 0)[1], at(0, 1, 0)[0] - at(0, 0, 0)[0])
-        for lx in (-3.0, 3.0):                                          # fences along both sides of the approach, inside the station's frame
-            objs, _ = viking.fence(int(rng.integers(1, 99)), angle=0.0); p = at(lx, 10.5, 0); put(objs, p[0], p[1], 5.0, rz=pa, sink=.1, anchor=True)
-        objs, _ = viking.camp(int(rng.integers(1, 99))); p = at(-6.5, 15, 0); put(objs, p[0], p[1], 3.0, sink=.05, anchor=True)
+        cam_l = np.array([8.0, 22.0]); dl = -cam_l / np.linalg.norm(cam_l); pl_ = np.array([-dl[1], dl[0]])   # the station camera (house-local)
+        ca_ = math.atan2(*(np.array(at(*(cam_l + dl), 0)[:2]) - np.array(at(*cam_l, 0)[:2]))[::-1])
+        for sgn_ in (-1, 1):                                            # fences 6-8 m from the camera, 2.5 m either side of its line to the door
+            q = cam_l + dl * 7 + pl_ * 2.5 * sgn_; objs, _ = viking.fence(int(rng.integers(1, 99)), angle=0.0); p = at(q[0], q[1], 0)
+            put(objs, p[0], p[1], 4.0, rz=ca_, sink=.1, anchor=True)
+        q = cam_l + dl * 13 + pl_ * 4.5; objs, _ = viking.camp(int(rng.integers(1, 99))); p = at(q[0], q[1], 0); put(objs, p[0], p[1], 3.0, sink=.05, anchor=True)
         wp = []
         for row in range(6):                                           # a woodpile 1.1 m high, 2.3 m long, against the wall
             for k in range(12 - (row > 3)):
                 y0 = (k - (11 - (row > 3)) / 2) * .19 + rng.normal(0, .01); z0 = .1 + row * .17
                 wp.append((Vector((-.6, y0, z0)), Vector((.6, y0 + rng.normal(0, .02), z0)), rng.uniform(.08, .1)))
         wo = viking.split_logs('woodpile', wp, vg.wood_material('snag'), rng); p = at(5.3, 1.0, 0); put([wo], p[0], p[1], 1.0, rz=hrot, sink=0, anchor=True)
-        for _ in range(16):
-            a = rng.uniform(0, 2 * math.pi); d = rng.uniform(7, 14); p = at(math.cos(a) * d, math.sin(a) * d, 0)
+        for q in ([-6, 7], [6, 6], [-8, 2], [8, 1]) + tuple([rng.uniform(-12, 12), rng.uniform(-6, 14)] for _ in range(12)):   # the dome's shoulders, then more
+            p = at(q[0], q[1], 0)
             clump(p[0], p[1], int(rng.integers(6, 14)), rng.uniform(.6, 1.4))
     vg.feather(out)
     print(f'DRESS done: {len(out)} objects, {len(anchors)} anchors', flush=True)

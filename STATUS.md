@@ -218,6 +218,11 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   (2) NEW ORDER of stages: 6 architecture (each building on its own, own critic loop) -> 7 final light/grade -> 5 dress
   the other zones (with architecture also filling empty places). (3) Before stage 7: cache the heavy pieces (vignettes,
   boulder/plant pools) in a library .blend and save the built scene, so light rounds only re-render.
+- Zone 1 critic: r1 4, r2 4.5, r3 4.5 (f160 6.5 best). Research (props in snow): NO separate skirt meshes (fine skirt on the
+  0.8 m terrain always terraces); stamp drifts INTO the terrain heightfield: H = land + drift stamps (R = 2-2.5 r, peak
+  .2-.3 h <= .3 m, smoothstep falloff, 1.5-2x stretched to lee, -5 cm windward scoop, smooth-max combine) + tree wells
+  (-.2..-.4 m within .7 crown, deepest downhill); terrain 0.2-0.25 m near the camera; bury rocks 20-35 % h, logs 30-50 %
+  diam; later: prop bottoms blend to ground (Data Transfer normals, ground_dz attribute). r4 = skirts removed (interim).
 - PC: WSL now has 24 GB (owner set .wslconfig); all 4 zone stills in ONE process: ~9.5 min a round (peak 17 GB).
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
