@@ -760,12 +760,12 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
     key_value(doorm.node_tree.nodes['lay'].outputs[0], ((0, 1.0), (ps, 1.0), (ps + 14, 0.0)))   # the snow slides off as the planks lift
     print('PORTAL pieces', len(pieces), 'last landing', land, 'end', END, flush=True)
 
-def bake(objs):
+def bake(objs, prefixes=('stone', 'plank')):
     """Apply the stones' and planks' modifiers (chamfer, remesh, dents, the cut glyphs and carving) once, and drop the
     cutters: unbaked, every frame re-ran them on the CPU (10 s a frame with the GPU idle) just because the pieces move."""
     dg = bpy.context.evaluated_depsgraph_get(); n = 0
     for o in objs:
-        if o.type != 'MESH' or not o.modifiers or not o.name.startswith(('stone', 'plank')) or o.name.endswith(('.cut', '.light')): continue
+        if o.type != 'MESH' or not o.modifiers or not o.name.startswith(prefixes) or o.name.endswith(('.cut', '.light')): continue
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); old = o.data; o.modifiers.clear(); o.data = me; bpy.data.meshes.remove(old); n += 1
         bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()   # booleans can leave a stone inside out (a black blob in flight)
     for o in [o for o in objs if o.name.endswith('.cut')]: bpy.data.objects.remove(o)
