@@ -54,6 +54,14 @@ def settle(objs, x, y, rz, land, sink=.05):
     else: z = float(land(np.array([x]), np.array([y]))[0])
     for o in objs:
         if o.parent is None: o.location += Vector((x, y, z))
+    for o in objs:                                                    # snow skirts follow the terrain vertex by vertex: on a slope a flat
+        if o.type != 'MESH' or not any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet')): continue   # one floats as a pale sheet
+        M = o.matrix_world; Mi = M.inverted(); me = o.data
+        if any(abs(M[i][j] - (1 if i == j else 0)) > 1e-4 for i in range(3) for j in range(3) if i == 2 or j == 2): continue   # tilted: leave it
+        co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        w = np.array([M @ Vector(c) for c in co])
+        w[:, 2] += land(w[:, 0], w[:, 1]) - z
+        co = np.array([Mi @ Vector(c) for c in w]); me.vertices.foreach_set('co', co.astype(np.float32).ravel()); me.update()
 
 def clear_view(sc, lines, r=3.5):
     """Remove trees standing within r m of a line of sight (a station's camera to what it looks at)."""
@@ -65,7 +73,7 @@ def clear_view(sc, lines, r=3.5):
             if np.linalg.norm(p - (a + t * (b - a))) < r: bpy.data.objects.remove(o); gone += 1; break
     print('DRESS cleared', gone, 'trees from the views', flush=True)
 
-def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True, views=()):
+def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True, views=(), focus=()):
     rng = np.random.default_rng(seed); out = []
     if views: clear_view(sc, views); trees_xy = [tuple(o.location[:2]) for o in sc.objects if o.name.startswith('tree')]
     spots = Spots(trees_xy, .7); pool = Pool(rng)
@@ -125,6 +133,17 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
                     (lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
             objs, size = pool.get(kind, {'tuft': 10, 'matted': 6, 'twig': 6}.get(kind, 4), build)
             put(objs, x, y, max(.25, size * .4), sink=.01); ng += 1
+    # 4b. extra cover in front of the key shots, 2-15 m from the camera
+    for f in focus:
+        c = route[f]; fw = route[min(f + 3, len(route) - 1)] - route[max(f - 3, 0)]; fw = fw[:2] / (np.linalg.norm(fw[:2]) + 1e-9); sd = np.array([-fw[1], fw[0]])
+        for _ in range(60):
+            d = rng.uniform(2, 15); cx, cy = c[:2] + fw * d + sd * rng.uniform(-.75, .75) * d
+            kind = rng.choice(['tuft', 'matted', 'dwarf', 'lingon', 'twig', 'boulder'], p=[.35, .15, .15, .12, .13, .1])
+            if not spots.free(cx, cy, .4): continue
+            if kind == 'boulder': objs, size = pool.get('boulder', 10, lambda sd_: (lambda r, ps, sz: ([r, *ps], sz))(*boulder.boulder(srcs[sd_ % len(srcs)], sd_)))
+            elif kind == 'twig': objs, size = pool.get('twig', 6, lambda sd_: (lambda o, ps, sz: ([o, *ps], sz))(*props.branch(branches[sd_ % len(branches)], sd_)))
+            else: objs, size = pool.get(kind, {'tuft': 10, 'matted': 6}.get(kind, 4), lambda sd_, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd_)))
+            put(objs, cx, cy, max(.3, size * .45), sink=0 if kind == 'boulder' else .01); ng += 1
     # 5. Viking traces round the house: braziers by the door, a carved post where the path enters the wood, the camp
     if house is not None:
         at, hrot = house

@@ -570,7 +570,7 @@ elif MODE == 'art':
         txy = [tuple(o_.location[:2]) for o_ in sc.objects if o_.name.startswith('tree')]
         if len(wood_f): dress.dress(sc, route, land, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
                                     house=(lambda lx, ly, lz: at_house(lx, ly, float(land(np.array([at_house(lx, ly, 0)[0]]), np.array([at_house(lx, ly, 0)[1]]))[0])), HROT),
-                                    views=[STATIONS['house']])
+                                    views=[STATIONS['house']], focus=[int(os.environ.get(k_, d_)) for k_, d_ in (('F1', 120), ('F2', 430), ('F3', 600)) if int(wood_f[0]) <= int(os.environ.get(k_, d_)) <= int(wood_f[-1])])
         print('DRESS wood frames', int(wood_f[0]) if len(wood_f) else None, int(wood_f[-1]) if len(wood_f) else None, flush=True)
     groundm = land_material('ground', 0, FOGC)
     fine.data.materials.append(groundm)
