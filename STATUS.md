@@ -186,5 +186,12 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   (peaks=0); never put a `# comment` in the middle of a `;`-joined line when patching (it silently drops the rest).
 - r10: tallstump 7 -> ALL SIX at 7+ (batch 1 done 2026-11-26 02:10). Gallery for the owner (show it when he writes):
   https://claude.ai/artifact/Q1xLfdEz6Jrzn58Nq3HbBf
-- Next: batch 2 (Viking traces:
+- Batch 2 started 2026-11-26 ~02:30 in `spikes/north/viking.py` (kinds fence, brazier, post, camp; `vignettes.run_stage`
+  shared; renders `vik_*`). Critic (fresh agent, stricter) round 2: fence 6, brazier 5.5, post 4.5, camp 4.
+  Its fixes: poles tapered 12->8 cm + broken rail hanging at 15 deg + figure-8 lashing round crossing AND rail; brazier
+  warm 1900 K light 10 cm over the bowl, flames 1.3-1.5x bowl height, band cut into all 4 faces, granite texture 2-3x
+  larger, drift via a dense outline (box/post drifts comb); post band inset in grey wood (no red), chamfered cap + notched
+  neck, no floating bead ring; camp: char black with thin ember cracks only, orange flames, light 1900 K -40%, thin bench
+  snow, crates in a plank material (snag rings make them read as stumps).
+- Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
