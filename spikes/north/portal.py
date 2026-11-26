@@ -126,8 +126,8 @@ def door_material():
     rp = N(nt, 'ShaderNodeValue'); rp.name = rp.label = 'ringpre'; br = N(nt, 'ShaderNodeValue'); br.name = br.label = 'breath'
     bn = N(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=1.5, Detail=2.0); L(dpv.outputs[0], bn.inputs['Vector']); L(br.outputs[0], bn.inputs['W'])
     breathe = M('MULTIPLY_ADD', bn.outputs['Fac'], .5, .5)                    # the light breathes along the strokes
-    leak = M('MULTIPLY', crack, M('MULTIPLY', carv.outputs[0], .5))           # light seeping out of the splits
-    lit = M('ADD', M('ADD', M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', sig, drawn), breathe), 5.0), M('MULTIPLY', halo, .8)), M('ADD', M('ADD', tip, M('MULTIPLY', trail, 6.0)), M('ADD', M('MULTIPLY', M('MULTIPLY', carving, breathe), M('MULTIPLY', carv.outputs[0], 3.0)), M('ADD', leak, M('MULTIPLY', M('MULTIPLY', sig, rp.outputs[0]), .05)))))
+    leak = M('MULTIPLY', crack, M('MULTIPLY', carv.outputs[0], 1.5))           # light seeping out of the splits
+    lit = M('ADD', M('ADD', M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', sig, drawn), breathe), 5.0), M('MULTIPLY', halo, .8)), M('ADD', M('ADD', tip, M('MULTIPLY', trail, 6.0)), M('ADD', M('MULTIPLY', M('MULTIPLY', carving, breathe), M('MULTIPLY', carv.outputs[0], 3.0)), M('ADD', leak, M('MULTIPLY', M('MULTIPLY', sig, rp.outputs[0]), .015)))))
     p.inputs['Emission Color'].default_value = (.08, .3, 1.0, 1); L(M('MULTIPLY', lit, front), p.inputs['Emission Strength'])
     return m
 
@@ -179,6 +179,8 @@ def glyph_light():
     return m
 
 GLYPHM = [None]   # the glyph light material, for animate()
+POOL = [None]     # the pool of light the door throws on the steps
+REBATE = [None]   # the dark stone behind the door's edge, shown once the door stands
 GLYPHS = {1: [((0, .26), (.26, 0)), ((.26, 0), (0, -.26)), ((0, -.26), (-.26, 0)), ((-.26, 0), (0, .26))],                       # lozenge (its eye: a round pupil, cut below)
           2: [((-.24, -.24), (.24, .24)), ((-.24, .24), (.24, -.24))],                                                         # cross
           3: [((0, -.32), (0, .32)), ((-.15, .16), (.15, .16)), ((-.15, -.16), (.15, -.16))]}                                 # barred stave
@@ -279,6 +281,7 @@ def carving_cutter():
     return o
 
 def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch, mark, rng, crown=False, crisp=False):
+    gs = min(1.0, (s1 - s0 - .2) / .66, (min(ra, rm, rb) - .25) / .66)  # the glyph kept 8 cm and more inside its stone's faces
     """One stone of the frame: its inner face follows the door's edge from s0 to s1, its joints run out along the
     edge's normals, its outer face steps through ra, rm, rb; three corners spalled off by age, chamfered, remeshed and
     dented; a marked stone has its glyph cut 5-10 cm into the face with a strip of light in the bottom of the cut.
@@ -308,17 +311,18 @@ def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch, mark, rng, crown=Fa
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
     extras = []
     if mark:                                                               # the glyph, cut in after the dents so its walls stay crisp
-        cutter = strokes(f'{name}.cut', GLYPHS[mark], -depth / 2 - .25, -depth / 2 + .1, .1, vee=.15); cutter.hide_render = True; cutter.display_type = 'WIRE'   # a chisel's V
+        segs = [(tuple(Vector(a) * gs), tuple(Vector(b) * gs)) for a, b in GLYPHS[mark]]
+        cutter = strokes(f'{name}.cut', segs, -depth / 2 - .25, -depth / 2 + .1, .11, vee=.15); cutter.hide_render = True; cutter.display_type = 'WIRE'   # a chisel's V
         if mark == 1:
-            pu = ring(f'{name}.pupil', [(.001, .07)], None, (0, 0), -depth / 2 - .25, -depth / 2 + .1); bm_ = bmesh.new(); bm_.from_mesh(cutter.data); bm_.from_mesh(pu.data); bm_.to_mesh(cutter.data); bm_.free()
+            pu = ring(f'{name}.pupil', [(.001, .07 * gs)], None, (0, 0), -depth / 2 - .25, -depth / 2 + .1); bm_ = bmesh.new(); bm_.from_mesh(cutter.data); bm_.from_mesh(pu.data); bm_.to_mesh(cutter.data); bm_.free()
         bo = o.modifiers.new('glyph', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'; bo.object = cutter
         try: bo.use_self = True
         except AttributeError: pass
         rim = o.modifiers.new('rim', 'BEVEL'); rim.width = .012; rim.segments = 2; rim.limit_method = 'ANGLE'   # the cut's rim worn round
         tx = bpy.data.textures.new(f'{name}.rim', 'CLOUDS'); tx.noise_scale = .03; dr = o.modifiers.new('rimwear', 'DISPLACE'); dr.texture = tx; dr.strength = .005; dr.texture_coords = 'LOCAL'
-        light = strokes(f'{name}.light', GLYPHS[mark], -depth / 2 + .055, -depth / 2 + .057, .03)   # deep in the V, where the walls meet
+        light = strokes(f'{name}.light', segs, -depth / 2 + .055, -depth / 2 + .057, .03)   # deep in the V, where the walls meet
         if mark == 1:
-            pl = ring(f'{name}.pl', [(.001, .05)], None, (0, 0), -depth / 2 + .055, -depth / 2 + .057); bm_ = bmesh.new(); bm_.from_mesh(light.data); bm_.from_mesh(pl.data); bm_.to_mesh(light.data); bm_.free()
+            pl = ring(f'{name}.pl', [(.001, .05 * gs)], None, (0, 0), -depth / 2 + .055, -depth / 2 + .057); bm_ = bmesh.new(); bm_.from_mesh(light.data); bm_.from_mesh(pl.data); bm_.to_mesh(light.data); bm_.free()
         extras = [cutter, light]
     return o, Vector((c2.x, dy, c2.y + DAIS)), extras
 
@@ -345,7 +349,7 @@ def sparks(n=80, seed=0):
     """Sparks rising off the door: points with their own speed and phase, carried up and wrapped by Scene Time, drawn as
     tiny glowing spheres; 'amount' (a Value in the node group) scales them in."""
     rng = np.random.default_rng(seed); me = bpy.data.meshes.new('sparks')
-    pts = np.stack([rng.normal(0, W2 * .55, n).clip(-W2 - .5, W2 + .5), rng.uniform(-.7, -.18, n), rng.uniform(0, 1, n)], -1); me.from_pydata(pts.tolist(), [], [])   # off the door's face, a few drifting past its edges
+    pts = np.stack([rng.uniform(-W2 - .3, W2 + .3, n), rng.uniform(-1.2, -.18, n), rng.uniform(0, 1, n)], -1); me.from_pydata(pts.tolist(), [], [])   # off the door's face, a few drifting past its edges
     o = bpy.data.objects.new('sparks', me); ng = bpy.data.node_groups.new('sparks', 'GeometryNodeTree')
     ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
     Nn = ng.nodes; L = ng.links.new
@@ -357,17 +361,17 @@ def sparks(n=80, seed=0):
             else: L(v, n.inputs[i])
         return n.outputs[0]
     gi = Nn.new('NodeGroupInput'); go = Nn.new('NodeGroupOutput'); st = Nn.new('GeometryNodeInputSceneTime'); pos = Nn.new('GeometryNodeInputPosition'); sx = Nn.new('ShaderNodeSeparateXYZ'); L(pos.outputs[0], sx.inputs[0])
-    idx = Nn.new('GeometryNodeInputIndex'); rv = Nn.new('FunctionNodeRandomValue'); rv.data_type = 'FLOAT'; rv.inputs['Min'].default_value = .004; rv.inputs['Max'].default_value = .012; L(idx.outputs[0], rv.inputs['ID'])
+    idx = Nn.new('GeometryNodeInputIndex'); rv = Nn.new('FunctionNodeRandomValue'); rv.data_type = 'FLOAT'; rv.inputs['Min'].default_value = .003; rv.inputs['Max'].default_value = .014; L(idx.outputs[0], rv.inputs['ID'])
     rise = mth('MULTIPLY_ADD', st.outputs['Frame'], rv.outputs['Value'], sx.outputs['Z'])   # each its own speed, its own phase
     zz = mth('MULTIPLY_ADD', mth('FRACT', rise), HA * .8, DAIS + .3)
-    xx = mth('MULTIPLY_ADD', mth('SINE', mth('MULTIPLY', rise, 9.0)), .2, sx.outputs['X'])
+    xx = mth('MULTIPLY_ADD', mth('SINE', mth('ADD', mth('MULTIPLY', rise, 7.0), mth('MULTIPLY', sx.outputs['Z'], 40.0))), .35, sx.outputs['X'])   # each wanders on its own phase
     cb = Nn.new('ShaderNodeCombineXYZ'); L(xx, cb.inputs['X']); L(sx.outputs['Y'], cb.inputs['Y']); L(zz, cb.inputs['Z'])
     sp = Nn.new('GeometryNodeSetPosition'); L(gi.outputs[0], sp.inputs['Geometry']); L(cb.outputs[0], sp.inputs['Position'])
     amt = Nn.new('ShaderNodeValue'); amt.name = amt.label = 'amount'; amt.outputs[0].default_value = 0.0
     ico = Nn.new('GeometryNodeMeshIcoSphere'); ico.inputs['Radius'].default_value = 1.0; ico.inputs['Subdivisions'].default_value = 1
     rs = Nn.new('FunctionNodeRandomValue'); rs.data_type = 'FLOAT'; rs.inputs['Min'].default_value = .6; rs.inputs['Max'].default_value = 1.6; rs.inputs['Seed'].default_value = 7; L(idx.outputs[0], rs.inputs['ID'])
     fadeout = mth('SUBTRACT', 1.0, mth('POWER', mth('FRACT', rise), 3.0))   # dying as they rise
-    iop = Nn.new('GeometryNodeInstanceOnPoints'); L(sp.outputs[0], iop.inputs['Points']); L(ico.outputs[0], iop.inputs['Instance']); sv = Nn.new('ShaderNodeCombineXYZ'); s1 = mth('MULTIPLY', mth('MULTIPLY', amt.outputs[0], .022), mth('MULTIPLY', rs.outputs['Value'], fadeout)); L(s1, sv.inputs['X']); L(s1, sv.inputs['Y']); L(mth('MULTIPLY', s1, 3.0), sv.inputs['Z']); L(sv.outputs[0], iop.inputs['Scale'])   # streaked upwards
+    iop = Nn.new('GeometryNodeInstanceOnPoints'); L(sp.outputs[0], iop.inputs['Points']); L(ico.outputs[0], iop.inputs['Instance']); sv = Nn.new('ShaderNodeCombineXYZ'); s1 = mth('MULTIPLY', mth('MULTIPLY', amt.outputs[0], .022), mth('MULTIPLY', rs.outputs['Value'], fadeout)); L(s1, sv.inputs['X']); L(s1, sv.inputs['Y']); L(mth('MULTIPLY', s1, 1.8), sv.inputs['Z']); L(sv.outputs[0], iop.inputs['Scale'])   # streaked upwards
     m = bpy.data.materials.new('spark'); m.use_nodes = True; pb = m.node_tree.nodes['Principled BSDF']; pb.inputs['Emission Color'].default_value = (.2, .5, 1.0, 1); pb.inputs['Emission Strength'].default_value = 25.0; pb.inputs['Base Color'].default_value = (0, 0, 0, 1)
     sm = Nn.new('GeometryNodeSetMaterial'); sm.inputs['Material'].default_value = m; L(iop.outputs[0], sm.inputs['Geometry']); L(sm.outputs[0], go.inputs[0])
     o.modifiers.new('sparks', 'NODES').node_group = ng
@@ -433,6 +437,13 @@ def build(seed):
     lt = bpy.data.objects.new('doorlight', Lt); lt.location = (0, -2.2, DAIS + SIG[1]); objs.append(lt)
     Ls = bpy.data.lights.new('doorspill', 'AREA'); Ls.color = (.2, .45, 1.0); Ls.size, Ls.energy = 3.4, 0; Ls.shape = 'RECTANGLE'; Ls.size_y = 7.0   # the door's light thrown on the arch's inner faces
     ls_ = bpy.data.objects.new('doorspill', Ls); ls_.location = (0, -.45, DAIS + HS / 2); ls_.rotation_euler = (-math.pi / 2, 0, 0); objs.append(ls_)
+    rb_ = [Vector((x, z)) for x, z in [(-W2 - .18, -.05)] + [(math.sin(a) * 0 + x_, top(x_) + .16) for x_ in np.linspace(-W2 - .18, W2 + .18, 24) for a in (0,)] + [(W2 + .18, -.05)]]
+    me = bpy.data.meshes.new('rebate'); me.from_pydata([(q.x, PT / 2 + .06, q.y + DAIS) for q in rb_], [], [tuple(range(len(rb_)))])   # dark stone behind the door's edge: no sky between door and arch
+    rm_ = bpy.data.materials.new('rebate'); rm_.use_nodes = True; rm_.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.01, .011, .012, 1); me.materials.append(rm_)
+    rbo = bpy.data.objects.new('rebate', me); objs.append(rbo); REBATE[0] = rbo
+    Lp = bpy.data.lights.new('doorpool', 'SPOT'); Lp.color = (.2, .45, 1.0); Lp.spot_size = math.radians(100); Lp.spot_blend = .8; Lp.shadow_soft_size = .6; Lp.energy = 0
+    lp = bpy.data.objects.new('doorpool', Lp); lp.location = (0, -.6, DAIS + 2.2); lp.rotation_euler = (math.radians(55), 0, 0); objs.append(lp)   # down and forward onto the steps and the snow
+    POOL[0] = Lp
     animate(pieces, rng, slabm, doorm, mm, amt, Lt, puffs, Ls)
     return objs
 
@@ -444,6 +455,8 @@ def fallen(p, rng, taken):
         if k == 'slab':
             side = 1 if p['centre'].x > .1 else -1 if p['centre'].x < -.1 else rng.choice([-1, 1])
             q = Vector((side * rng.uniform(2.4, 8.5), rng.uniform(-4.5, 5.0), 0))   # rolled off the dais, some far into the snow
+        elif k == 'plank':                                                 # the planks fell forward in the order they stood: each rises in its own lane
+            q = Vector((p['centre'].x * 1.6 + rng.normal(0, .12), rng.uniform(-5.6, -4.4), 0)); break
         else:
             a = rng.uniform(0, 2 * math.pi); r = rng.uniform(2.0, 7.5); q = Vector((math.cos(a) * r, math.sin(a) * r * .8, 0))
         if all((q.xy - t.xy).length > (1.1 if k == 'slab' else 1.0) for t in taken): break
@@ -454,77 +467,104 @@ def fallen(p, rng, taken):
         edge_on = rng.random() < .3                                        # some lie on edge, half buried
         R = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 4, 'Z') @ Matrix.Rotation((math.pi / 2 if edge_on else 0) + rng.normal(0, .25), 4, 'X') @ Matrix.Rotation(rng.normal(0, .25), 4, 'Y')
         return Matrix.Translation(q + Vector((0, 0, z0 + (.1 if edge_on else .15) + .3 * near - rng.uniform(0, .3)))) @ R
-    R = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 4, 'Y') @ Matrix.Rotation(math.pi / 2 * rng.choice([-1, 1]) + rng.normal(0, .12), 4, 'X')   # a plank on its face, askew
+    R = Matrix.Rotation(rng.normal(0, .12), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .15), 4, 'Y') @ Matrix.Rotation(math.pi / 2 * rng.choice([-1, 1]) + rng.normal(0, .1), 4, 'X')   # a plank on its face, pointing out from the door
     return Matrix.Translation(q + Vector((0, 0, z0 + .12 + .05 * near))) @ R
 
 def key_value(sock, pts):
     for f, v in pts: sock.default_value = v; sock.keyframe_insert('default_value', frame=f)
 
 def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
-    """The gathering, in one breath: each piece hangs from an empty at its place and starts where it lies fallen. While
-    the marks stir, the marked stones lift and tremble. Then, one after another, each flies a single unbroken curve
-    from the ruin into its place, turning over and over on an axis of its own, settling in the last fifth and landing
-    a hair past before it seats: the stones foot to crown, alternating sides; then the planks centre outwards, each
-    sweeping in from the front down its own lane so none crosses another; then the bands swing in from the side.
-    When the last piece lands the sigil draws itself and the rest of the light follows (KEY, END set here)."""
+    """The gathering as one wave, not a queue: all the stones rise together out of the ruin (each a little early or
+    late, tumbling on its own axis) into an exploded arch hanging round the door's place, drift there turning slowly,
+    then all draw in together to their places; the planks do the same a beat behind, hanging fanned out in front of
+    the arch and closing in down their own lanes (they keep their order, so none crosses another); the bands swing in
+    last. Nothing stops: a piece is always moving until it seats. When the last lands, the light (KEY, END set here)."""
     global END
     sc = bpy.context.scene; taken = []
-    order = {k: sorted([p for p in pieces if p['kind'] == k], key=lambda p: p['seq']) for k in ('slab', 'plank', 'band')}
     for p in pieces: p['R0'] = fallen(p, rng, taken)
-    t0 = 12; s = t0; times = {}
-    for r, p in enumerate(order['slab']): times[id(p)] = (t0 + int(r * 2.0 + rng.uniform(0, 3)), int(rng.uniform(16, 23)))
-    last = max(a for a, d in times.values())
-    for r, p in enumerate(order['plank']): times[id(p)] = (last - 6 + int(r * 3.2 + rng.uniform(0, 2)), int(rng.uniform(17, 21)))
-    pl = max(a + d for a, d in (times[id(p)] for p in order['plank']))
-    for r, p in enumerate(order['band']): times[id(p)] = (pl - 6 + 4 * r, 14)
     centre = Vector((0, 0, DAIS + HS / 2))
     bez = lambda P, t: P[0] * (1 - t) ** 3 + P[1] * 3 * (1 - t) ** 2 * t + P[2] * 3 * (1 - t) * t * t + P[3] * t ** 3
     ease = lambda t: t * t * (3 - 2 * t)
+    rnd_q = lambda a: Quaternion(Vector(rng.normal(0, 1, 3)).normalized(), a)
+    plan = {}
+    for p in pieces:
+        k = p['kind']; l1 = p['centre']
+        if k == 'slab':
+            out = Vector((l1.x - centre.x, 0, l1.z - centre.z)).normalized()
+            h = l1 + out * rng.uniform(1.8, 3.0) + Vector((0, -rng.uniform(1.0, 2.2), rng.uniform(.3, 1.2)))   # the exploded arch
+            plan[id(p)] = dict(s1=10 + rng.uniform(0, 10), d1=rng.uniform(18, 26), s2=50 + rng.uniform(0, 10), d2=rng.uniform(15, 20), h=h, out=out,
+                               A=rng.uniform(.8, 1.8) * math.pi * rng.choice([-1, 1]), qh=rnd_q(rng.uniform(.3, .8)))
+        elif k == 'plank':
+            h = Vector((l1.x * 1.3, l1.y - rng.uniform(2.2, 2.7), l1.z + rng.uniform(.6, 1.3)))   # fanned out in front, in their order
+            plan[id(p)] = dict(s1=22 + rng.uniform(0, 8), d1=rng.uniform(18, 24), s2=70 + rng.uniform(0, 7), d2=rng.uniform(15, 19), h=h, out=Vector((0, -1, 0)),
+                               A=rng.uniform(1.0, 1.6) * math.pi * rng.choice([-1, 1]), qh=Quaternion((1, 0, 0), rng.normal(0, .3)))
+    wake = [p['R0'].translation for p in pieces if p['kind'] == 'slab' and any(c.name.endswith('.light') for o in p['objs'] for c in o.children)]
+    origin = sum(wake, Vector()) / max(len(wake), 1)                       # the rise spreads out from the woken stones like a ring on water
+    for p in pieces:
+        v = plan.get(id(p))
+        if v is None: continue
+        lag = (p['R0'].translation - origin).length
+        if p['kind'] == 'slab':
+            v['s1'] = 10 + lag * .9 + rng.uniform(0, 2.5); v['s2'] = 50 + (p['centre'].z - DAIS) * 1.1 + rng.uniform(0, 2.5)   # the gather zips up the arch to the keystone
+        else:
+            v['s1'] = 22 + abs(p['centre'].x) * 1.5 + rng.uniform(0, 2); v['s2'] = 74 + abs(p['centre'].x) * 1.6 + rng.uniform(0, 2)   # the planks from the middle outwards
+    pl = max(v['s2'] + v['d2'] for v in plan.values())
+    for r, p in enumerate([p for p in pieces if p['kind'] == 'band']):
+        sd = rng.choice([-1, 1]); l1 = p['centre']
+        plan[id(p)] = dict(s1=pl - 10 + 4 * r, d1=8, s2=pl - 2 + 4 * r, d2=10, h=l1 + Vector((sd * 2.4, -1.4, .5)), out=Vector((sd, 0, 0)), A=sd * math.pi, qh=Quaternion((0, 0, 1), sd * .6))
     for i, p in enumerate(pieces):
         e = bpy.data.objects.new(f'piv{i}', None); e.rotation_mode = 'QUATERNION'; F = Matrix.Translation(p['centre'])
         for o in p['objs']: o.parent = e; o.matrix_parent_inverse = F.inverted()
-        l0, q0, _ = p['R0'].decompose(); l1, q1, _ = F.decompose(); s, d = times[id(p)]; k = p['kind']
-        if k == 'slab':                                                    # up out of the heap, round from outside and in front
-            out = Vector((l1.x - centre.x, 0, l1.z - centre.z)).normalized()
-            P = [l0, l0 + Vector((rng.normal(0, .6), rng.normal(-.5, .6), rng.uniform(1.2, 2.4))),
-                 l1 + out * rng.uniform(.8, 1.8) + Vector((0, -rng.uniform(.8, 1.8), rng.uniform(.4, 1.2))), l1]
-            axis = Vector(rng.normal(0, 1, 3)).normalized(); A = rng.uniform(.8, 2.2) * math.pi * rng.choice([-1, 1])
-        elif k == 'plank':                                                 # flipping over, then straight in down its own lane
-            P = [l0, l0 + Vector((rng.normal(0, .4), -1.0, rng.uniform(1.0, 2.0))), Vector((l1.x, l1.y - rng.uniform(2.2, 2.8), l1.z + rng.uniform(.2, .8))), l1]
-            axis = Vector((rng.normal(0, .4), rng.normal(0, .3), 1.0)).normalized() if rng.random() < .5 else Vector((1.0, rng.normal(0, .3), rng.normal(0, .3))).normalized()
-            A = rng.uniform(1.0, 2.0) * math.pi * rng.choice([-1, 1])
-        else:                                                              # a band swings in from its side
-            sd = rng.choice([-1, 1]); P = [l0, l0 + Vector((0, 0, 1.5)), l1 + Vector((sd * 2.6, -1.4, .3)), l1]
-            axis = Vector((0, 0, 1)); A = sd * math.pi
-        qa = Quaternion(axis, -A) @ q1; prev = None
-        keys = [(0, l0, q0), (s, l0, q0)]
-        for t in (.12, .25, .38, .5, .62, .74, .86, 1.0):
-            te = ease(t); tr = min(1.0, te / .8)                           # the turning is done by four fifths of the way
-            q = Quaternion(axis, A * tr) @ q0.slerp(qa, tr)
-            keys.append((s + round(t * d), bez(P, te) + ((P[3] - P[2]).normalized() * .05 if t == 1.0 else Vector()), q))
-        keys.append((s + d + 3, l1, q1))
-        for f, l, q in keys:
-            q = q.copy()
+        l0, q0, _ = p['R0'].decompose(); l1, q1, _ = F.decompose(); v = plan[id(p)]
+        qh = v['qh'] @ q1; axis = Vector(rng.normal(0, 1, 3)).normalized(); A = v['A']; qa = Quaternion(axis, -A) @ qh
+        pk = p['kind'] == 'plank'; seed_ = rng.uniform(0, 100)
+        if pk: axis = Vector((1, 0, 0))                                    # a plank only turns about the cross axis: it never sweeps into the next lane
+        h = v['h']; h2 = h + Vector((0 if pk else rng.normal(0, .15), 0, .25)); sway = Vector((1, 0, 0)) if pk else Vector(rng.normal(0, 1, 3)).normalized(); w = rng.uniform(.25, .6)
+        qa = Quaternion(axis, -A) @ qh
+        s1, a1, s2 = v['s1'], v['s1'] + v['d1'], max(v['s2'], v['s1'] + v['d1'] + 2); a2 = s2 + v['d2']
+        P1 = [l0, l0 + Vector((0 if pk else rng.normal(0, .4), rng.normal(-.3, .4), rng.uniform(1.4, 2.4))), h - Vector((0, 0, .6)), h]
+        def curl(f, amp):                                                  # a slow wandering drift laid over the path (noise, never in a plank's x)
+            n = noise.noise_vector(Vector((f * .035, seed_, 0))) * amp
+            return Vector((0 if pk else n.x, n.y, n.z))
+        P2 = [h2, h2 + Vector((0, -.15, .15)), l1 + v['out'] * .35 + Vector((0, -.25, 0)), l1]
+        def pose(f):
+            if f <= s1: return l0, q0
+            if f <= a1:                                                    # rising: quick off the ground, slowing into the hang, tumbling
+                u = (f - s1) / (a1 - s1); t = 1 - (1 - u) ** 2.2; return bez(P1, t) + curl(f, .25 * t), Quaternion(axis, A * t) @ q0.slerp(qa, t)
+            if f <= s2:                                                    # hanging in the exploded arch, breathing, turning slowly
+                u = (f - a1) / max(s2 - a1, 1e-3); return h.lerp(h2, ease(u)) + curl(f, .25), Quaternion(sway, w * u) @ qh
+            if f <= a2:                                                    # drawn in, faster and faster, like a magnet: settled by the last sixth
+                u = (f - s2) / (a2 - s2); t = u ** 1.8; return bez(P2, t) + curl(f, .25 * (1 - t)), (Quaternion(sway, w) @ qh).slerp(q1, min(1.0, t / .85))
+            return l1, q1
+        frames = [0] + list(np.arange(math.floor(s1), math.ceil(a2) + 1, 2.0))
+        prev = None
+        for f in frames:
+            l, q = pose(float(f)); q = q.copy()
             if prev is not None and prev.dot(q) < 0: q.negate()
             prev = q; e.location = l; e.rotation_quaternion = q
-            e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
+            e.keyframe_insert('location', frame=int(f)); e.keyframe_insert('rotation_quaternion', frame=int(f))
+        dn = (P2[3] - P2[2]).normalized(); fe = int(math.ceil(a2))             # it lands a hair past its seat and springs back
+        for f, l in ((fe + 2, l1 + dn * .06), (fe + 5, l1 - dn * .015), (fe + 8, l1)):
+            e.location = l; e.rotation_quaternion = prev; e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
         marked = any(o.name.startswith('stone') and any(c.name.endswith('.light') for c in o.children) for o in p['objs'])
         if marked:                                                         # the stir: a marked stone lifts off the snow and trembles
-            for f in range(4, max(5, s - 1), 2):
+            for f in range(4, max(5, int(s1) - 1), 2):
                 e.location = l0 + Vector((rng.normal(0, .015), rng.normal(0, .015), .05 * min(1.0, (f - 4) / 6))); e.keyframe_insert('location', frame=f)
-        p['land'] = s + d + 3; sc.collection.objects.link(e)
+        p['land'] = int(math.ceil(a2)) + 8; sc.collection.objects.link(e)
     land = max(p['land'] for p in pieces)
     KEY.update(stir=(4, 16), sigil=(land + 2, land + 16), carve=(land + 8, land + 22), mist=(land + 10, land + 30), sparks=(land + 12, land + 40))
     END = land + 40; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
+    door_in = max(p['land'] for p in pieces if p['kind'] == 'plank')
+    for f, hide in ((0, True), (door_in - 1, True), (door_in, False)): REBATE[0].hide_render = hide; REBATE[0].keyframe_insert('hide_render', frame=f)
     for sd_ in (-1, 1):                                                    # blue light flashing on the snow under each heap as the marks stir
-        hp = [p['R0'].translation for p in order['slab'] if (p['centre'].x > 0) == (sd_ > 0)]
+        hp = [p['R0'].translation for p in pieces if p['kind'] == 'slab' and (p['centre'].x > 0) == (sd_ > 0)]
         Lh = bpy.data.lights.new(f'stir{sd_}', 'POINT'); Lh.color = (.2, .45, 1.0); Lh.shadow_soft_size = .5
         lh = bpy.data.objects.new(f'stir{sd_}', Lh); lh.location = sum(hp, Vector()) / len(hp) + Vector((0, 0, .3)); sc.collection.objects.link(lh)
         for f, v in ((0, 0), (4, 0), (10, 60), (18, 6), (28, 0)): Lh.energy = v; Lh.keyframe_insert('energy', frame=f)
     key_value(GLYPHM[0].node_tree.nodes['pre'].outputs[0], ((0, 0), (4, 0), (10, 2.6), (16, .5), (28, .04), (END, .04)))   # the stir: a pulse near sigil strength, then barely an ember
     key_value(GLYPHM[0].node_tree.nodes['glow'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
     key_value(doorm.node_tree.nodes['sigil'].outputs[0], ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 1.0), (END, 1.0)))
-    key_value(doorm.node_tree.nodes['ringpre'].outputs[0], ((0, 0), (KEY['sigil'][0] - 6, 0), (KEY['sigil'][0], 1.0), (END, 1.0)))
+    key_value(doorm.node_tree.nodes['ringpre'].outputs[0], ((0, 0), (KEY['sigil'][0] - 8, 0), (KEY['sigil'][0], 1.0), (END, 1.0)))   # the path glimmers only as the pen arrives
     key_value(doorm.node_tree.nodes['carve'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
     key_value(doorm.node_tree.nodes['breath'].outputs[0], ((0, 0), (END, 4.0)))
     key_value(mistm.node_tree.nodes['mist'].outputs[0], ((0, 0), (KEY['mist'][0], 0), (KEY['mist'][1], 1.0), (END, 1.0)))
@@ -535,6 +575,7 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
             mo.location = l + Vector((out * .35 * dd, -.15 * dd, .3 * dd)); mo.scale = (s_, s_, s_)
             mo.keyframe_insert('location', frame=f); mo.keyframe_insert('scale', frame=f)
     for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['carve'][1], 200), (END, 200)): Ls.energy = v; Ls.keyframe_insert('energy', frame=f)
+    for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 250), (KEY['carve'][1], 600), (END, 600)): POOL[0].energy = v; POOL[0].keyframe_insert('energy', frame=f)
     key_value(amt.outputs[0], ((0, 0), (KEY['sparks'][0], 0), (KEY['sparks'][0] + 8, 1.0), (END, 1.0)))
     for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 350), (KEY['carve'][1], 750), (END, 750)): Lt.energy = v; Lt.keyframe_insert('energy', frame=f)
     print('PORTAL pieces', len(pieces), 'last landing', land, 'end', END, flush=True)
@@ -546,6 +587,7 @@ def bake(objs):
     for o in objs:
         if o.type != 'MESH' or not o.modifiers or not o.name.startswith(('stone', 'plank')) or o.name.endswith(('.cut', '.light')): continue
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); old = o.data; o.modifiers.clear(); o.data = me; bpy.data.meshes.remove(old); n += 1
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()   # booleans can leave a stone inside out (a black blob in flight)
     for o in [o for o in objs if o.name.endswith('.cut')]: bpy.data.objects.remove(o)
     print('PORTAL baked', n, flush=True)
 
