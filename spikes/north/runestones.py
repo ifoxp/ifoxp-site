@@ -39,25 +39,27 @@ SIGNS = {
             ((-.34, -.5), (.34, -.5)), ((-.2, 0), (.2, 0)), ((-.34, -.5), (.2, 0)), ((.34, -.5), (-.2, 0)),           # cross-bars, braces
             ((-.62, .45), (.62, .45)), ((-.62, .45), (-.62, .33)), ((.62, .45), (.62, .33))]                          # the arm, the insulators
            + _sag((-.62, .33), (-1.08, .36), .2, 4) + _sag((.62, .33), (1.08, .36), .2, 4),                               # the wires sagging away
-    'volumes': [s for k in range(3) for s in [((-.62, -.55 + .32 * k), (.18, -.78 + .32 * k)), ((.18, -.78 + .32 * k), (.62, -.5 + .32 * k)),
-                                               ((-.62, -.55 + .32 * k), (-.62, -.43 + .32 * k)), ((.62, -.5 + .32 * k), (.62, -.38 + .32 * k)),
-                                               ((.18, -.78 + .32 * k), (.18, -.66 + .32 * k))]]                      # three sheets stacked, their edges
-               + [((-.62, .41), (.18, .18)), ((.18, .18), (.62, .46)), ((.62, .46), (-.18, .69)), ((-.18, .69), (-.62, .41)),   # the top sheet
-                  ((-.3, .42), (.1, .3)), ((-.16, .5), (.3, .37)), ((-.02, .58), (.28, .49))],                        # lines of writing on it
+    'volumes': [s for (x0, x1, z0) in ((-.66, .62, -.78), (-.56, .5, -.46), (-.62, .44, -.14)) for s in
+                [((x0, z0), (x1, z0)), ((x1, z0), (x1, z0 + .28)), ((x1, z0 + .28), (x0, z0 + .28)), ((x0, z0 + .28), (x0, z0)),   # three bound volumes, stacked askew
+                 ((x0 + .14, z0), (x0 + .14, z0 + .28)), ((x1 - .14, z0), (x1 - .14, z0 + .28))]]                     # their straps
+               + [((-.5, .2), (-.1, .48)), ((-.1, .48), (.28, .2)), ((-.1, .48), (-.1, .78)), ((-.1, .78), (-.22, .66)), ((-.1, .78), (.02, .66))],   # an open leaf above, a quill
     'agents': [((0, -.45), (0, .32)), ((0, .32), (.14, .5)), ((.14, .5), (.36, .44)), ((.36, .44), (.14, .38)),        # body, head, beak
                ((0, .1), (-.78, .58)), ((0, .1), (.78, .58)),                                                          # the wings
                ((-.26, .26), (-.36, -.08)), ((-.52, .42), (-.68, .08)), ((-.78, .58), (-.98, .3)),                    # branches off them
                ((.26, .26), (.36, -.08)), ((.52, .42), (.68, .08)), ((.78, .58), (.98, .3)),
-               ((-.36, -.08), (-.5, -.22)), ((.36, -.08), (.5, -.22)),
-               ((0, -.45), (-.2, -.82)), ((0, -.45), (.2, -.82)), ((0, -.45), (0, -.88))],                             # the tail
+               ((-.36, -.08), (-.5, -.22)), ((.36, -.08), (.5, -.22)), ((-.36, -.08), (-.3, -.26)), ((.36, -.08), (.3, -.26)),   # and twigs off those
+               ((-.68, .08), (-.84, -.04)), ((.68, .08), (.84, -.04)), ((-.98, .3), (-1.08, .14)), ((.98, .3), (1.08, .14)),
+               ((-.52, .42), (-.6, .7)), ((.52, .42), (.6, .7)),
+               ((0, -.45), (-.26, -.7)), ((0, -.45), (.26, -.7)), ((0, -.45), (-.1, -.86)), ((0, -.45), (.1, -.86)),   # the tail, fanned
+               ((-.26, -.7), (-.34, -.86)), ((.26, -.7), (.34, -.86))],
     'planning': [((-.66 + .44 * k, -.66), (-.66 + .44 * k, .66)) for k in range(4)] + [((-.66, -.66 + .44 * k), (.66, -.66 + .44 * k)) for k in range(4)]
                 + [((-.56, .3), (-.48, .26)), ((-.48, .26), (-.32, .54)),                                              # a tick in one cell
                    ((.1, -.12), (.34, .12)), ((.1, .12), (.34, -.12)),                                                 # a cross in another
                    ((.44, -.44), (.56, -.32)), ((.56, -.32), (.44, -.2)), ((.44, -.2), (.32, -.32)), ((.32, -.32), (.44, -.44))],   # a lozenge
 }
 # (name, x, y, height, width, depth, lean, sign): left to right in the order they wake (the projects' own order)
-BIG = [('agents', -7.6, .9, 4.3, 2.35, .85, .04, 'agents'), ('planning', -2.6, 0, 3.7, 2.25, .8, -.03, 'planning'),
-       ('lep', 2.6, 0, 4.6, 2.3, .9, .025, 'lep'), ('volumes', 7.6, .9, 3.9, 2.25, .82, -.045, 'volumes')]
+BIG = [('agents', -7.6, .9, 4.4, 2.6, .85, .09, 'agents'), ('planning', -2.6, 0, 3.5, 2.05, .8, -.06, 'planning'),
+       ('lep', 2.6, 0, 4.7, 2.35, .9, .07, 'lep'), ('volumes', 7.6, .9, 3.8, 2.2, .82, -.11, 'volumes')]
 SMALL = [(-11.2, 2.4, 1.5, .95, .5), (-5.1, 3.0, 1.2, .8, .45), (-.1, 2.6, 2.0, 1.05, .55), (5.0, 3.1, 1.35, .85, .5),
          (10.9, 2.2, 1.8, 1.0, .55), (12.6, -.6, 1.1, .75, .45)]
 
@@ -80,6 +82,12 @@ def slab(h, w, d, rng, cap, tilt):
     for p in pts: bm.verts.new(p)
     r = bmesh.ops.convex_hull(bm, input=bm.verts)
     bmesh.ops.delete(bm, geom=list({id(g): g for g in r['geom_interior'] + r['geom_unused'] if isinstance(g, bmesh.types.BMVert)}.values()), context='VERTS')
+    for _ in range(int(rng.integers(1, 3))):                              # a shoulder broken off, the top split away: no tombstone arcs
+        sx = rng.choice([-1, 1]); co = Vector((sx * hw * rng.uniform(.3, .7), 0, h - cap * rng.uniform(.15, .8)))
+        n = Vector((sx * rng.uniform(.5, 1.1), rng.normal(0, .15), rng.uniform(.6, 1.0))).normalized()
+        res = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=co, plane_no=n, clear_outer=True)
+        cut = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+        if cut: bmesh.ops.edgeloop_fill(bm, edges=cut)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
 
 def shrink(bm, t):
@@ -103,7 +111,7 @@ def sign_light():
     tip = M('MULTIPLY', drawn, M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .05), 1.0)))
     mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; i[0].default_value = (.08, .3, 1.0, 1); i[1].default_value = (.75, .88, 1.0, 1)
     L(tip, mx.inputs['Factor']); L([k for k in mx.outputs if k.type == 'RGBA'][0], em.inputs['Color'])
-    L(M('ADD', M('MULTIPLY', drawn, 2.2), M('MULTIPLY', tip, 9.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    L(M('ADD', M('MULTIPLY', drawn, 4.0), M('MULTIPLY', tip, 10.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
     return m
 
 def core_material():
@@ -115,6 +123,10 @@ def core_material():
     mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; L(ao.outputs['Color'], i[0]); i[1].default_value = (.008, .009, .01, 1)
     inv = N(nt, 'ShaderNodeMath', operation='SUBTRACT'); inv.inputs[0].default_value = 1.0; L(ao.outputs['AO'], inv.inputs[1]); L(inv.outputs[0], mx.inputs['Factor'])
     L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+    pn = N(nt, 'ShaderNodeTexNoise', Scale=1.8, Detail=6.0, Roughness=.65); tc = N(nt, 'ShaderNodeTexCoord'); L(tc.outputs['Object'], pn.inputs['Vector'])
+    pr = N(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pr.inputs['From Min'].default_value = .5; pr.inputs['From Max'].default_value = .62; L(pn.outputs['Fac'], pr.inputs['Value'])
+    m2 = N(nt, 'ShaderNodeMix', data_type='RGBA'); j = [k for k in m2.inputs if k.type == 'RGBA']; L(p.inputs['Base Color'].links[0].from_socket, j[0]); j[1].default_value = (.022, .024, .028, 1)
+    L(pr.outputs['Result'], m2.inputs['Factor']); L([k for k in m2.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])   # darker fresh patches, the grain's veins
     oi = N(nt, 'ShaderNodeObjectInfo'); sp = N(nt, 'ShaderNodeSeparateColor'); L(oi.outputs['Color'], sp.inputs[0])   # G: the light leaking through the crust's cracks
     p.inputs['Emission Color'].default_value = (.08, .3, 1.0, 1); mu = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); mu.inputs[1].default_value = 3.0
     L(sp.outputs[1], mu.inputs[0]); L(mu.outputs[0], p.inputs['Emission Strength'])
@@ -132,18 +144,27 @@ def core(row, rng, mat, glyphm):
     me = bpy.data.meshes.new(f'rune{name}'); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(f'rune{name}', me); place(o, row); o.data.materials.append(mat); o['solid'] = me0.name; o['cap'], o['tilt'] = cap, tilt
     rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
-    for amp, sc in ((.045, .5), (.02, .12), (.008, .04)):                  # rough fresh rock: shallow hollows, facets, grain
-        tx = bpy.data.textures.new(f'rune{name}.n{sc}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
-        dm = o.modifiers.new(f'd{sc}', 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.texture_coords = 'LOCAL'
-    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
     fy = -d / 2 + CRUST; zc = h * .52; sw = min(1.0, (w - 2 * CRUST - .45) / 2.0)   # the front face, the sign's centre and scale
+    o.vertex_groups.new(name='rough'); ve = o.modifiers.new('all', 'VERTEX_WEIGHT_EDIT'); ve.vertex_group = 'rough'; ve.use_add = True; ve.default_weight = 1.0; ve.add_threshold = .5
+    ctr = bpy.data.objects.new(f'rune{name}.signc.cut', None); ctr.parent = o; ctr.location = (0, fy, zc)
+    vp = o.modifiers.new('calm', 'VERTEX_WEIGHT_PROXIMITY'); vp.vertex_group = 'rough'; vp.target = ctr; vp.proximity_mode = 'OBJECT'
+    vp.min_dist = 1.15 * sw + .1; vp.max_dist = 1.15 * sw + .7; vp.falloff_type = 'SMOOTH'   # the sign's face calm, rough beyond it
+    for amp, sc, grp in ((.03, .5, ''), (.012, .05, ''), (.16, .7, 'rough'), (.07, .22, 'rough')):   # fresh broken rock: deep hollows, then grain
+        tx = bpy.data.textures.new(f'rune{name}.n{sc}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
+        dm = o.modifiers.new(f'd{sc}', 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.texture_coords = 'LOCAL'; dm.vertex_group = grp
+    tx = bpy.data.textures.new(f'rune{name}.facets', 'VORONOI'); tx.noise_scale = .32; tx.weight_1, tx.weight_2 = -1.0, 1.0   # F2-F1: flat chisel facets with ridges
+    dm = o.modifiers.new('facets', 'DISPLACE'); dm.texture = tx; dm.strength = .07; dm.texture_coords = 'LOCAL'; dm.vertex_group = 'rough'
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
     segs = [(tuple(Vector(a) * sw), tuple(Vector(b) * sw)) for a, b in SIGNS[sk]]
-    cutter = pt.strokes(f'rune{name}.cut', segs, fy - .3, fy + .06, .10, centre=(0, zc), vee=.15); cutter.hide_render = True; cutter.display_type = 'WIRE'; cutter.parent = o
+    cutter = bpy.data.objects.new(f'rune{name}.cut', bpy.data.meshes.new(f'rune{name}.cut')); bmc = bmesh.new()
+    for sg in segs:                                                        # each stroke its own chisel width: uneven, cut by hand
+        t_ = pt.strokes('tmp', [sg], fy - .35, fy + .09, rng.uniform(.13, .18), centre=(0, zc), vee=.12); bmc.from_mesh(t_.data); bpy.data.meshes.remove(t_.data)
+    bmc.to_mesh(cutter.data); bmc.free(); cutter.hide_render = True; cutter.display_type = 'WIRE'; cutter.parent = o
     bo = o.modifiers.new('sign', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'; bo.object = cutter   # cut after the roughening: crisp walls in rough rock
     try: bo.use_self = True
     except AttributeError: pass
     rim = o.modifiers.new('rim', 'BEVEL'); rim.width = .01; rim.segments = 2; rim.limit_method = 'ANGLE'
-    light = pt.strokes(f'rune{name}.light', segs, fy + .055, fy + .057, .03, centre=(0, zc)); light.data.materials.append(glyphm); light.parent = o
+    light = pt.strokes(f'rune{name}.light', segs, fy + .08, fy + .082, .035, centre=(0, zc)); light.data.materials.append(glyphm); light.parent = o
     along(light.data, segs)
     return o, [light, cutter]
 
@@ -197,7 +218,7 @@ def crust(o, row, rng, mat):
         me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); out.append(c)
     bm0.free(); return out, inner
 
-def band_image(o, row, rng, res=(512, 1024)):
+def band_image(o, row, rng, style, res=(512, 1024)):
     """The crust's worn rune band as a mask: a border band following the slab's edge up, over the head and down, filled
     with staves and twigs of our own, rasterised with numpy. Mapped through the stone's object space (x, z)."""
     name, x, y, h, w, d, lean, sk = row; cap, tilt = o['cap'], o['tilt']; W, H = res; img = np.zeros((H, W), np.float32)
@@ -215,24 +236,43 @@ def band_image(o, row, rng, res=(512, 1024)):
         top = w / 2 * (1 - .22 * (h - cap) / h) - inset
         pts += [(top * math.cos(a), h - cap + (cap - inset) * math.sin(a) + tilt * math.cos(a) * math.sin(a)) for a in np.linspace(math.pi, 0, 15)[1:-1]]
         return pts + [(hw(z), z) for z in np.linspace(h - cap, .25, 10)]
-    for inset in (.12, .36):
-        p_ = path(inset)
-        for a, b in zip(p_[:-1], p_[1:]): seg(a, b, .018)
-    mid = path(.24); L = [0.0] + list(np.cumsum([math.dist(a, b) for a, b in zip(mid[:-1], mid[1:])]))
-    for s_ in np.arange(.4, L[-1] - .3, .3):                               # a rune every 30 cm along the band, upright to it
-        k = int(np.searchsorted(L, s_)) - 1; t = (s_ - L[k]) / max(L[k + 1] - L[k], 1e-6)
-        p0 = Vector(mid[k]).lerp(Vector(mid[k + 1]), t); tg = (Vector(mid[k + 1]) - Vector(mid[k])).normalized(); nm = Vector((-tg.y, tg.x))
-        seg(p0 - nm * .08, p0 + nm * .08, .014)                            # the stave
-        for _ in range(int(rng.integers(1, 3))):
-            a = p0 + nm * rng.uniform(-.06, .06); seg(a, a + nm * rng.choice([-1, 1]) * .06 + tg * rng.choice([-1, 1]) * .06, .012)   # its twigs
+    def runes(mid, gap=(.2, .4)):                                         # runes along a path, upright to it, spaced unevenly, words split by dots
+        L = [0.0] + list(np.cumsum([math.dist(a, b) for a, b in zip(mid[:-1], mid[1:])])); s_ = .35
+        while s_ < L[-1] - .25:
+            k = min(int(np.searchsorted(L, s_)) - 1, len(mid) - 2); t = (s_ - L[k]) / max(L[k + 1] - L[k], 1e-6)
+            p0 = Vector(mid[k]).lerp(Vector(mid[k + 1]), t); tg = (Vector(mid[k + 1]) - Vector(mid[k])).normalized(); nm = Vector((-tg.y, tg.x))
+            if rng.random() < .15: seg(p0, p0 + tg * .01, .022)             # a word divider
+            else:
+                hgt = rng.uniform(.06, .09); seg(p0 - nm * hgt, p0 + nm * hgt, .014)   # the stave
+                kind = rng.integers(0, 4)
+                for _ in range(int(rng.integers(1, 4))):
+                    a = p0 + nm * rng.uniform(-hgt, hgt) * .8; sd = rng.choice([-1, 1])
+                    if kind == 0: seg(a, a + nm * .05 + tg * sd * .06, .012)       # a twig up
+                    elif kind == 1: seg(a, a - nm * .05 + tg * sd * .06, .012)     # a twig down
+                    elif kind == 2: seg(a - tg * .05, a + tg * .05, .012)          # a bar across
+                    else: seg(a, a + nm * .04 + tg * .05, .012); seg(a, a + nm * .04 - tg * .05, .012)   # a fork
+            s_ += rng.uniform(*gap)
+    if style == 'band':                                                    # a framed band up the edge, over the head, down
+        for inset in (.12, .36):
+            p_ = path(inset)
+            for a, b in zip(p_[:-1], p_[1:]): seg(a, b, .018)
+        runes(path(.24))
+    elif style == 'single':                                                # one border, the runes inside it
+        p_ = path(.12)
+        for a, b in zip(p_[:-1], p_[1:]): seg(a, b, .02)
+        runes(path(.26), (.24, .45))
+    else:                                                                  # short rows at odd heights, no frame
+        for z in sorted(rng.uniform(.5, h - cap - .2, int(rng.integers(3, 6)))):
+            hw = w / 2 * (1 - .22 * z / h) - .25; x0 = rng.uniform(-hw, -hw * .3); x1 = rng.uniform(hw * .2, hw)
+            runes([(x, z) for x in np.linspace(x0, x1, 6)], (.18, .3))
     im = bpy.data.images.new(f'runeband{name}', W, H); px = np.ones((H, W, 4), np.float32); px[..., 0] = px[..., 1] = px[..., 2] = img
     im.pixels.foreach_set(px.ravel()); im.pack(); return im, (X0, X1, Z0, Z1)
 
-def crust_material(gran, o, row, rng):
+def crust_material(gran, o, row, rng, style):
     """The crust's skin: the portal's ten-thousand-winters granite (lichen, moss, streaks, snow), with this stone's rune
     band cut shallow and worn (dark, bumped) and 'crawl' running a blue light up it, foot to head."""
     m = pt.stone_material(gran); m.name = f'runecrust{row[0]}'; nt = m.node_tree; L = nt.links.new; N = ak.node; M = pt._math(nt)
-    p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); im, (X0, X1, Z0, Z1) = band_image(o, row, rng)
+    p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); im, (X0, X1, Z0, Z1) = band_image(o, row, rng, style)
     tc = N(nt, 'ShaderNodeTexCoord'); sp = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], sp.inputs[0])
     cb = N(nt, 'ShaderNodeCombineXYZ'); L(M('DIVIDE', M('SUBTRACT', sp.outputs['X'], X0), X1 - X0), cb.inputs['X']); L(M('DIVIDE', M('SUBTRACT', sp.outputs['Z'], Z0), Z1 - Z0), cb.inputs['Y'])
     tx = N(nt, 'ShaderNodeTexImage'); tx.image = im; tx.extension = 'CLIP'; L(cb.outputs[0], tx.inputs['Vector'])
@@ -245,7 +285,8 @@ def crust_material(gran, o, row, rng):
     if p.inputs['Normal'].links: L(p.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])
     L(bp.outputs['Normal'], p.inputs['Normal'])
     cr = N(nt, 'ShaderNodeValue'); cr.name = cr.label = 'crawl'                # 0 dark .. 1 lit to the head
-    up = M('MINIMUM', M('MAXIMUM', M('MULTIPLY', M('SUBTRACT', M('MULTIPLY', cr.outputs[0], row[3] + 1.0), sp.outputs['Z']), 3.0), 0.0), 1.0)
+    zq = M('DIVIDE', M('FLOOR', M('MULTIPLY', sp.outputs['Z'], 3.0)), 3.0)  # rune by rune (a third of a metre at a time), not a smooth wipe
+    up = M('MINIMUM', M('MAXIMUM', M('MULTIPLY', M('SUBTRACT', M('MULTIPLY', cr.outputs[0], row[3] + 1.0), zq), 6.0), 0.0), 1.0)
     p.inputs['Emission Color'].default_value = (.08, .3, 1.0, 1); L(M('MULTIPLY', M('MULTIPLY', mask, up), 2.5), p.inputs['Emission Strength'])
     return m
 
@@ -254,7 +295,7 @@ def build(seed):
     cm = core_material(); glyphm = sign_light()
     gran = masonry.granite_material('runegranite', dark=(.06, .065, .075), light=(.15, .155, .165), speckle=.25)
     for row in BIG:
-        o, extras = core(row, rng, cm, glyphm); crm = crust_material(gran, o, row, rng); chunks, inner = crust(o, row, rng, crm)
+        o, extras = core(row, rng, cm, glyphm); crm = crust_material(gran, o, row, rng, ('band', 'rows', 'single', 'rows')[len(stones)]); chunks, inner = crust(o, row, rng, crm)
         objs += [o] + extras + chunks + [inner]
         stones.append(dict(core=o, lights=[x for x in extras if x.name.endswith('.light')], row=row, chunks=chunks, mat=crm))
     small = []
@@ -265,7 +306,7 @@ def build(seed):
         rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
         for tx, amp in field():
             dm = o.modifiers.new(tx.name, 'DISPLACE'); dm.texture = tx; dm.strength = amp * .7; dm.texture_coords = 'GLOBAL'; dm.direction = 'RGB_TO_XYZ'
-        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); mt = crust_material(gran, o, row, rng); o.data.materials.append(mt)
+        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); mt = crust_material(gran, o, row, rng, rng.choice(['rows', 'single'])); o.data.materials.append(mt)
         objs.append(o); small.append(dict(obj=o, mat=mt, row=row))
     lines = ground_lines(stones, rng); objs += lines
     for s_ in stones: s_['small'], s_['lines'] = small, lines
@@ -277,8 +318,10 @@ def ground_lines(stones, rng):
     m = bpy.data.materials.new('linelight'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = ak.node; M = pt._math(nt)
     out = N(nt, 'ShaderNodeOutputMaterial'); em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.08, .3, 1.0, 1)
     at = N(nt, 'ShaderNodeAttribute', attribute_type='GEOMETRY', attribute_name='along'); oi = N(nt, 'ShaderNodeObjectInfo'); sp = N(nt, 'ShaderNodeSeparateColor'); L(oi.outputs['Color'], sp.inputs[0])
-    behind = M('SUBTRACT', sp.outputs[0], at.outputs['Fac']); tip = M('MULTIPLY', M('GREATER_THAN', behind, 0.0), M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .08), 1.0)))
-    L(M('ADD', M('MULTIPLY', M('GREATER_THAN', behind, 0.0), 1.6), M('MULTIPLY', tip, 8.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    behind = M('SUBTRACT', sp.outputs[0], at.outputs['Fac']); tip = M('MULTIPLY', M('GREATER_THAN', behind, 0.0), M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .12), 1.0)))
+    dn = N(nt, 'ShaderNodeTexNoise', noise_dimensions='1D', Scale=1.0, Detail=2.0); L(M('MULTIPLY', at.outputs['Fac'], 30.0), dn.inputs['W'])
+    dash = M('GREATER_THAN', dn.outputs['Fac'], .42)                       # a broken crack, not a cable
+    L(M('MULTIPLY', M('ADD', M('MULTIPLY', M('GREATER_THAN', behind, 0.0), .7), M('MULTIPLY', tip, 12.0)), dash), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
     out_ = []
     for a, b in zip(stones[:-1], stones[1:]):
         pa = Vector((a['row'][1], a['row'][2] - a['row'][5] / 2 - .7)); pb = Vector((b['row'][1], b['row'][2] - b['row'][5] / 2 - .7)); n_ = int((pb - pa).length / .05)
@@ -286,12 +329,12 @@ def ground_lines(stones, rng):
         pts = [pa.lerp(pb, t) + nm * (.18 * math.sin(t * 9 + ph) + .08 * math.sin(t * 23 + 2 * ph)) * math.sin(math.pi * t) for t in np.linspace(0, 1, n_ + 1)]
         vs, fs, al = [], [], []
         for k, q in enumerate(pts):
-            tg = (pts[min(k + 1, n_)] - pts[max(k - 1, 0)]).normalized(); sd = Vector((-tg.y, tg.x)) * .035
+            tg = (pts[min(k + 1, n_)] - pts[max(k - 1, 0)]).normalized(); sd = Vector((-tg.y, tg.x)) * (.012 + .008 * math.sin(k * .7))
             vs += [(*(q - sd), .025), (*(q + sd), .025)]; al += [k / n_] * 2
             if k: fs.append((2 * k - 2, 2 * k - 1, 2 * k + 1, 2 * k))
         me = bpy.data.meshes.new(f'runeline{len(out_)}'); me.from_pydata(vs, [], fs); me.materials.append(m)
         at_ = me.attributes.new('along', 'FLOAT', 'POINT'); at_.data.foreach_set('value', np.array(al, np.float32))
-        out_.append(bpy.data.objects.new(me.name, me))
+        lo = bpy.data.objects.new(me.name, me); lo['pts'] = [(q.x, q.y) for q in pts[::max(1, n_ // 4)]][1:4]; out_.append(lo)   # where the glow under the snow sits
     return out_
 
 G = 9.81 / 576.0                        # gravity, metres per frame squared at 24 fps
@@ -328,20 +371,22 @@ def animate(stones, rng):
         for c in s['chunks']:
             vs = [c.matrix_world @ v.co for v in c.data.vertices]; cen = sum(vs, Vector()) / len(vs)
             if cen.z < .3 or min(v.z for v in vs) < -.1: continue           # the foot, and what the snow holds, stay
-            c['loose'] = 1; loc = mw.inverted() @ cen                      # in the stone's frame: which face it sits on
+            loc = mw.inverted() @ cen                                      # in the stone's frame: which face it sits on
+            if loc.y > s['row'][5] * .1 and rng.random() < .25: continue   # a few on the back hang on
+            c['loose'] = 1
             out = Vector((loc.x * .6, loc.y * 1.6, 0))
             if out.length < .2: out = Vector((0, -1 if loc.y < 0 else 1, 0))
             n = (mw.to_3x3() @ out).normalized(); n.z = 0; n.normalize()
             e = bpy.data.objects.new(c.name + '.pivot', None); e.location = cen; e.rotation_mode = 'QUATERNION'; sc.collection.objects.link(e)
             c.parent = e; c.matrix_parent_inverse = Matrix.Translation(-cen)
             sample = [v - cen for v in vs[::max(1, len(vs) // 80)]]
-            tl = t0 + 8 + rng.uniform(0, 5); tf = tl + 4 + rng.uniform(0, 3)
-            ax = Z.cross(n).normalized(); w = rng.uniform(.04, .09); push = rng.uniform(.02, .06)
+            tl = t0 + 7 + (1 - min(loc.z / s['row'][3], 1.0)) * 9 + rng.uniform(0, 4); tf = tl + 2 + rng.uniform(0, 3)   # the top lets go first
+            ax = Z.cross(n).normalized(); w = rng.uniform(.02, .06); push = rng.uniform(.015, .04)
             def key(f, p, q): e.location = p; e.rotation_quaternion = q; e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
             key(0, cen, Quaternion()); key(int(tl), cen, Quaternion())
             for f in range(int(tl) + 1, int(tf) + 1):                       # loosening: out a few cm, trembling
                 u = (f - tl) / (tf - tl); key(f, cen + n * push * u + Vector(rng.normal(0, .006, 3)), Quaternion(ax, .02 * u))
-            p_ = cen + n * push; q = Quaternion(ax, .02); v = n * rng.uniform(.03, .055) + Vector((0, 0, rng.uniform(0, .02))); bounced = False
+            p_ = cen + n * push; q = Quaternion(ax, .02); v = n * rng.uniform(.018, .035) + Vector((0, 0, rng.uniform(-.005, .008))); bounced = False   # sliding off, not thrown
             for f in range(int(tf) + 1, int(tf) + 70):
                 v.z -= G; p_ = p_ + v; q = Quaternion(ax, w) @ q
                 low = min((q @ x).z for x in sample) + p_.z
@@ -363,10 +408,14 @@ def animate(stones, rng):
                 key(f, p_, q)
         for l in s['lights']: key_color(l, ((0, 0), (t0 + 22, 0), (t0 + 36, 1.05)), 0)
         Lp = bpy.data.lights.new(f'pool{i}', 'POINT'); Lp.color = (.2, .45, 1.0); Lp.shadow_soft_size = .8
-        lp = bpy.data.objects.new(Lp.name, Lp); lp.location = mw @ Vector((0, -s['row'][5] / 2 - 1.3, 1.1)); sc.collection.objects.link(lp)
-        for f, v_ in ((0, 0), (t0 + 22, 0), (t0 + 36, 220)): Lp.energy = v_; Lp.keyframe_insert('energy', frame=f)
+        lp = bpy.data.objects.new(Lp.name, Lp); lp.location = mw @ Vector((0, -s['row'][5] / 2 - 1.7, .5)); sc.collection.objects.link(lp)
+        for f, v_ in ((0, 0), (t0 + 22, 0), (t0 + 36, 110)): Lp.energy = v_; Lp.keyframe_insert('energy', frame=f)
         if i < len(s['lines']):
-            ln = s['lines'][i]; key_color(ln, ((0, 0), (t0 + 30, 0), (t0 + 38, 1.02)), 0)
+            ln = s['lines'][i]; key_color(ln, ((0, 0), (t0 + 30, 0), (t0 + 38, 1.1)), 0)
+            for k, (qx, qy) in enumerate(ln['pts']):                       # the glow under the snow, waking as the pulse passes
+                Lg = bpy.data.lights.new(f'{ln.name}.g{k}', 'POINT'); Lg.color = (.2, .45, 1.0); Lg.shadow_soft_size = .4
+                lg = bpy.data.objects.new(Lg.name, Lg); lg.location = (qx, qy, .12); sc.collection.objects.link(lg); tp = t0 + 30 + 8 * (k + 1) / 4
+                for f, v_ in ((0, 0), (int(tp) - 1, 0), (int(tp) + 1, 40), (int(tp) + 10, 12)): Lg.energy = v_; Lg.keyframe_insert('energy', frame=f)
             for sm in s['small']:                                          # a small stone wakes as the line passes it
                 xa, xb = s['row'][1], stones[i + 1]['row'][1]; x = sm['row'][1]
                 if min(xa, xb) <= x < max(xa, xb): tp = t0 + 30 + 8 * (x - xa) / (xb - xa); pt.key_value(sm['mat'].node_tree.nodes['crawl'].outputs[0], ((0, 0), (int(tp), 0), (int(tp) + 10, 1.0)))
@@ -387,8 +436,10 @@ def check_fall(stones, bad):
     sc = bpy.context.scene
     for s in stones:
         o = s['core']; bb = [Vector(c) for c in o.bound_box]; lo = Vector([min(v[i] for v in bb) for i in range(3)]); hi = Vector([max(v[i] for v in bb) for i in range(3)]); inv = o.matrix_world.inverted()   # the core's own box
-        loose = [c for c in s['chunks'] if c.get('loose')]
-        if len(loose) < len(s['chunks']) * .7: bad.append(f"{o.name}: only {len(loose)} of {len(s['chunks'])} chunks fall"); continue
+        loose = [c for c in s['chunks'] if c.get('loose')]; inv0 = o.matrix_world.inverted()
+        for c in s['chunks']:                                              # every chunk over the sign's face falls: the sign is bared
+            cl = inv0 @ (sum((c.matrix_world @ v.co for v in list(c.data.vertices)[::50]), Vector()) / len(list(c.data.vertices)[::50]))
+            if c.parent is None and cl.y < -s['row'][5] / 4 and cl.z > .8: bad.append(f"{c.name}: stays on the sign's face")
         state = {c.name: [False, False] for c in loose}                       # left the core, came back
         for f in range(0, END + 1, 4):
             sc.frame_set(f)
