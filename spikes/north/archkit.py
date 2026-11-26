@@ -1,0 +1,586 @@
+# Architecture kit (stage 6): what the house, the tower-forge, the bridge, the portal and the rune stones are built from.
+# Pieces are real geometry with real chamfers (dressed blocks, hewn beams, round logs with end grain), each with its own
+# UV frame (the grain runs along the piece, a random offset so no two pieces show the same patch of photo texture) and
+# its own random value 'rnd' (tone). 'hag' = height above the ground at build time: wet dark bases. Photo textures are
+# Poly Haven CC0 (tex/<id>_<map>.jpg, fetched by tex/texget.py). Our own designs only (BRIEF.md, Architecture).
+import bpy, bmesh, sys, os, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+from mathutils import Vector, Matrix, noise
+_argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
+import vignettes as vg
+import viking, kit, trees
+from lib import node, img, FF, append_objects
+sys.argv = _argv
+OUT = os.path.join(FF, 'out/arch'); os.makedirs(OUT, exist_ok=True)
+
+# ---------------------------------------------------------------- mesh builder
+class Build:
+    """Geometry collected per material key; build() makes one object per key. inside(V) -> 0..1 per vertex marks the
+    indoor side ('ins': soot instead of frost)."""
+    def __init__(self, inside=None): self.p = {}; self.inside = inside
+    def _k(self, key): return self.p.setdefault(key, dict(v=[], f=[], uv=[], rnd=[], mi=[], sm=[]))
+    def add(self, key, verts, faces, uvs, rnd, mi=None, smooth=False):
+        """verts: world points; faces: index tuples; uvs: one (u, v) list per face (per loop); rnd: one value per piece."""
+        P = self._k(key); k = len(P['v'])
+        P['v'] += [tuple(v) for v in verts]; P['f'] += [tuple(i + k for i in f) for f in faces]; P['uv'] += uvs
+        P['rnd'] += [rnd] * len(verts); P['mi'] += mi or [0] * len(faces); P['sm'] += [smooth] * len(faces)
+    def build(self, name, mats):
+        objs = []
+        for key, P in self.p.items():
+            if not P['f']: continue
+            me = bpy.data.meshes.new(f'{name}.{key}'); me.from_pydata(P['v'], [], P['f']); me.update()
+            ul = me.uv_layers.new(name='UVMap'); uvs = [uv for fu in P['uv'] for uv in fu]
+            ul.data.foreach_set('uv', np.array(uvs, np.float32).ravel())
+            V = np.array(P['v'], np.float32)
+            ins = self.inside(V).astype(np.float32) if self.inside else np.zeros(len(V), np.float32)
+            for an, val in (('rnd', np.array(P['rnd'], np.float32)), ('hag', V[:, 2]), ('ins', ins)):
+                at = me.attributes.new(an, 'FLOAT', 'POINT'); at.data.foreach_set('value', val)
+            me.polygons.foreach_set('material_index', np.array(P['mi'], np.int32)); me.polygons.foreach_set('use_smooth', np.array(P['sm'], bool))
+            for m in (mats[key] if isinstance(mats[key], (list, tuple)) else [mats[key]]): me.materials.append(m)
+            me.update(); objs.append(bpy.data.objects.new(f'{name}.{key}', me))
+        return objs
+
+_HULL = None
+def _hull():
+    """Faces of a chamfered box as indices into its 24 points (3 per corner: each corner pushed out along one axis)."""
+    global _HULL
+    if _HULL is None:
+        bm = bmesh.new(); h = (1.0, 1.3, 1.7)
+        for p in _corner_pts(h, .2): bm.verts.new(p)
+        bm.verts.ensure_lookup_table(); bmesh.ops.convex_hull(bm, input=list(bm.verts))
+        bmesh.ops.dissolve_limit(bm, angle_limit=.01, verts=list(bm.verts), edges=list(bm.edges))
+        _HULL = [[v.index for v in f.verts] for f in bm.faces]; bm.free()
+    return _HULL
+
+def _corner_pts(h, c):
+    pts = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                s = (sx, sy, sz)
+                for ax in range(3): pts.append(tuple(s[i] * (h[i] if i == ax else h[i] - c) for i in range(3)))
+    return pts
+
+def cbox(B, key, M, size, c, rnd, rng, grain=0, tex=1.0, jitter=0.0, chips=0, taper=0.0):
+    """A chamfered box (chamfer c) of `size` placed by matrix M; grain = the local axis the texture's V runs along;
+    jitter moves the corners (hand-hewn); chips knocks 0-n corners in; taper widens local x towards +y (a wedge for
+    curved walls: taper = depth / (2 * radius))."""
+    h = [s / 2 for s in size]; c = min(c, min(h) * .45)
+    pts = [Vector(p) for p in _corner_pts(h, c)]
+    if taper:
+        for q in pts: q.x *= 1 + taper * q.y / h[1]
+    if jitter:
+        for k in range(8):
+            d = Vector(rng.normal(0, jitter, 3))
+            for j in range(3): pts[k * 3 + j] += d
+    for _ in range(chips):
+        k = int(rng.integers(8)); s = Vector(pts[k * 3]).normalized()
+        cut = rng.uniform(1.2, 2.6) * c
+        for j in range(3):
+            ax = j; q = pts[k * 3 + j]; sg = 1 if q[ax] > 0 else -1
+            q[ax] -= sg * cut * rng.uniform(.6, 1.0)
+    faces = _hull(); off = rng.uniform(0, 10, 2); uvs = []
+    for f in faces:
+        n = (pts[f[1]] - pts[f[0]]).cross(pts[f[2]] - pts[f[0]]); d = max(range(3), key=lambda i: abs(n[i]))
+        o = [i for i in range(3) if i != d]
+        if grain in o: v_ = grain; u_ = o[0] if o[1] == grain else o[1]
+        else: u_, v_ = o
+        uvs.append([(pts[i][u_] / tex + off[0], pts[i][v_] / tex + off[1]) for i in f])
+    B.add(key, [M @ p for p in pts], faces, uvs, rnd)
+
+def stone_ring(B, rng, R_out, R_in, z0, z1, cut=None, top=None, skin=(.7, .55), course=(.45, .7), length=(.8, 1.6),
+               batter=None, keys=('stone', 'stone', 'core'), chamfer=.05, holes=()):
+    """A round wall of dressed blocks: an outer and an inner skin of wedge-shaped blocks in courses, a rubble core
+    between them. holes = [(theta, half_width, z_bottom, z_spring[, arch_ring])] are clean openings (each course's blocks
+    fitted to the jambs, and above the springing to the back of the arch); cut(layer, theta, z, R) -> True removes a block (ragged breaches); top(theta) is the ruined
+    crown; batter(z) widens the outer face near the ground. layer 0 = outer skin, 1 = inner, 2 = core."""
+    z = z0; out = []
+    while z < z1 - .2:
+        hc = min(rng.uniform(*course), z1 - z)
+        for layer, (Ra, Rb) in enumerate(((R_out - skin[0], R_out), (R_in, R_in + skin[1]), (R_in + skin[1], R_out - skin[0]))):
+            Rb_ = Rb + (batter(z + hc / 2) if batter and layer == 0 else 0); Rc = (Ra + Rb_) / 2; d = Rb_ - Ra
+            if layer == 2: Rc = (Ra + Rb) / 2; d = Rb - Ra - .02
+            ivals = [(0.0, 2 * math.pi)]; th0 = rng.uniform(0, 2 * math.pi)
+            for hole in holes:                                                     # cut the course at the openings
+                tc, half, zb_, zs = hole[:4]; ring = hole[4] if len(hole) > 4 else 0.0
+                zm_ = z + hc / 2
+                if zm_ < zb_: continue
+                if zm_ > zs:                                                       # above the springing: fit to the arch's back
+                    if not ring or zm_ - zs > half + ring: continue
+                    half = math.sqrt((half + ring) ** 2 - (zm_ - zs) ** 2)
+                a0 = (tc - half / Rc - th0) % (2 * math.pi); a1 = a0 + 2 * half / Rc
+                for b0, b1 in ((a0, a1), (a0 - 2 * math.pi, a1 - 2 * math.pi)):
+                    nxt = []
+                    for c0, c1 in ivals:
+                        if b1 <= c0 or b0 >= c1: nxt.append((c0, c1)); continue
+                        if b0 > c0: nxt.append((c0, b0))
+                        if b1 < c1: nxt.append((b1, c1))
+                    ivals = nxt
+            for c0, c1 in ivals:
+                span = (c1 - c0) * Rc; n = max(1, round(span / (rng.uniform(*length) * (1.4 if layer == 2 else 1))))
+                cuts = np.sort(rng.uniform(0, 1, n - 1)) if n > 1 else np.array([])
+                cuts = np.concatenate([[0], cuts * .6 + np.linspace(0, 1, n + 1)[1:-1] * .4 if n > 1 else [], [1]])
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    ta, tb = c0 + (c1 - c0) * a, c0 + (c1 - c0) * b; th = th0 + (ta + tb) / 2; L = (tb - ta) * Rc
+                    if L < .2: continue
+                    zm = z + hc / 2
+                    if top and zm > top(th % (2 * math.pi)) + (0 if layer < 2 else -.25): continue
+                    if cut and cut(layer, th % (2 * math.pi), zm, Rc): continue
+                    gap = .012 if layer < 2 else .0
+                    M = Matrix.Translation((math.cos(th) * Rc, math.sin(th) * Rc, zm)) @ Matrix.Rotation(th - math.pi / 2, 4, 'Z')
+                    if layer < 2: M = M @ Matrix.Rotation(rng.normal(0, .008), 4, 'X') @ Matrix.Rotation(rng.normal(0, .008), 4, 'Y')
+                    cbox(B, keys[layer], M, (L - gap, d, hc - gap), chamfer if layer < 2 else .02, float(rng.uniform(0, 1)), rng,
+                         tex=1.6, jitter=.006 if layer < 2 else .02, chips=int(rng.integers(0, 2)) if layer < 2 else 0, taper=d / (2 * Rc))
+                    out.append((layer, th, zm, Rc, L - gap, d, hc - gap))
+        z += hc
+    return out
+
+def weather(o, level=2, amp=.02, size=.25):
+    """Round off a mesh of hard chamfered pieces (Catmull-Clark) and push its faces in and out a little, so stones and
+    split wood stop reading as low-poly blocks."""
+    sm = o.modifiers.new('round', 'SUBSURF'); sm.levels = sm.render_levels = level
+    tx = bpy.data.textures.new(f'{o.name}.lumps', 'CLOUDS'); tx.noise_scale = size; tx.noise_depth = 2
+    dm = o.modifiers.new('lumps', 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.mid_level = .5; dm.texture_coords = 'GLOBAL'
+    o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); o.data.update()
+
+def snow_tops(objs, recs, rng, name='stonesnow', depth=.14, chance=.92, skip=None):
+    """Pillows of snow on every block top left open to the sky: a ray straight up from the top finds nothing within
+    1.5 m. recs = stone_ring's records (layer, theta, z, radius, length, depth, height)."""
+    from mathutils.bvhtree import BVHTree
+    import bmesh
+    bm = bmesh.new()
+    for o in objs:
+        if o.type == 'MESH': t = o.data.copy(); t.transform(o.matrix_world); bm.from_mesh(t); bpy.data.meshes.remove(t)
+    bv = BVHTree.FromBMesh(bm); bm.free(); Bs = Build()
+    for (layer, th, z, Rc, L, d, h) in recs:
+        top = Vector((math.cos(th) * Rc, math.sin(th) * Rc, z + h / 2 + .01))
+        if skip and skip(top): continue
+        if bv.ray_cast(top + Vector((0, 0, .02)), Vector((0, 0, 1)), 1.5)[0] is not None or rng.random() > chance: continue
+        t_ = depth * rng.uniform(.6, 1.2)
+        M = Matrix.Translation(top + Vector((0, 0, t_ * .35))) @ Matrix.Rotation(th - math.pi / 2, 4, 'Z')
+        cbox(Bs, 'snow', M, (L + .05, d + .05, t_), t_ * .45, 0.5, rng, jitter=.012, taper=d / (2 * Rc))
+    out = Bs.build(name, dict(snow=snow()))
+    print('SNOWTOPS', len(recs), 'blocks', sum(len(P['f']) for P in Bs.p.values()) // 26, 'capped', flush=True)
+    for o in out:
+        sm = o.modifiers.new('round', 'SUBSURF'); sm.levels = sm.render_levels = 2
+        o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); o.data.update()
+    return out
+
+def arch(B, rng, key, theta, R_out, R_in, half, z_spring, ring=.6, n=None, chamfer=.05):
+    """Voussoirs through the full thickness of a round wall over an opening `half` wide (arc length at the outer face)
+    centred at theta, springing at z_spring: a semicircle of wedge blocks."""
+    n = n or max(7, int(math.pi * (half + ring / 2) / .5) | 1); Rm = (R_out + R_in) / 2; d = R_out - R_in
+    for k in range(n):
+        f0, f1 = math.pi * k / n, math.pi * (k + 1) / n; fm = (f0 + f1) / 2; ra = half + ring / 2
+        s, zz = -math.cos(fm) * ra, z_spring + math.sin(fm) * ra
+        th = theta + s / R_out
+        e = Vector((-math.cos(fm), 0, math.sin(fm)))                         # outwards along the arch radius (t, r, z)
+        M = Matrix.Translation((math.cos(th) * Rm, math.sin(th) * Rm, zz)) @ Matrix.Rotation(th - math.pi / 2, 4, 'Z') @ Matrix.Rotation(math.pi / 2 - fm, 4, 'Y')
+        w = (f1 - f0) * ra - .015
+        cbox(B, key, M, (w, d + .04, ring), chamfer, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.005, chips=int(rng.integers(0, 2)), taper=.0)
+
+def frame(p0, p1, up=Vector((0, 0, 1))):
+    """A matrix whose local x runs from p0 to p1 (origin at the middle), z as close to `up` as possible."""
+    x = (Vector(p1) - Vector(p0)).normalized(); y = Vector(up).cross(x)
+    if y.length < 1e-6: y = Vector((0, 1, 0)).cross(x)
+    y.normalize(); z = x.cross(y)
+    M = Matrix((x, y, z)).transposed().to_4x4(); M.translation = (Vector(p0) + Vector(p1)) / 2
+    return M
+
+def beam(B, key, p0, p1, w, h, rnd, rng, c=.02, up=Vector((0, 0, 1)), tex=1.5, jitter=.004, chips=0):
+    """A hewn beam from p0 to p1, w wide, h tall."""
+    L = (Vector(p1) - Vector(p0)).length
+    cbox(B, key, frame(p0, p1, up), (L, w, h), c, rnd, rng, grain=0, tex=tex, jitter=jitter, chips=chips)
+
+def log(B, key, p0, p1, r, rnd, rng, n=12, taper=.0, rings=6, tex=1.5, flat=0.0, wob=.06, sweep=.015):
+    """A round log p0 -> p1, radius r (tapering by `taper` towards p1), a little out of round and bumpy along its length;
+    end caps use material slot 1 (end grain). flat > 0 hews the top and bottom flat (laft logs sit on each other)."""
+    p0, p1 = Vector(p0), Vector(p1); M = frame(p0, p1); L = (p1 - p0).length
+    ph = rng.uniform(0, 100); vs, fs, uvs, mi = [], [], [], []
+    for j in range(rings + 1):
+        t = j / rings; x = -L / 2 + L * t; rr = r * (1 - taper * t)
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            k = 1 + wob * noise.noise(Vector((math.cos(a) * 1.3, math.sin(a) * 1.3, x * .7 + ph)))
+            y, z = math.cos(a) * rr * k, math.sin(a) * rr * k
+            if flat: z = max(min(z, rr * (1 - flat)), -rr * (1 - flat))
+            y += sweep * math.sin(math.pi * t) * (1 if ph % 2 > 1 else -1)                # a gentle sweep along the log
+            vs.append(M @ Vector((x, y, z)))
+    for j in range(rings):
+        for i in range(n):
+            a, b = j * n + i, j * n + (i + 1) % n; f = (a, b, b + n, a + n); fs.append(f); mi.append(0)
+            u0 = i / n * 2 * math.pi * r / tex; u1 = (i + 1) / n * 2 * math.pi * r / tex; v0 = j / rings * L / tex; v1 = (j + 1) / rings * L / tex
+            o = rnd * 37 % 10
+            uvs.append([(u0 + o, v0 + o), (u1 + o, v0 + o), (u1 + o, v1 + o), (u0 + o, v1 + o)])
+    for j, sg in ((0, -1), (rings, 1)):                                     # end grain: uv = the section, centred
+        ids = [j * n + i for i in range(n)]; ids = ids[::-1] if sg < 0 else ids
+        fs.append(tuple(ids)); mi.append(1); rr = r * (1 - taper * j / rings)
+        uvs.append([(math.cos(2 * math.pi * (i % n) / n) * rr, math.sin(2 * math.pi * (i % n) / n) * rr) for i in ids])
+    B._k(key); P = B.p[key]; k0 = len(P['f'])
+    B.add(key, vs, fs, uvs, rnd, mi, smooth=True)
+    for i in range(len(fs)): P['sm'][k0 + i] = mi[i] == 0
+
+def split_log(B, key, p0, p1, r, rnd, rng, kind=None, tex=1.5):
+    """A split billet of firewood: a half, a quarter or a third of a round, the bark arc rounded, the split faces
+    flat; ends use slot 1."""
+    kind = kind or rng.choice(['half', 'quarter', 'third', 'round'], p=[.35, .35, .2, .1])
+    span = dict(half=math.pi, quarter=math.pi / 2, third=2 * math.pi / 3, round=2 * math.pi)[kind]; a0 = rng.uniform(0, 2 * math.pi)
+    sec = [(0.0, 0.0)] if kind != 'round' else []
+    nn = 14
+    for i in range(nn): a = a0 + span * i / (nn - 1) if kind != 'round' else a0 + 2 * math.pi * i / nn; k = 1 + .03 * rng.normal(); sec.append((math.cos(a) * r * k, math.sin(a) * r * k))
+    if kind != 'round':                                                    # the centre of mass of the section on the axis
+        cy, cz = np.mean([q[0] for q in sec]), np.mean([q[1] for q in sec]); sec = [(q[0] - cy, q[1] - cz) for q in sec]
+    p0, p1 = Vector(p0), Vector(p1); M = frame(p0, p1); L = (p1 - p0).length; m = len(sec); o = rnd * 37 % 10
+    cx_, cy_ = np.mean([q[0] for q in sec]), np.mean([q[1] for q in sec]); bev = .007   # a small bevel round each end: no razor edges
+    inner = [(cx_ + (a - cx_) * (1 - bev / max(r, .01) * 1.5), cy_ + (b - cy_) * (1 - bev / max(r, .01) * 1.5)) for a, b in sec]
+    vs = [M @ Vector((x, a, b)) for x in (-L / 2 + bev, L / 2 - bev) for a, b in sec] + [M @ Vector((x, a, b)) for x in (-L / 2, L / 2) for a, b in inner]
+    fs, uvs, mi = [], [], []
+    for i in range(m):
+        j = (i + 1) % m; fs.append((i, j, m + j, m + i)); mi.append(0 if kind != 'round' and i in (0, m - 1) else 2)   # split faces wood, the arc bark
+        uvs.append([(i * .05 + o, o), ((i + 1) * .05 + o, o), ((i + 1) * .05 + o, L / tex + o), (i * .05 + o, L / tex + o)])
+        fs.append((2 * m + j, 2 * m + i, i, j)); mi.append(1); uvs.append([inner[j], inner[i], sec[i], sec[j]])
+        fs.append((m + i, m + j, 3 * m + j, 3 * m + i)); mi.append(1); uvs.append([sec[i], sec[j], inner[j], inner[i]])
+    fs.append(tuple(range(3 * m - 1, 2 * m - 1, -1))); fs.append(tuple(range(3 * m, 4 * m))); mi += [1, 1]
+    uvs.append([inner[i] for i in range(m - 1, -1, -1)]); uvs.append([inner[i] for i in range(m)])
+    B._k(key); P = B.p[key]; k0 = len(P['f']); B.add(key, vs, fs, uvs, rnd, mi)
+    for i in range(len(fs)): P['sm'][k0 + i] = mi[i] == 2
+
+def lathe_into(B, key, prof, M, rnd, n=24, tex=.5, deform=None):
+    """A body of revolution [(radius, z), ...] round local z, placed by M; deform(local point, angle) -> new local point."""
+    vs, fs, uvs = [], [], []
+    for j, (r, z) in enumerate(prof):
+        for i in range(n):
+            a = 2 * math.pi * i / n; q = Vector((r * math.cos(a), r * math.sin(a), z))
+            vs.append(M @ (deform(q, a) if deform else q))
+    for j in range(len(prof) - 1):
+        for i in range(n):
+            a, b = j * n + i, j * n + (i + 1) % n; fs.append((a, b, b + n, a + n))
+            uvs.append([(i / n * 4, prof[j][1] / tex), ((i + 1) / n * 4, prof[j][1] / tex), ((i + 1) / n * 4, prof[j + 1][1] / tex), (i / n * 4, prof[j + 1][1] / tex)])
+    B.add(key, vs, fs, uvs, rnd, smooth=True)
+
+# ---------------------------------------------------------------- materials
+def _attr(nt, name): return node(nt, 'ShaderNodeAttribute', attribute_name=name)
+
+def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spread=(.75, 1.15), wet=.5, frost=.35,
+                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0):
+    """A photo-textured surface mapped by the piece's UVs: per-piece tone from 'rnd', darker and wetter in the lowest
+    0.5 m ('hag'), frost on faces turned up, optional lichen blobs on up- and north faces, optional soot high up."""
+    def make():
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
+        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap')
+        d = img(nt, f'{tex}_Diffuse', uv.outputs['UV'], box=False); n_ = img(nt, f'{tex}_nor_gl', uv.outputs['UV'], True, box=False); r = img(nt, f'{tex}_Rough', uv.outputs['UV'], True, box=False)
+        hs = node(nt, 'ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = sat; L(d.outputs['Color'], hs.inputs['Color'])
+        rnd = _attr(nt, 'rnd'); tone = node(nt, 'ShaderNodeMapRange'); tone.inputs['To Min'].default_value = spread[0] * val; tone.inputs['To Max'].default_value = spread[1] * val
+        L(rnd.outputs['Fac'], tone.inputs['Value']); L(tone.outputs['Result'], hs.inputs['Value'])
+        col = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); col.inputs['Factor'].default_value = 1.0; ci = [k for k in col.inputs if k.type == 'RGBA']
+        L(hs.outputs['Color'], ci[0]); ci[1].default_value = (*tint, 1); c = [k for k in col.outputs if k.type == 'RGBA'][0]
+        hag = _attr(nt, 'hag'); geo = node(nt, 'ShaderNodeNewGeometry')
+        if checks:                                                             # drying checks: thin dark cracks running with the grain
+            cm_ = node(nt, 'ShaderNodeMapping'); cm_.inputs['Scale'].default_value = (14.0, .6, 1.0); L(uv.outputs['UV'], cm_.inputs['Vector'])
+            cn = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=2.0); L(cm_.outputs['Vector'], cn.inputs['Vector'])
+            cd = node(nt, 'ShaderNodeMath', operation='ABSOLUTE'); cs = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); cs.inputs[1].default_value = .5
+            L(cn.outputs['Fac'], cs.inputs[0]); L(cs.outputs[0], cd.inputs[0])
+            cr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); cr.inputs['From Min'].default_value = .012; cr.inputs['From Max'].default_value = .0
+            cr.inputs['To Max'].default_value = checks; L(cd.outputs[0], cr.inputs['Value'])
+            cg = node(nt, 'ShaderNodeTexNoise', Scale=1.5); L(uv.outputs['UV'], cg.inputs['Vector'])
+            cgr = node(nt, 'ShaderNodeMapRange'); cgr.inputs['From Min'].default_value = .45; cgr.inputs['From Max'].default_value = .6; L(cg.outputs['Fac'], cgr.inputs['Value'])
+            ck = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(cr.outputs['Result'], ck.inputs[0]); L(cgr.outputs['Result'], ck.inputs[1])
+            ckm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); ki = [k for k in ckm.inputs if k.type == 'RGBA']
+            L(ck.outputs[0], ckm.inputs['Factor']); L(c, ki[0]); ki[1].default_value = (.08, .07, .06, 1); c = [k for k in ckm.outputs if k.type == 'RGBA'][0]
+        wz = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=4.0); L(geo.outputs['Position'], wz.inputs['Vector'])
+        wl = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wz.outputs['Fac'], wl.inputs[0]); wl.inputs[1].default_value = .5; L(hag.outputs['Fac'], wl.inputs[2])
+        wm = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); wm.inputs['From Min'].default_value = .75; wm.inputs['From Max'].default_value = .15
+        wm.inputs['To Max'].default_value = wet; L(wl.outputs[0], wm.inputs['Value'])
+        dk = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); di = [k for k in dk.inputs if k.type == 'RGBA']
+        L(wm.outputs['Result'], dk.inputs['Factor']); L(c, di[0]); di[1].default_value = (.35, .33, .32, 1); c = [k for k in dk.outputs if k.type == 'RGBA'][0]
+        if soot:                                                               # smoke-blackened high up indoors
+            sz = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); sz.inputs['From Min'].default_value = 1.6; sz.inputs['From Max'].default_value = 3.2
+            sz.inputs['To Max'].default_value = soot; L(hag.outputs['Fac'], sz.inputs['Value'])
+            si_ = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(sz.outputs['Result'], si_.inputs[0]); L(_attr(nt, 'ins').outputs['Fac'], si_.inputs[1]); sz = si_
+            sm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); si = [k for k in sm.inputs if k.type == 'RGBA']
+            L(sz.outputs[0], sm.inputs['Factor']); L(c, si[0]); si[1].default_value = (.06, .05, .045, 1); c = [k for k in sm.outputs if k.type == 'RGBA'][0]
+        if lichen:                                                             # pale grey-green crust in round patches on tops and north faces
+            sep = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sep.inputs['Vector'])
+            nf = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(sep.outputs['Y'], nf.inputs[0]); nf.inputs[1].default_value = .5; L(sep.outputs['Z'], nf.inputs[2])
+            lv = node(nt, 'ShaderNodeTexVoronoi', Scale=4.0); L(geo.outputs['Position'], lv.inputs['Vector'])
+            ln = node(nt, 'ShaderNodeTexNoise', Scale=9.0, Detail=6.0); L(geo.outputs['Position'], ln.inputs['Vector'])
+            lm = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(ln.outputs['Fac'], lm.inputs[0]); lm.inputs[1].default_value = .6; L(nf.outputs[0], lm.inputs[2])
+            lr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); lr.inputs['From Min'].default_value = .65; lr.inputs['From Max'].default_value = .8
+            lr.inputs['To Max'].default_value = lichen; L(lm.outputs[0], lr.inputs['Value'])
+            lc = node(nt, 'ShaderNodeMix', data_type='RGBA'); li = [k for k in lc.inputs if k.type == 'RGBA']
+            L(lr.outputs['Result'], lc.inputs['Factor']); L(c, li[0]); li[1].default_value = (.36, .38, .33, 1); c = [k for k in lc.outputs if k.type == 'RGBA'][0]
+        if frost:                                                              # rime on faces turned up, broken up
+            sep2 = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sep2.inputs['Vector'])
+            fn = node(nt, 'ShaderNodeTexNoise', Scale=14.0, Detail=6.0); L(geo.outputs['Position'], fn.inputs['Vector'])
+            fz = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(fn.outputs['Fac'], fz.inputs[0]); fz.inputs[1].default_value = .5; L(sep2.outputs['Z'], fz.inputs[2])
+            fr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); fr.inputs['From Min'].default_value = .85; fr.inputs['From Max'].default_value = 1.15
+            fr.inputs['To Max'].default_value = frost; L(fz.outputs[0], fr.inputs['Value'])
+            fo = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); fo.inputs[0].default_value = 1.0; L(_attr(nt, 'ins').outputs['Fac'], fo.inputs[1])
+            fx = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(fr.outputs['Result'], fx.inputs[0]); L(fo.outputs[0], fx.inputs[1]); fr = fx
+            fc = node(nt, 'ShaderNodeMix', data_type='RGBA'); fi = [k for k in fc.inputs if k.type == 'RGBA']
+            L(fr.outputs[0], fc.inputs['Factor']); L(c, fi[0]); fi[1].default_value = (.7, .74, .8, 1); c = [k for k in fc.outputs if k.type == 'RGBA'][0]
+        sepn = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sepn.inputs['Vector'])   # weathered paler on top, darker underneath
+        tb = node(nt, 'ShaderNodeMapRange'); tb.inputs['From Min'].default_value = -1; tb.inputs['To Min'].default_value = .78; tb.inputs['To Max'].default_value = 1.12; L(sepn.outputs['Z'], tb.inputs['Value'])
+        tbm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); tbm.inputs['Factor'].default_value = 1.0; ti_ = [k for k in tbm.inputs if k.type == 'RGBA']
+        L(c, ti_[0]); L(tb.outputs['Result'], ti_[1]); c = [k for k in tbm.outputs if k.type == 'RGBA'][0]
+        L(c, p.inputs['Base Color'])
+        ra = node(nt, 'ShaderNodeMath', operation='ADD'); ra.inputs[1].default_value = rough_add; L(r.outputs['Color'], ra.inputs[0]); L(ra.outputs[0], p.inputs['Roughness'])
+        nm = node(nt, 'ShaderNodeNormalMap', Strength=normal); L(n_.outputs['Color'], nm.inputs['Color']); L(nm.outputs['Normal'], p.inputs['Normal'])
+        return m
+    return trees.mat(name, make)
+
+def endgrain_material(name='endgrain', base=(.24, .21, .17), soot=0.0):
+    """Sawn or axed log ends: rings round the UV centre, radial checks, greyed at the rim."""
+    def make():
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
+        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap'); rnd = _attr(nt, 'rnd')
+        dist = node(nt, 'ShaderNodeVectorMath', operation='LENGTH'); L(uv.outputs['UV'], dist.inputs[0])
+        wn = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=3.0); L(uv.outputs['UV'], wn.inputs['Vector'])
+        wd = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wn.outputs['Fac'], wd.inputs[0]); wd.inputs[1].default_value = .012; L(dist.outputs['Value'], wd.inputs[2])
+        ring = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); ring.inputs[1].default_value = 2 * math.pi / .006; L(wd.outputs[0], ring.inputs[0])
+        sn = node(nt, 'ShaderNodeMath', operation='SINE'); L(ring.outputs[0], sn.inputs[0])
+        rr = node(nt, 'ShaderNodeMapRange'); rr.inputs['From Min'].default_value = -1; rr.inputs['To Min'].default_value = .8; L(sn.outputs[0], rr.inputs['Value'])
+        cv = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE', Scale=8.0); L(uv.outputs['UV'], cv.inputs['Vector'])
+        ck = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); ck.inputs['From Min'].default_value = .0; ck.inputs['From Max'].default_value = .03
+        ck.inputs['To Min'].default_value = .35; L(cv.outputs['Distance'], ck.inputs['Value'])
+        k = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(rr.outputs['Result'], k.inputs[0]); L(ck.outputs['Result'], k.inputs[1])
+        tone = node(nt, 'ShaderNodeMapRange'); tone.inputs['To Min'].default_value = .7; tone.inputs['To Max'].default_value = 1.1; L(rnd.outputs['Fac'], tone.inputs['Value'])
+        k2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(k.outputs[0], k2.inputs[0]); L(tone.outputs['Result'], k2.inputs[1])
+        cm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); cm.inputs['Factor'].default_value = 1.0; ci = [x for x in cm.inputs if x.type == 'RGBA']
+        ci[0].default_value = (*[b * (1 - soot) for b in base], 1); L(k2.outputs[0], ci[1]); L([x for x in cm.outputs if x.type == 'RGBA'][0], p.inputs['Base Color'])
+        p.inputs['Roughness'].default_value = .9
+        b = node(nt, 'ShaderNodeBump', Strength=.4); L(k.outputs[0], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
+        return m
+    return trees.mat(name, make)
+
+def paint_material(name='ochre', color=(.62, .42, .13)):
+    """Gold-ochre paint on timber, worn back to grey wood on the edges and up-faces (pointiness + noise)."""
+    def make():
+        m = photo_material(name + '.base', 'rough_wood', tint=(.55, .55, .55), sat=.3, val=.9).copy(); m.name = name; nt = m.node_tree; L = nt.links.new
+        p = nt.nodes['Principled BSDF']; wood = p.inputs['Base Color'].links[0].from_socket
+        geo = node(nt, 'ShaderNodeNewGeometry'); nz = node(nt, 'ShaderNodeTexNoise', Scale=18.0, Detail=8.0, Roughness=.7); L(geo.outputs['Position'], nz.inputs['Vector'])
+        pt = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(geo.outputs['Pointiness'], pt.inputs[0]); pt.inputs[1].default_value = 2.0; L(nz.outputs['Fac'], pt.inputs[2])
+        wr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); wr.inputs['From Min'].default_value = 1.45; wr.inputs['From Max'].default_value = 1.6; L(pt.outputs[0], wr.inputs['Value'])
+        mx = node(nt, 'ShaderNodeMix', data_type='RGBA'); mi = [k for k in mx.inputs if k.type == 'RGBA']
+        L(wr.outputs['Result'], mx.inputs['Factor']); mi[0].default_value = (*color, 1); L(wood, mi[1])
+        L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+        return m
+    return trees.mat(name, make)
+
+def shield_material(name='shield', c0=(.38, .09, .05), c1=(.55, .38, .12)):
+    """A planked round shield painted in two fields (faded red, ochre) split on a slant, worn to wood at the edges."""
+    def make():
+        m = photo_material(name + '.base', 'weathered_planks', tint=(.6, .58, .55), sat=.4, val=.9, frost=0, wet=0).copy(); m.name = name; nt = m.node_tree; L = nt.links.new
+        p = nt.nodes['Principled BSDF']; wood = p.inputs['Base Color'].links[0].from_socket
+        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap'); sep = node(nt, 'ShaderNodeSeparateXYZ'); L(uv.outputs['UV'], sep.inputs['Vector'])
+        sl = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(sep.outputs['X'], sl.inputs[0]); sl.inputs[1].default_value = .6; L(sep.outputs['Y'], sl.inputs[2])
+        st = node(nt, "ShaderNodeMath", operation="GREATER_THAN"); st.inputs[1].default_value = 8.0; L(sl.outputs[0], st.inputs[0])
+        pc = node(nt, 'ShaderNodeMix', data_type='RGBA'); pi_ = [k for k in pc.inputs if k.type == 'RGBA']; L(st.outputs[0], pc.inputs['Factor']); pi_[0].default_value = (*c0, 1); pi_[1].default_value = (*c1, 1)
+        geo = node(nt, 'ShaderNodeNewGeometry'); nz = node(nt, 'ShaderNodeTexNoise', Scale=22.0, Detail=8.0, Roughness=.7); L(geo.outputs['Position'], nz.inputs['Vector'])
+        wr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); wr.inputs['From Min'].default_value = .52; wr.inputs['From Max'].default_value = .6; L(nz.outputs['Fac'], wr.inputs['Value'])
+        mx = node(nt, 'ShaderNodeMix', data_type='RGBA'); mi = [k for k in mx.inputs if k.type == 'RGBA']
+        L(wr.outputs['Result'], mx.inputs['Factor']); L([k for k in pc.outputs if k.type == 'RGBA'][0], mi[0]); L(wood, mi[1])
+        mm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mm.inputs['Factor'].default_value = 1.0; mmi = [k for k in mm.inputs if k.type == 'RGBA']
+        L([k for k in mx.outputs if k.type == 'RGBA'][0], mmi[0]); L(wood, mmi[1])
+        ov = node(nt, 'ShaderNodeMix', data_type='RGBA'); ov.inputs['Factor'].default_value = .55; oi = [k for k in ov.inputs if k.type == 'RGBA']
+        L([k for k in mx.outputs if k.type == 'RGBA'][0], oi[0]); L([k for k in mm.outputs if k.type == 'RGBA'][0], oi[1])
+        L([k for k in ov.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+        return m
+    return trees.mat(name, make)
+
+def disc(B, key, M, r, t, rnd, n=40, tex=.25):
+    """A flat round board (shield, lid) in the local xy plane, UVs planar so planks run straight across."""
+    vs = [M @ Vector((0, 0, t / 2)), M @ Vector((0, 0, -t / 2))]
+    for i in range(n): a = 2 * math.pi * i / n; vs += [M @ Vector((math.cos(a) * r, math.sin(a) * r, t / 2)), M @ Vector((math.cos(a) * r, math.sin(a) * r, -t / 2))]
+    fs, uvs = [], []; P = lambda i: (math.cos(2 * math.pi * i / n) * r / tex + 5, math.sin(2 * math.pi * i / n) * r / tex + 5)
+    for i in range(n):
+        j = (i + 1) % n; fs.append((0, 2 + 2 * i, 2 + 2 * j)); uvs.append([(5, 5), P(i), P(j)])
+        fs.append((1, 3 + 2 * j, 3 + 2 * i)); uvs.append([(5, 5), P(j), P(i)])
+        fs.append((2 + 2 * i, 3 + 2 * i, 3 + 2 * j, 2 + 2 * j)); uvs.append([P(i), P(i), P(j), P(j)])
+    B.add(key, vs, fs, uvs, rnd)
+
+def snow(): return kit.snow_material()
+
+# ---------------------------------------------------------------- scanned props (Poly Haven CC0)
+_SCANS = {}
+def scan(asset, names=None, at=(0, 0, 0), rz=0.0, scale=1.0, tilt=(0.0, 0.0), name=None):
+    """Linked copies of a scan's objects (all its meshes, or `names`), the whole group's bottom centre put at `at`,
+    turned rz about z, tilted (x, y) and scaled (a number or (sx, sy, sz))."""
+    if asset not in _SCANS:
+        import bpy as _b
+        path = os.path.join(FF, 'models', asset, asset + '.blend')
+        with _b.data.libraries.load(path, link=False) as (src, dst): dst.objects = list(src.objects)
+        objs = [o for o in dst.objects if o and o.type == 'MESH']
+        for m in {m for o in objs for m in o.data.materials if m and m.use_nodes}:   # aged: less saturated, a little darker than the clean scan
+            nt = m.node_tree; p = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if p is None or not p.inputs['Base Color'].links: continue
+            src_ = p.inputs['Base Color'].links[0].from_socket; hs = nt.nodes.new('ShaderNodeHueSaturation')
+            hs.inputs['Saturation'].default_value = .62; hs.inputs['Value'].default_value = .8
+            nt.links.new(src_, hs.inputs['Color']); nt.links.new(hs.outputs['Color'], p.inputs['Base Color'])
+        _SCANS[asset] = objs
+    objs = [o for o in _SCANS[asset] if names is None or o.name.split('.')[0] in names]
+    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))); hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    off = Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))
+    S = Matrix.Diagonal((*(scale if isinstance(scale, (tuple, list)) else (scale,) * 3), 1))
+    M = Matrix.Translation(at) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(tilt[0], 4, 'X') @ Matrix.Rotation(tilt[1], 4, 'Y') @ S @ off
+    out = []
+    for o in objs:
+        c = bpy.data.objects.new(f'{name or asset}.{o.name}', o.data); c.matrix_world = M @ o.matrix_world; out.append(c)
+    return out
+
+def cloth_sack(name, at, r, h, seed, mat, frames=24):
+    """A sack by cloth simulation: a tied bag of coarse cloth dropped onto the floor, slumping under its own weight
+    against a little air pressure, so it creases into real folds."""
+    sc = bpy.context.scene; rng = np.random.default_rng(seed)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=1, location=(0, 0, 0)); o = bpy.context.active_object; o.name = name
+    for v in o.data.vertices:
+        x, y, z = v.co; f = (z + 1) / 2; k = 1.0
+        if f > .8: k = .26
+        if f > .9: k = .5
+        k *= 1 + .08 * noise.noise(Vector((x * 2, y * 2, z * 2 + seed)))
+        v.co = Vector((x * r * k * rng.uniform(1.0, 1.15), y * r * k, f * h))
+    o.location = Vector(at) + Vector((0, 0, .03)); o.rotation_euler.z = rng.uniform(0, 6.3)
+    cl = o.modifiers.new('cloth', 'CLOTH'); cs = cl.settings
+    cs.quality = 6; cs.mass = .5; cs.tension_stiffness = 6; cs.compression_stiffness = 6; cs.bending_stiffness = .15; cs.shear_stiffness = 4
+    cs.use_pressure = True; cs.uniform_pressure_force = rng.uniform(3.0, 4.5)
+    bpy.ops.mesh.primitive_plane_add(size=3, location=(at[0], at[1], at[2])); pl = bpy.context.active_object; pl.modifiers.new('col', 'COLLISION')
+    for f in range(1, frames + 1): sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); Mw = o.matrix_world.copy()
+    bpy.data.objects.remove(o); bpy.data.objects.remove(pl); sc.frame_set(1)
+    me.name = name; me.materials.clear(); me.materials.append(mat); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
+    out = bpy.data.objects.new(name, me); out.matrix_world = Mw
+    return out
+
+def fur(o, length=.05, per_m2=9000, hang=0.0, colour=(.35, .25, .17), melanin=.7, seed=0):
+    """Real hair on a pelt mesh (particle hair rendered as Cycles curves): clumped, rough, sagging down when hung."""
+    me = o.data; area = sum(p.area for p in me.polygons)
+    mod = o.modifiers.new('fur', 'PARTICLE_SYSTEM'); ps = o.particle_systems[-1]; st = ps.settings; ps.seed = seed
+    st.type = 'HAIR'; st.count = int(area * per_m2 / 10); st.hair_length = length; st.use_advanced_hair = False
+    st.child_type = 'INTERPOLATED'
+    for k, v in dict(child_percent=6, child_nbr=6, rendered_child_count=10, clump_factor=.35, roughness_1=.012, roughness_2=.02, roughness_endpoint=.01,
+                     child_length=.9, child_length_threshold=.3, display_step=3, render_step=4, root_radius=1.0, tip_radius=.1, radius_scale=.0015).items():
+        if hasattr(st, k): setattr(st, k, v)
+    m = bpy.data.materials.new(f'furhair.{o.name}'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial'); h = nt.nodes.new('ShaderNodeBsdfHairPrincipled')
+    try: h.parametrization = 'MELANIN'
+    except Exception: pass
+    if 'Melanin' in h.inputs: h.inputs['Melanin'].default_value = melanin; h.inputs['Melanin Redness'].default_value = .45; h.inputs['Random Color'].default_value = .2
+    if 'Roughness' in h.inputs: h.inputs['Roughness'].default_value = .45
+    nt.links.new(h.outputs[0], out.inputs['Surface'])
+    o.data.materials.append(m); st.material = len(o.data.materials)
+    return o
+
+# ---------------------------------------------------------------- snow and ice on buildings
+def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35, holes=()):
+    """A blanket of snow on one roof plane: o = the ridge corner, u along the ridge (length U), v down the slope to the
+    eave (length V); T thick, rounded off over the gable edges, running past the eave as a drooping cornice (lip).
+    holes = [(s0, s1, t0, t1)]: melted open round a smoke hole (rounded rim, no faces inside)."""
+    u, v = Vector(u).normalized(), Vector(v).normalized(); n = u.cross(v)
+    if n.z < 0: n = -n
+    ph = rng.uniform(0, 100); nu = max(2, int(U / res)); nv = max(2, int((V + lip) / res))
+    vs, fs, uvs, inside = [], [], [], []
+    for j in range(nv + 1):
+        t = (V + lip) * j / nv
+        for i in range(nu + 1):
+            s = U * i / nu
+            ge = min(s, U - s); g = float(kit.smoothstep(0, edge, ge)) ** .45                    # round over the gable ends
+            hin = False
+            for s0, s1, t0, t1 in holes:
+                dh = max(s0 - s, s - s1, t0 - t, t - t1)                                          # < 0 inside the hole
+                hin |= dh < 0; g *= float(kit.smoothstep(0, edge * .8, max(dh, 0))) ** .45
+            q = Vector((s * .9, t * .9, ph))
+            h = (T * (.55 + .55 * min(t / V, 1)) * (1 + .3 * noise.noise(q * .6) + .1 * noise.noise(q * 3)) + .03 * noise.noise(q * 1.6 + Vector((0, 0, 9))) + .018 * noise.noise(Vector((s * 4, t * 1.2, ph + 2)))) * g
+            h *= .35 + .65 * float(kit.smoothstep(.0, .7 + .4 * noise.noise(Vector((s * .5, ph, 7.0))), t))      # the wind scours the ridge
+            lp = lip * max(.25, .85 + .9 * noise.noise(Vector((s * .9, ph, 1.0))) + .7 * noise.noise(Vector((s * 3.2, ph, 2.0))))   # the cornice lumps out and breaks off
+            tt = t
+            if t > V:                                                         # the cornice: reaches out, droops, then a broken face drops below the eave
+                k = (t - V) / lip
+                if k <= .7: kk = k / .7; tt = V + kk * lp; h = h * (1 - .12 * kk) - droop * kk * kk * (lp / lip)
+                else:
+                    kk = (k - .7) / .3; tt = V + lp * (1 - .3 * kk); top_ = h * .88 - droop * (lp / lip)
+                    h = top_ * (1 - kk) - T * (.3 + .25 * noise.noise(Vector((s * 1.8, ph, 4.0)))) * kk
+            h += T * .35 * max(0.0, noise.noise(Vector((s * .35, t * .35, ph + 5)))) * g              # wind-packed swells
+            h -= .07 * math.sin(math.pi * s / U) * (1 - t / (V + lip)) * g                               # the ridge sags a little in the middle
+            vs.append(o + u * s + v * tt + n * h); inside.append(hin)
+    for j in range(nv):
+        for i in range(nu):
+            a = j * (nu + 1) + i; f = (a, a + 1, a + nu + 2, a + nu + 1)
+            if all(inside[x] for x in f): continue
+            fs.append(f); uvs.append([(0, 0)] * 4)
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(x) for x in vs], [], fs); me.update()
+    me.polygons.foreach_set('use_smooth', np.ones(len(fs), bool)); me.update(); me.materials.append(snow())
+    return bpy.data.objects.new(name, me)
+
+def ice_material():
+    """Eave ice: frosted, milky at the root, not a clear glass rod."""
+    def make():
+        m = bpy.data.materials.new('eaveice'); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
+        p.inputs['Base Color'].default_value = (.9, .95, 1, 1); p.inputs['Roughness'].default_value = .15
+        p.inputs['Transmission Weight'].default_value = .9; p.inputs['IOR'].default_value = 1.31
+        p.inputs['Subsurface Weight'].default_value = .1; p.inputs['Subsurface Radius'].default_value = (.05, .06, .08)
+        return m
+    return trees.mat('eaveice', make)
+
+def icicles(name, p0, p1, rng, every=.12, lmax=.45, gaps=.35):
+    """Icicles hanging from an edge p0 -> p1: mostly short, a few long, in clusters with gaps."""
+    acc = trees.Acc(); p0, p1 = Vector(p0), Vector(p1); L = (p1 - p0).length; ph = rng.uniform(0, 100)
+    s = 0.0
+    while s < L:
+        s += every * rng.uniform(.4, 1.6)
+        if noise.noise(Vector((s * .8, ph, 0))) < gaps - .5: continue
+        ln = lmax * rng.uniform(.08, 1.0) ** 3.2 + .04
+        k0 = len(acc.v); vg.icicle(acc, p0.lerp(p1, min(s / L, 1)) + Vector((0, 0, .005)), ln, rng)
+        top = p0.lerp(p1, min(s / L, 1)).z
+        for i in range(k0, len(acc.v)):                                   # thick at the root
+            q = Vector(acc.v[i]); c = p0.lerp(p1, min(s / L, 1)); d = q - Vector((c.x, c.y, q.z)); f = 1 + .45 * max(0, 1 - (top - q.z) / max(ln, .01) * 3)
+            acc.v[i] = tuple(Vector((c.x, c.y, q.z)) + d * f)
+    return acc.build(name, ice_material()) if acc.v else None
+
+# ---------------------------------------------------------------- the test stage
+def stage(sc, flat=30.0, hdri='kloofendal_28d_misty_puresky', sun_az=125.0, sun_el=22.0, sun_energy=2.2, fog=.012):
+    """vignettes' context stage (misty sky tinted blue, weak gold sun, valley fog, snow ground with bare patches),
+    flat out to `flat` metres so a building's footprint sits level."""
+    gr = kit.stage(sc, hdri=hdri, sun_el=sun_el, sun_az=sun_az)
+    sc.cycles.transparent_max_bounces = 48; sc.cycles.sample_clamp_indirect = 3.0
+    sun = bpy.data.lights['sun']; sun.energy = sun_energy; sun.color = (1, .9, .8); sun.angle = math.radians(5)
+    wn = sc.world.node_tree; bg_ = wn.nodes['Background']; bg_.inputs['Strength'].default_value = .6
+    tint = wn.nodes.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
+    ti = [k for k in tint.inputs if k.type == 'RGBA']; wn.links.new(wn.nodes['Environment Texture'].outputs['Color'], ti[0]); ti[1].default_value = (.62, .76, 1.0, 1)
+    wn.links.new([k for k in tint.outputs if k.type == 'RGBA'][0], bg_.inputs['Color'])
+    gr.data.materials[0] = vg.ground_material(); vg.fog(density=fog)
+    gp, _, _ = kit.mesh_arrays(gr.data); gp[:, 2] *= kit.smoothstep(flat, flat + 16, np.hypot(gp[:, 0], gp[:, 1]))
+    gr.data.vertices.foreach_set('co', gp.astype(np.float32).ravel()); gr.data.update()
+    sc.cycles.samples = int(os.environ.get('SAMPLES', 32)); sc.cycles.use_denoising = True
+    try: sc.cycles.denoiser = 'OPTIX' if sys.platform == 'win32' else 'OPENIMAGEDENOISE'
+    except TypeError: pass
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
+    return gr, cam
+
+def trees_around(seed, r0, r1, n, avoid=(), fixed=()):
+    """Instanced trees from the approved kit in a ring r0..r1 round the origin, kept out of the `avoid` (x, y, r) circles."""
+    rng = np.random.default_rng(seed); pool = vg.tree_pool(); objs = []; placed = []
+    for k, (x, y) in enumerate(fixed):
+        col, H = pool[k % len(pool)]; e = bpy.data.objects.new(f'bgf.{seed}.{k}', None); e.instance_type = 'COLLECTION'; e.instance_collection = col
+        e.location = (x, y, 0); e.rotation_euler.z = rng.uniform(0, 2 * math.pi); objs.append(e); placed.append(Vector((x, y, 0)))
+    for k in range(n):
+        for _ in range(40):
+            a = rng.uniform(0, 2 * math.pi); r = rng.uniform(r0, r1); p = Vector((math.cos(a) * r, math.sin(a) * r, 0))
+            if all((p - q).length > 3 for q in placed) and all((p.xy - Vector(c[:2])).length > c[2] for c in avoid): break
+        placed.append(p); col, H = pool[int(rng.integers(len(pool)))]
+        e = bpy.data.objects.new(f'bg.{seed}.{k}', None); e.instance_type = 'COLLECTION'; e.instance_collection = col
+        e.location = p; e.rotation_euler.z = rng.uniform(0, 2 * math.pi); objs.append(e)
+    return objs
+
+def shoot(sc, cam, views, out, cols=2, size=(960, 432)):
+    """Render views [(name, location, target, lens[, exposure]), ...] into one sheet (or one view large)."""
+    ex0 = sc.view_settings.exposure
+    def fr(v):
+        _, loc, tgt, lens = v[:4]; sc.view_settings.exposure = v[4] if len(v) > 4 else ex0; cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
+        cam.data.clip_start = .05
+    kit.sheet(sc, views, fr, out, cols=cols, size=size)
+
+def link(sc, objs):
+    for o in objs:
+        if o.name not in sc.collection.objects: sc.collection.objects.link(o)

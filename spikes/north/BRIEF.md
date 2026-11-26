@@ -55,3 +55,28 @@ stephane-gaudette-bfbc23bd-….jpg before judging. A vignette is a small staged 
 - Viking traces (annie-hsu-1 centre; stephane): fences of lashed poles on X-posts with rope bindings and snow on the
   rails; a carved post with knotwork (our own pattern); a stone pillar with an iron brazier glowing warm; a camp
   ring of stones with crates and logs. Weathered grey wood, dark iron, no game symbols.
+
+## Architecture (stage 6; refs in the same private folder)
+Look at stephane-gaudette-bridgeforest05.jpg, stephane-gaudette-bfbc23bd-….jpg, q7sz5ekv9dv2.webp (stone bridge, X posts,
+braziers on pillars, rock-cut wall with a red door), hygikh55333c.webp (a facade cut into a cliff, stone balustrade, red
+door), images (1).jpg and med_gowr_preview_screenshot_07….jpg (a log cabin under heavy snow, lantern by the door).
+What they show: Midgard building is square, blocky, massive — dark blue-grey granite blocks with chunky chamfers, timber
+with worn gold-ochre paint on the edges, iron straps, knotwork panels (ours, never the game's), icicles under every
+ledge, snow on every up-face, buildings sunk into rock and drifts. Never a clean CG box: no flat face, no straight copy.
+Facts we build to (research 2026-11-26):
+- Log house (laft): logs 26-32 cm, corner heads project ~1-1.5 diameters, moss in the joints, the bottom log on a few
+  flat sill stones 20-40 cm up; turf roof 27-30 deg (boards, birch bark curling down 5-8 cm at the eave, turf held by a
+  10-15 cm eave log), wind boards on the gables with carved tips crossing over the ridge; a smoke hole over the hearth is
+  the only daylight inside besides the door; door ~1 m wide with a 20-30 cm threshold.
+- Inside: earth floor with ash in the aisle, plank-topped side platforms 1-1.2 m wide and 30-40 cm high along the long
+  walls, a long hearth (2.5 x 0.8 m, kerb of on-edge stones), a pot on a swinging crane arm, a table and benches, chests,
+  an upright loom, the high seat opposite the door; soot-black rafters; one shaft of light from the smoke hole; warm
+  haze. First 2-3 m from the door in full detail, deeper only strong fire-lit silhouettes.
+- Stone: blocks 35-70 cm courses, lengths 0.6-1.6 x height, joints 1-3 cm recessed, chamfers 3-8 cm, 0.5-1.5 deg tilt
+  per block, ruined tops follow a noisy height; streaks under ledges, lichen on tops and north faces, dark wet bases.
+- Snow: modelled caps where the silhouette shows (roofs 20-40 cm, ledges 5-10 cm, rounded, eave cornice droops 2-5 cm,
+  broken every 0.5-2 m); icicles 5-60 cm (mostly short) only under heated eaves, door lintels and near braziers.
+- Tower (forge): wall 1/5-1/4 of the diameter, outer face battered ~10 deg, floors 3-4 m apart; forge hearth waist high
+  against a stone bellows shield, anvil on a buried stump, smoke out through the roof (no chimney).
+- Runestones 1.5-2.5 m above ground, 20-40 cm thick, leaning a little, packing stones at the foot; the text runs in a
+  serpent band along the edge (our own pattern), grooves 3-10 mm, traces of red ochre and black.

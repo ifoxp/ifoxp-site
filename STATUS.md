@@ -243,3 +243,26 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   Then stage 7 light/grade (tuned for Cycles), then stage 5 dress all zones (+ architecture in empty places).
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
+
+## Stage 6 architecture — in progress (2026-11-26)
+- Research (agents): Norse laft/turf-roof/longhouse facts and AAA modular-kit + snow-on-architecture practice -> BRIEF.md
+  'Architecture'. Poly Haven CC0: textures in tex/ (tex/texget.py <id...>: lichen_rock, rock_wall_10/16, broken_wall,
+  monastery_stone_floor, rough_wood, weathered_planks, old_planks_02, medieval_wood, dark_wooden_planks, rough_linen,
+  hessian_230, brown_leather, curly_teddy_natural); scanned props in models/ (barrels, buckets, basket, bowls, spoon,
+  ceramic_pot, crate, stools, table, axes, hammers, lantern, candlestick, plate, broom, board, stump, pickaxe, mountainside).
+- `archkit.py`: Build (per-material meshes, per-piece UV frame + 'rnd', 'hag', 'ins'), cbox (chamfered box, wedge taper,
+  chips), beam, log (end grain slot 1, sweep), split_log, lathe_into(deform), disc, stone_ring (two skins + rubble core,
+  holes fitted to jambs/arch backs, cut() for ragged breaches, top() ruined crown, batter), arch (voussoirs), snow_tops
+  (pillows where a ray up is free), roof_snow (lumpy, sagging, scoured ridge, broken cornice face, holes), icicles (+ice
+  ridge), photo_material (tone/wet base/soot indoors/frost outdoors/lichen/checks), paint/shield/endgrain materials,
+  scan() (linked copies of a Poly Haven scan, aged), fur() (particle hair), cloth_sack() (cloth sim), weather()
+  (subsurf+displace for stones), stage(), trees_around(), shoot() (per-view exposure).
+- `house.py -- sheet|one <view> [seed]`: laft log house 9 x 6 m (door +y), turf roof 28 deg + snow, wind boards, two
+  windows (owner asked for the open one with a curtain, right of the door from the station), dry-stone footing, snow
+  heightfield round it with a trodden path and footprints; interior: platforms, furs with hair, long hearth + crane,
+  table + candle, loom, shelf, sacks, hides, weapons, straw, haze, smoke-hole shaft. Critic 4 -> 4.5 -> 5 -> 5.5 -> 5.5
+  -> 5.5 (plateau; at 960 px cells under test light). Shown to the owner at full res: https://claude.ai/artifact/MvzXAedcft9tMVoezmdKfL
+- `tower.py`: round tower R 8/5 m, breach at 65 deg (z 8-28), arches west/east, forge, anvil, trough, bellows, rack,
+  treadwheel, spiral steps broken at the breach, galleries, hoist. First pass only. Plan: cliff behind it (east, +20 m in
+  the blockout) with a rock-cut hall (facade, doors, lit interior), a courtyard with braziers, snow on all ledges.
+- Pitfall: the Telegram inbox is shared by all sessions; my watcher swallowed two of the owner's [admin] answers.
