@@ -176,3 +176,13 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   ragged outline (polar rim pulled in + 2-3 bites), snapped laterals in the plate plane with splinters, rootlet fringe,
   butt a third up BEHIND the back face (raycast), snow-filled pit (berm only). Critic: 4 -> 4.5 before this rebuild.
 - Critic scores: r2 5.3, r3 5.5 (arch 6, lean 5.5, tallstump 5.5, rootplate 4.5, cluster 6, nook 5).
+- Critic r4 5.8, r5 6.2, r6 6.5, r7 6.7, r8 6.8, r9 6.9: arch, lean, rootplate, cluster, nook at 7; tallstump 6.5 (r10 pending).
+- Later changes: lean = trunk against a tree-kit snag (side contact, snapped butt sunk 35%); rootplate on a local snow pad
+  (`pad()`: lifts the piece .5-.6 m, a bowl pit with a berm; plate foot below the pit floor), rim snow bead tapering, face
+  stubs/stones/rootlets, trunk angled off the line of sight; nook = stump tucked against a tall rock + a log closing the
+  pocket; tallstump: camera on the break's low side, thin frost crack, narrow spire + long teeth, cap only above 0.6 H.
+- Pitfalls found: trees.mound's wide flat skirt shows a hard pale edge in a low sun (use kit.drift for stumps); skirts on
+  a wavy stage ground hover as black slits (stage ground flat to 32-48 m); kit.snowcap `peaks` scoops caps off stump tops
+  (peaks=0); never put a `# comment` in the middle of a `;`-joined line when patching (it silently drops the rest).
+- Next: when tallstump hits 7 -> gallery artifact for the owner (show when he writes), then batch 2 (Viking traces:
+  lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.

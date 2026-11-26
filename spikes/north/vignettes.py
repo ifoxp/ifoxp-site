@@ -268,7 +268,7 @@ def tear(o, c, sgn, jag, rng):
     return a0
 
 def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2, twigs=True, top=1.0, flare=.7, unwrap=False, jag_max=9.0, spike=None, slope=(30, 50),
-               limb_up=None, wood='snag', teeth=None):
+               limb_up=None, wood='snag', teeth=None, tooth=1.0, spire_w=(.3, .45)):
     """A dead conifer trunk built standing from z=0 to L: weathered silver-grey dead wood with a few bark remnants (as
     in the refs), a few big antler limbs (towards limb_up, an angle round the standing trunk: the side that ends up on
     top once it lies) and blunt snapped stubs, thin dead twigs, the top torn into splinters, root flares or a snapped butt."""
@@ -317,10 +317,10 @@ def dead_trunk(name, L, R0, seed, butt='roots', taper=.55, stubs=(4, 9), longs=2
     if twigs: trees.dead_whorls(splines, c, max(.5, L * .15), L * .95, rng, L, step=(.25, .55), n=(2, 5), twig_len=(.4, 1.4))
     for k in range(int(rng.integers(*teeth)) if teeth else int(rng.integers(3, 5)) if spike else int(rng.integers(4, 8))):   # splinters: the wall carried on up the high side
         pa = a0 + rng.normal(0, .3 if k == 0 else .45); f = min(1, max(0, .55 + .6 * math.cos(pa - a0))) ** .9; out = Vector((math.cos(pa), math.sin(pa), 0))
-        ln = L * rng.uniform(*spike) if spike and k == 0 else jag * f * (rng.uniform(.2, .45) if k == 0 else rng.uniform(.1, .3))   # short: a long thin one reads as a pin
+        ln = L * rng.uniform(*spike) if spike and k == 0 else jag * f * (rng.uniform(.2, .45) if k == 0 else rng.uniform(.1, .3)) * (tooth if k else 1)   # short: a long thin one reads as a pin
         b0 = c[-1] + out * Rt * rng.uniform(.78, .92) + Vector((0, 0, -jag + jag * f - .15)); b1 = rooted(b0)
         if b1 is None: continue
-        splinter(spl, b1, Vector((0, 0, 1)), out, ln + .15 + (b0 - b1).length, Rt * (rng.uniform(.3, .45) if spike and k == 0 else rng.uniform(.25, .4)), rng)   # the tall one is a broad slab of the wall
+        splinter(spl, b1, Vector((0, 0, 1)), out, ln + .15 + (b0 - b1).length, Rt * (rng.uniform(*spire_w) if spike and k == 0 else rng.uniform(.25, .4)), rng)   # the tall one is a slab of the wall
     fib = trees.Acc()
     def fibres(cen, a_, j_, Rr, sgn):
         """Fill a break with torn wood (Houdini's wood fracture, in small): packed slivers standing on the slanted cut, each
@@ -508,8 +508,8 @@ def tallstump(seed):
     """A tall broken stump, its top torn into long splinters, the broken-off top lying beside it."""
     rng = np.random.default_rng(seed + 64000)
     R0 = rng.uniform(.42, .55); H = 2 * R0 * rng.uniform(2.2, 2.8)   # stout, and low enough that the camera sees the snow on its break
-    st = dead_trunk(f'tallstump.v{seed}', H, R0, seed, butt='roots', taper=.25, stubs=(0, 2), longs=0, twigs=False, flare=.6,
-                    unwrap=False, slope=(22, 35), spike=(.14, .22), teeth=(5, 8))   # uneven torn teeth round one taller spire   # a flatter break holds snow
+    st = dead_trunk(f'tallstump.v{seed}', H, R0, seed, butt='roots', taper=.25, stubs=(0, 2), longs=0, twigs=False, flare=.35,
+                    unwrap=False, slope=(22, 35), spike=(.14, .22), teeth=(5, 8), tooth=2.2, spire_w=(.16, .24))   # a narrow torn spire among teeth 10-25 cm
     tl = math.radians(rng.uniform(3, 8)); ta = rng.uniform(0, 2 * math.pi)   # a slight lean
     phi = st['peaks'][0][0] + math.pi + rng.uniform(-.6, .6)        # the camera on the break's low side, where its snow shows
     co, _, _ = kit.mesh_arrays(st['tr'].data); ac = phi + rng.uniform(-.5, .5)   # a frost crack down the side it sees: a dark split 4-8 cm deep
@@ -521,7 +521,7 @@ def tallstump(seed):
     top_ = kit.snowcap(st['tr'], seed, depth=.11, cover=.62, voxel=.02, island=.02, shed=(.45, .65), peaks=0); top_.parent = None; objs.append(top_)   # thick caps with round lips on the teeth and ledges
     import bmesh                                                   # only on the break: lower down it fills the hollows between the flares as a tongue
     bm = bmesh.new(); bm.from_mesh(top_.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < H * .6], context='FACES'); bm.to_mesh(top_.data); bm.free()
-    objs.append(kit.drift(objs[0], seed, height=rng.uniform(.18, .28), reach=R0 * 1.8, res=.03, fillet=.06))   # a drift, not a mound (its flat skirt shows its edge in a low sun)
+    objs.append(kit.drift(objs[0], seed, height=rng.uniform(.32, .42), reach=R0 * 1.8, res=.03, fillet=.1))   # one buttressed foot sunk in a drift, no notch between flares
     a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); Lt = rng.uniform(2, 4); Rt = st['R'](H) * .95
     tp = dead_trunk(f'fallentop.v{seed}', Lt, Rt, seed + 1, butt='snapped', taper=.8, stubs=(0, 2), longs=0, twigs=False, top=.25, unwrap=True)
     s0 = d * (R0 * 2.4 + .7) + Vector((0, 0, Rt * .45)); s1 = Vector((-d.y, d.x, 0)) * rng.uniform(-.6, .6)   # clear of the stump's drift
