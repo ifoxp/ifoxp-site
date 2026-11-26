@@ -105,7 +105,7 @@ def _damage(layer, s, z, R, L, hc, top, cut, rng, wp):
         step = (L / 2 + .35) / max(R, 1e-3) if R < 1e5 else (L / 2 + .35)
         if any(cut(layer, s + ds, z + dz, R) for ds, dz in ((step, 0), (-step, 0), (0, hc), (0, -hc))): edge = max(edge, .9)
     d = max(base, edge * rng.uniform(.7, 1.0))
-    if layer < 2 and edge and rng.random() < .22: return None            # the edge crumbles further
+    if layer < 2 and edge and rng.random() < .1: return None             # the edge crumbles further
     if layer < 2 and cut and cut(layer, s, z - hc, R) and rng.random() < .85: return None   # nothing under it: it would hang like a drawer
     if layer < 2 and not edge and base > .34 and rng.random() < .035: return None   # a block fallen out of the face
     return d
@@ -150,15 +150,17 @@ def rubble(B, key, rng, c, R, H, n, size=(.2, .8)):
              jitter=.02, chips=int(rng.integers(2, 5)), chip=(.04, .2 * sz + .05), ragged=rng.uniform(.1, .4))
 
 def stone_wall(B, rng, p0, p1, T, z0, z1, cut=None, top=None, skin=(.7, .6), course=(.55, .9), length=(1.0, 2.0),
-               keys=('stone', 'stone', 'core'), chamfer=.06, holes=(), ext=0.0, batter=None):
+               keys=('stone', 'stone', 'core'), chamfer=.06, holes=(), ext=0.0, batter=None, courses=None, rubble_in=False):
     """A straight wall of dressed blocks from p0 to p1 (xy), T thick, outer face on the right of p0 -> p1: two skins
     and a rubble core, like stone_ring. holes = [(s_centre, half_width, z_bottom, z_spring[, arch_ring])] in metres
     along the wall; top(s) the ruined or gabled top; cut(layer, s, z, None) ragged breaches; ext runs the courses past
     both ends (to lap into the corners)."""
     p0, p1 = Vector((p0[0], p0[1], 0)), Vector((p1[0], p1[1], 0)); Lw = (p1 - p0).length; u = (p1 - p0) / Lw; nrm = Vector((u.y, -u.x, 0))
     ang = math.atan2(u.y, u.x); z = z0; out = []
-    while z < z1 - .2:
-        hc = min(rng.uniform(*course), z1 - z)
+    plan = [(zc, hcc) for zc, hcc in courses if z0 - .01 <= zc < z1 - .2] if courses else None   # shared course heights: corners line up
+    while (plan if plan is not None else z < z1 - .2):
+        if plan is not None: z, hc = plan.pop(0); hc = min(hc, z1 - z)
+        else: hc = min(rng.uniform(*course), z1 - z)
         bt = batter(z + hc / 2) if batter else 0.0
         for layer, (oa, ob) in enumerate(((T / 2 - skin[0], T / 2 + bt), (-T / 2, -T / 2 + skin[1]), (-T / 2 + skin[1], T / 2 - skin[0]))):
             oc, d = (oa + ob) / 2, ob - oa - (.02 if layer == 2 else 0)
@@ -191,9 +193,20 @@ def stone_wall(B, rng, p0, p1, T, z0, z1, cut=None, top=None, skin=(.7, .6), cou
                     dmg = _damage(layer, sm, zm, 1e9, L, hc, top, cut, rng, wp)
                     if dmg is None: continue
                     M = Matrix.Translation(wp) @ Matrix.Rotation(ang, 4, 'Z')
+                    if layer == 1 and rubble_in:                            # the inner face in rough rubble: two or three rows of uneven stones
+                        rows = int(rng.integers(2, 4)); zz = -hc / 2
+                        for r_ in range(rows):
+                            hr = hc / rows; xx = -L / 2
+                            while xx < L / 2 - .1:
+                                lr = min(rng.uniform(.3, .75), L / 2 - xx)
+                                Mr = M @ Matrix.Translation((xx + lr / 2, rng.normal(0, .025), zz + hr / 2)) @ Matrix.Rotation(rng.normal(0, .06), 4, 'Y')
+                                cbox(B, 'rubwall', Mr, (lr - .03, d * rng.uniform(.8, 1.0), hr * rng.uniform(.8, .98)), .03, float(rng.uniform(0, 1)), rng, tex=1.0, jitter=.03, chips=int(rng.integers(1, 4)), chip=(.03, .08))
+                                xx += lr
+                            zz += hr
+                        continue
                     _block(B, keys[layer], M, layer, L, d, hc, dmg, chamfer, rng)
                     out.append((layer, wp, ang, L - .012, d, hc - .012, 0.0))
-        z += hc
+        if plan is None: z += hc
     return out
 
 def arch_line(B, rng, key, p0, p1, T, sc, half, z_spring, ring=.6, chamfer=.05):
@@ -213,7 +226,8 @@ def lintel_opening(B, rng, p0, p1, T, sc, half, z0, z1, frame=True, lintel_h=1.0
     c = p0 + u * sc
     M = Matrix.Translation(c + Vector((0, 0, z1 + lintel_h / 2))) @ Matrix.Rotation(ang, 4, 'Z')
     cbox(B, 'stone', M, (2 * half + 1.6, T + .08, lintel_h), .07, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.01, chips=int(rng.integers(1, 3)), chip=(.05, .15))
-    if not frame: return
+    rec = (0, c + Vector((0, 0, z1 + lintel_h / 2)), ang, 2 * half + 1.6, T + .08, lintel_h, 0.0)
+    if not frame: return rec
     fo = nrm * (T / 2 - .25)                                               # set back from the outer face
     for sg in (-1, 1):
         q = c + u * sg * (half - .12) + fo
@@ -223,6 +237,7 @@ def lintel_opening(B, rng, p0, p1, T, sc, half, z0, z1, frame=True, lintel_h=1.0
     for k in (-.6, .6):                                                    # iron straps over the head beam
         q = hq + u * k * half + nrm * .16
         cbox(B, 'iron', Matrix.Translation(q) @ Matrix.Rotation(ang, 4, 'Z'), (.07, .012, .34), .003, .5, rng)
+    return rec
 
 def beam_stubs(B, rng, segs, levels, every=2.6, skip=None):
     """Charred stubs of fallen floor joists left in their sockets along inner wall faces: segs = [(a, b, inward)],
@@ -349,8 +364,8 @@ def snow_tops(objs, recs, rng, name='stonesnow', depth=.14, chance=.92, skip=Non
             cbox(frag, 'stone', Matrix.Translation(fp) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .3), 4, 'X'), (fs_ * 1.4, fs_, fs_ * .7), .03, rng.random(), rng, tex=1.6, jitter=.02, chips=3, chip=(.03, fs_ * .4), ragged=.3)
             top = top + Vector((0, 0, fs_ * .4))
         M = Matrix.Translation(top) @ Matrix.Rotation(ang, 4, 'Z')
-        if rng.random() < .25: continue                                    # broken every few blocks
-        Lc, dc = L * rng.uniform(.6, .95), d * rng.uniform(.65, .92); nu, nv = 10, 6; ph_ = rng.uniform(0, 50); vs, fs = [], []
+        if rng.random() < .1: continue                                     # broken now and then
+        Lc, dc = L * rng.uniform(.92, 1.04), d * rng.uniform(.75, .95); nu, nv = 10, 6; ph_ = rng.uniform(0, 50); vs, fs = [], []
         for j in range(nv + 1):                                            # a pillow: thick in the middle, feathering to nothing at its rim
             for i in range(nu + 1):
                 u, v = i / nu - .5, j / nv - .5
@@ -470,15 +485,25 @@ def lathe_into(B, key, prof, M, rnd, n=24, tex=.5, deform=None):
 def _attr(nt, name): return node(nt, 'ShaderNodeAttribute', attribute_name=name)
 
 def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spread=(.75, 1.15), wet=.5, frost=.35,
-                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0, streaks=0.0):
+                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0, streaks=0.0, box=0.0, hue=0.0):
     """A photo-textured surface mapped by the piece's UVs: per-piece tone from 'rnd', darker and wetter in the lowest
     0.5 m ('hag'), frost on faces turned up, optional lichen blobs on up- and north faces, optional soot high up."""
     def make():
         m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
-        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap')
-        d = img(nt, f'{tex}_Diffuse', uv.outputs['UV'], box=False); n_ = img(nt, f'{tex}_nor_gl', uv.outputs['UV'], True, box=False); r = img(nt, f'{tex}_Rough', uv.outputs['UV'], True, box=False)
+        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap'); rnd = _attr(nt, 'rnd')
+        if box:                                                                # box-projected in world space (no stretch on slanted breaks), shifted per piece
+            g0 = node(nt, 'ShaderNodeNewGeometry'); of = node(nt, 'ShaderNodeVectorMath', operation='SCALE'); of.inputs[0].default_value = (17.3, 31.7, 7.1)
+            L(rnd.outputs['Fac'], of.inputs['Scale']); ad = node(nt, 'ShaderNodeVectorMath', operation='ADD'); L(g0.outputs['Position'], ad.inputs[0]); L(of.outputs[0], ad.inputs[1])
+            sc_ = node(nt, 'ShaderNodeVectorMath', operation='SCALE'); sc_.inputs['Scale'].default_value = 1 / box; L(ad.outputs[0], sc_.inputs[0]); co_ = sc_.outputs[0]
+            d = img(nt, f'{tex}_Diffuse', co_); n_ = img(nt, f'{tex}_nor_gl', co_, True); r = img(nt, f'{tex}_Rough', co_, True)
+        else:
+            d = img(nt, f'{tex}_Diffuse', uv.outputs['UV'], box=False); n_ = img(nt, f'{tex}_nor_gl', uv.outputs['UV'], True, box=False); r = img(nt, f'{tex}_Rough', uv.outputs['UV'], True, box=False)
         hs = node(nt, 'ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = sat; L(d.outputs['Color'], hs.inputs['Color'])
-        rnd = _attr(nt, 'rnd'); tone = node(nt, 'ShaderNodeMapRange'); tone.inputs['To Min'].default_value = spread[0] * val; tone.inputs['To Max'].default_value = spread[1] * val
+        if hue:                                                                # each piece its own cast: a touch warmer or bluer
+            hh = node(nt, 'ShaderNodeMapRange'); hh.inputs['To Min'].default_value = .5 - hue; hh.inputs['To Max'].default_value = .5 + hue
+            rr_ = node(nt, 'ShaderNodeMath', operation='FRACT'); m7 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); m7.inputs[1].default_value = 7.31
+            L(rnd.outputs['Fac'], m7.inputs[0]); L(m7.outputs[0], rr_.inputs[0]); L(rr_.outputs[0], hh.inputs['Value']); L(hh.outputs['Result'], hs.inputs['Hue'])
+        tone = node(nt, 'ShaderNodeMapRange'); tone.inputs['To Min'].default_value = spread[0] * val; tone.inputs['To Max'].default_value = spread[1] * val
         L(rnd.outputs['Fac'], tone.inputs['Value']); L(tone.outputs['Result'], hs.inputs['Value'])
         col = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); col.inputs['Factor'].default_value = 1.0; ci = [k for k in col.inputs if k.type == 'RGBA']
         L(hs.outputs['Color'], ci[0]); ci[1].default_value = (*tint, 1); c = [k for k in col.outputs if k.type == 'RGBA'][0]

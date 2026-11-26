@@ -31,46 +31,88 @@ WALLS = {'north': ((C, C), (-C, C)), 'west': ((-C, C), (-C, -C)), 'south': ((-C,
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; ph = rng.uniform(0, 100); recs = []; L = 2 * C
     B = ak.Build(inside=lambda V: ((np.abs(V[:, 0]) < RI + .2) & (np.abs(V[:, 1]) < RI + .2)).astype(float))
-    def crown(name):
+    WID = {'north': 1, 'west': 2, 'south': 3, 'east': 4, 'n': 5, 'w': 6, 's': 7, 'e': 8}
+    def crown(name):                                                       # a broken crown: long runs at one height, dropping in whole chunks
         def f(s):
-            t = 40 + 2.5 * noise.noise(Vector((s * .35, ph, hash(name) % 97))) + 1.2 * noise.noise(Vector((s * 1.3, ph + 3, hash(name) % 89)))
-            if name == 'north': t -= 16 * math.exp(-((s - BREACH[0]) / 3.4) ** 2)
+            k = WID[name]; t = 39.5 + 3.2 * noise.noise(Vector((s * .16, ph, k * 7.3)))
+            t -= 2.4 * max(0.0, noise.noise(Vector((s * .42, ph + 5, k * 3.1))) + .1)
+            if name == 'north': t -= 17 * math.exp(-((s - BREACH[0]) / 3.6) ** 2)
             if name == 'west': t -= 13 * math.exp(-((s - L) / 4.5) ** 2)
             if name == 'south': t -= 13 * math.exp(-(s / 4.5) ** 2)
             if name == 'east': t -= 6 * math.exp(-((s - L) / 3.0) ** 2)
             return t
         return f
+    def breach_in(layer, s, z):                                            # a slanting shear across the courses, whole chunks out
+        g = (0.0, .7, .4)[layer]
+        sl = BREACH[0] - 3.0 - g + (z - 21) * .55 + 1.1 * noise.noise(Vector((z * .22, ph, 1.0 + layer * .1)))
+        sr = BREACH[0] + 3.3 + g - (z - 21) * .12 + 1.0 * noise.noise(Vector((z * .25, ph, 4.0 + layer * .1)))
+        zb_ = 11.5 - g * 1.5 + (s - BREACH[0]) * .5 + 1.0 * noise.noise(Vector((s * .3, ph, 7.0)))
+        return sl < s < sr and z > zb_
     def cutter(name):
         def f(layer, s, z, R):
             if layer == 1 and z < FLOOR - .3: return True                 # no inner face below the floor
-            if name != 'north': return False
-            grow = (1.0, 1.15, 1.08)[layer]
-            e = ((s - BREACH[0]) / (BREACH[2] * grow)) ** 2 + ((z - BREACH[1]) / (BREACH[3] * grow)) ** 2 + .4 * noise.noise(Vector((s * .5, z * .5, ph + layer)))
-            return e < 1
+            return name == 'north' and breach_in(layer, s, z)
         return f
-    slits = {'west': [(4.0, .17, 14, 15.6), (12.8, .17, 25, 26.6)], 'south': [(5.0, .17, 13, 14.6), (12.0, .17, 24, 25.6), (8.4, .17, 31, 32.6)],
-             'east': [(4.0, .17, 19, 20.6), (13.0, .17, 28, 29.6)], 'north': [(13.6, .17, 14, 15.6), (13.0, .17, 31, 32.6)]}
+    crs, z = [], PLINTH                                                    # one set of course heights for all four walls: corners and quoins line up
+    while z < 44.5:
+        hc = rng.uniform(.75, 1.1) if z < 14 else rng.uniform(.62, .95); crs.append((z, hc)); z += hc
+    zband = min(crs, key=lambda c: abs(c[0] - 22))
+    slits = {'west': [(4.0, .2, 14, 15.6), (12.8, .15, 25, 26.4)], 'south': [(5.0, .22, 13, 14.8), (12.0, .16, 24, 25.4), (8.4, .19, 31, 32.6)],
+             'east': [(4.0, .17, 19, 20.6), (13.0, .21, 28, 29.8)], 'north': [(13.6, .18, 14, 15.6), (13.0, .15, 31, 32.4)]}
     doors = {'west': [(C, DOOR[0], DOOR[1], DOOR[2] + 1.2)], 'east': [(C, DOOR[0], DOOR[1], DOOR[2] + 1.2)]}
     batter = lambda z: max(0.0, 10 - z) * math.tan(math.radians(10))
+    lrecs = []
     for name, (p0, p1) in WALLS.items():
         holes = doors.get(name, []) + [(sc, hw_, z0, z1 + .45) for (sc, hw_, z0, z1) in slits.get(name, [])]
-        recs += ak.stone_wall(B, rng, p0, p1, TW, PLINTH, 44.0, top=crown(name), cut=cutter(name), holes=holes, ext=TW / 2, batter=batter,
-                              skin=(1.0, .8), course=(.55, .95), length=(1.1, 2.4), chamfer=.08)
+        recs += ak.stone_wall(B, rng, p0, p1, TW, PLINTH, 44.5, top=crown(name), cut=cutter(name), holes=holes, ext=TW / 2 - .9, batter=batter,
+                              skin=(1.0, .8), length=(1.3, 2.6), chamfer=.07, courses=crs, rubble_in=True)
         q0, q1 = Vector(p0) * ((C + .6) / C), Vector(p1) * ((C + .6) / C)        # the plinth: a broader foot of huge blocks
-        recs += ak.stone_wall(B, rng, q0, q1, TW + 1.2, -1.0, PLINTH, holes=[], ext=(TW + 1.2) / 2 + .6, skin=(1.3, .9), course=(1.0, 1.4), length=(1.6, 3.0), chamfer=.1)
+        recs += ak.stone_wall(B, rng, q0, q1, TW + 1.2, -1.0, PLINTH, holes=[], ext=(TW + 1.2) / 2 + .6, skin=(1.4, .9), course=(1.2, 1.5), length=(1.8, 3.2), chamfer=.09)
         b0, b1 = Vector(p0) * ((C + .35) / C), Vector(p1) * ((C + .35) / C)      # a projecting band at mid height, broken where the wall is
-        recs += ak.stone_wall(B, rng, b0, b1, TW + .7, 22.0, 22.6, top=crown(name), cut=cutter(name), ext=(TW + .7) / 2 + .35, skin=(1.0, .8), course=(.6, .6), length=(1.4, 2.4), chamfer=.08)
+        recs += ak.stone_wall(B, rng, b0, b1, TW + .7, zband[0], zband[0] + zband[1], top=crown(name), cut=cutter(name), ext=(TW + .7) / 2 + .35, skin=(1.0, .8), courses=[zband], length=(1.4, 2.6), chamfer=.07)
         for (sc, hw_, z0, z1) in doors.get(name, []):
-            ak.lintel_opening(B, rng, p0, p1, TW, sc, hw_, z0, z1 - 1.2, lintel_h=1.2)
+            lrecs.append(ak.lintel_opening(B, rng, p0, p1, TW, sc, hw_, z0, z1 - 1.2, lintel_h=1.2))
             M = Matrix.Translation(Vector(p0).lerp(Vector(p1), sc / L).to_3d() + Vector((0, 0, z0 - .12))) @ Matrix.Rotation(math.atan2(p1[1] - p0[1], p1[0] - p0[0]), 4, 'Z')
             ak.cbox(B, 'stone', M, (2 * hw_ + .3, TW + .3, .24), .03, rng.uniform(), rng, tex=1.6, jitter=.01, chips=2, chip=(.05, .15))   # the threshold slab
         for (sc, hw_, z0, z1) in slits.get(name, []):
-            ak.lintel_opening(B, rng, p0, p1, TW, sc, hw_, z0, z1, frame=False, lintel_h=.45)
+            lrecs.append(ak.lintel_opening(B, rng, p0, p1, TW, sc, hw_, z0, z1, frame=False, lintel_h=.45))
+    # quoins: long and short blocks alternating up each corner, standing a little proud of both faces
+    corners = {(1, 1): ('north', 0.0, 'east', L), (-1, 1): ('north', L, 'west', 0.0), (-1, -1): ('west', L, 'south', 0.0), (1, -1): ('south', L, 'east', 0.0)}
+    for (sx, sy), (wa, sa, wb, sb) in corners.items():
+        for k, (zc, hc) in enumerate(crs):
+            zm = zc + hc / 2
+            if zm > min(crown(wa)(sa), crown(wb)(sb)) or (wa == 'north' and breach_in(0, sa, zm)): continue
+            bt = batter(zm) + .05; lx, ly = (1.9, 1.15) if k % 2 else (1.15, 1.9)
+            cxq = sx * (H + bt - lx / 2); cyq = sy * (H + bt - ly / 2)
+            ak._block(B, 'stone', Matrix.Translation((cxq, cyq, zm)), 0, lx, ly, hc, .25 + .3 * rng.random(), .08, rng)
+    # blocks caught half out of the breach edge, tipped
+    for (z_, side) in ((17.5, -1), (25.0, -1), (20.0, 1)):
+        sl = BREACH[0] - 3.0 + (z_ - 21) * .55; sr = BREACH[0] + 3.3 - (z_ - 21) * .12; s_ = sl + .3 if side < 0 else sr - .3
+        wp = Vector((C - s_, C + rng.normal(0, .2), z_)); M = Matrix.Translation(wp) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(side * math.radians(rng.uniform(6, 14)), 4, 'Y') @ Matrix.Rotation(rng.normal(0, .08), 4, 'Z')
+        ak._block(B, 'stone', M, 0, 1.7, 1.0, .8, .8, .07, rng)
+    # what is left of a timber gallery on the band: ochre beams through the wall, braces, a few boards, one beam broken and hanging
+    zg = zband[0] + zband[1]
+    for (name, s0, s1) in (('north', 9.5, 15.5), ('east', 3.5, 11.0)):
+        p0, p1 = (Vector(WALLS[name][0]).to_3d(), Vector(WALLS[name][1]).to_3d()); u = (p1 - p0).normalized(); nrm = Vector((u.y, -u.x, 0))
+        for k, s_ in enumerate(np.arange(s0, s1, 1.5)):
+            if crown(name)(s_) < zg + 1.5: continue
+            q = p0 + u * s_ + Vector((0, 0, zg + .2)); out_ = q + nrm * (TW / 2 + .7)
+            if k == 2:                                                     # broken off, its outer half hanging from the strap
+                ak.beam(B, 'paint', q + nrm * (TW / 2 - .4), out_ + nrm * .6, .26, .3, rng.uniform(), rng, c=.02, jitter=.01, chips=2)
+                ak.beam(B, 'paint', out_ + nrm * .55 + Vector((0, 0, -.1)), out_ + nrm * .9 + Vector((0, 0, -1.6)), .26, .3, rng.uniform(), rng, c=.02, jitter=.01, chips=3)
+                continue
+            ak.beam(B, 'paint', q + nrm * (TW / 2 - .4), out_ + nrm * 1.2, .26, .3, rng.uniform(), rng, c=.02, jitter=.008, chips=1)
+            ak.beam(B, 'paint', out_ + nrm * 1.0 + Vector((0, 0, -.1)), q + nrm * (TW / 2 + .75) + Vector((0, 0, -2.0)), .18, .2, rng.uniform(), rng, c=.015, jitter=.008)
+            ak.cbox(B, 'iron', Matrix.Translation(out_ + nrm * .35 + Vector((0, 0, .155))) @ Matrix.Rotation(math.atan2(nrm.y, nrm.x), 4, 'Z'), (.5, .29, .012), .003, .5, rng)
+        for s_ in np.arange(s0 + .2, s1 - .6, .32):                       # boards along the beams, most of them gone
+            if rng.random() < .55 or crown(name)(s_) < zg + 1.5: continue
+            q = p0 + u * s_ + nrm * (TW / 2 + 1.25) + Vector((0, 0, zg + .38))
+            ak.beam(B, 'boards', q - nrm * .75, q + nrm * .75 * rng.uniform(.4, 1.0), .3, .05, rng.uniform(), rng, c=.008, jitter=.01, chips=1)
     # the stair tower on the south-west corner, square, taller than the broken crown beside it
     tx, ty, th_, tt = TURRET; tc = th_ - tt / 2
     tw = {'n': ((tx + tc, ty + tc), (tx - tc, ty + tc)), 'w': ((tx - tc, ty + tc), (tx - tc, ty - tc)), 's': ((tx - tc, ty - tc), (tx + tc, ty - tc)), 'e': ((tx + tc, ty - tc), (tx + tc, ty + tc))}
     for name, (p0, p1) in tw.items():
-        ttop = lambda s, name=name: 45 + 2 * noise.noise(Vector((s * .5, ph + 11, hash(name) % 31))) - (7 * math.exp(-(s / 2.0) ** 2) if name == 'n' else 0)
+        ttop = lambda s, name=name: 45 + 2 * noise.noise(Vector((s * .5, ph + 11, WID[name] * 7.1))) - (7 * math.exp(-(s / 2.0) ** 2) if name == 'n' else 0)
         tsl = [(2 * tc * (.3 + .4 * (k % 2)), .14, 9 + 4.5 * k, 10.4 + 4.5 * k) for k in range(8)] if name in ('w', 's') else []
         recs += ak.stone_wall(B, rng, p0, p1, tt, -1.0, 48.0, top=ttop, holes=[(a, b, c_, d_ + .4) for (a, b, c_, d_) in tsl], ext=tt / 2, batter=lambda z: max(0.0, 6 - z) * .12,
                               skin=(.55, .55), course=(.5, .85), length=(.9, 1.8), chamfer=.06)
@@ -79,7 +121,8 @@ def build(seed):
     x0, x1, hw, T, eave = HALL; zf = FLOOR
     def wtop(s, L_):
         f = s / L_; return eave - 6.5 * kit.smoothstep(.55, .95, f) * (.6 + .4 * noise.noise(Vector((s * .3, ph, 5.0)))) + .6 * noise.noise(Vector((s * .8, ph, 6.0)))
-    wins = lambda L_: [(4.5 * k + 2.25, .85, zf + 3.6, zf + 7.0) for k in range(int(L_ / 4.5))]
+    wrng = np.random.default_rng(seed + 17)
+    wins = lambda L_: [(4.5 * k + 2.25, float(wrng.uniform(.6, 1.05)), zf + 3.6, zf + float(wrng.uniform(6.2, 7.4))) for k in range(int(L_ / 4.5))]
     for (p0, p1) in (((x1, hw), (x0, hw)), ((x0, -hw), (x1, -hw))):
         L_ = abs(x1 - x0)
         def wt(s, L_=L_, rev=(p0[0] > p1[0])): return wtop(L_ - s if rev else s, L_)
@@ -98,11 +141,7 @@ def build(seed):
             while z < ztop:
                 hc = rng.uniform(.6, .9); dep = 2.0 if z < 5 else 1.4 if z < 9 else .9
                 ak._block(B, 'stone', Matrix.Translation((bx, sy * (hw + T / 2 + dep / 2 - .1), z + hc / 2)), 0, 1.4, dep, hc, .2 + .5 * rng.random(), .07, rng); z += hc
-    for xx in np.arange(x0 + .4, x1 - .2, .9):                              # the hall floor: flags sunk and tilted, some lifted out
-        for yy in np.arange(-hw + T / 2 + .4, hw - T / 2 - .2, .9):
-            if rng.random() < .04: continue
-            ak.cbox(B, 'flags', Matrix.Translation((xx + rng.normal(0, .04), yy + rng.normal(0, .04), zf - .1 - abs(rng.normal(0, .025)))) @ Matrix.Rotation(rng.normal(0, .06), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .025), 4, 'X') @ Matrix.Rotation(rng.normal(0, .025), 4, 'Y'),
-                    (.86, .86, .2), .02, rng.uniform(), rng, tex=1.6, jitter=.012, chips=int(rng.integers(0, 3)), chip=(.03, .1))
+    flags(B, rng, x0 + .1, x1 - .1, -hw + T / 2, hw - T / 2, zf)
     gp = math.radians(38); rz = eave + hw * math.tan(gp); inner = hw - T / 2
     trusses = [x0 + 4.5 * k + 4.5 for k in range(int((x1 - x0) / 4.5))]
     for k, tx_ in enumerate(trusses):
@@ -124,12 +163,18 @@ def build(seed):
     xb = x0 + (x1 - x0) * .6
     for sy in (-1, 1):                                                     # boards on the part still roofed; the north slope holed through
         up = Vector((0, sy * math.sin(gp), math.cos(gp)))
-        for xx in np.arange(x0 - .3, xb, .3):
-            holed = sy > 0 and (noise.noise(Vector((xx * .25, ph, 2.0))) > .05 or xx > x0 + (x1 - x0) * .35)
+        xx = x0 - .3
+        while xx < xb:
+            bw = rng.uniform(.18, .36); xc = xx + bw / 2; xx += bw + rng.uniform(.0, .05)
+            holed = sy > 0 and (noise.noise(Vector((xc * .25, ph, 2.0))) > .05 or xc > x0 + (x1 - x0) * .35)
             if holed and rng.random() < .85: continue
+            if not holed and rng.random() < .07: continue                  # a board gone here and there
             ln = 1.0 if not holed else rng.uniform(.2, .6)
-            ak.beam(B, 'boards', (xx, 0, rz + .12), Vector((xx, 0, rz + .12)).lerp(Vector((xx, sy * (hw + .6), eave - .6 * math.tan(gp) + .12)), ln), .29, .06, rng.uniform(), rng, c=.008, up=up, jitter=.006)
+            sag = .16 * math.sin(math.pi * ((xc - x0) % 4.5) / 4.5)        # sagging between the trusses
+            a_ = Vector((xc, 0, rz + .12 - sag * .4)); b_ = Vector((xc, sy * (hw + .6), eave - .6 * math.tan(gp) + .12 - sag * .2))
+            ak.beam(B, 'boards', a_, a_.lerp(b_, ln) + Vector((0, 0, -sag * math.sin(math.pi * ln) * .6)), bw - .015, rng.uniform(.04, .07), rng.uniform(), rng, c=.008, up=up, jitter=.01, chips=1 if not holed else 3)
         if sy < 0:
+            hs_ = [(rng.uniform(2, xb - x0 - 3), 0, rng.uniform(.5, 3), 0) for _ in range(4)]; hs_ = [(a, a + rng.uniform(.8, 2.2), b_, b_ + rng.uniform(1, 3)) for a, _, b_, _ in hs_]
             objs.append(ak.roof_snow('hallsnow', Vector((x0 - .3, 0, rz + .16)), Vector((1, 0, 0)), Vector((0, sy * math.cos(gp), -math.sin(gp))), xb - x0 + .2, (hw + .6) / math.cos(gp), .3, rng, lip=.22, droop=.1, edge=.6, ridge=False))
     for k in range(40):                                                    # roof debris on the hall floor under the holes
         q = Vector((rng.uniform(x0 + 4, x1 - 3), rng.uniform(-inner + .6, inner - .6), zf + .1)); a = rng.uniform(0, 6.3); ln = rng.uniform(.8, 2.6)
@@ -139,18 +184,19 @@ def build(seed):
     for (c, R_, H_, n) in (((bx_, by_ + 4.5, 0), 7.0, 2.8, 260), ((bx_ * .8, RI - 2.4, FLOOR), 2.8, 1.3, 70), ((-H - 2, -H - 2, 0), 5.5, 2.2, 150), ((x1 - 5, 2, zf), 4.5, 1.8, 110), ((x1 - 9, -4, zf), 3.0, 1.0, 50)):
         ak.rubble(B, 'stone', rng, c, R_, H_, n, size=(.3, 1.2))
         objs.append(snow_cone(f'rubblesnow.{n}', c, R_ * .95, H_ * .75, rng))
+    for k in range(34):                                                    # big blocks thrown 5-10 m out from the breach, half buried
+        a = math.radians(90 + rng.normal(0, 35)); r = rng.uniform(5, 11); sz = rng.uniform(.5, 1.5)
+        M = Matrix.Translation((bx_ + math.cos(a) * r, by_ + math.sin(a) * r * .9, sz * .15)) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 4, 'X') @ Matrix.Rotation(rng.normal(0, .35), 4, 'Y')
+        ak.cbox(B, 'stone', M, (sz * rng.uniform(1.2, 2.0), sz, sz * rng.uniform(.6, .9)), .07, rng.uniform(), rng, tex=1.6, jitter=.03, chips=int(rng.integers(1, 4)), chip=(.08, .3), ragged=rng.uniform(0, .3))
     # the tower floor: flags sunk and tilted, ash round the forge
-    for xx in np.arange(-RI + .45, RI - .3, .9):
-        for yy in np.arange(-RI + .45, RI - .3, .9):
-            ak.cbox(B, 'flags', Matrix.Translation((xx + rng.normal(0, .04), yy + rng.normal(0, .04), FLOOR - .1 - abs(rng.normal(0, .03)))) @ Matrix.Rotation(rng.normal(0, .06), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .03), 4, 'X') @ Matrix.Rotation(rng.normal(0, .03), 4, 'Y'),
-                    (.86, .86, .2), .02, rng.uniform(), rng, tex=1.6, jitter=.012, chips=int(rng.integers(0, 3)), chip=(.03, .1))
+    flags(B, rng, -RI, RI, -RI, RI, FLOOR)
     # steps climbing the inner faces in straight flights, cantilevered; broken off where the breach tore the wall away
     per = 8 * RI; p_, z = 0.0, FLOOR
     while z < 31:
         side, t_ = divmod(p_ % per, 2 * RI); side = int(side)
         o = RI - .9; pos = [Vector((-RI + t_, -o, 0)), Vector((o, -RI + t_, 0)), Vector((RI - t_, o, 0)), Vector((-o, RI - t_, 0))][side]
         ang = [0, math.pi / 2, math.pi, -math.pi / 2][side]
-        inb = side == 2 and ((C - pos.x - BREACH[0]) / (BREACH[2] * 1.35)) ** 2 + ((z - BREACH[1]) / (BREACH[3] * 1.25)) ** 2 < 1
+        inb = side == 2 and any(breach_in(1, C - pos.x + ds, z) for ds in (-1.0, 0.0, 1.0))
         near_door = (side in (1, 3)) and abs(pos.y) < 3.2 and z < DOOR[2] + 2
         if not inb and not near_door and .6 < t_ < 2 * RI - .6:
             ak._block(B, 'stone', Matrix.Translation(pos + Vector((0, 0, z + .15))) @ Matrix.Rotation(ang, 4, 'Z'), 0, .5, 1.9, .3, .25 + .5 * rng.random(), .03, rng)
@@ -167,34 +213,73 @@ def build(seed):
             ak.beam(B, 'boards', q, q + inward * rng.uniform(1.2, 2.1), .58, .06, rng.uniform(), rng, c=.008, jitter=.01)
     # a great beam across the top carrying the hoist; a rope down to a hook
     ak.beam(B, 'timber', (-4.5, -RI - 1.0, 34.0), (-4.5, RI + 1.0, 34.0), .55, .6, rng.uniform(), rng, c=.04, jitter=.012, chips=2)
-    objs.append(trees.tubes('hoistrope', [([Vector((-4.5, -1.6, 33.7)), Vector((-4.45, -1.62, 20)), Vector((-4.4, -1.6, 9.8))], [.035, .035, .035])], viking.rope_material()))
-    ak.lathe_into(B, 'iron', [(0, -.4), (.18, -.3), (.22, 0), (.12, .25), (0, .3)], Matrix.Translation((-4.4, -1.6, 9.5)), rng.uniform(), n=12)
+    ak.lathe_into(B, 'iron', [(0, -.4), (.18, -.3), (.22, 0), (.12, .25), (0, .3)], Matrix.Translation((-4.5, -RI - .4, 33.2)), rng.uniform(), n=12)   # the pulley block, its rope long gone
     objs += forge(B, rng)
+    for sg in (-1, 1):                                                     # the west door's two leaves, red-ochre planks on iron straps, swung out against the wall
+        hinge = Vector((-H - batter(8.5) - .15, sg * (DOOR[0] - .05), DOOR[1]))
+        d = Vector((-math.cos(math.radians(70)), sg * math.sin(math.radians(70)), 0)); nrm = Vector((d.y, -d.x, 0)) * -sg
+        for k in range(5):
+            q = hinge + d * (.22 + k * .41)
+            ak.beam(B, 'door', q, q + Vector((0, 0, DOOR[2] - DOOR[1] - .1)), .09, .4, rng.uniform(), rng, c=.008, up=d, jitter=.004, chips=1)
+        for hz in (.6, 2.6, 4.6):
+            ak.beam(B, 'iron', hinge + Vector((0, 0, hz)) + nrm * .06, hinge + d * 2.05 + Vector((0, 0, hz)) + nrm * .06, .014, .09, rng.uniform(), rng, c=.003)
+    for name, (p0, p1) in WALLS.items():                                   # icicles under the band where the wall still stands over it
+        p0, p1 = Vector(p0).to_3d(), Vector(p1).to_3d(); u = (p1 - p0).normalized(); nrm = Vector((u.y, -u.x, 0)); Lw_ = (p1 - p0).length
+        segs, a = [], None
+        for s_ in np.arange(-.5, Lw_ + .5, .25):
+            ok = crown(name)(s_) > zg + 1.0 and not (name == 'north' and breach_in(0, s_, zband[0] + .3)) and noise.noise(Vector((s_ * .5, ph, 9.0 + WID[name]))) > -.1
+            if ok and a is None: a = s_
+            if not ok and a is not None: segs.append((a, s_)); a = None
+        if a is not None: segs.append((a, Lw_ + .5))
+        for (a, b) in segs:
+            off = nrm * (TW / 2 + .7 + .02) + Vector((0, 0, zband[0] - .02))
+            ic = ak.icicles(f'bandice.{name}.{a:.1f}', p0 + u * a + off, p0 + u * b + off, rng, every=.14, lmax=.7, gaps=.45)
+            if ic: objs.append(ic)
     for k, q in enumerate(((x0 + 4, -3.5), (x0 + 4, 3.5))):               # braziers on pillars inside the hall's door
         for o in viking.brazier(40 + k)[0]: o.location += Vector((q[0], q[1], zf)); objs.append(o)
     for a, at, rz_, tl in (('cross_pein_hammer', (1.0, -3.0, FLOOR + .92), .3, (math.pi / 2, 0)), ('sledgehammer_01', (-.3, -2.6, FLOOR), .8, (0, .35)),
                            ('wooden_bucket_02', (4.3, .4, FLOOR), 0.0, (0, 0)), ('picke_dirty_01', (-1.4, -4.6, FLOOR), 2.0, (0, .3))):
         objs += ak.scan(a, at=at, rz=rz_, tilt=tl)
-    Lk = bpy.data.lights.new('skyfill', 'AREA'); Lk.energy = 900; Lk.size = 8; Lk.color = (.75, .85, 1.0)   # the open top and the breach let the sky in
+    Lw = bpy.data.lights.new('forgebounce', 'AREA'); Lw.energy = 450; Lw.size = 6; Lw.color = (1, .55, .28)   # the forge glow thrown back off the floor
+    lw = bpy.data.objects.new('forgebounce', Lw); lw.location = (1.5, -1.0, FLOOR + .3); lw.rotation_euler = (math.pi, 0, 0); objs.append(lw)
+    try: lw.visible_camera = False
+    except Exception: pass
+    Lk = bpy.data.lights.new('skyfill', 'AREA'); Lk.energy = 1600; Lk.size = 10; Lk.color = (.75, .85, 1.0)   # the open top and the breach let the sky in
     lk = bpy.data.objects.new('skyfill', Lk); lk.location = (0, 0, 36); objs.append(lk)
-    stone = ak.photo_material('towerstone', 'lichen_rock', tint=(.62, .68, .78), sat=.3, val=.6, normal=1.3, lichen=.2, frost=.1, soot=.6, spread=(.62, 1.22), streaks=.55)
-    mats = dict(stone=stone, stoneb=ak.photo_material('towerbreak', 'lichen_rock', tint=(.72, .75, .8), sat=.2, val=.78, normal=1.5, lichen=0, frost=.05, spread=(.85, 1.1)),
+    stone = ak.photo_material('towerstone', 'lichen_rock', tint=(.6, .67, .8), sat=.32, val=.6, normal=1.3, lichen=.35, frost=.1, soot=.6, spread=(.6, 1.25), streaks=.6, box=2.2, hue=.025, wet=.7)
+    mats = dict(stone=stone, stoneb=ak.photo_material('towerbreak', 'lichen_rock', tint=(.78, .8, .84), sat=.15, val=1.0, normal=2.0, lichen=0, frost=.05, spread=(.9, 1.1), box=1.6, rough_add=.1),
+                rubwall=ak.photo_material('rubwall', 'lichen_rock', tint=(.55, .55, .58), sat=.3, val=.5, normal=1.6, frost=0, soot=.7, box=1.2, hue=.03),
+                door=ak.paint_material('doorpaint', color=(.3, .09, .05)),
                 core=ak.photo_material('rubble', 'lichen_rock', tint=(.5, .48, .46), sat=.35, val=.45, normal=1.6, frost=.3),
                 coreb=ak.photo_material('rubble', 'lichen_rock', tint=(.5, .48, .46), sat=.35, val=.45, normal=1.6, frost=.3),
                 flags=ak.photo_material('towerflags', 'monastery_stone_floor', tint=(.62, .64, .68), sat=.3, val=.7, normal=1.0, frost=.2, soot=.4),
                 timber=[ak.photo_material('towertimber', 'rough_wood', tint=(.5, .48, .45), sat=.3, val=.75, frost=.35, soot=.7, checks=.6), ak.endgrain_material()],
                 boards=ak.photo_material('towerboards', 'old_planks_02', tint=(.55, .53, .5), sat=.3, val=.8, frost=.35, soot=.6),
                 paint=ak.paint_material(color=(.45, .3, .1)),
-                iron=viking.iron_material(), char=[viking.char_material(), viking.char_material()],
+                iron=viking.iron_material(), char=[ak.photo_material('charwood', 'rough_wood', tint=(.08, .07, .065), sat=.2, val=.5, frost=0, wet=0, rough_add=.1), ak.endgrain_material('charend', base=(.03, .028, .026))],
                 leather=ak.photo_material('leather', 'brown_leather', tint=(.45, .36, .28), sat=.6, val=.6, frost=0, wet=0),
                 water=water_material())
     built = B.build(f'tower{seed}', mats); objs += built
     Bf = ak.Build()
-    objs += ak.snow_tops([o for o in built if o.name.endswith(('.stone', '.core', '.stoneb'))], recs, rng, depth=.12, skip=lambda p: p.z < 1.0, frag=Bf)
+    objs += ak.snow_tops([o for o in built if o.name.endswith(('.stone', '.core', '.stoneb', '.rubwall'))], recs + lrecs, rng, depth=.3, skip=lambda p: p.z < 1.0, frag=Bf)
     built += Bf.build(f'towerfrag{seed}', dict(stone=stone)); objs += built[-1:]
     for o in built:
-        if o.name.endswith(('.stone', '.stoneb')): ak.weather(o, level=2, amp=.05, size=.35, simple=True)   # uneven faces, hard arrises
+        if o.name.endswith(('.stone', '.stoneb')): ak.weather(o, level=2, amp=.025, size=.35, simple=True)   # uneven faces, crisp arrises
     return objs
+
+def flags(B, rng, x0, x1, y0, y1, z):
+    """A floor of flagstones of every size: rows of their own depth, stones of their own length, sunk and tilted a
+    little, the odd one lifted out or cracked."""
+    y = y0
+    while y < y1 - .1:
+        dy = min(rng.uniform(.45, 1.1), y1 - y); x = x0 - rng.uniform(0, .5)
+        while x < x1 - .05:
+            dx = rng.uniform(.45, 1.4); xa, xb = max(x, x0), min(x + dx, x1)
+            if xb - xa > .12 and rng.random() > .03:
+                M = Matrix.Translation(((xa + xb) / 2 + rng.normal(0, .015), y + dy / 2 + rng.normal(0, .015), z - .1 - abs(rng.normal(0, .025)))) @ Matrix.Rotation(rng.normal(0, .03), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .02), 4, 'X') @ Matrix.Rotation(rng.normal(0, .02), 4, 'Y')
+                ak.cbox(B, 'flags', M, (xb - xa - .025, dy - .025, .2), .02, rng.uniform(), rng, tex=1.6, jitter=.012, chips=int(rng.integers(0, 3)), chip=(.03, .1))
+            x += dx
+        y += dy
 
 def snow_cone(name, c, R, H, rng, res=.25):
     """A pillow of snow over a heap: a rounded cone with noise, rubble poking through it."""
@@ -280,7 +365,7 @@ def forge(B, rng):
 
 VIEWS = [('approach', (30, 62, 27), (5, 9, 22), 20), ('breach', (14, 27, 23), (4.66, 10, 21), 24),
          ('hall', (52, -34, 9), (20, 0, 13), 24), ('station', (-4.8, 3.8, 9.5), (2.6, -1.6, 6.8), 20, -.3),
-         ('through', (0, 0, 15), (-12, 0, 10), 20, -.3), ('hallin', (11.5, 0, 9), (36, 0, 10), 22, -.3)]
+         ('through', (0, 0, 15), (-12, 0, 10), 20, .4), ('hallin', (11.5, 0, 9), (36, 0, 10), 22, -.3)]
 CLOSE = [('edge', (10.5, 17.5, 25), (4.66, 10, 24), 30), ('foot', (12, 22, 2.2), (5, 11, 1.5), 28)]
 
 if MODE in ('sheet', 'one'):
@@ -288,7 +373,7 @@ if MODE in ('sheet', 'one'):
     sc = bpy.context.scene
     seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE == 'sheet' and len(ARGS) > 1 else 1)
     gr, cam = ak.stage(sc, flat=85, sun_az=115.0, sun_el=16.0, sun_energy=6.0, fog=.004)
-    objs = build(seed) + [ak.snow_banks(gr, [(0, 0, H + 1.3, H + 1.3), (TURRET[0], TURRET[1], TURRET[2] + .6, TURRET[2] + .6), ((HALL[0] + HALL[1]) / 2, 0, (HALL[1] - HALL[0]) / 2 + .8, HALL[2] + HALL[3] / 2 + 1.5)], np.random.default_rng(seed + 5), half=(60, 44), centre=(14, 0), res=.25)]
+    objs = build(seed) + [ak.snow_banks(gr, [(0, 0, H + 1.3, H + 1.3), (TURRET[0], TURRET[1], TURRET[2] + .6, TURRET[2] + .6), ((HALL[0] + HALL[1]) / 2, 0, (HALL[1] - HALL[0]) / 2 + .8, HALL[2] + HALL[3] / 2 + 1.5)], np.random.default_rng(seed + 5), half=(60, 44), centre=(14, 0), res=.25, H=1.6, reach=3.6)]
     objs += ak.trees_around(seed, 22, 80, 50, avoid=[(30, 62, 10), (14, 27, 8), (52, -34, 10), (26, 0, 24)])
     ak.link(sc, objs)
     print('tower', seed, len(objs), 'objects', sum(len(o.data.polygons) for o in objs if o.type == 'MESH'), 'faces', flush=True)
