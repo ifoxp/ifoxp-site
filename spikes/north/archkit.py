@@ -152,6 +152,20 @@ def _block(B, key, M, layer, L, d, hc, dmg, chamfer, rng, taper=0.0):
     cbox(B, key, M, (L - gap, d, hc - gap), chamfer * (1 + dmg), float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.006 + .02 * dmg,
          chips=chips, chip=(.15, .5) if big else (.04, .06 + .25 * dmg), taper=taper, ragged=ragged)
 
+def flags(B, rng, x0, x1, y0, y1, z, skip=None):
+    """A floor of flagstones of every size: rows of their own depth, stones of their own length, sunk and tilted a
+    little, the odd one lifted out or cracked; none where skip(x, y)."""
+    y = y0
+    while y < y1 - .1:
+        dy = min(rng.uniform(.45, 1.1), y1 - y); x = x0 - rng.uniform(0, .5)
+        while x < x1 - .05:
+            dx = rng.uniform(.45, 1.4); xa, xb = max(x, x0), min(x + dx, x1)
+            if xb - xa > .12 and rng.random() > .03 and not (skip and skip((xa + xb) / 2, y + dy / 2)):
+                M = Matrix.Translation(((xa + xb) / 2 + rng.normal(0, .015), y + dy / 2 + rng.normal(0, .015), z - .1 - abs(rng.normal(0, .025)))) @ Matrix.Rotation(rng.normal(0, .03), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .02), 4, 'X') @ Matrix.Rotation(rng.normal(0, .02), 4, 'Y')
+                cbox(B, 'flags', M, (xb - xa - .025, dy - .025, .2), .02, rng.uniform(), rng, tex=1.6, jitter=.012, chips=int(rng.integers(0, 3)), chip=(.03, .1))
+            x += dx
+        y += dy
+
 def rubble(B, key, rng, c, R, H, n, size=(.2, .8)):
     """A heap of broken blocks: fragments piled on a cone, the big ones low, each chipped and broken."""
     c = Vector(c)

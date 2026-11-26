@@ -148,7 +148,7 @@ def build(seed):
             while z < ztop:
                 hc = rng.uniform(.6, .9); dep = 2.0 if z < 5 else 1.4 if z < 9 else .9
                 ak._block(B, 'stone', Matrix.Translation((bx, sy * (hw + T / 2 + dep / 2 - .1), z + hc / 2)), 0, 1.4, dep, hc, .2 + .5 * rng.random(), .07, rng); z += hc
-    flags(B, rng, x0 + .1, x1 - .1, -hw + T / 2, hw - T / 2, zf)
+    ak.flags(B, rng, x0 + .1, x1 - .1, -hw + T / 2, hw - T / 2, zf)
     gp = math.radians(38); rz = eave + hw * math.tan(gp); inner = hw - T / 2
     trusses = [x0 + 4.5 * k + 4.5 for k in range(int((x1 - x0) / 4.5))]
     for k, tx_ in enumerate(trusses):
@@ -196,7 +196,7 @@ def build(seed):
         M = Matrix.Translation((bx_ + math.cos(a) * r, by_ + math.sin(a) * r * .9, sz * .15)) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 4, 'X') @ Matrix.Rotation(rng.normal(0, .35), 4, 'Y')
         ak.cbox(B, 'stone', M, (sz * rng.uniform(1.2, 2.0), sz, sz * rng.uniform(.6, .9)), .07, rng.uniform(), rng, tex=1.6, jitter=.03, chips=int(rng.integers(1, 4)), chip=(.08, .3), ragged=rng.uniform(0, .3))
     # the tower floor: flags sunk and tilted, ash round the forge
-    flags(B, rng, -RI, RI, -RI, RI, FLOOR)
+    ak.flags(B, rng, -RI, RI, -RI, RI, FLOOR)
     # steps climbing the inner faces in straight flights, cantilevered; broken off where the breach tore the wall away
     per = 8 * RI; p_, z = 0.0, FLOOR
     while z < 31:
@@ -286,20 +286,6 @@ def build(seed):
     pts, rad = ak.snow_points(solid, (-16.0, -15.5, HALL[1] + 1.5, 15.5), rng, step=.13, skip=lambda p: p.z < .45 or inside(p))
     objs.append(ak.snow_sdf(f'towersnow{seed}', pts, rad, voxel=.05, close=.22))
     return objs
-
-def flags(B, rng, x0, x1, y0, y1, z):
-    """A floor of flagstones of every size: rows of their own depth, stones of their own length, sunk and tilted a
-    little, the odd one lifted out or cracked."""
-    y = y0
-    while y < y1 - .1:
-        dy = min(rng.uniform(.45, 1.1), y1 - y); x = x0 - rng.uniform(0, .5)
-        while x < x1 - .05:
-            dx = rng.uniform(.45, 1.4); xa, xb = max(x, x0), min(x + dx, x1)
-            if xb - xa > .12 and rng.random() > .03:
-                M = Matrix.Translation(((xa + xb) / 2 + rng.normal(0, .015), y + dy / 2 + rng.normal(0, .015), z - .1 - abs(rng.normal(0, .025)))) @ Matrix.Rotation(rng.normal(0, .03), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .02), 4, 'X') @ Matrix.Rotation(rng.normal(0, .02), 4, 'Y')
-                ak.cbox(B, 'flags', M, (xb - xa - .025, dy - .025, .2), .02, rng.uniform(), rng, tex=1.6, jitter=.012, chips=int(rng.integers(0, 3)), chip=(.03, .1))
-            x += dx
-        y += dy
 
 def snow_cone(name, c, R, H, rng, res=.25):
     """A pillow of snow over a heap: a rounded cone with noise, rubble poking through it."""
