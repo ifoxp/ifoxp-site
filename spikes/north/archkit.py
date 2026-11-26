@@ -271,12 +271,13 @@ def snow_banks(gr, rects, rng, H=.9, reach=2.6, half=(40, 30), res=.2, wind=(.4,
     lee = np.clip(-(gx * w[0] + gy * w[1]) / np.hypot(gx, gy).clip(1e-6), -1, 1)   # downwind faces of the footprints
     R = reach * (1 + .9 * np.clip(lee, 0, 1) - .4 * np.clip(-lee, 0, 1))
     ph = rng.uniform(0, 50)
-    nz = np.array([[noise.noise(Vector((x * .3, y * .3, ph))) for x in xs[0]] for y in ys[:, 0]])
+    nz = np.array([[noise.noise(Vector((x * .18, y * .18, ph))) for x in xs[0]] for y in ys[:, 0]])
     fine = np.array([[noise.noise(Vector((x * 1.6, y * 1.6, ph + 7))) for x in xs[0]] for y in ys[:, 0]])
-    h = H * (1 + .35 * nz) * (1 - kit.smoothstep(0, 1, d / R)) ** 2.0
+    h = H * (1 + .6 * nz) * (1 - kit.smoothstep(0, 1, d / R)) ** 2.0
     edge = kit.smoothstep(0, 2.0, np.minimum(half[0] - np.abs(xs - cx0), half[1] - np.abs(ys - cy0)))
     z = (h + .03 * fine) * edge
     z = np.where(d < -.05, -.05, z)
+    print('SNOWBANKS max', float(z.max()), 'cells over .5 m', int((z > .5).sum()), 'min d', float(d.min()), 'R', float(R.min()), float(R.max()), flush=True)
     vs = np.stack([xs, ys, z], -1).reshape(-1, 3); fs = []
     for j in range(ny):
         for i in range(nx): a = j * (nx + 1) + i; fs.append((a, a + 1, a + nx + 2, a + nx + 1))
@@ -378,6 +379,53 @@ def snow_tops(objs, recs, rng, name='stonesnow', depth=.14, chance=.92, skip=Non
     out = Bs.build(name, dict(snow=snow()))
     print('SNOWTOPS', len(recs), 'blocks', sum(len(P['f']) for P in Bs.p.values()) // 26, 'capped', flush=True)
     return out
+
+def snow_ridges(objs, lines, rng, name='ridgesnow', depth=(.2, .4), step=.15, across=9, lip=.07, gap_rate=.35, zcast=None):
+    """Continuous snow along wall tops, bands and sills: for each line (p0, p1, width[, z_from]) rays straight down
+    find the masonry's real top across the width; the snow follows it as one pillow 20-40 cm deep, its lips drooping
+    a few cm over both faces, broken where the top steps by more than 25 cm and now and then (0.5-2 m) by the wind."""
+    from mathutils.bvhtree import BVHTree
+    import bmesh
+    bm = bmesh.new()
+    for o in objs:
+        if o.type == 'MESH': t = o.data.copy(); t.transform(o.matrix_world); bm.from_mesh(t); bpy.data.meshes.remove(t)
+    bv = BVHTree.FromBMesh(bm); bm.free(); Bs = Build(); ph = rng.uniform(0, 50)
+    for li, ln in enumerate(lines):
+        p0, p1, w = Vector(ln[0]).to_3d(), Vector(ln[1]).to_3d(), ln[2]; zf = ln[3] if len(ln) > 3 else (zcast or 80.0)
+        u = (p1 - p0); Lw = u.length; u.normalize(); nrm = Vector((u.y, -u.x, 0)); n = max(2, int(Lw / step))
+        rows, seg = [], []
+        def flush():
+            if len(seg) >= 3: rows.append(list(seg))
+            seg.clear()
+        gap_left = 0.0; last = None
+        for i in range(n + 1):
+            sd = Lw * i / n; col = []
+            if gap_left > 0: gap_left -= Lw / n; flush(); continue
+            if rng.random() < gap_rate * (Lw / n) / 1.0 * .5: gap_left = rng.uniform(.3, .9); flush(); continue
+            for j in range(across):
+                v = (j / (across - 1) - .5) * w; q = p0 + u * sd + nrm * v
+                hit = bv.ray_cast(Vector((q.x, q.y, zf)), Vector((0, 0, -1)), zf + 5)
+                col.append(None if hit[0] is None else hit[0].z)
+            ok = [c for c in col if c is not None]
+            if len(ok) < across * .6: flush(); last = None; continue
+            zt = float(np.median(ok))
+            if last is not None and abs(zt - last) > .25: flush()
+            last = zt; seg.append((sd, [c if c is not None and abs(c - zt) < .3 else zt for c in col]))
+        flush()
+        for r in rows:                                                     # one pillow per unbroken run
+            T_ = rng.uniform(*depth); m = len(r); vs, fs = [], []
+            for a, (sd, col) in enumerate(r):
+                e = min(a, m - 1 - a) / max(1, min(6, m // 2)); fe = min(1.0, e) ** .5     # rounded ends
+                for j, zc in enumerate(col):
+                    t = j / (across - 1) - .5; prof = max(0.0, 1 - (2 * abs(t)) ** 4) ** .35
+                    h = T_ * prof * fe * (1 + .25 * noise.noise(Vector((sd * .8, t * 3, ph + li))))
+                    vv = t * (w + 2 * lip); dz = -lip * 1.2 * max(0.0, 2 * abs(t) - .85) / .15 if abs(t) > .42 else 0.0
+                    vs.append(p0 + u * sd + nrm * vv + Vector((0, 0, zc + h + dz - .01)))
+            for a in range(m - 1):
+                for j in range(across - 1):
+                    k0 = a * across + j; fs.append((k0, k0 + across, k0 + across + 1, k0 + 1))
+            Bs.add('snow', vs, fs, [[(0, 0)] * 4] * len(fs), .5, smooth=True)
+    return Bs.build(name, dict(snow=snow()))
 
 def arch(B, rng, key, theta, R_out, R_in, half, z_spring, ring=.6, n=None, chamfer=.05):
     """Voussoirs through the full thickness of a round wall over an opening `half` wide (arc length at the outer face)
@@ -485,7 +533,7 @@ def lathe_into(B, key, prof, M, rnd, n=24, tex=.5, deform=None):
 def _attr(nt, name): return node(nt, 'ShaderNodeAttribute', attribute_name=name)
 
 def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spread=(.75, 1.15), wet=.5, frost=.35,
-                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0, streaks=0.0, box=0.0, hue=0.0):
+                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0, streaks=0.0, box=0.0, hue=0.0, granite=None):
     """A photo-textured surface mapped by the piece's UVs: per-piece tone from 'rnd', darker and wetter in the lowest
     0.5 m ('hag'), frost on faces turned up, optional lichen blobs on up- and north faces, optional soot high up."""
     def make():
@@ -499,6 +547,18 @@ def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spre
         else:
             d = img(nt, f'{tex}_Diffuse', uv.outputs['UV'], box=False); n_ = img(nt, f'{tex}_nor_gl', uv.outputs['UV'], True, box=False); r = img(nt, f'{tex}_Rough', uv.outputs['UV'], True, box=False)
         hs = node(nt, 'ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = sat; L(d.outputs['Color'], hs.inputs['Color'])
+        if granite:                                                            # granite by procedure: a blue-grey ground, broad mottling, fine black-and-white crystals
+            g1 = node(nt, 'ShaderNodeNewGeometry'); mo = node(nt, 'ShaderNodeTexNoise', Scale=.9, Detail=5.0, Roughness=.6); L(g1.outputs['Position'], mo.inputs['Vector'])
+            mr = node(nt, 'ShaderNodeValToRGB'); mr.color_ramp.elements[0].position = .3; mr.color_ramp.elements[0].color = (*granite[0], 1); mr.color_ramp.elements[1].position = .75; mr.color_ramp.elements[1].color = (*granite[1], 1)
+            L(mo.outputs['Fac'], mr.inputs['Fac'])
+            vx = node(nt, 'ShaderNodeTexVoronoi', Scale=140.0, Randomness=1.0); L(g1.outputs['Position'], vx.inputs['Vector'])
+            xr = node(nt, 'ShaderNodeValToRGB'); xr.color_ramp.elements[0].position = .25; xr.color_ramp.elements[0].color = (.02, .02, .025, 1); xr.color_ramp.elements[1].position = .85; xr.color_ramp.elements[1].color = (.55, .56, .58, 1)
+            L(vx.outputs['Color'], xr.inputs['Fac'])
+            gm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='OVERLAY'); gm.inputs['Factor'].default_value = .45; gi = [k for k in gm.inputs if k.type == 'RGBA']
+            L(mr.outputs['Color'], gi[0]); L(xr.outputs['Color'], gi[1])
+            ph_ = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); ph_.inputs['Factor'].default_value = .12; pi_ = [k for k in ph_.inputs if k.type == 'RGBA']   # a breath of the photo's grain
+            L([k for k in gm.outputs if k.type == 'RGBA'][0], pi_[0]); L(d.outputs['Color'], pi_[1])
+            L([k for k in ph_.outputs if k.type == 'RGBA'][0], hs.inputs['Color'])
         if hue:                                                                # each piece its own cast: a touch warmer or bluer
             hh = node(nt, 'ShaderNodeMapRange'); hh.inputs['To Min'].default_value = .5 - hue; hh.inputs['To Max'].default_value = .5 + hue
             rr_ = node(nt, 'ShaderNodeMath', operation='FRACT'); m7 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); m7.inputs[1].default_value = 7.31
@@ -763,7 +823,7 @@ def fur(o, length=.05, per_m2=9000, hang=0.0, colour=(.35, .25, .17), melanin=.7
     return o
 
 # ---------------------------------------------------------------- snow and ice on buildings
-def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35, holes=(), ridge=True):
+def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35, holes=(), ridge=True, ragged_end=False):
     """A blanket of snow on one roof plane: o = the ridge corner, u along the ridge (length U), v down the slope to the
     eave (length V); T thick, rounded off over the gable edges, running past the eave as a drooping cornice (lip).
     holes = [(s0, s1, t0, t1)]: melted open round a smoke hole (rounded rim, no faces inside)."""
@@ -776,6 +836,7 @@ def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35
         for i in range(nu + 1):
             s = U * i / nu
             ge = min(s, U - s); g = float(kit.smoothstep(0, edge, ge)) ** .45                    # round over the gable ends
+            if ragged_end: g *= float(kit.smoothstep(0, .8, U - s - 1.6 * (.5 + noise.noise(Vector((t * .6, ph, 3.3))))))   # torn off unevenly where the roof fell
             hin = False
             for s0, s1, t0, t1 in holes:
                 dh = max(s0 - s, s - s1, t0 - t, t - t1)                                          # < 0 inside the hole
