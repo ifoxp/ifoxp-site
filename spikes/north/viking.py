@@ -50,9 +50,9 @@ def ember_material():
     def make():
         m = bpy.data.materials.new('embers'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
         p.inputs['Base Color'].default_value = (.02, .018, .016, 1); p.inputs['Roughness'].default_value = .95
-        tc = node(nt, 'ShaderNodeTexCoord'); v = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 34.0
+        tc = node(nt, 'ShaderNodeTexCoord'); v = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 120.0
         L(tc.outputs['Object'], v.inputs['Vector'])
-        r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .035; r.inputs['From Max'].default_value = .0   # thin cracks, not a giraffe
+        r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .02; r.inputs['From Max'].default_value = .0   # fine cracks, ~10 % of the surface
         L(v.outputs['Distance'], r.inputs['Value'])
         p.inputs['Emission Color'].default_value = (1, .32, .06, 1); L(r.outputs['Result'], p.inputs['Emission Strength'])
         k = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); k.inputs[1].default_value = 14.0; L(r.outputs['Result'], k.inputs[0]); L(k.outputs[0], p.inputs['Emission Strength'])
@@ -109,8 +109,8 @@ def char_material():
     def make():
         m = bpy.data.materials.new('char'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
         p.inputs['Base Color'].default_value = (.018, .016, .015, 1); p.inputs['Roughness'].default_value = .7
-        tc = node(nt, 'ShaderNodeTexCoord'); v = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 25.0; L(tc.outputs['Object'], v.inputs['Vector'])
-        r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .025; r.inputs['From Max'].default_value = .0; L(v.outputs['Distance'], r.inputs['Value'])
+        tc = node(nt, 'ShaderNodeTexCoord'); v = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 100.0; L(tc.outputs['Object'], v.inputs['Vector'])
+        r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .015; r.inputs['From Max'].default_value = .0; L(v.outputs['Distance'], r.inputs['Value'])
         g = node(nt, 'ShaderNodeNewGeometry'); z = node(nt, 'ShaderNodeSeparateXYZ'); L(g.outputs['Normal'], z.inputs['Vector'])
         dn = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); dn.inputs['From Min'].default_value = .2; dn.inputs['From Max'].default_value = -.5; L(z.outputs['Z'], dn.inputs['Value'])
         k = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(r.outputs['Result'], k.inputs[0]); L(dn.outputs['Result'], k.inputs[1])
@@ -147,6 +147,86 @@ def outline_drift(pts, seed, height, reach, wind):
     dr = kit.drift(o, seed, height=height, reach=reach, wind=wind, res=.03, fillet=.05); dr.parent = None; dr.name = f'outlinedrift.{seed}'
     bpy.data.objects.remove(o)
     return dr
+
+def flame_card_material():
+    """Fire on crossed cards (the game-art way): a tapering gradient warped and eroded by noise gives the alpha; colour
+    by blackbody 1100-2300 K; emission added onto transparency so stacked cards sum like a volume, no hard edge."""
+    def make():
+        m = bpy.data.materials.new('flamecard'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+        try: m.cycles.emission_sampling = 'NONE'                     # real lights do the lighting
+        except Exception: pass
+        out = node(nt, 'ShaderNodeOutputMaterial'); tc = node(nt, 'ShaderNodeTexCoord'); oi = node(nt, 'ShaderNodeObjectInfo')
+        uv = node(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['UV'], uv.inputs['Vector'])
+        w4 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); w4.inputs[1].default_value = 10.0; L(oi.outputs['Random'], w4.inputs[0])
+        n1 = node(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=3.0, Detail=3.0, Roughness=.45); L(tc.outputs['UV'], n1.inputs['Vector']); L(w4.outputs[0], n1.inputs['W'])
+        c1 = node(nt, 'ShaderNodeVectorMath', operation='SUBTRACT'); L(n1.outputs['Color'], c1.inputs[0]); c1.inputs[1].default_value = (.5, .5, .5)
+        k1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); k1.inputs[1].default_value = .12; L(uv.outputs['Y'], k1.inputs[0])
+        sc = node(nt, 'ShaderNodeVectorMath', operation='SCALE'); L(c1.outputs[0], sc.inputs[0]); L(k1.outputs[0], sc.inputs['Scale'])
+        wv = node(nt, 'ShaderNodeVectorMath', operation='ADD'); L(tc.outputs['UV'], wv.inputs[0]); L(sc.outputs[0], wv.inputs[1])
+        w = node(nt, 'ShaderNodeSeparateXYZ'); L(wv.outputs[0], w.inputs['Vector'])
+        M = lambda op, a=None, b=None: node(nt, 'ShaderNodeMath', operation=op)
+        du = M('SUBTRACT'); L(w.outputs['X'], du.inputs[0]); du.inputs[1].default_value = .5
+        au = M('ABSOLUTE'); L(du.outputs[0], au.inputs[0])
+        wd = M('MULTIPLY_ADD'); L(w.outputs['Y'], wd.inputs[0]); wd.inputs[1].default_value = -.425; wd.inputs[2].default_value = .5   # half width 0.5(1 - .85 v)
+        rt = M('DIVIDE'); L(au.outputs[0], rt.inputs[0]); L(wd.outputs[0], rt.inputs[1])
+        sh = M('SUBTRACT'); sh.inputs[0].default_value = 1.0; L(rt.outputs[0], sh.inputs[1])
+        tv = M('SUBTRACT'); tv.inputs[0].default_value = 1.0; L(w.outputs['Y'], tv.inputs[1])
+        shp = M('MULTIPLY'); L(sh.outputs[0], shp.inputs[0]); L(tv.outputs[0], shp.inputs[1])
+        mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (2, .7, 1); L(wv.outputs[0], mp.inputs['Vector'])
+        n2 = node(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=5.0, Detail=2.0); L(mp.outputs['Vector'], n2.inputs['Vector']); L(w4.outputs[0], n2.inputs['W'])
+        er = M('MULTIPLY'); L(n2.outputs['Fac'], er.inputs[0]); L(uv.outputs['Y'], er.inputs[1])
+        a0 = M('SUBTRACT'); L(shp.outputs[0], a0.inputs[0]); L(er.outputs[0], a0.inputs[1])
+        al = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHERSTEP'); al.inputs['From Min'].default_value = .05; al.inputs['From Max'].default_value = .45; L(a0.outputs[0], al.inputs['Value'])
+        tk = node(nt, 'ShaderNodeMapRange'); tk.inputs['To Min'].default_value = 1100; tk.inputs['To Max'].default_value = 2300; L(al.outputs['Result'], tk.inputs['Value'])
+        bb = node(nt, 'ShaderNodeBlackbody'); L(tk.outputs['Result'], bb.inputs['Temperature'])
+        em = node(nt, 'ShaderNodeEmission'); L(bb.outputs['Color'], em.inputs['Color'])
+        st = M('MULTIPLY'); st.inputs[1].default_value = 9.0; L(al.outputs['Result'], st.inputs[0]); L(st.outputs[0], em.inputs['Strength'])
+        tr = node(nt, 'ShaderNodeBsdfTransparent'); ad = node(nt, 'ShaderNodeAddShader'); L(tr.outputs[0], ad.inputs[0]); L(em.outputs[0], ad.inputs[1])
+        L(ad.outputs[0], out.inputs['Surface'])
+        return m
+    return trees.mat('flamecard', make)
+
+def flame_cards(name, base, w, h, seed, n=3):
+    """n vertical cards crossed round a common axis (0/60/120 degrees), UV 0-1 across and up."""
+    rng = np.random.default_rng(seed); vs, fs, uvs = [], [], []
+    for k in range(n):
+        a = math.pi * k / n + rng.uniform(-.1, .1); e = Vector((math.cos(a), math.sin(a), 0)) * w / 2; hh = h * rng.uniform(.8, 1.2)
+        i = len(vs); vs += [base - e, base + e, base + e + Vector((0, 0, hh)), base - e + Vector((0, 0, hh))]; fs.append((i, i + 1, i + 2, i + 3))
+        uvs += [(0, 0), (1, 0), (1, 1), (0, 1)]
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    ul = me.uv_layers.new(name='UVMap')
+    for li, lp in enumerate(me.loops): ul.data[li].uv = uvs[lp.vertex_index]
+    me.materials.append(flame_card_material()); o = bpy.data.objects.new(name, me)
+    o.visible_shadow = False
+    return o
+
+def coal_material():
+    """Coals and char: black, grey ash on the tops, fine warped cracks glowing 900-1400 K, gated so only some glow, more underneath."""
+    def make():
+        m = bpy.data.materials.new('coal'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
+        p.inputs['Roughness'].default_value = .9
+        tc = node(nt, 'ShaderNodeTexCoord'); g = node(nt, 'ShaderNodeNewGeometry'); nzz = node(nt, 'ShaderNodeSeparateXYZ'); L(g.outputs['Normal'], nzz.inputs['Vector'])
+        ashn = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=4.0); L(tc.outputs['Object'], ashn.inputs['Vector'])
+        up = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); up.inputs['From Min'].default_value = .5; up.inputs['From Max'].default_value = .8; L(nzz.outputs['Z'], up.inputs['Value'])
+        an = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); an.inputs['From Min'].default_value = .5; an.inputs['From Max'].default_value = .62; L(ashn.outputs['Fac'], an.inputs['Value'])
+        ash = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(up.outputs['Result'], ash.inputs[0]); L(an.outputs['Result'], ash.inputs[1])
+        col = node(nt, 'ShaderNodeMix', data_type='RGBA'); ci = [k for k in col.inputs if k.type == 'RGBA']; ci[0].default_value = (.015, .014, .013, 1); ci[1].default_value = (.32, .31, .3, 1)
+        L(ash.outputs[0], col.inputs['Factor']); L([k for k in col.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+        wn = node(nt, 'ShaderNodeTexNoise', Scale=4.0, Detail=3.0); L(tc.outputs['Object'], wn.inputs['Vector'])
+        ws = node(nt, 'ShaderNodeVectorMath', operation='SCALE'); ws.inputs['Scale'].default_value = .3; L(wn.outputs['Color'], ws.inputs[0])
+        wa = node(nt, 'ShaderNodeVectorMath', operation='ADD'); L(tc.outputs['Object'], wa.inputs[0]); L(ws.outputs[0], wa.inputs[1])
+        vo = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = 9.0; L(wa.outputs[0], vo.inputs['Vector'])
+        cr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); cr.inputs['From Min'].default_value = .025; cr.inputs['From Max'].default_value = .0; L(vo.outputs['Distance'], cr.inputs['Value'])
+        gn = node(nt, 'ShaderNodeTexNoise', Scale=2.0); L(tc.outputs['Object'], gn.inputs['Vector'])
+        gt = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); gt.inputs['From Min'].default_value = .5; gt.inputs['From Max'].default_value = .6; L(gn.outputs['Fac'], gt.inputs['Value'])
+        dn = node(nt, 'ShaderNodeMapRange'); dn.inputs['From Min'].default_value = 1.0; dn.inputs['From Max'].default_value = -1.0; dn.inputs['To Min'].default_value = .25; L(nzz.outputs['Z'], dn.inputs['Value'])
+        k1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(cr.outputs['Result'], k1.inputs[0]); L(gt.outputs['Result'], k1.inputs[1])
+        k2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(k1.outputs[0], k2.inputs[0]); L(dn.outputs['Result'], k2.inputs[1])
+        tk = node(nt, 'ShaderNodeMapRange'); tk.inputs['To Min'].default_value = 900; tk.inputs['To Max'].default_value = 1400; L(k2.outputs[0], tk.inputs['Value'])
+        bb = node(nt, 'ShaderNodeBlackbody'); L(tk.outputs['Result'], bb.inputs['Temperature']); L(bb.outputs['Color'], p.inputs['Emission Color'])
+        k3 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); k3.inputs[1].default_value = 30.0; L(k2.outputs[0], k3.inputs[0]); L(k3.outputs[0], p.inputs['Emission Strength'])
+        return m
+    return trees.mat('coal', make)
 
 # ---------------------------------------------------------------- parts
 def pole(p0, p1, r, rng, crook=.04, n=8):
@@ -251,9 +331,9 @@ def brazier(seed):
     for k in range(3):
         pts = []
         for t in np.linspace(0, 1, 300):
-            th = 2 * math.pi * 3 * t + k * 2 * math.pi / 3; c_, s_ = math.cos(th), math.sin(th); rq = wb / max(abs(c_), abs(s_)) ** .9 * 1.0
+            th = 2 * math.pi * 3 * t + k * 2 * math.pi / 3; c_, s_ = math.cos(th), math.sin(th); rq = wb / max(abs(c_), abs(s_)) ** .9 * .985
             pts.append(Vector((c_ * rq * bx, s_ * rq * by, zb + .07 * math.sin(2 * math.pi * 3 * t * 3 + k * 2.1))))   # sunk half into each face
-        band.append((pts, [.02] * len(pts)))
+        band.append((pts, [.017] * len(pts)))
     objs.append(trees.tubes(f'pillarband.v{seed}', band, stone_material()))
     R = w0 * rng.uniform(.62, .72); bowl = lathe(f'bowl.v{seed}', [(.05, 0), (R * .5, .03), (R * .8, .16), (R * .95, .32), (R * 1.06, .4), (R * 1.08, .42), (R * .98, .41), (R * .86, .3), (R * .7, .14), (R * .4, .06), (.04, .05)], iron)   # a deep forged bowl with a rolled lip
     bowl.data.transform(Matrix.Translation((0, 0, top + .1))); bowl.data.update(); objs.append(bowl)   # low on short legs, a heavy bowl, not a grill
@@ -269,18 +349,20 @@ def brazier(seed):
     objs.append(trees.tubes(f'brazieriron.v{seed}', legs + bands, iron))
     acc = trees.Acc()                                                  # coals heaped in the bowl
     for k in range(int(rng.integers(14, 22))):
-        q = Vector((*rng.normal(0, R * .3, 2), 0)); q.z = top + .44 + rng.uniform(0, .08) - q.length * .3
+        q = Vector((*rng.normal(0, R * .25, 2), 0)); q.xy *= min(1, R * .55 / max(q.xy.length, 1e-6)); q.z = top + .44 + rng.uniform(0, .08) - q.length * .3   # inside the bowl
         acc.blob(q, rng.uniform(.04, .08), int(rng.integers(999)), flat=.7, subdiv=1, rough=.4)
-    objs.append(acc.build(f'coals.v{seed}', ember_material()))
+    objs.append(acc.build(f'coals.v{seed}', coal_material()))
     fl = trees.Acc()                                                   # flames: soft-edged tongues licking up out of the coals
-    for k in range(int(rng.integers(7, 11))):                         # flames 1.3-1.5x the bowl's height, filling its width
-        tongue(fl, Vector((*rng.normal(0, R * .3, 2), top + .46)), rng.uniform(.4, .65), rng.uniform(.06, .1), rng)
-    objs.append(fl.build(f'flames.v{seed}', flame_material()))
+    objs.append(flame_cards(f'flames.v{seed}', Vector((0, 0, top + .42)), R * 1.5, .75, seed))   # crossed flame cards, 1.3-1.5x the bowl
+    for k in range(2): objs.append(flame_cards(f'flames.v{seed}.{k}', Vector((*rng.normal(0, R * .3, 2), top + .44)), R * .8, .45, seed + k + 1))
     L_ = bpy.data.lights.new(f'fire.v{seed}', 'POINT'); L_.energy = 420; L_.color = (1, .47, .16); L_.shadow_soft_size = .15   # ~1900 K
     lo = bpy.data.objects.new(f'fire.v{seed}', L_); lo.location = (0, 0, top + .62); objs.append(lo)
+    for k in range(2):                                                 # spill: small lights outside the rim, just below it, so the capstone and pillar glow
+        a = rng.uniform(0, 2 * math.pi) + k * math.pi; Ls = bpy.data.lights.new(f'spill.v{seed}.{k}', 'POINT'); Ls.energy = 150; Ls.color = (1, .47, .16); Ls.shadow_soft_size = .1
+        ls = bpy.data.objects.new(f'spill.v{seed}.{k}', Ls); ls.location = (math.cos(a) * (R + .3), math.sin(a) * (R + .3), top + .3); objs.append(ls)
     stones = vg.joined_copy(objs[:nbk - 1], f'tmp.pillar{seed}')   # no snow on the capstone under the fire
     cap = kit.snowcap(stones, seed, depth=.08, cover=.5, voxel=.015, island=.03, peaks=0); cap.parent = None
-    dr = outline_drift([Vector((x * objs[0].dimensions.x / 2 * 1.02, y * objs[0].dimensions.y / 2 * 1.02, 0)) for x, y in square(80)], seed, height=.28, reach=.7, wind=wind)
+    dr = outline_drift([Vector((x * objs[0].dimensions.x / 2 * 1.02, y * objs[0].dimensions.y / 2 * 1.02, 0)) for x, y in square(80)], seed, height=.2, reach=.35, wind=wind)   # a modest drift to one side, not a hill
     bpy.data.objects.remove(stones); objs += [cap, dr]
     vg.litter(objs, seed, 2.2, keep=vg.bvh_of(objs[:nbk]), clumps=(2, 4))
     return objs, dict(target=(0, 0, top * .75), dist=5.2, height=1.8, az=rng.uniform(0, 360), lens=35)
@@ -292,7 +374,7 @@ def carved_material():
         p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); src = p.inputs['Base Color'].links[0].from_socket
         tc = node(nt, 'ShaderNodeTexCoord'); nz = node(nt, 'ShaderNodeTexNoise', Scale=9.0, Detail=6.0); L(tc.outputs['Object'], nz.inputs['Vector'])
         r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .45; r.inputs['From Max'].default_value = .6
-        r.inputs['To Max'].default_value = .3; L(nz.outputs['Fac'], r.inputs['Value'])
+        r.inputs['To Max'].default_value = 0.0; L(nz.outputs['Fac'], r.inputs['Value'])   # no paint left: the carving in the same grey wood
         mx = node(nt, 'ShaderNodeMix', data_type='RGBA'); ci = [k for k in mx.inputs if k.type == 'RGBA']
         L(r.outputs['Result'], mx.inputs['Factor']); L(src, ci[0]); ci[1].default_value = (.34, .1, .06, 1)
         L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
@@ -316,6 +398,9 @@ def carved_post(seed):
         elif top - w * .3 - .26 < v.co.z < top - w * .3 - .16: v.co.xy *= .86                 # a notched neck below the cap
         n_ = Vector((v.co.x, v.co.y, 0)).normalized()
         v.co += n_ * (.006 * noise.noise(v.co * 4 + Vector((ph, 0, 0))) - .01 * abs(noise.noise(Vector((v.co.z * 3, ph, 0)))))   # adzed, checked
+    z0b, z1b = top - w * .4 - H * .18, top - w * .4
+    for v in bm.verts:                                                 # the band's ground cut back 12 mm
+        if z0b - .03 < v.co.z < z1b + .03: v.co.xy *= 1 - .012 / (w * .5)
     me = bpy.data.meshes.new(f'post.v{seed}'); bm.to_mesh(me); bm.free()
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update(); me.materials.append(vg.wood_material('snag'))
     po = bpy.data.objects.new(f'post.v{seed}', me)
@@ -325,32 +410,49 @@ def carved_post(seed):
         for t in np.linspace(0, 1, 260):
             th = 2 * math.pi * turns * t + k * 2 * math.pi / 3; c_, s_ = math.cos(th), math.sin(th)
             rq = .5 * w / max(abs(c_), abs(s_)) ** .85                     # round the squared section
-            rq = rq * .975 + .008 * math.sin(2 * math.pi * turns * 3 * t + k * 2.1)   # sunk into the wood, over and under at every crossing
+            rq = rq * .955 + .008 * math.sin(2 * math.pi * turns * 3 * t + k * 2.1)   # cut into the wood, over and under at every crossing
             pts.append(Vector((c_ * rq, s_ * rq, z0 + (z1 - z0) * (.5 + .45 * math.sin(2 * math.pi * turns * t * .5 + k * 2.1))))); rr.append(.017)
         strands.append((pts, rr))
     pass                                                               # (no bead lines: a circle round a square post floats at its corners)
 
-    band = trees.tubes(f'postband.v{seed}', strands, carved_material())
+    acc = trees.Acc()                                                  # carved strands are flat bands standing on the cut-back ground, not round ropes
+    for pts, rr in strands:
+        sides = []
+        for j in range(len(pts)):
+            tg = (pts[min(j + 1, len(pts) - 1)] - pts[max(j - 1, 0)]).normalized(); rad = Vector((pts[j].x, pts[j].y, 0)).normalized()
+            sides.append(tg.cross(rad).normalized())
+        acc.ribbon([p_ + Vector((p_.x, p_.y, 0)).normalized() * .002 for p_ in pts], [.016] * len(pts), sides)
+    band = acc.build(f'postband.v{seed}', carved_material())
     tl = Matrix.Rotation(math.radians(rng.uniform(2, 6)), 4, Vector((*rng.normal(0, 1, 2), 0)).normalized())
     for o in (po, band): o.data.transform(tl); o.data.update()
     objs = [po, band]
     cap = kit.snowcap(po, seed, depth=.05, cover=.55, voxel=.012, island=.02, peaks=0); cap.parent = None; objs.append(cap)
-    objs.append(outline_drift([Vector((x * w / 2 * 1.05, y * w / 2 * 1.05, 0)) for x, y in square(40)], seed, height=.2, reach=.5, wind=wind))   # a wind drift, not a cone
+    objs.append(outline_drift([Vector((x * w / 2 * 1.05, y * w / 2 * 1.05, 0)) for x, y in square(40)], seed, height=.13, reach=.32, wind=wind))   # a small wind drift, not a cone
     vg.litter(objs, seed, 1.8, keep=vg.bvh_of([po]), clumps=(2, 4))
     return objs, dict(target=(0, 0, H * .55), dist=3.6, height=1.6, az=rng.uniform(0, 360), lens=35)
 
 def crate(name, size, seed):
-    """A plank crate with two iron straps."""
+    """A crate of boards: 4-6 boards a face with finger-wide gaps, corner posts, two iron straps; the fence's weathered wood."""
     import bmesh
-    rng = np.random.default_rng(seed); objs = []
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=.012, segments=2, affect='EDGES'); bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=8, use_grid_fill=True)
-    for v in bm.verts:                                                  # plank seams: grooves every ~12 cm round the sides
-        if abs(v.co.z) < size[2] / 2 - .01: v.co += Vector((v.co.x, v.co.y, 0)).normalized() * -.006 * (abs(math.sin(v.co.z / .12 * math.pi)) < .15)
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.update(); me.materials.append(plank_material())
-    objs.append(bpy.data.objects.new(name, me)); st = []
-    for x in (-size[0] * .3, size[0] * .3):
-        pts = [Vector((x, -size[1] / 2 - .006, -size[2] / 2)), Vector((x, -size[1] / 2 - .006, size[2] / 2 + .006)), Vector((x, size[1] / 2 + .006, size[2] / 2 + .006)), Vector((x, size[1] / 2 + .006, -size[2] / 2))]
+    rng = np.random.default_rng(seed); sx, sy, sz = size; t = .022; bm = bmesh.new()
+    def board(c, dims, rot=0.0):
+        g = bmesh.ops.create_cube(bm, size=1.0)['verts']; bmesh.ops.scale(bm, vec=Vector(dims), verts=g)
+        bmesh.ops.rotate(bm, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(rot, 3, 'Z'), verts=g); bmesh.ops.translate(bm, vec=Vector(c), verts=g)
+    for face, (w_, d_) in enumerate(((sx, sy), (sy, sx), (sx, sy), (sy, sx))):   # four sides, boards running across
+        n = int(rng.integers(4, 7)); bh = (sz - .01 * (n - 1)) / n; rot = math.pi / 2 * face
+        for k in range(n):
+            z = -sz / 2 + bh / 2 + k * (bh + .01)
+            o = Matrix.Rotation(rot, 3, 'Z') @ Vector((0, -d_ / 2 + t / 2, 0))
+            board((o.x, o.y, z), (w_ - 2 * t + rng.uniform(-.01, .01), t, bh * rng.uniform(.92, 1.0)), rot)
+    n = int(rng.integers(4, 6)); bw = (sx - .01 * (n - 1)) / n                     # the lid
+    for k in range(n): board((-sx / 2 + bw / 2 + k * (bw + .01), 0, sz / 2 - t / 2), (bw * rng.uniform(.9, 1.0), sy, t))
+    for x in (-1, 1):
+        for y in (-1, 1): board((x * (sx / 2 - t), y * (sy / 2 - t), 0), (2 * t, 2 * t, sz))   # corner posts
+    for v in bm.verts: v.co += Vector(rng.normal(0, .002, 3))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.update(); me.materials.append(vg.wood_material('snag'))
+    objs = [bpy.data.objects.new(name, me)]; st = []
+    for x in (-sx * .3, sx * .3):
+        pts = [Vector((x, -sy / 2 - .006, -sz / 2)), Vector((x, -sy / 2 - .006, sz / 2 + .006)), Vector((x, sy / 2 + .006, sz / 2 + .006)), Vector((x, sy / 2 + .006, -sz / 2))]
         st.append((pts, [.008] * 4))
     objs.append(trees.tubes(name + '.straps', st, iron_material()))
     return objs
@@ -363,7 +465,7 @@ def camp(seed):
     for k in range(n):                                                  # the ring of stones
         a = 2 * math.pi * k / n + rng.normal(0, .08); o, ps = vg.pebble(seed * 40 + k, rng.uniform(.3, .45))
         vg.place([o, *ps], (math.cos(a) * Rr, math.sin(a) * Rr, 0), rng.uniform(0, 6.3)); objs += [o, *ps]
-    char = char_material()
+    char = coal_material()
     logs = []
     for k in range(int(rng.integers(3, 5))):                            # charred logs, ends to the middle
         a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); L_ = rng.uniform(.5, .8)
@@ -372,10 +474,10 @@ def camp(seed):
     acc = trees.Acc()
     for k in range(int(rng.integers(10, 16))):
         q = Vector((*rng.normal(0, Rr * .3, 2), .03)); acc.blob(q, rng.uniform(.03, .06), int(rng.integers(999)), flat=.6, subdiv=1, rough=.4)
-    objs.append(acc.build(f'campcoals.v{seed}', ember_material()))
+    objs.append(acc.build(f'campcoals.v{seed}', coal_material()))
     fl = trees.Acc()
-    for k in range(int(rng.integers(5, 8))): tongue(fl, Vector((*rng.normal(0, .1, 2), .1)), rng.uniform(.3, .55), rng.uniform(.06, .1), rng)
-    objs.append(fl.build(f'campflames.v{seed}', flame_material()))
+    objs.append(flame_cards(f'campflames.v{seed}', Vector((0, 0, .06)), .55, .7, seed))
+    objs.append(flame_cards(f'campflames.v{seed}.b', Vector((*rng.normal(0, .1, 2), .06)), .35, .4, seed + 1))
     Lf = bpy.data.lights.new(f'campfire.v{seed}', 'POINT'); Lf.energy = 130; Lf.color = (1, .47, .16); Lf.shadow_soft_size = .2   # ~1900 K, not blowing out the snow
     lo = bpy.data.objects.new(f'campfire.v{seed}', Lf); lo.location = (0, 0, .6); objs.append(lo)
     az = rng.uniform(0, 360); ca = math.radians(az); a = math.atan2(math.cos(ca), -math.sin(ca)) + rng.uniform(-.6, .6)   # the bench beyond the fire from the camera
