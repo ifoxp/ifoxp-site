@@ -473,8 +473,8 @@ def fallen(p, rng, taken):
 def key_value(sock, pts):
     for f, v in pts: sock.default_value = v; sock.keyframe_insert('default_value', frame=f)
 
-VARIANT = next((a for a in ARGS if a in ('wave', 'heavy', 'vortex', 'rewind')), 'wave')   # which gathering: chosen on the command line
-PLV = next(('-' + a for a in ARGS if a in ('hinge', 'flip', 'glide')), '')   # the rewind's planks: hinge, flip or glide
+VARIANT = next((a for a in ARGS if a in ('wave', 'heavy', 'vortex', 'rewind')), 'rewind')   # which gathering (the owner chose rewind)
+PLV = next(('-' + a for a in ARGS if a in ('hinge', 'flip', 'glide')), '')   # the rewind's planks: hinge, flip or glide (the owner chose glide)
 
 def group_of(p):
     """A stone's course in the frame (both sides of one level share it), the crown's pairs above, the keystone last."""
@@ -544,7 +544,7 @@ def alt_motion(pieces, rng, centre, bez, ease):
             out_[id(p)] = (lane_flip(p, s, d), s, s + d, [(2, p['centre'] + Vector((0, -.04, 0))), (5, p['centre'])])
     elif VARIANT == 'rewind':
         g_ = 9.81 / 576.0; top = max(p['centre'].z for p in slabs); S0 = 10   # gravity per frame squared
-        col = {}; PL = next((a for a in ARGS if a in ('hinge', 'flip', 'glide')), 'hinge')
+        col = {}; PL = next((a for a in ARGS if a in ('hinge', 'flip', 'glide')), 'glide')
         for p in slabs + bands:                                            # the collapse, forwards: each falls on a real ballistic path, hops once, lies still
             l0, q0, _ = p['R0'].decompose(); l1, q1 = p['centre'], Quaternion()
             c0 = (top - l1.z) * 1.6 + rng.uniform(0, 4) if p['kind'] != 'band' else rng.uniform(0, 4)
@@ -742,7 +742,7 @@ VIEW = ('front', (-6.5, -24.5, 3.6), (0, 0, 5.1), 30)
 MOMENTS = [0, 34, 60, 84, 108, 128, 146, 172]
 CLOSE = [('three', (-7.5, -8.5, 2.6), (-.5, 0, 4.4), 26), ('head', (2.2, -6.0, 7.4), (0, 0, 8.4), 30)]   # the finished frame up close, frame 124
 
-if MODE in ('sheet', 'one', 'anim', 'close'):
+if MODE in ('sheet', 'one', 'anim', 'close', 'strip'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE in ('sheet', 'anim', 'close') and len(ARGS) > 1 else 1)
@@ -761,6 +761,8 @@ if MODE in ('sheet', 'one', 'anim', 'close'):
         sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{VARIANT}{PLV}_{seed}.mp4'); bpy.ops.render.render(animation=True)
     elif MODE == 'close':
         sc.frame_set(KEY['sigil'][0] - 1); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'portal_close_{seed}.png'), cols=2, size=(960, 864))
+    elif MODE == 'strip':                                                  # the motion for a critic who cannot play video: every 5th frame, small
+        sc.cycles.samples = 16; kit.sheet(sc, list(range(0, END + 1, 5)), lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_strip_{VARIANT}{PLV}_{seed}.png'), cols=4, size=(480, 216))
     elif MODE == 'one':
         kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
     else:
