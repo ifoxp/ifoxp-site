@@ -888,8 +888,9 @@ def skirt_snow():
 
 CONTEXT = os.environ.get('CONTEXT', '1') == '1'
 
-if MODE in ('sheet', 'one'):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+def run_stage(ARGS, OUT, prefix='vig', kinds=None):
+    """Build the test stage, every job's set piece (+ backdrop) and render them: one large shot or a contact sheet."""
+    KINDS_ = kinds or KINDS; MODE = ARGS[0]
     sc = bpy.context.scene
     gr = kit.stage(sc, hdri='kloofendal_28d_misty_puresky' if CONTEXT else 'kloppenheim_06_puresky', sun_el=22.0 if CONTEXT else 16.0)
     sc.cycles.transparent_max_bounces = 48; sc.cycles.sample_clamp_indirect = 2.5   # no fireflies off the ice
@@ -907,11 +908,11 @@ if MODE in ('sheet', 'one'):
     if MODE == 'one': jobs = [(ARGS[1], int(ARGS[2]))]
     else:
         first = int(ARGS[1]) if len(ARGS) > 1 else 1
-        kinds = ARGS[2].split(',') if len(ARGS) > 2 else list(KINDS)
+        kinds = ARGS[2].split(',') if len(ARGS) > 2 else list(KINDS_)
         jobs = [(k, first + i) for k in kinds for i in range(2)]
     items = []
     for kind, seed in jobs:
-        objs, view = KINDS[kind](seed)
+        objs, view = KINDS_[kind](seed)
         if CONTEXT: objs += backdrop(seed * 13 + len(items), view)
         hide = os.environ.get('HIDE')
         if hide: objs = [o for o in objs if not any(k in o.name for k in hide.split(','))]   # debugging: leave out objects by name
@@ -922,5 +923,10 @@ if MODE in ('sheet', 'one'):
         for os_, _ in items:
             for o in os_: o.hide_render = os_ is not objs
         kit.aim(cam, v['target'], v['dist'], v['height'], az=v['az'], lens=v['lens'])
-    if MODE == 'one': kit.sheet(sc, items, frame, os.path.join(OUT, f'vig_{ARGS[1]}_{ARGS[2]}.png'), cols=1, size=(1200, 800))
-    else: kit.sheet(sc, items, frame, os.path.join(OUT, f'vig_sheet_{jobs[0][1]}.png'), cols=4, size=(480, 320))
+    if MODE == 'one': kit.sheet(sc, items, frame, os.path.join(OUT, f'{prefix}_{ARGS[1]}_{ARGS[2]}.png'), cols=1, size=(1200, 800))
+    else: kit.sheet(sc, items, frame, os.path.join(OUT, f'{prefix}_sheet_{jobs[0][1]}.png'), cols=4, size=(480, 320))
+
+
+if MODE in ('sheet', 'one'):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    run_stage(ARGS, OUT)
