@@ -7,13 +7,13 @@ import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from mathutils import noise, Vector, Matrix
-from lib import append_objects, node, textured_bsdf
+from lib import append_objects, node, textured_bsdf, FF
 import kit, woodsnow
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 FIRST = int(ARGS[1]) if len(ARGS) > 1 else 1
-OUT = os.path.expanduser('~/ff/out/kit'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(FF, 'out/kit'); os.makedirs(OUT, exist_ok=True)
 RES = '2k'
 # (root_cluster_01 is a root plate torn out with a tree: alone it reads as a shell, so it waits for the fallen-tree vignettes)
 LOGS = [('dead_tree_trunk', ['dead_tree_trunk']), ('dead_tree_trunk_02', ['dead_tree_trunk_02_LOD1'])]

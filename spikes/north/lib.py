@@ -1,18 +1,20 @@
 # Shared pieces for the Blender scenes: value noise in numpy, node helpers,
 # the snow-and-rock terrain material and a heightfield grid.
-import bpy, os
+import bpy, sys, os
 import numpy as np
 
-TEX = os.path.expanduser('~/ff/tex')
-MODELS = os.path.expanduser('~/ff/models')
+FF = os.environ.get('FF_ROOT') or os.path.expanduser('~/ff')   # the work folder: ~/ff in WSL, G:/Claude/ff on Windows
+TEX = os.path.join(FF, 'tex')
+MODELS = os.path.join(FF, 'models')
 
 def use_gpu(sc):
-    """Render on the PC's RTX card through CUDA (OptiX fails to compile its kernel for
-    this card under WSL); fall back to the CPU if there is no card."""
+    """Render on the PC's RTX card: OptiX (the RT cores, ~2x CUDA) when Blender runs natively on Windows, CUDA under
+    WSL (OptiX fails to compile its kernel there); fall back to the CPU if there is no card."""
     prefs = bpy.context.preferences.addons['cycles'].preferences
     try:
-        prefs.compute_device_type = 'CUDA'; prefs.get_devices()
-        gpus = [d for d in prefs.devices if d.type == 'CUDA']
+        kind = os.environ.get('GPU_API') or ('OPTIX' if sys.platform == 'win32' else 'CUDA')
+        prefs.compute_device_type = kind; prefs.get_devices()
+        gpus = [d for d in prefs.devices if d.type == kind]
         for d in prefs.devices: d.use = d in gpus
         if gpus:
             sc.cycles.device = 'GPU'

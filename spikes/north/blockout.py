@@ -9,7 +9,7 @@
 #   blender -b -P blockout.py -- encode           # frames -> mp4 clips (forward and backward)
 import bpy, sys, os, math, json, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import smooth, fbm
+from lib import smooth, fbm, FF
 import numpy as np
 from mathutils import Vector, Quaternion
 
@@ -626,7 +626,7 @@ elif MODE == 'art':
     HDRI = os.environ.get('HDRI', 'kloppenheim_06_puresky')
     if HDRI:   # a photographed sky: find its sun, then turn the sky so the sun stands where we want it
         nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputWorld'); bg = nt.nodes.new('ShaderNodeBackground')
-        env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(os.path.expanduser(f'~/ff/hdri/{HDRI}.hdr'))
+        env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(os.path.join(FF, f'hdri/{HDRI}.hdr'))
         W_, H_ = env.image.size; px = np.array(env.image.pixels[:], dtype=np.float32).reshape(H_, W_, 4)
         lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
         az = -((ux + .5) / W_ - .5) * 2 * math.pi; el = ((vy + .5) / H_ - .5) * math.pi
@@ -687,7 +687,7 @@ elif MODE == 'art':
     tiles = {}
     for ty_ in range(1128, 1133):
         for tx_ in range(2134, 2139):
-            im_ = bpy.data.images.load(os.path.expanduser(f'~/ff/dem/t_{tx_}_{ty_}.png'))
+            im_ = bpy.data.images.load(os.path.join(FF, f'dem/t_{tx_}_{ty_}.png'))
             a_ = np.array(im_.pixels[:], dtype=np.float32).reshape(256, 256, 4)[::-1]            # rows top-down
             tiles[(tx_, ty_)] = (a_[..., 0] * 255 * 256 + a_[..., 1] * 255 + a_[..., 2] * 255 / 256) - 32768
     dem = np.vstack([np.hstack([tiles[(tx_, ty_)] for tx_ in range(2134, 2139)]) for ty_ in range(1128, 1133)])   # 1280 x 1280, north up
@@ -721,14 +721,18 @@ elif MODE == 'art':
         except TypeError: pass
     sc.view_settings.exposure = float(os.environ.get('EXPOSURE', -1.0))
     # renders: the summit and three moments of the flight
-    sc.render.engine = 'BLENDER_EEVEE' if os.environ.get('ENGINE', 'eevee') == 'eevee' else 'CYCLES'
+    sc.render.engine = 'BLENDER_EEVEE' if os.environ.get('ENGINE', 'cycles') == 'eevee' else 'CYCLES'   # Cycles on OptiX by default (owner, 2026-11-26)
     if sc.render.engine == 'BLENDER_EEVEE':
         for attr, val in (('use_raytracing', True), ('volumetric_tile_size', '4'), ('volumetric_samples', 128), ('volumetric_end', 3000.0),
                           ('use_volumetric_shadows', True), ('taa_render_samples', 64), ('use_shadows', True)):
             try: setattr(sc.eevee, attr, val)
             except Exception as e: print('eevee setting', attr, e)
     else:
-        sc.cycles.samples = 64; sc.cycles.max_bounces = 6; sc.cycles.volume_step_rate = 2
+        from lib import use_gpu; use_gpu(sc)
+        sc.cycles.samples = int(os.environ.get('SAMPLES', 32)); sc.cycles.use_denoising = True; sc.cycles.adaptive_threshold = .03
+        try: sc.cycles.denoiser = 'OPTIX' if sys.platform == 'win32' else 'OPENIMAGEDENOISE'
+        except Exception: pass
+        sc.cycles.max_bounces = 6; sc.cycles.volume_step_rate = 2
         sc.cycles.volume_biased = True        # Blender 5's unbiased volumes go black on our procedural valley fog; ray marching does not
     sc.render.resolution_x, sc.render.resolution_y = 1920, 864
     if os.environ.get('FILM'):   # the art pass flown: intro and station flights, rendered as clips into out/film

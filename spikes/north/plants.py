@@ -7,13 +7,13 @@ import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from mathutils import Vector, Matrix, noise
-from lib import node
+from lib import node, FF
 import kit, woodsnow
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 FIRST = int(ARGS[1]) if len(ARGS) > 1 else 1
-OUT = os.path.expanduser('~/ff/out/kit'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(FF, 'out/kit'); os.makedirs(OUT, exist_ok=True)
 
 def _snow_dust(nt, col, amount, lo=.45, hi=.8):
     """Mix snow white into col on faces that look up (broken by noise): the dusting on blades and twigs."""

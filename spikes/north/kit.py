@@ -9,9 +9,9 @@ import bpy, bmesh, os, math
 import numpy as np
 from mathutils import Vector, Matrix, noise, kdtree
 from mathutils.bvhtree import BVHTree
-from lib import node, coords, snow_bsdf, unlink_all, use_gpu
+from lib import node, coords, snow_bsdf, unlink_all, use_gpu, FF
 
-HDRI_DIR = os.path.expanduser('~/ff/hdri')
+HDRI_DIR = os.path.join(FF, 'hdri')
 
 def smoothstep(e0, e1, x):
     t = np.clip((x - e0) / (e1 - e0), 0, 1)

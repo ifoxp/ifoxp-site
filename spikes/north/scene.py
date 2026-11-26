@@ -14,7 +14,7 @@ args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['day', 'pre
 CONCEPT, MODE = args[0], args[1]
 ONLY = args[2:]
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEX = os.path.expanduser('~/ff/tex')
+TEX = os.path.join(os.environ.get('FF_ROOT') or os.path.expanduser('~/ff'), 'tex')
 OUT = os.path.join(HERE, 'out', CONCEPT)
 os.makedirs(OUT, exist_ok=True)
 NIGHT = CONCEPT == 'night'

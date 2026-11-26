@@ -7,12 +7,12 @@ import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from mathutils import Vector, Matrix, noise
-from lib import node, textured_bsdf
+from lib import node, textured_bsdf, FF
 import kit
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
-OUT = os.path.expanduser('~/ff/out/kit'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(FF, 'out/kit'); os.makedirs(OUT, exist_ok=True)
 HERO = MODE == 'bark' or os.environ.get('HERO') == '1'   # near-camera trunks: plates in the geometry, more rings
 
 # ---------------------------------------------------------------- copied from plants.py

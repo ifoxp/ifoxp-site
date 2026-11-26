@@ -15,10 +15,10 @@ ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 _argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']          # the kit scripts render their own sheets on import unless told 'lib'
 import kit, woodsnow, trees, props, plants, boulder
-from lib import append_objects, node, textured_bsdf
+from lib import append_objects, node, textured_bsdf, FF
 sys.argv = _argv
 trees.HERO = True                                              # near the camera: round twigs
-OUT = os.path.expanduser('~/ff/out/kit'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(FF, 'out/kit'); os.makedirs(OUT, exist_ok=True)
 
 # ---------------------------------------------------------------- helpers
 def bezier(ctrl, n=240):

@@ -228,6 +228,10 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   Full film ~1300 frames: EEVEE native ~6 h, Cycles OptiX ~12.5 h. EEVEE animation leaks memory -> chunks per process
   (blockout CLIP_SAVE=1 saves the keyed scene; pack textures before moving it to G:). TODO: port the scripts' ~/ff paths
   to a root variable so Windows Blender runs them directly; then WSL memory can go down to ~8 GB.
+- DONE same day: scripts read FF (lib.FF = FF_ROOT env or ~/ff); wrapper `~/ff/blw` (in WSL) runs Windows Blender in
+  G:/Claude/ff with FF_ROOT and the known env vars via WSLENV. Copy scripts with `scp *.py pc-render:/mnt/g/Claude/ff/`.
+  use_gpu picks OptiX on Windows; art mode = Cycles 32 spp + OptiX denoise by default (owner: test and final in Cycles).
+  A zone-1 round (build + 4 stills 1920x864) now takes 4 min (was 9.5-15).
 - PC: WSL now has 24 GB (owner set .wslconfig); all 4 zone stills in ONE process: ~9.5 min a round (peak 17 GB).
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.

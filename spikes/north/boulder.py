@@ -6,13 +6,13 @@
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from lib import append_objects
+from lib import append_objects, FF
 import kit
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 FIRST = int(ARGS[1]) if len(ARGS) > 1 else 1
-OUT = os.path.expanduser('~/ff/out/kit'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(FF, 'out/kit'); os.makedirs(OUT, exist_ok=True)
 
 # (asset, objects, saturation range): the warm Namaqualand granite is pulled furthest towards grey
 BASES = [('boulder_01', ['boulder_01_LOD1'], (.1, .35)),
