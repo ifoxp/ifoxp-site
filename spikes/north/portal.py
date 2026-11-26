@@ -1,18 +1,20 @@
-# The portal (stage 6, station 'portal' = About): a ring gateway of ten granite voussoirs in an ochre timber frame on
-# a stepped dais. The film finds it fallen: the ring stones and the broken beams lie about the dais in the snow. As the
-# viewer scrolls it gathers itself: a stir of light in the carved channels, the pieces lift, fly to their places one by
-# one (the feet first, the keystone last), and when the keystone lands the channels ignite round the ring and a swirling
-# veil fills it from the rim inwards. Our own design (BRIEF.md, Architecture): the mechanic and mood of a mystic
-# gateway, never the game's shapes or symbols; the carving is a concentric channel and lozenges, the light teal and gold.
-# Local frame: the ring stands in the x-z plane facing -y (the camera's side), its foot at the origin.
+# The portal (stage 6, station 'portal' = About): a mystic door in the spirit of the refs' gateways (owner's screenshots,
+# 2026-11-26): a tall door of weathered grey planks with a rounded head, carved, bound with iron, in an arch of flat
+# stones stacked on each side and meeting over it. The film finds it fallen: the planks lie scattered, the stacks
+# toppled into heaps. As the viewer scrolls it gathers itself: marks on a few stones stir, the stones fly up and stack
+# from the foot to the crown on both sides, the planks rise and close side by side, the iron bands clamp them; then a
+# ring sigil draws itself round on the door, the carving fills with light, mist pours off the wood and sparks rise.
+# Our own design (BRIEF.md): the archetype only - our carving is a spine of lozenges under an X (the bridge's mark), our
+# sigil a double ring with ticks and a lozenge, never the game's tree or rune ring.
+# Local frame: the door faces -y (the camera's side), its foot centre on the dais at (0, 0, DAIS).
 #
 #   blender -b -P portal.py -- sheet [seed]          # 8 moments of the animation on one sheet (out/arch/portal_sheet_<seed>.png)
 #   blender -b -P portal.py -- one <frame> [seed]    # one frame, 1920 x 864
 #   blender -b -P portal.py -- anim [seed]           # the whole animation as an MP4, 960 x 432
-import bpy, sys, os, math
+import bpy, bmesh, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from mathutils import Vector, Matrix, Quaternion, noise
+from mathutils import Vector, Matrix, noise
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 _argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
@@ -21,197 +23,251 @@ import masonry, bridge
 import vignettes as vg, viking, kit, trees
 sys.argv = _argv
 
-HW, OH, T = 3.0, 7.0, 2.2              # the opening's half width and height to the corbels, the gate's depth
-DAIS = 1.2                              # the dais' top
-JW = 2.4                                # each jamb's width
-COURSES = (2.5, 2.4, 2.1)               # the jambs' three courses (the lowest still standing when the film finds it)
-CORB, LH = .8, 1.6                      # the corbels' height (reaching .7 into the opening), the lintel's depth
-ZL = DAIS + OH + CORB                   # the lintel's underside
-END = 150                               # frames (24 fps)
-KEY = dict(stir=(18, 40), lift=40, fly=3, dur=22, ignite=(106, 122), veil=(114, 134))
+DAIS = .6                               # the low dais' top
+W2, HS, HA, PT = 1.95, 6.2, 7.6, .32    # the door: half width, height at the sides and at the apex, plank thickness
+NP = 7                                  # planks
+SIG = (0.0, 4.3, 1.45)                  # the sigil on the door: x, z (above the dais) and outer radius
+END = 172                               # frames (24 fps)
+KEY = dict(stir=(18, 40), start=42, step=5, fly=8, dur=22, sigil=(126, 144), carve=(134, 152), mist=(138, 162), sparks=(144, 172))
 
-def block(name, size, at, axis, order):
-    """One stone of the gate as its own mesh (a chamfered box, origin at its middle); 'axis' 0 runs its carved channel
-    up the face, 1 along it; 'ord' is how far it is from the lintel, where the light starts."""
-    me = bpy.data.meshes.new(name); sx, sy, sz = (v / 2 for v in size)
-    me.from_pydata([(x, y, z) for x in (-sx, sx) for y in (-sy, sy) for z in (-sz, sz)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
-    me.update(); o = bpy.data.objects.new(name, me)
-    bv = o.modifiers.new('bevel', 'BEVEL'); bv.width = .07; bv.segments = 2; bv.profile = .7
-    o['ord'] = float(order); o['axis'] = float(axis)
-    return o, Matrix.Translation(at)
+def top(x):
+    """The door's rounded head: a circle through the side tops and the apex."""
+    R = (W2 ** 2 + (HA - HS) ** 2) / (2 * (HA - HS)); c = HA - R
+    return c + math.sqrt(max(R * R - x * x, 0.0))
 
-def glyph_stone(gran):
-    """The gate's granite with our carving: a channel along the middle of each stone's faces and a lozenge at its
-    centre, dark when cold; lit gold (emission) by 'pre' (a faint stir) and by 'glow' running down from the lintel."""
-    m = gran.copy(); m.name = 'portalstone'; nt = m.node_tree; L = nt.links.new; N_ = ak.node
-    p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    tc = N_(nt, 'ShaderNodeTexCoord'); sx = N_(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], sx.inputs[0])
-    ax_ = N_(nt, 'ShaderNodeAttribute', attribute_type='OBJECT', attribute_name='axis')
-    azx = N_(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(sx.outputs['X'], azx.inputs[0]); azz = N_(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(sx.outputs['Z'], azz.inputs[0])
-    sel = N_(nt, 'ShaderNodeMix', data_type='FLOAT'); L(ax_.outputs['Fac'], sel.inputs['Factor']); L(azx.outputs[0], sel.inputs['A']); L(azz.outputs[0], sel.inputs['B'])
-    ch = N_(nt, 'ShaderNodeMath', operation='LESS_THAN'); ch.inputs[1].default_value = .06; L(sel.outputs['Result'], ch.inputs[0])   # the channel, up or along the stone
-    lz = N_(nt, 'ShaderNodeMath', operation='ADD'); L(azx.outputs[0], lz.inputs[0]); L(azz.outputs[0], lz.inputs[1])
-    l1 = N_(nt, 'ShaderNodeMath', operation='COMPARE'); l1.inputs[1].default_value = .5; l1.inputs[2].default_value = .055; L(lz.outputs[0], l1.inputs[0])   # the lozenge's outline
-    l2 = N_(nt, 'ShaderNodeMath', operation='LESS_THAN'); l2.inputs[1].default_value = .16; L(lz.outputs[0], l2.inputs[0])   # and its eye
-    mk = N_(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(ch.outputs[0], mk.inputs[0]); L(l1.outputs[0], mk.inputs[1])
-    mk2 = N_(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(mk.outputs[0], mk2.inputs[0]); L(l2.outputs[0], mk2.inputs[1])
-    nv = N_(nt, 'ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT')
-    gm = N_(nt, 'ShaderNodeNewGeometry'); L(gm.outputs['Normal'], nv.inputs[0]); ns = N_(nt, 'ShaderNodeSeparateXYZ'); L(nv.outputs[0], ns.inputs[0])
-    ny = N_(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(ns.outputs['Y'], ny.inputs[0])
-    fc = N_(nt, 'ShaderNodeMath', operation='GREATER_THAN'); fc.inputs[1].default_value = .8; L(ny.outputs[0], fc.inputs[0])   # on the two broad faces only
-    mask = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mk2.outputs[0], mask.inputs[0]); L(fc.outputs[0], mask.inputs[1])
-    base = p.inputs['Base Color'].links[0].from_socket                     # the channel cut dark into the stone
-    dk = N_(nt, 'ShaderNodeMix', data_type='RGBA'); di = [k for k in dk.inputs if k.type == 'RGBA']; L(mask.outputs[0], dk.inputs['Factor'])
-    L(base, di[0]); di[1].default_value = (.015, .014, .013, 1); L([k for k in dk.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
-    pre = N_(nt, 'ShaderNodeValue'); pre.name = pre.label = 'pre'; pre.outputs[0].default_value = 0.0
-    glow = N_(nt, 'ShaderNodeValue'); glow.name = glow.label = 'glow'; glow.outputs[0].default_value = 0.0
-    od = N_(nt, 'ShaderNodeAttribute', attribute_type='OBJECT', attribute_name='ord')
-    sc_ = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); sc_.inputs[1].default_value = 4.5; L(glow.outputs[0], sc_.inputs[0])
-    run = N_(nt, 'ShaderNodeMath', operation='SUBTRACT', use_clamp=True); L(sc_.outputs[0], run.inputs[0]); L(od.outputs['Fac'], run.inputs[1])
-    lv = N_(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(run.outputs[0], lv.inputs[0]); lv.inputs[1].default_value = 30.0
-    pr = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); pr.inputs[1].default_value = 2.5; L(pre.outputs[0], pr.inputs[0]); L(pr.outputs[0], lv.inputs[2])
-    em = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(lv.outputs[0], em.inputs[0]); L(mask.outputs[0], em.inputs[1])
-    p.inputs['Emission Color'].default_value = (1.0, .62, .26, 1); L(em.outputs[0], p.inputs['Emission Strength'])
+def plank(k, rng):
+    """One plank of the door as its own mesh in door space (on the dais), with 'dp' = its door-space position per vertex
+    so the carving and the sigil stay put on the wood however the plank flies; each a little warped and cupped."""
+    w = 2 * W2 / NP; x0, x1 = -W2 + k * w + .012, -W2 + (k + 1) * w - .012
+    xs = np.linspace(x0, x1, 5); out = [(x0, 0), (x1, 0)] + [(x, top(x) + rng.normal(0, .015)) for x in xs[::-1]]
+    bm = bmesh.new(); th = PT * rng.uniform(.9, 1.0); dy = rng.normal(0, .015)
+    vs = [bm.verts.new((x, -th / 2 + dy, z + DAIS)) for (x, z) in out]; f = bm.faces.new(vs)
+    ex = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=Vector((0, th, 0)), verts=[v for v in ex['geom'] if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 1.0], cuts=24)   # rows for the warp
+    for v in bm.verts:
+        v.co.y += .025 * math.sin(v.co.z * .7 + k) + .5 * (v.co.x - (x0 + x1) / 2) ** 2
+    me = bpy.data.meshes.new(f'plank{k}'); bm.to_mesh(me); bm.free()
+    co = np.array([v.co for v in me.vertices], np.float32); co[:, 2] -= DAIS
+    dp = me.attributes.new('dp', 'FLOAT_VECTOR', 'POINT'); dp.data.foreach_set('vector', co.ravel())
+    o = bpy.data.objects.new(f'plank{k}', me); bv = o.modifiers.new('bevel', 'BEVEL'); bv.width = .012; bv.segments = 2
+    return o, Vector(((x0 + x1) / 2, 0, DAIS + HS / 2))
+
+def door_material():
+    """Weathered silver-grey planks (the photo wood, bleached) with our carving cut in: a spine of lozenges down the
+    middle under an X, and the sigil ring (double ring, ticks, a lozenge, an eye). Dark grooves when cold; 'carve'
+    fills the carving with blue light, 'sigil' draws the ring round from the top."""
+    m = ak.photo_material('portalwood', 'rough_wood', tint=(.85, .86, .86), sat=.1, val=1.35, normal=1.4, frost=.2, spread=(.8, 1.1)).copy(); m.name = 'portaldoor'
+    nt = m.node_tree; L = nt.links.new; N = ak.node; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    dp = N(nt, 'ShaderNodeAttribute', attribute_name='dp'); s = N(nt, 'ShaderNodeSeparateXYZ'); L(dp.outputs['Vector'], s.inputs[0])
+    def M(op, a, b=None, clamp=False):
+        n = N(nt, 'ShaderNodeMath', operation=op, use_clamp=clamp)
+        for i, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L(v, n.inputs[i])
+        return n.outputs[0]
+    u = s.outputs['X']; z = s.outputs['Z']; v = M('SUBTRACT', z, SIG[1]); au = M('ABSOLUTE', u)
+    r = M('SQRT', M('ADD', M('MULTIPLY', u, u), M('MULTIPLY', v, v)))
+    band = lambda x, c, w: M('LESS_THAN', M('ABSOLUTE', M('SUBTRACT', x, c)), w)
+    ring = M('MAXIMUM', band(r, SIG[2], .045), band(r, SIG[2] - .3, .03))
+    a01 = M('DIVIDE', M('ADD', M('ARCTAN2', u, v), math.pi), 2 * math.pi)   # 0 at the bottom, .5 at the top, round
+    ticks = M('MULTIPLY', M('LESS_THAN', M('FRACT', M('MULTIPLY', a01, 24)), .07), M('MULTIPLY', M('GREATER_THAN', r, SIG[2] - .28), M('LESS_THAN', r, SIG[2] - .02)))
+    loz = M('MAXIMUM', band(M('ADD', au, M('ABSOLUTE', v)), .62, .03), M('LESS_THAN', r, .1))
+    sig = M('MAXIMUM', M('MAXIMUM', ring, ticks), loz)
+    spine = M('MULTIPLY', M('LESS_THAN', au, .035), M('MULTIPLY', M('GREATER_THAN', z, .6), M('LESS_THAN', z, SIG[1] - SIG[2] - .05)))
+    lz1 = band(M('ADD', au, M('ABSOLUTE', M('SUBTRACT', z, 1.3))), .3, .025); lz2 = band(M('ADD', au, M('ABSOLUTE', M('SUBTRACT', z, 2.3))), .3, .025)
+    xm = M('MULTIPLY', M('LESS_THAN', M('ABSOLUTE', M('SUBTRACT', au, M('MULTIPLY', M('SUBTRACT', z, SIG[1] + SIG[2] + .45), .8))), .035),
+           M('MULTIPLY', M('GREATER_THAN', z, SIG[1] + SIG[2] + .1), M('LESS_THAN', au, .55)))   # an X over the ring
+    carving = M('MAXIMUM', M('MAXIMUM', spine, xm), M('MAXIMUM', lz1, lz2))
+    nv = N(nt, 'ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT'); gm = N(nt, 'ShaderNodeNewGeometry'); L(gm.outputs['Normal'], nv.inputs[0])
+    ns = N(nt, 'ShaderNodeSeparateXYZ'); L(nv.outputs[0], ns.inputs[0]); front = M('LESS_THAN', ns.outputs['Y'], -.6)   # the face towards the viewer only
+    cut = M('MULTIPLY', M('MAXIMUM', carving, sig), front)
+    base = p.inputs['Base Color'].links[0].from_socket
+    dk = N(nt, 'ShaderNodeMix', data_type='RGBA'); di = [k for k in dk.inputs if k.type == 'RGBA']; L(cut, dk.inputs['Factor'])
+    L(base, di[0]); di[1].default_value = (.012, .011, .01, 1); L([k for k in dk.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+    sigv = N(nt, 'ShaderNodeValue'); sigv.name = sigv.label = 'sigil'; carv = N(nt, 'ShaderNodeValue'); carv.name = carv.label = 'carve'
+    drawn = M('LESS_THAN', M('FRACT', M('ADD', a01, .5)), sigv.outputs[0])  # drawn round from the top
+    lit = M('ADD', M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', sig, front), drawn), 14.0), M('MULTIPLY', M('MULTIPLY', carving, front), M('MULTIPLY', carv.outputs[0], 8.0)))
+    p.inputs['Emission Color'].default_value = (.12, .42, 1.0, 1); L(lit, p.inputs['Emission Strength'])
     return m
 
-def veil_material():
-    """The veil: a disc of swirling light, teal at heart and gold at the rim, filling the ring from the rim inwards
-    as 'veil' runs 0 -> 1; 'spin' turns the swirl."""
-    m = bpy.data.materials.new('portalveil'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N_ = ak.node
-    out = N_(nt, 'ShaderNodeOutputMaterial'); tc = N_(nt, 'ShaderNodeTexCoord'); sx = N_(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], sx.inputs[0])
-    cx = N_(nt, 'ShaderNodeCombineXYZ'); L(sx.outputs['X'], cx.inputs['X']); L(sx.outputs['Z'], cx.inputs['Y'])
-    ln = N_(nt, 'ShaderNodeVectorMath', operation='LENGTH'); L(cx.outputs[0], ln.inputs[0])
-    r0 = N_(nt, 'ShaderNodeMath', operation='DIVIDE'); r0.inputs[1].default_value = HW; L(ln.outputs['Value'], r0.inputs[0])   # polar, for the swirl
-    bx = N_(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(sx.outputs['X'], bx.inputs[0]); bxs = N_(nt, 'ShaderNodeMath', operation='DIVIDE'); bxs.inputs[1].default_value = HW; L(bx.outputs[0], bxs.inputs[0])
-    bz = N_(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(sx.outputs['Z'], bz.inputs[0]); bzs = N_(nt, 'ShaderNodeMath', operation='DIVIDE'); bzs.inputs[1].default_value = (OH + CORB) / 2; L(bz.outputs[0], bzs.inputs[0])
-    r = N_(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(bxs.outputs[0], r.inputs[0]); L(bzs.outputs[0], r.inputs[1])   # 0 at the heart, 1 at the jambs and lintel
-    an = N_(nt, 'ShaderNodeMath', operation='ARCTAN2'); L(sx.outputs['Z'], an.inputs[0]); L(sx.outputs['X'], an.inputs[1])
-    spin = N_(nt, 'ShaderNodeValue'); spin.name = spin.label = 'spin'
-    tw = N_(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(r0.outputs[0], tw.inputs[0]); tw.inputs[1].default_value = -3.5; L(an.outputs[0], tw.inputs[2])   # the swirl tightens inwards
-    a2 = N_(nt, 'ShaderNodeMath', operation='ADD'); L(tw.outputs[0], a2.inputs[0]); L(spin.outputs[0], a2.inputs[1])
-    co = N_(nt, 'ShaderNodeMath', operation='COSINE'); L(a2.outputs[0], co.inputs[0]); si = N_(nt, 'ShaderNodeMath', operation='SINE'); L(a2.outputs[0], si.inputs[0])
-    cr = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(co.outputs[0], cr.inputs[0]); L(r0.outputs[0], cr.inputs[1])
-    sr = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(si.outputs[0], sr.inputs[0]); L(r0.outputs[0], sr.inputs[1])
-    pv = N_(nt, 'ShaderNodeCombineXYZ'); L(cr.outputs[0], pv.inputs['X']); L(sr.outputs[0], pv.inputs['Y']); L(r0.outputs[0], pv.inputs['Z'])
-    nz = N_(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=2.6, Detail=6.0, Roughness=.6, Distortion=.8); L(pv.outputs[0], nz.inputs['Vector']); L(spin.outputs[0], nz.inputs['W'])
-    veil = N_(nt, 'ShaderNodeValue'); veil.name = veil.label = 'veil'
-    rim = N_(nt, 'ShaderNodeMath', operation='SUBTRACT'); rim.inputs[0].default_value = 1.0; L(veil.outputs[0], rim.inputs[1])   # the front: 1 -> 0 (rim -> centre)
-    mr = N_(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); L(r.outputs[0], mr.inputs['Value']); L(rim.outputs[0], mr.inputs['From Min'])
-    fm = N_(nt, 'ShaderNodeMath', operation='ADD'); L(rim.outputs[0], fm.inputs[0]); fm.inputs[1].default_value = .12; L(fm.outputs[0], mr.inputs['From Max'])
-    edge = N_(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); edge.inputs['From Min'].default_value = .82; edge.inputs['From Max'].default_value = 1.0; L(r.outputs[0], edge.inputs['Value'])
-    cr_ = N_(nt, 'ShaderNodeValToRGB'); L(nz.outputs['Fac'], cr_.inputs['Fac']); e = cr_.color_ramp.elements
-    e[0].position = .35; e[0].color = (.004, .03, .06, 1); e[1].position = .8; e[1].color = (.1, .6, .85, 1)
-    gold = N_(nt, 'ShaderNodeMix', data_type='RGBA'); gi = [k for k in gold.inputs if k.type == 'RGBA']; L(edge.outputs['Result'], gold.inputs['Factor'])
-    L(cr_.outputs['Color'], gi[0]); gi[1].default_value = (1.0, .66, .28, 1)
-    st = N_(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(nz.outputs['Fac'], st.inputs[0]); st.inputs[1].default_value = 5.0; st.inputs[2].default_value = .4
-    st2 = N_(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(st.outputs[0], st2.inputs[0]); L(mr.outputs['Result'], st2.inputs[1])
-    emi = N_(nt, 'ShaderNodeEmission'); L([k for k in gold.outputs if k.type == 'RGBA'][0], emi.inputs['Color']); L(st2.outputs[0], emi.inputs['Strength'])
-    al = N_(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(nz.outputs['Fac'], al.inputs[0]); al.inputs[1].default_value = .4; al.inputs[2].default_value = .62
-    al2 = N_(nt, 'ShaderNodeMath', operation='MULTIPLY', use_clamp=True); L(al.outputs[0], al2.inputs[0]); L(mr.outputs['Result'], al2.inputs[1])
-    tr = N_(nt, 'ShaderNodeBsdfTransparent'); mx = N_(nt, 'ShaderNodeMixShader'); L(al2.outputs[0], mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(emi.outputs[0], mx.inputs[2])
+def stone_material(gran):
+    """The stacked stones' granite with a lozenge mark on the marked ones ('mark' 1), lit blue by 'pre' and 'glow'."""
+    m = gran.copy(); m.name = 'portalslab'; nt = m.node_tree; L = nt.links.new; N = ak.node; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    tc = N(nt, 'ShaderNodeTexCoord'); s = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], s.inputs[0])
+    ax = N(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(s.outputs['X'], ax.inputs[0]); az = N(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(s.outputs['Z'], az.inputs[0])
+    lz = N(nt, 'ShaderNodeMath', operation='ADD'); L(ax.outputs[0], lz.inputs[0]); L(az.outputs[0], lz.inputs[1])
+    l1 = N(nt, 'ShaderNodeMath', operation='COMPARE'); l1.inputs[1].default_value = .16; l1.inputs[2].default_value = .03; L(lz.outputs[0], l1.inputs[0])
+    l2 = N(nt, 'ShaderNodeMath', operation='LESS_THAN'); l2.inputs[1].default_value = .05; L(lz.outputs[0], l2.inputs[0])
+    mk = N(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(l1.outputs[0], mk.inputs[0]); L(l2.outputs[0], mk.inputs[1])
+    mo = N(nt, 'ShaderNodeAttribute', attribute_type='OBJECT', attribute_name='mark'); mm = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mk.outputs[0], mm.inputs[0]); L(mo.outputs['Fac'], mm.inputs[1])
+    nv = N(nt, 'ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT'); gm = N(nt, 'ShaderNodeNewGeometry'); L(gm.outputs['Normal'], nv.inputs[0])
+    ns = N(nt, 'ShaderNodeSeparateXYZ'); L(nv.outputs[0], ns.inputs[0]); fy = N(nt, 'ShaderNodeMath', operation='LESS_THAN'); fy.inputs[1].default_value = -.7; L(ns.outputs['Y'], fy.inputs[0])
+    mf = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mm.outputs[0], mf.inputs[0]); L(fy.outputs[0], mf.inputs[1])
+    pre = N(nt, 'ShaderNodeValue'); pre.name = pre.label = 'pre'; glow = N(nt, 'ShaderNodeValue'); glow.name = glow.label = 'glow'
+    pr = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(pre.outputs[0], pr.inputs[0]); pr.inputs[1].default_value = 6.0
+    sm = N(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(glow.outputs[0], sm.inputs[0]); sm.inputs[1].default_value = 12.0; L(pr.outputs[0], sm.inputs[2])
+    em = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(sm.outputs[0], em.inputs[0]); L(mf.outputs[0], em.inputs[1])
+    p.inputs['Emission Color'].default_value = (.12, .42, 1.0, 1); L(em.outputs[0], p.inputs['Emission Strength'])
+    return m
+
+def slab(name, size, rng):
+    """A flat field stone for the stacks: a ragged slab, thinning to its edges, lumpy."""
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
+    ph = rng.uniform(0, 100)
+    for v in bm.verts:
+        q = v.co; e = max(abs(q.x) / (size[0] / 2), abs(q.y) / (size[1] / 2))
+        q.x *= 1 + .12 * noise.noise(Vector((q.x * .9, q.y * .9, ph))); q.y *= 1 + .12 * noise.noise(Vector((q.y * .9, q.x * .9, ph + 3)))
+        q.z *= 1 - .35 * e ** 3 + .1 * noise.noise(Vector((q.x * 1.6, q.y * 1.6, ph + 7)))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); ss = o.modifiers.new('sub', 'SUBSURF'); ss.levels = ss.render_levels = 2
+    d = o.modifiers.new('lumps', 'DISPLACE'); tx = bpy.data.textures.new(name + '.n', 'CLOUDS'); tx.noise_scale = .35; d.texture = tx; d.strength = .06; d.texture_coords = 'LOCAL'
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
+    return o
+
+def mist_material():
+    """Mist pouring off the door: blue light in turning noise, fading to the edges; 'mist' brings it in."""
+    m = bpy.data.materials.new('portalmist'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = ak.node
+    out = N(nt, 'ShaderNodeOutputMaterial'); tc = N(nt, 'ShaderNodeTexCoord'); s = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], s.inputs[0])
+    tm = N(nt, 'ShaderNodeValue'); tm.name = tm.label = 'time'; mv = N(nt, 'ShaderNodeValue'); mv.name = mv.label = 'mist'
+    nz = N(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=3.0, Detail=5.0, Roughness=.6, Distortion=1.2); L(tc.outputs['Object'], nz.inputs['Vector']); L(tm.outputs[0], nz.inputs['W'])
+    def fade(sock, a, b):
+        n = N(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); n.inputs['From Min'].default_value = a; n.inputs['From Max'].default_value = b; L(sock, n.inputs['Value']); return n.outputs['Result']
+    def inv(sock):
+        n = N(nt, 'ShaderNodeMath', operation='SUBTRACT'); n.inputs[0].default_value = 1.0; L(sock, n.inputs[1]); return n.outputs[0]
+    def mul(a, b, clamp=False):
+        n = N(nt, 'ShaderNodeMath', operation='MULTIPLY', use_clamp=clamp); L(a, n.inputs[0])
+        if isinstance(b, float): n.inputs[1].default_value = b
+        else: L(b, n.inputs[1])
+        return n.outputs[0]
+    edges = mul(mul(fade(s.outputs['X'], .1, .35), fade(inv(s.outputs['X']), .1, .35)), fade(inv(s.outputs['Z']), 0, .7))   # heavy at the foot, thin above
+    a = mul(mul(mul(fade(nz.outputs['Fac'], .5, .8), edges), mv.outputs[0], True), .3)
+    em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.08, .3, 1.0, 1); em.inputs['Strength'].default_value = 2.5
+    tr = N(nt, 'ShaderNodeBsdfTransparent'); mx = N(nt, 'ShaderNodeMixShader'); L(a, mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(em.outputs[0], mx.inputs[2])
     L(mx.outputs[0], out.inputs['Surface'])
     return m
 
-def timber_piece(name, segs, mats, rng):
-    """A piece of the frame (hewn ochre beams with iron straps) as objects in world space, and its centroid."""
-    B = ak.Build()
-    for (p0, p1, w, h) in segs:
-        ak.beam(B, 'paint', p0, p1, w, h, rng.uniform(), rng, c=.05, jitter=.012, chips=3)
-        d = (Vector(p1) - Vector(p0)); L_ = d.length; u = d / L_
-        for t in np.arange(.6, L_ - .4, 2.2):                              # iron straps round it
-            q = Vector(p0) + u * t; ak.beam(B, 'iron', q - u * .05, q + u * .05, w + .03, h + .03, .5, rng, c=.006)
-    objs = B.build(name, mats)
-    c = sum((Vector(p0) + Vector(p1) for (p0, p1, w, h) in segs), Vector()) / (2 * len(segs))
-    return objs, c
+def sparks(n=260, seed=0):
+    """Sparks rising off the door: points with their own speed and phase, carried up and wrapped by Scene Time, drawn as
+    tiny glowing spheres; 'amount' (a Value in the node group) scales them in."""
+    rng = np.random.default_rng(seed); me = bpy.data.meshes.new('sparks')
+    pts = np.stack([rng.uniform(-W2 - .6, W2 + .6, n), rng.uniform(-1.6, -.2, n), rng.uniform(0, 1, n)], -1); me.from_pydata(pts.tolist(), [], [])
+    o = bpy.data.objects.new('sparks', me); ng = bpy.data.node_groups.new('sparks', 'GeometryNodeTree')
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    Nn = ng.nodes; L = ng.links.new
+    def mth(op, a, b=None, c=None):
+        n = Nn.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, b, c)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L(v, n.inputs[i])
+        return n.outputs[0]
+    gi = Nn.new('NodeGroupInput'); go = Nn.new('NodeGroupOutput'); st = Nn.new('GeometryNodeInputSceneTime'); pos = Nn.new('GeometryNodeInputPosition'); sx = Nn.new('ShaderNodeSeparateXYZ'); L(pos.outputs[0], sx.inputs[0])
+    idx = Nn.new('GeometryNodeInputIndex'); rv = Nn.new('FunctionNodeRandomValue'); rv.data_type = 'FLOAT'; rv.inputs['Min'].default_value = .004; rv.inputs['Max'].default_value = .012; L(idx.outputs[0], rv.inputs['ID'])
+    rise = mth('MULTIPLY_ADD', st.outputs['Frame'], rv.outputs['Value'], sx.outputs['Z'])   # each its own speed, its own phase
+    zz = mth('MULTIPLY_ADD', mth('FRACT', rise), HA + 1.5, DAIS)
+    xx = mth('MULTIPLY_ADD', mth('SINE', mth('MULTIPLY', rise, 9.0)), .2, sx.outputs['X'])
+    cb = Nn.new('ShaderNodeCombineXYZ'); L(xx, cb.inputs['X']); L(sx.outputs['Y'], cb.inputs['Y']); L(zz, cb.inputs['Z'])
+    sp = Nn.new('GeometryNodeSetPosition'); L(gi.outputs[0], sp.inputs['Geometry']); L(cb.outputs[0], sp.inputs['Position'])
+    amt = Nn.new('ShaderNodeValue'); amt.name = amt.label = 'amount'; amt.outputs[0].default_value = 0.0
+    ico = Nn.new('GeometryNodeMeshIcoSphere'); ico.inputs['Radius'].default_value = 1.0; ico.inputs['Subdivisions'].default_value = 1
+    iop = Nn.new('GeometryNodeInstanceOnPoints'); L(sp.outputs[0], iop.inputs['Points']); L(ico.outputs[0], iop.inputs['Instance']); L(mth('MULTIPLY', amt.outputs[0], .028), iop.inputs['Scale'])
+    m = bpy.data.materials.new('spark'); m.use_nodes = True; pb = m.node_tree.nodes['Principled BSDF']; pb.inputs['Emission Color'].default_value = (.3, .6, 1.0, 1); pb.inputs['Emission Strength'].default_value = 30.0; pb.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    sm = Nn.new('GeometryNodeSetMaterial'); sm.inputs['Material'].default_value = m; L(iop.outputs[0], sm.inputs['Geometry']); L(sm.outputs[0], go.inputs[0])
+    o.modifiers.new('sparks', 'NODES').node_group = ng
+    return o, amt
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; pieces = []
-    gran = masonry.granite_material('portalgranite', dark=(.07, .072, .078), light=(.17, .17, .175), speckle=.25)
-    stone = glyph_stone(gran)
-    mats = dict(stone=gran, stoneb=gran, paint=bridge.ochre_timber(), iron=viking.iron_material(), timber=gran)
-    mats['timber'] = mats['paint']; mats['ochre'] = bridge.ochre_stone()
-    # the dais: three steps of dressed slabs
-    B = ak.Build()
-    for k, (sx, sy, z0) in enumerate(((19.0, 8.0, 0.0), (16.5, 6.4, .4), (14.0, 4.8, .8))):
+    gran = masonry.granite_material('portalgranite', dark=(.06, .065, .075), light=(.15, .155, .165), speckle=.25)
+    slabm = stone_material(gran); doorm = door_material()
+    mats = dict(stone=gran, stoneb=gran, iron=viking.iron_material())
+    B = ak.Build()                                                         # the dais: two low steps of slabs
+    for (sx, sy, z0) in ((11.0, 6.0, 0.0), (8.5, 4.4, .3)):
         x = -sx / 2
         while x < sx / 2 - .1:
-            L_ = min(rng.uniform(1.6, 2.8), sx / 2 - x)
-            for sy_ in (-1, 1):
-                ak.cbox(B, 'stone', Matrix.Translation((x + L_ / 2, sy_ * sy / 4, z0 + .2)), (L_ - .02, sy / 2 - .02, .4), .04, rng.uniform(), rng, tex=1.6, jitter=.005, chips=1, chip=(.03, .08))
+            L_ = min(rng.uniform(1.4, 2.4), sx / 2 - x)
+            for sy_ in (-1, 1): ak.cbox(B, 'stone', Matrix.Translation((x + L_ / 2, sy_ * sy / 4, z0 + .15)), (L_ - .02, sy / 2 - .02, .3), .04, rng.uniform(), rng, tex=1.6, jitter=.006, chips=1, chip=(.03, .08))
             x += L_
     objs += B.build(f'dais{seed}', mats)
-    # the stones: two jambs of three courses (the lowest still standing), a corbel on each, the lintel last
-    xj = HW + JW / 2; z = DAIS
-    for c, hc in enumerate(COURSES):
-        for sx_ in (-1, 1):
-            o, M = block(f'jamb{c}{sx_}', (JW - .03, T, hc - .03), (sx_ * xj, 0, z + hc / 2), 0, 4 - c)
-            o.data.materials.append(stone); o.matrix_world = M; objs.append(o)
-            if c: pieces.append(dict(objs=[o], centre=M.translation.copy(), seq=c - 1 + .3 * (sx_ > 0), kind='stone', size=hc))
-        z += hc
+    # the stacks: flat stones from the dais up both sides, splaying out, leaning in, meeting over the door
+    nl = 11
     for sx_ in (-1, 1):
-        o, M = block(f'corbel{sx_}', (JW + .7 - .03, T, CORB - .03), (sx_ * (xj - .35), 0, DAIS + OH + CORB / 2), 1, 1)
-        o.data.materials.append(stone); o.matrix_world = M; objs.append(o); pieces.append(dict(objs=[o], centre=M.translation.copy(), seq=2.2 + .3 * (sx_ > 0), kind='stone', size=CORB))
-    o, M = block('lintel', (2 * (HW + JW) + .4, T + .1, LH - .02), (0, 0, ZL + LH / 2), 1, 0)
-    o.data.materials.append(stone); o.matrix_world = M; objs.append(o); pieces.append(dict(objs=[o], centre=M.translation.copy(), seq=4.2, kind='stone', size=LH))
-    # the timber frame set in the opening's front (posts and head, each broken in two) and the crown: a cap beam on the
-    # lintel with an X of horns over it, the bridge's mark
-    yf = -T / 2 + .35; zh = DAIS + OH - .25
-    segs = [((-HW + .22, yf, DAIS), (-HW + .22, yf, DAIS + 3.1)), ((-HW + .22, yf, DAIS + 3.1), (-HW + .22, yf, zh + .2)),
-            ((HW - .22, yf, DAIS), (HW - .22, yf, DAIS + 3.8)), ((HW - .22, yf, DAIS + 3.8), (HW - .22, yf, zh + .2)),
-            ((-HW - .1, yf, zh), (.5, yf, zh)), ((.5, yf, zh), (HW + .1, yf, zh))]
-    for k, (p0, p1) in enumerate(segs):
-        ob, c = timber_piece(f'frame{k}', [(p0, p1, .42, .42)], mats, rng)
-        pieces.append(dict(objs=ob, centre=c, seq=(.5, 1.5, .5, 1.5, 3.2, 3.2)[k], kind='timber', size=.5)); objs += ob
-    Bc = ak.Build(); ak.beam(Bc, 'paint', (-HW - JW - .1, 0, ZL + LH + .16), (HW + JW + .1, 0, ZL + LH + .16), .6, .32, rng.uniform(), rng, c=.04, jitter=.01, chips=3)
-    bridge.xpost(Bc, rng, Vector((0, 0, ZL + LH + .3))); ob = Bc.build('crown', mats)
-    pieces.append(dict(objs=ob, centre=Vector((0, 0, ZL + LH + 1.2)), seq=5.0, kind='timber', size=1.5)); objs += ob
-    # the veil filling the opening (stepped in under the corbels), the lights
-    h2 = (OH + CORB) / 2; hc_ = HW - .7
-    me = bpy.data.meshes.new('veil'); me.from_pydata([(-HW, 0, -h2), (HW, 0, -h2), (HW, 0, OH - h2), (hc_, 0, OH - h2), (hc_, 0, h2), (-hc_, 0, h2), (-hc_, 0, OH - h2), (-HW, 0, OH - h2)], [], [tuple(range(8))])
-    me.materials.append(veil_material()); veil = bpy.data.objects.new('veil', me); veil.location = (0, .1, DAIS + h2); objs.append(veil)
-    Lt = bpy.data.lights.new('veillight', 'POINT'); Lt.color = (.45, .85, 1.0); Lt.shadow_soft_size = 3.0; Lt.energy = 0
-    lt = bpy.data.objects.new('veillight', Lt); lt.location = (0, -1.4, DAIS + h2); objs.append(lt)
-    Lg = bpy.data.lights.new('gateglow', 'POINT'); Lg.color = (1.0, .6, .25); Lg.shadow_soft_size = 4.0; Lg.energy = 0
-    lg = bpy.data.objects.new('gateglow', Lg); lg.location = (0, -3.0, ZL + .8); objs.append(lg)
-    animate(pieces, rng, stone, veil.data.materials[0], Lt, Lg)
+        for k in range(nl):
+            t = k / (nl - 1); zc = DAIS + .3 + t * (HA + .5)
+            xin = W2 + .25 - 1.0 * kit.smoothstep(.55, 1.0, t) * (1 + .15 * t)   # their inner ends close round the door's head
+            L_ = rng.uniform(1.7, 2.6) * (1 - .25 * t); D = rng.uniform(1.3, 1.8); H = rng.uniform(.5, .8)
+            o = slab(f'slab{sx_}{k}', (L_, D, H), rng); o.data.materials.append(slabm)
+            o['mark'] = 1.0 if k in ((2, 6, 10) if sx_ < 0 else (4, 8, 11)) else 0.0
+            ang = sx_ * (-.15 + .55 * t ** 1.5 + rng.normal(0, .08))           # tipping inward higher up
+            Mw = Matrix.Translation((sx_ * (xin + L_ / 2 * math.cos(ang)), rng.normal(0, .08), zc)) @ Matrix.Rotation(ang, 4, 'Y') @ Matrix.Rotation(rng.normal(0, .12), 4, 'Z')
+            o.matrix_world = Mw; objs.append(o)
+            pieces.append(dict(objs=[o], centre=Mw.translation.copy(), seq=k * .5 + .25 * (sx_ > 0), kind='slab', size=H))
+    cap = slab('slabcap', (2.6, 1.5, .55), rng); cap.data.materials.append(slabm); cap['mark'] = 1.0
+    Mc = Matrix.Translation((0, 0, DAIS + HA + 1.05)) @ Matrix.Rotation(rng.normal(0, .05), 4, 'Y'); cap.matrix_world = Mc; objs.append(cap)
+    pieces.append(dict(objs=[cap], centre=Mc.translation.copy(), seq=nl * .5 + .3, kind='slab', size=.55))
+    # the door: planks from the middle outwards, then the iron bands that clamp them
+    for k in range(NP):
+        o, c = plank(k, rng); o.data.materials.append(doorm); objs.append(o)
+        pieces.append(dict(objs=[o], centre=c, seq=nl * .5 + 1.2 + abs(k - NP // 2) * .45, kind='plank', size=.3))
+    for k, zb in enumerate((1.4, 5.0)):
+        Bb = ak.Build()
+        ak.beam(Bb, 'iron', (-W2 - .04, -PT / 2 - .03, DAIS + zb), (W2 + .04, -PT / 2 - .03, DAIS + zb), .05, .2, .5, rng, c=.008)
+        for x in np.linspace(-W2 + .2, W2 - .2, NP): ak.cbox(Bb, 'iron', Matrix.Translation((x, -PT / 2 - .07, DAIS + zb)), (.07, .04, .07), .015, .5, rng)   # nail heads
+        ob = Bb.build(f'band{k}', mats); objs += ob
+        pieces.append(dict(objs=ob, centre=Vector((0, -PT / 2, DAIS + zb)), seq=nl * .5 + 3.0 + .4 * k, kind='band', size=.2))
+    # mist cards before the door, the sparks, the light
+    mm = mist_material()
+    for k, (y, sc_) in enumerate(((-.3, .8), (-.7, 1.0), (-1.2, 1.2))):
+        me = bpy.data.meshes.new(f'mist{k}'); w = (W2 + .8) * sc_
+        me.from_pydata([(-w, 0, 0), (w, 0, 0), (w, 0, HA + 1.0), (-w, 0, HA + 1.0)], [], [(0, 1, 2, 3)]); me.materials.append(mm)
+        mo = bpy.data.objects.new(f'mist{k}', me); mo.location = (0, y, DAIS - .2); objs.append(mo)
+    sp, amt = sparks(seed=seed); objs.append(sp)
+    Lt = bpy.data.lights.new('doorlight', 'POINT'); Lt.color = (.4, .62, 1.0); Lt.shadow_soft_size = 2.0; Lt.energy = 0
+    lt = bpy.data.objects.new('doorlight', Lt); lt.location = (0, -2.2, DAIS + SIG[1]); objs.append(lt)
+    animate(pieces, rng, slabm, doorm, mm, amt, Lt)
     return objs
 
 def fallen(p, rng, taken):
-    """Where a piece lies when the film finds it: in the snow round the dais (or on its steps), turned onto a broad
-    face, tipped, half sunk."""
-    for _ in range(200):
-        a = rng.uniform(0, 2 * math.pi); r = rng.uniform(4.0, 12.0) if p['kind'] == 'stone' else rng.uniform(3.0, 13.0)
-        q = Vector((math.cos(a) * r * 1.2, math.sin(a) * r * .8 - 1.0, 0))
-        if q.y < -2.6 and abs(q.x) < 8 and r < 6: continue                # keep the front steps mostly clear
-        if all((q - t).length > (3.2 if p['kind'] == 'stone' else 1.6) for t in taken): break
+    """Where a piece lies when the film finds it: the stones in two toppled heaps beside the dais, the planks strewn
+    in front and behind, the bands in the snow."""
+    k = p['kind']
+    for _ in range(300):
+        if k == 'slab':
+            side = 1 if p['centre'].x > .1 else -1 if p['centre'].x < -.1 else rng.choice([-1, 1])
+            q = Vector((side * rng.uniform(2.6, 6.5), rng.uniform(-2.5, 3.0), 0))
+        else:
+            a = rng.uniform(0, 2 * math.pi); r = rng.uniform(2.0, 7.5); q = Vector((math.cos(a) * r, math.sin(a) * r * .8, 0))
+        if all((q.xy - t.xy).length > (1.1 if k == 'slab' else 1.0) for t in taken): break
+    on = abs(q.x) < 5.5 and abs(q.y) < 3.0; z0 = (DAIS if abs(q.x) < 4.25 and abs(q.y) < 2.2 else .3) if on else 0.0
+    near = sum(1 for t in taken if (q.xy - t.xy).length < 1.6)              # heaped: a stone on stones rides higher
     taken.append(q)
-    on = abs(q.x) < 9.5 and abs(q.y) < 4.0; z0 = (DAIS if abs(q.x) < 7 and abs(q.y) < 2.4 else .8 if abs(q.x) < 8.25 and abs(q.y) < 3.2 else .4) if on else 0.0
-    if p['kind'] == 'stone':
-        R = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 4, 'Z') @ Matrix.Rotation(math.pi / 2 + rng.normal(0, .2), 4, 'X') @ Matrix.Rotation(rng.normal(0, .15), 4, 'Y')
-        lift = T / 2 - .35                                                 # lying on a broad face, a third of it in the snow
-    else:
-        R = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .12), 4, 'X')
-        d = p['objs'][0].dimensions; lift = .15
-        R = R @ (Matrix.Rotation(math.pi / 2, 4, 'Y') if d.z > max(d.x, d.y) else Matrix.Identity(4))   # a post lies down
-    return Matrix.Translation(q + Vector((0, 0, z0 + lift))) @ R
+    if k == 'slab':
+        R = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .25), 4, 'X') @ Matrix.Rotation(rng.normal(0, .25), 4, 'Y')
+        return Matrix.Translation(q + Vector((0, 0, z0 + .15 + .3 * near))) @ R
+    R = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 4, 'Z') @ Matrix.Rotation(math.pi / 2 * rng.choice([-1, 1]) + rng.normal(0, .08), 4, 'X')   # a plank on its face
+    return Matrix.Translation(q + Vector((0, 0, z0 + .12 + .05 * near))) @ R
 
-def animate(pieces, rng, stone, veilmat, Lt, Lg):
-    """The gathering: each piece hangs from an empty at its place in the finished gateway; the empty starts where the
-    piece lies fallen, stirs, lifts, flies an arc to its place with a little overshoot, and settles. Then the light."""
+def key_value(sock, pts):
+    for f, v in pts: sock.default_value = v; sock.keyframe_insert('default_value', frame=f)
+
+def animate(pieces, rng, slabm, doorm, mistm, amt, Lt):
+    """The gathering: each piece hangs from an empty at its place; the empty starts where the piece lies fallen,
+    trembles while the marks stir, lifts, flies an arc to its place with a little overshoot and settles. Then the light."""
     sc = bpy.context.scene; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
-    taken = [Vector((-HW - JW / 2, 0, 0)), Vector((HW + JW / 2, 0, 0))]   # the standing stumps
+    taken = []
     for i, p in enumerate(pieces):
         e = bpy.data.objects.new(f'piv{i}', None); e.rotation_mode = 'QUATERNION'; F = Matrix.Translation(p['centre'])
-        for o in p['objs']:
-            o.parent = e; o.matrix_parent_inverse = F.inverted()
-        p['empty'] = e
-        R0 = fallen(p, rng, taken) @ Matrix.Translation(-p['centre']) @ F  # the fallen pose of the piece's pivot
+        for o in p['objs']: o.parent = e; o.matrix_parent_inverse = F.inverted()
+        R0 = fallen(p, rng, taken)
         l0, q0, _ = R0.decompose(); l1, q1, _ = F.decompose()
-        s = KEY['lift'] + 2 + int(p['seq'] * 2 * KEY['fly']) + int(rng.integers(0, 3)); fly = s + 8
-        land = fly + KEY['dur']; up = Vector((0, 0, 1.2 + .4 * rng.random()))
-        mid = l0.lerp(l1, .45) + Vector((0, -2.5, 3.0 + .5 * p['size']))   # the arc bows out towards the viewer and up
-        qs = [q0, q0, q0.slerp(q1, .12), q0.slerp(q1, .6), q1, q1]
-        ls = [l0, l0, l0 + up, mid, l1 + (l1 - mid).normalized() * .22, l1]
+        s = KEY['start'] + int(p['seq'] * KEY['step']) + int(rng.integers(0, 3)); fly = s + KEY['fly']; land = fly + KEY['dur']
+        up = Vector((0, 0, 1.0 + .5 * rng.random()))
+        mid = l0.lerp(l1, .45) + Vector((0, -2.0, 2.0 + 2 * p['size']))
+        qs = [q0, q0, q0.slerp(q1, .15), q0.slerp(q1, .65), q1, q1]
+        ls = [l0, l0, l0 + up, mid, l1 + (l1 - mid).normalized() * .18, l1]
         fs = [0, s - 6, s + 4, (fly + land) // 2, land - 3, land + 4]
         prev = None
         for f, l, q in zip(fs, ls, qs):
@@ -219,39 +275,40 @@ def animate(pieces, rng, stone, veilmat, Lt, Lg):
             if prev is not None and prev.dot(q) < 0: q.negate()
             prev = q; e.location = l; e.rotation_quaternion = q
             e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
-        for f in range(KEY['stir'][0], s - 4, 3):                           # a tremor while the stir runs
-            e.location = l0 + Vector(rng.normal(0, .02, 3)); e.keyframe_insert('location', frame=f)
-        p['land'] = land
-        bpy.context.scene.collection.objects.link(e)
-    nt = stone.node_tree; pre, glow = nt.nodes['pre'].outputs[0], nt.nodes['glow'].outputs[0]
-    for f, v in ((0, 0), (KEY['stir'][0], 0), (KEY['stir'][1], .5), (KEY['ignite'][0] - 30, .35), (KEY['ignite'][0], .6), (END, .9)): pre.default_value = v; pre.keyframe_insert('default_value', frame=f)
-    for f, v in ((0, 0), (KEY['ignite'][0], 0), (KEY['ignite'][1], 1.0), (END, 1.0)): glow.default_value = v; glow.keyframe_insert('default_value', frame=f)
-    vn = veilmat.node_tree; vv, sp = vn.nodes['veil'].outputs[0], vn.nodes['spin'].outputs[0]
-    for f, v in ((0, 0), (KEY['veil'][0], 0), (KEY['veil'][1], 1.0), (END, 1.0)): vv.default_value = v; vv.keyframe_insert('default_value', frame=f)
-    for f, v in ((0, 0), (END, 9.0)): sp.default_value = v; sp.keyframe_insert('default_value', frame=f)
+        for f in range(KEY['stir'][0], s - 7, 3):                           # a tremor while the marks stir
+            e.location = l0 + Vector(rng.normal(0, .015, 3)); e.keyframe_insert('location', frame=f)
+        p['land'] = land; bpy.context.scene.collection.objects.link(e)
     land = max(p['land'] for p in pieces)
-    for f, v in ((0, 0), (land - 1, 0), (land + 2, 9000), (land + 10, 1500), (KEY['veil'][0], 1500), (KEY['veil'][1], 6000), (END, 5000)): Lt.energy = v; Lt.keyframe_insert('energy', frame=f)
-    for f, v in ((0, 0), (KEY['stir'][0], 0), (KEY['stir'][1], 300), (KEY['ignite'][0], 400), (KEY['ignite'][1], 2500), (END, 2500)): Lg.energy = v; Lg.keyframe_insert('energy', frame=f)
+    key_value(slabm.node_tree.nodes['pre'].outputs[0], ((0, 0), (KEY['stir'][0], 0), (KEY['stir'][1], .6), (land, .5), (END, .3)))
+    key_value(slabm.node_tree.nodes['glow'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
+    key_value(doorm.node_tree.nodes['sigil'].outputs[0], ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 1.0), (END, 1.0)))
+    key_value(doorm.node_tree.nodes['carve'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
+    key_value(mistm.node_tree.nodes['mist'].outputs[0], ((0, 0), (KEY['mist'][0], 0), (KEY['mist'][1], 1.0), (END, 1.0)))
+    key_value(mistm.node_tree.nodes['time'].outputs[0], ((0, 0), (END, 3.0)))
+    key_value(amt.outputs[0], ((0, 0), (KEY['sparks'][0], 0), (KEY['sparks'][0] + 10, 1.0), (END, 1.0)))
+    for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 1800), (KEY['carve'][1], 3500), (END, 3500)): Lt.energy = v; Lt.keyframe_insert('energy', frame=f)
     print('PORTAL pieces', len(pieces), 'last landing', land, flush=True)
 
-VIEW = ('front', (-9.0, -31.0, 4.5), (0, 0, 6.0), 30)
-MOMENTS = [0, 36, 56, 76, 96, 114, 126, 150]
+VIEW = ('front', (-6.5, -23.0, 3.4), (0, 0, 4.6), 30)
+MOMENTS = [0, 34, 60, 84, 108, 128, 146, 172]
 
 if MODE in ('sheet', 'one', 'anim'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE in ('sheet', 'anim') and len(ARGS) > 1 else 1)
-    gr, cam = ak.stage(sc, flat=40, sun_az=115.0, sun_el=14.0, sun_energy=4.0, fog=.006)
+    gr, cam = ak.stage(sc, flat=40, sun_az=115.0, sun_el=14.0, sun_energy=3.0, fog=.008)
     objs = build(seed)
-    objs += ak.trees_around(seed, 24, 90, 70, avoid=[(-9, -31, 8)])
+    objs += ak.trees_around(seed, 18, 90, 80, avoid=[(-6.5, -23, 6)])
     ak.link(sc, objs)
     print('portal', seed, len(objs), 'objects', flush=True)
     _, loc, tgt, lens = VIEW
     cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.clip_start = .05
     if MODE == 'anim':
         sc.render.resolution_x, sc.render.resolution_y = 960, 432; sc.cycles.samples = int(os.environ.get('SAMPLES', 24))
+        try: sc.render.image_settings.media_type = 'VIDEO'                 # Blender 5: video is a media type before it is a format
+        except (AttributeError, TypeError): pass
         sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
         sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{seed}.mp4'); bpy.ops.render.render(animation=True)
     elif MODE == 'one':
-        sc.frame_set(int(ARGS[1])); kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
+        kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
     else: kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{seed}.png'), cols=2, size=(960, 432))
