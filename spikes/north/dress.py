@@ -7,7 +7,7 @@
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 _argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
 import vignettes as vg
@@ -29,6 +29,8 @@ class Pool:
         if len(lst) < n: lst.append(build(int(self.rng.integers(1, 9999))))
         objs, size = lst[int(self.rng.integers(len(lst)))]
         m = {o: o.copy() for o in objs}
+        for o, c in m.items():                                         # snow skirts get their own mesh: they are bent onto the terrain
+            if c.type == 'MESH' and any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar')): c.data = o.data.copy()
         for o, c in m.items():
             if o.parent in m: c.parent = m[o.parent]; c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
         return list(m.values()), size
@@ -41,26 +43,39 @@ def visible(route, frames, p, near=1.5, far=40.0, half=math.radians(48)):
         if near < d < far and float(v @ fw) / d > math.cos(half): return True
     return False
 
-def settle(objs, x, y, rz, land, sink=.05):
-    """Move a piece built at the origin to (x, y) on the terrain: its lowest contact at the lowest ground under its
-    footprint, so no corner floats on a slope (the high side sinks in instead)."""
-    vg.place(objs, (0, 0, 0), rz)
-    pts = [o.matrix_world @ o.data.vertices[i].co for o in objs if o.type == 'MESH' and o.parent is None for i in range(0, len(o.data.vertices), max(1, len(o.data.vertices) // 200))]
+def wm(o):
+    """World matrix computed from the bases (matrix_world is stale until the depsgraph updates)."""
+    return wm(o.parent) @ o.matrix_parent_inverse @ o.matrix_basis if o.parent else o.matrix_basis.copy()
+
+def settle(objs, x, y, rz, land, sink=.05, scale=1.0):
+    """Move a piece built at the origin to (x, y) on the terrain, turned rz and scaled: its lowest contact at the lowest
+    ground under its footprint, so no corner floats on a slope (the high side sinks in instead); then every snow skirt
+    is bent onto the terrain vertex by vertex (a flat one floats on a slope as a pale sheet)."""
+    R = Matrix.Rotation(rz, 4, 'Z') @ Matrix.Diagonal((scale, scale, scale, 1))
+    roots = [o for o in objs if o.parent is None or o.parent not in objs]
+    for o in roots: o.matrix_basis = R @ o.matrix_basis
+    pts = []
+    for o in objs:
+        if o.type != 'MESH' or o.parent is not None: continue
+        M = wm(o); n = len(o.data.vertices)
+        pts += [M @ o.data.vertices[i].co for i in range(0, n, max(1, n // 200))]
     if pts:
         xs = np.array([p.x for p in pts]) + x; ys = np.array([p.y for p in pts]) + y
-        foot = np.array([p.z for p in pts]) < .3                     # what touches the ground
-        zs = land(xs[foot], ys[foot]) if foot.any() else land(np.array([x]), np.array([y]))
-        z = float(np.min(zs)) - sink
+        foot = np.array([p.z for p in pts]) < .3 * scale
+        z = float(np.min(land(xs[foot], ys[foot]) if foot.any() else land(np.array([x]), np.array([y])))) - sink
     else: z = float(land(np.array([x]), np.array([y]))[0])
+    for o in roots: o.matrix_basis = Matrix.Translation((x, y, z)) @ o.matrix_basis
     for o in objs:
-        if o.parent is None: o.location += Vector((x, y, z))
-    for o in objs:                                                    # snow skirts follow the terrain vertex by vertex: on a slope a flat
-        if o.type != 'MESH' or not any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet')): continue   # one floats as a pale sheet
-        M = o.matrix_world; Mi = M.inverted(); me = o.data
-        if any(abs(M[i][j] - (1 if i == j else 0)) > 1e-4 for i in range(3) for j in range(3) if i == 2 or j == 2): continue   # tilted: leave it
+        if o.type != 'MESH' or not any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar')): continue
+        M = wm(o)
+        if abs(M[2][0]) + abs(M[2][1]) + abs(M[0][2]) + abs(M[1][2]) > 1e-3: continue   # tilted with its rock: leave it
+        Mi = M.inverted(); me = o.data
+        import bmesh                                                   # drop the flat apron: only the body of the drift is kept
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z < .012 for v in f.verts)], context='FACES'); bm.to_mesh(me); bm.free()
+        if not len(me.vertices): continue
         co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
-        w = np.array([M @ Vector(c) for c in co])
-        w[:, 2] += land(w[:, 0], w[:, 1]) - z
+        w = np.array([M @ Vector(c) for c in co]); w[:, 2] += land(w[:, 0], w[:, 1]) - z
         co = np.array([Mi @ Vector(c) for c in w]); me.vertices.foreach_set('co', co.astype(np.float32).ravel()); me.update()
 
 def clear_view(sc, lines, r=3.5):
@@ -73,85 +88,138 @@ def clear_view(sc, lines, r=3.5):
             if np.linalg.norm(p - (a + t * (b - a))) < r: bpy.data.objects.remove(o); gone += 1; break
     print('DRESS cleared', gone, 'trees from the views', flush=True)
 
+GROUND_MIX = (['tuft', 'twig', 'matted', 'dwarf', 'juniper', 'bush'], [.36, .26, .15, .13, .05, .05])   # dead grass and twigs lead
+POOLN = {'tuft': 10, 'matted': 6, 'twig': 6}
+
 def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True, views=(), focus=()):
+    """Rules (critic, zone 1 round 1): cover in clumps of 8-20 at the feet of trunks, rocks and logs, 55 %+ of the floor
+    clean snow; every trunk near the lane grounded (a snow collar and litter); one set piece in a third of every key
+    shot at 7-13 m and a foreground anchor at 2.5-4 m in a lower corner; boulders as one large and 2-4 small, sunk; logs
+    sunk and angled; a few snags among the live trees; Viking traces along the flight and round the house."""
     rng = np.random.default_rng(seed); out = []
     if views: clear_view(sc, views); trees_xy = [tuple(o.location[:2]) for o in sc.objects if o.name.startswith('tree')]
-    spots = Spots(trees_xy, .7); pool = Pool(rng)
+    spots = Spots(trees_xy, .7); pool = Pool(rng); anchors = []
     lane = route[frames[0]:frames[-1] + 1]
+    if vg._srcs is None: vg._srcs = boulder.sources()                # loaded once: a second append renames them
+    if vg._branches is None: vg._branches = props.scans(props.BRANCHES)
+    srcs, branches, logs = vg._srcs, vg._branches, props.scans(props.LOGS)
+    half = (sc.camera.data.angle if sc.camera else math.radians(70)) / 2
+    def tangent(f):
+        t = route[min(f + 3, len(route) - 1)] - route[max(f - 3, 0)]; return t[:2] / (np.linalg.norm(t[:2]) + 1e-9)
+    def bearing(f, ang, d):
+        t = tangent(f); c, s_ = math.cos(ang), math.sin(ang); v = np.array([t[0] * c - t[1] * s_, t[0] * s_ + t[1] * c]); return route[f][:2] + v * d
     def side_point(i, off):
         c = lane[i]; t = lane[min(i + 2, len(lane) - 1)] - lane[max(i - 2, 0)]; t = t[:2] / (np.linalg.norm(t[:2]) + 1e-9)
         n = np.array([-t[1], t[0]]); return c[:2] + n * off + t * rng.uniform(-2, 2)
-    def put(objs, x, y, r, rz=None, sink=.05):
-        settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink)
+    def put(objs, x, y, r, rz=None, sink=.05, scale=1.0, anchor=False):
+        settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale)
         spots.take(x, y, r); out.extend(objs); vg.scene_link(objs)
-    # 1. set pieces along the lane: one every ~25 m, alternating sides, 6-14 m out
+        if anchor: anchors.append((x, y, r))
+    def build(kind):
+        if kind == 'boulder': return pool.get('boulder', 10, lambda sd: (lambda r, ps, sz: ([r, *ps], sz))(*boulder.boulder(srcs[sd % len(srcs)], sd)))
+        if kind == 'twig': return pool.get('twig', 6, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.branch(branches[sd % len(branches)], sd)))
+        if kind == 'log': return pool.get('log', 4, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.log(logs[sd % len(logs)], sd)))
+        if kind == 'stump': return pool.get('stump', 4, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.stump(sd)))
+        if kind == 'snag': return pool.get('snag', 5, lambda sd: (lambda tp, H: ([tp[0], *tp[1]], H))(*trees.SPECIES['snag'](sd % 99 + 1)))
+        if kind == 'collar': return pool.get('collar', 6, lambda sd: ([plants.mound(f'collar{sd}', sd, 1.0, .12, res=.04)], 1.0))
+        return pool.get(kind, POOLN.get(kind, 4), lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
+    def rocks(cx, cy):                                              # one large and 2-4 small, sunk a fifth to two fifths
+        objs, size = build('boulder'); k = rng.uniform(1.6, 2.4) / size
+        if not spots.free(cx, cy, 1.2 * k * size / 2): return
+        put(objs, cx, cy, k * size * .5, sink=k * size * rng.uniform(.06, .12), scale=k, anchor=True)
+        for j in range(int(rng.integers(2, 5))):
+            a = rng.uniform(0, 2 * math.pi); d = k * size * .5 + rng.uniform(.3, 1.0); x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+            o2, s2 = build('boulder'); k2 = rng.uniform(.45, .9) / s2
+            if spots.free(x, y, k2 * s2 * .4): put(o2, x, y, k2 * s2 * .45, sink=k2 * s2 * .1, scale=k2)
+    def clump(cx, cy, n, rad):
+        kinds, p = GROUND_MIX; mix = rng.choice(kinds, size=int(rng.integers(2, 4)), replace=False, p=p)
+        for j in range(n):
+            x, y = cx + rng.normal(0, rad * .5), cy + rng.normal(0, rad * .5)
+            if not spots.free(x, y, .18): continue
+            kind = str(rng.choice(mix)); objs, size = build(kind)
+            put(objs, x, y, .18, sink=.04 if kind == 'twig' else .01)
+    # 1. key shots: a set piece in the left or right third at 7-13 m, a foreground anchor at 2.5-4 m in a lower corner
+    kinds = ['rootplate', 'tallstump', 'arch', 'cluster', 'lean', 'nook']; rng.shuffle(kinds); kk = 0
+    for n_, f in enumerate(focus):
+        sgn = 1 if n_ % 2 == 0 else -1
+        if vignettes:
+            for _ in range(40):
+                x, y = bearing(f, sgn * half * rng.uniform(.45, .65), rng.uniform(8, 13))
+                if spots.free(x, y, 3.0): break
+            else:                                                       # the wood is too dense there: make room
+                x, y = bearing(f, sgn * half * .55, 10.5)
+                for o in [o for o in sc.objects if o.name.startswith('tree') and math.hypot(o.location.x - x, o.location.y - y) < 3.5]: bpy.data.objects.remove(o)
+                spots.d = [d_ for d_ in spots.d if math.hypot(d_[0] - x, d_[1] - y) > 3.5 + d_[2]]
+            if True:
+                objs, view = vg.KINDS[kinds[kk % len(kinds)]](int(rng.integers(1, 99)))
+                t = tangent(f); rz = math.atan2(t[1], t[0]) + rng.uniform(-.6, .6)
+                put(objs, x, y, 3.5, rz=rz, sink=.08, anchor=True); print('DRESS key vignette', kinds[kk % len(kinds)], f, flush=True); kk += 1
+        for _ in range(10):
+            x, y = bearing(f, -sgn * half * rng.uniform(.55, .75), rng.uniform(4.5, 6.5))   # a stump closer than ~4 m shows its texels
+            if spots.free(x, y, .8): break
+        else: continue
+        kind = 'log' if rng.random() < .4 else 'boulder'
+        objs, size = build(kind); put(objs, x, y, .8, sink=.1, scale=(rng.uniform(1.2, 1.6) / size if kind == 'boulder' else 1.0), anchor=True)
+    # 2. more set pieces along the lane, one every ~14 m, alternating sides
     if vignettes:
-        kinds = ['arch', 'rootplate', 'tallstump', 'cluster', 'lean', 'nook']; rng.shuffle(kinds); k = 0; s_ = 1
-        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(lane[:, :2], axis=0), axis=1))])
-        for at in np.arange(8, L[-1] + 10, 12):
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(lane[:, :2], axis=0), axis=1))]); s_ = 1
+        for at in np.arange(6, L[-1] + 8, 14):
             i = min(int(np.searchsorted(L, at)), len(lane) - 1); s_ = -s_
             for _ in range(20):
-                x, y = side_point(i, s_ * rng.uniform(7, 16))
-                if spots.free(x, y, 4.5) and visible(route, frames, (x, y), 4, 40): break
+                x, y = side_point(i, s_ * rng.uniform(8, 16))
+                if spots.free(x, y, 4.0) and visible(route, frames, (x, y), 4, 40): break
             else: continue
-            objs, _ = vg.KINDS[kinds[k % len(kinds)]](int(rng.integers(1, 99))); k += 1
-            put(objs, x, y, 4.5, sink=.08); print('DRESS vignette', kinds[(k - 1) % len(kinds)], round(x, 1), round(y, 1), flush=True)
-    # 2. boulders in clusters of 1-4, 3-25 m from the lane
-    if vg._srcs is None: vg._srcs = boulder.sources()                # loaded once: a second append renames them
-    srcs = vg._srcs; nb = 0
-    for c in range(int(rng.integers(25, 35))):
-        i = int(rng.integers(0, len(lane))); cx, cy = side_point(i, rng.choice([-1, 1]) * rng.uniform(3, 25))
-        if not visible(route, frames, (cx, cy)): continue
-        for j in range(int(rng.integers(1, 5))):
-            x, y = cx + rng.normal(0, 1.2), cy + rng.normal(0, 1.2)
-            if not spots.free(x, y, 1.0): continue
-            objs, size = pool.get('boulder', 10, lambda sd: (lambda r, ps, sz: ([r, *ps], sz))(*boulder.boulder(srcs[sd % len(srcs)], sd)))
-            put(objs, x, y, size * .5, sink=0); nb += 1
-    # 3. dead wood: fallen logs and a few snags
-    logs = props.scans(props.LOGS); nl = 0
-    for _ in range(int(rng.integers(12, 18))):
+            objs, _ = vg.KINDS[kinds[kk % len(kinds)]](int(rng.integers(1, 99))); kk += 1
+            put(objs, x, y, 4.0, sink=.08, anchor=True)
+        for kind in ('post', 'camp'):                                  # Viking traces along the flight
+            for _ in range(30):
+                i = int(rng.integers(0, len(lane))); x, y = side_point(i, rng.choice([-1, 1]) * rng.uniform(5, 10))
+                if spots.free(x, y, 3.0 if kind == 'camp' else .8) and visible(route, frames, (x, y), 4, 30): break
+            else: continue
+            objs, _ = (viking.camp if kind == 'camp' else viking.carved_post)(int(rng.integers(1, 99))); put(objs, x, y, 3.0 if kind == 'camp' else .8, sink=.1)
+    # 3. boulder groups, sunk logs at an angle, snags among the trees
+    for c in range(int(rng.integers(10, 15))):
+        i = int(rng.integers(0, len(lane))); cx, cy = side_point(i, rng.choice([-1, 1]) * rng.uniform(4, 22))
+        if visible(route, frames, (cx, cy)): rocks(cx, cy)
+    for _ in range(int(rng.integers(10, 15))):
         i = int(rng.integers(0, len(lane))); x, y = side_point(i, rng.choice([-1, 1]) * rng.uniform(3, 20))
         if not (spots.free(x, y, 2.0) and visible(route, frames, (x, y))): continue
-        objs, size = pool.get('log', 4, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.log(logs[sd % len(logs)], sd))); put(objs, x, y, min(size * .5, 2.5), sink=0); nl += 1
-    ns = 0
-    for _ in range(int(rng.integers(8, 12))):
-        i = int(rng.integers(0, len(lane))); x, y = side_point(i, rng.choice([-1, 1]) * rng.uniform(5, 28))
-        if not (spots.free(x, y, 1.2) and visible(route, frames, (x, y), 4, 45)): continue
-        objs, H = pool.get('snag', 4, lambda sd: (lambda tp, H: ([tp[0], *tp[1]], H))(*trees.SPECIES['snag'](sd % 99 + 1))); put(objs, x, y, 1.2, sink=.2); ns += 1
-    # 4. ground cover: clumps of grass, dwarf shrubs, lingonberry, twigs; densest near the lane
-    if vg._branches is None: vg._branches = props.scans(props.BRANCHES)
-    branches = vg._branches; ng = 0
-    for c in range(int(rng.integers(220, 280))):
-        i = int(rng.integers(0, len(lane))); off = rng.choice([-1, 1]) * (20 * rng.random() ** 2)   # densest on and beside the lane
-        cx, cy = side_point(i, off)
-        if not visible(route, frames, (cx, cy), 1.0, 30): continue
-        kind = rng.choice(['tuft', 'tuft', 'matted', 'dwarf', 'lingon', 'twig', 'juniper', 'bush'], p=[.25, .15, .15, .12, .1, .1, .07, .06])
-        for j in range(int(rng.integers(2, 6)) if kind in ('tuft', 'matted', 'twig') else 1):
-            x, y = cx + rng.normal(0, .5), cy + rng.normal(0, .5)
-            if not spots.free(x, y, .3): continue
-            build = (lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.branch(branches[sd % len(branches)], sd))) if kind == 'twig' else \
-                    (lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
-            objs, size = pool.get(kind, {'tuft': 10, 'matted': 6, 'twig': 6}.get(kind, 4), build)
-            put(objs, x, y, max(.25, size * .4), sink=.01); ng += 1
-    # 4b. extra cover in front of the key shots, 2-15 m from the camera
-    for f in focus:
-        c = route[f]; fw = route[min(f + 3, len(route) - 1)] - route[max(f - 3, 0)]; fw = fw[:2] / (np.linalg.norm(fw[:2]) + 1e-9); sd = np.array([-fw[1], fw[0]])
-        for _ in range(60):
-            d = rng.uniform(2, 15); cx, cy = c[:2] + fw * d + sd * rng.uniform(-.75, .75) * d
-            kind = rng.choice(['tuft', 'matted', 'dwarf', 'lingon', 'twig', 'boulder'], p=[.35, .15, .15, .12, .13, .1])
-            if not spots.free(cx, cy, .4): continue
-            if kind == 'boulder': objs, size = pool.get('boulder', 10, lambda sd_: (lambda r, ps, sz: ([r, *ps], sz))(*boulder.boulder(srcs[sd_ % len(srcs)], sd_)))
-            elif kind == 'twig': objs, size = pool.get('twig', 6, lambda sd_: (lambda o, ps, sz: ([o, *ps], sz))(*props.branch(branches[sd_ % len(branches)], sd_)))
-            else: objs, size = pool.get(kind, {'tuft': 10, 'matted': 6}.get(kind, 4), lambda sd_, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd_)))
-            put(objs, cx, cy, max(.3, size * .45), sink=0 if kind == 'boulder' else .01); ng += 1
-    # 5. Viking traces round the house: braziers by the door, a carved post where the path enters the wood, the camp
+        t = lane[min(i + 2, len(lane) - 1)] - lane[max(i - 2, 0)]; rz = math.atan2(t[1], t[0]) + rng.choice([-1, 1]) * math.radians(rng.uniform(15, 40))
+        objs, size = build('log'); put(objs, x, y, min(size * .5, 2.5), rz=rz, sink=.12, anchor=True)
+    near = [p for p in trees_xy if visible(route, frames, p, 2, 35)]
+    for _ in range(int(rng.integers(12, 18))):
+        if not near: break
+        tx, ty = near[int(rng.integers(len(near)))]; a = rng.uniform(0, 2 * math.pi); x, y = tx + math.cos(a) * 2.5, ty + math.sin(a) * 2.5
+        if spots.free(x, y, 1.0): objs, H = build('snag'); put(objs, x, y, 1.0, sink=.2, anchor=True)
+    # 4. every trunk near the lane grounded: a snow collar and a little litter at its foot
+    for tx, ty in near:
+        objs, _ = build('collar'); k = rng.uniform(.8, 1.4); put(objs, tx, ty, 0, sink=0, scale=k); anchors.append((tx, ty, .5))
+    # 5. ground cover: 70 % in clumps of 8-20 at the feet of things, 30 % thin
+    for (ax, ay, ar) in list(anchors):
+        if rng.random() < .3: continue
+        a = rng.uniform(0, 2 * math.pi); d = ar + rng.uniform(.2, .8)
+        clump(ax + math.cos(a) * d, ay + math.sin(a) * d, int(rng.integers(8, 21)), rng.uniform(.5, 1.5))
+    for _ in range(int(rng.integers(50, 80))):
+        i = int(rng.integers(0, len(lane))); x, y = side_point(i, rng.choice([-1, 1]) * 20 * rng.random() ** 1.5)
+        if visible(route, frames, (x, y), 1, 30): clump(x, y, 1, .1)
+    # 6. round the house: braziers by the door sunk in, fences along the path, the camp, a woodpile, cover round the dome
     if house is not None:
         at, hrot = house
         for lx in (-2.6, 2.6):
-            objs, _ = viking.brazier(int(rng.integers(1, 99))); p = at(lx, 5.5, 0); put(objs, p[0], p[1], 1.0, sink=.1)
-        objs, _ = viking.carved_post(int(rng.integers(1, 99))); p = at(3.5, 16, 0); put(objs, p[0], p[1], .6, sink=.1)
-        objs, _ = viking.camp(int(rng.integers(1, 99))); p = at(-11, 9, 0); put(objs, p[0], p[1], 3.0, sink=.05)
-        objs, _ = viking.fence(int(rng.integers(1, 99))); p = at(11, 6, 0); put(objs, p[0], p[1], 5.0, rz=hrot + math.pi / 2, sink=.1)
+            objs, _ = viking.brazier(int(rng.integers(1, 99))); p = at(lx, 5.5, 0); put(objs, p[0], p[1], 1.0, sink=.25, anchor=True)
+        pa = math.atan2(at(0, 1, 0)[1] - at(0, 0, 0)[1], at(0, 1, 0)[0] - at(0, 0, 0)[0])
+        for lx in (-3.4, 3.4):
+            objs, _ = viking.fence(int(rng.integers(1, 99)), angle=0.0); p = at(lx, 13, 0); put(objs, p[0], p[1], 5.0, rz=pa, sink=.1, anchor=True)
+        objs, _ = viking.camp(int(rng.integers(1, 99))); p = at(-9, 9, 0); put(objs, p[0], p[1], 3.0, sink=.05, anchor=True)
+        wp = []
+        for row in range(3):
+            for k in range(6 - row):
+                y0 = (k - (5 - row) / 2) * .19; z0 = .1 + row * .17
+                wp.append((Vector((-.6, y0, z0)), Vector((.6, y0 + rng.normal(0, .02), z0)), rng.uniform(.08, .1)))
+        wo = viking.split_logs('woodpile', wp, vg.wood_material('snag'), rng); p = at(5.3, 1.0, 0); put([wo], p[0], p[1], 1.0, rz=hrot, sink=0, anchor=True)
+        for _ in range(16):
+            a = rng.uniform(0, 2 * math.pi); d = rng.uniform(7, 14); p = at(math.cos(a) * d, math.sin(a) * d, 0)
+            clump(p[0], p[1], int(rng.integers(6, 14)), rng.uniform(.6, 1.4))
     vg.feather(out)
-    print(f'DRESS done: {nb} boulders, {nl} logs, {ns} snags, {ng} ground-cover pieces, {len(out)} objects', flush=True)
+    print(f'DRESS done: {len(out)} objects, {len(anchors)} anchors', flush=True)
     return out

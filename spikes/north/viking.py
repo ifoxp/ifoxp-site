@@ -259,12 +259,12 @@ def lash(acc, c, a, b, r, rng, turns=(5, 8)):
     for k in range(5): tail.append(tail[-1] + Vector((*rng.normal(0, .01, 2), -.04)))
     acc.append((tail, [.014, .013, .011, .009, .007, .005]))
 
-def fence(seed):
+def fence(seed, angle=None):
     """A run of 3-5 bays of a lashed-pole fence: each support two poles crossed in an X and lashed, the top rail laid in
     the crotches and lashed, a lower rail on some bays; the posts lean a little, one bay has lost its rail to the snow."""
     rng = np.random.default_rng(seed + 80000); wind, _ = vg.wind_of(rng)
     nb = int(rng.integers(3, 5)); bay = rng.uniform(2.2, 2.7); H = rng.uniform(1.3, 1.55); r = rng.uniform(.08, .1)   # stout poles: it must read at 10 m
-    a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0))
+    a = rng.uniform(0, 2 * math.pi); a = a if angle is None else angle; d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0))
     bend = rng.uniform(-.06, .06); broken = int(rng.integers(0, nb)) if rng.random() < .8 else -1
     poles, ropes, tops = [], [], []
     for i in range(nb + 1):
