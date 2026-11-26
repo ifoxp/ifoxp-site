@@ -30,7 +30,7 @@ class Pool:
         objs, size = lst[int(self.rng.integers(len(lst)))]
         m = {o: o.copy() for o in objs}
         for o, c in m.items():                                         # snow skirts get their own mesh: they are bent onto the terrain
-            if c.type == 'MESH' and any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar')): c.data = o.data.copy()
+            if c.type == 'MESH' and any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar', 'pad')): c.data = o.data.copy()
         for o, c in m.items():
             if o.parent in m: c.parent = m[o.parent]; c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
         return list(m.values()), size
@@ -66,17 +66,15 @@ def settle(objs, x, y, rz, land, sink=.05, scale=1.0):
     else: z = float(land(np.array([x]), np.array([y]))[0])
     for o in roots: o.matrix_basis = Matrix.Translation((x, y, z)) @ o.matrix_basis
     for o in objs:
-        if o.type != 'MESH' or not any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar')): continue
+        if o.type != 'MESH' or not any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar', 'pad')): continue
         M = wm(o)
         if abs(M[2][0]) + abs(M[2][1]) + abs(M[0][2]) + abs(M[1][2]) > 1e-3: continue   # tilted with its rock: leave it
         Mi = M.inverted(); me = o.data
-        import bmesh                                                   # drop the flat apron: only the body of the drift is kept
-        bm = bmesh.new(); bm.from_mesh(me)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z < .012 for v in f.verts)], context='FACES'); bm.to_mesh(me); bm.free()
-        if not len(me.vertices): continue
         co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
-        w = np.array([M @ Vector(c) for c in co]); w[:, 2] += land(w[:, 0], w[:, 1]) - z
-        co = np.array([Mi @ Vector(c) for c in w]); me.vertices.foreach_set('co', co.astype(np.float32).ravel()); me.update()
+        A = np.array(M); w = co @ A[:3, :3].T + A[:3, 3]                 # numpy, not a Python loop per vertex
+        flat = co[:, 2] < .012                                         # the apron dives 3 cm under the ground: no edge to see
+        w[:, 2] += land(w[:, 0], w[:, 1]) - z - .03 * flat
+        B = np.array(Mi); co = w @ B[:3, :3].T + B[:3, 3]; me.vertices.foreach_set('co', co.astype(np.float32).ravel()); me.update()
 
 def clear_view(sc, lines, r=3.5):
     """Remove trees standing within r m of a line of sight (a station's camera to what it looks at)."""
@@ -152,6 +150,10 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
                 spots.d = [d_ for d_ in spots.d if math.hypot(d_[0] - x, d_[1] - y) > 3.5 + d_[2]]
             if True:
                 objs, view = vg.KINDS[kinds[kk % len(kinds)]](int(rng.integers(1, 99)))
+                fp = max((max(abs(v_) for v_ in (wm(o) @ o.data.vertices[i].co).xy) for o in objs if o.type == 'MESH' and o.parent is None and len(o.data.vertices)
+                          for i in range(0, len(o.data.vertices), max(1, len(o.data.vertices) // 50))), default=3.0)
+                c_ = route[f][:2]; dv = np.array([x, y]) - c_; dd = float(np.linalg.norm(dv))
+                if dd < fp + 7: x, y = c_ + dv / dd * (fp + 7)             # its nearest part at least 7 m off
                 t = tangent(f); rz = math.atan2(t[1], t[0]) + rng.uniform(-.6, .6)
                 put(objs, x, y, 3.5, rz=rz, sink=.08, anchor=True); print('DRESS key vignette', kinds[kk % len(kinds)], f, flush=True); kk += 1
         for _ in range(10):
@@ -160,6 +162,19 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         else: continue
         kind = 'log' if rng.random() < .4 else 'boulder'
         objs, size = build(kind); put(objs, x, y, .8, sink=.1, scale=(rng.uniform(1.2, 1.6) / size if kind == 'boulder' else 1.0), anchor=True)
+    # 1b. 3-5 clumps >= 0.8 m across in the 5-25 m band of every key shot, not hidden behind a trunk
+    tr2 = np.array(trees_xy) if len(trees_xy) else np.zeros((0, 2))
+    def hidden(c_, p_):
+        if not len(tr2): return False
+        v = p_ - c_; L2 = float(v @ v); t = np.clip((tr2 - c_) @ v / max(L2, 1e-9), 0, 1)
+        return bool(np.any(np.linalg.norm(tr2 - (c_ + t[:, None] * v), axis=1) < .6) & True)
+    for f in focus:
+        placed = 0
+        for _ in range(60):
+            if placed >= int(rng.integers(4, 6)): break
+            p_ = bearing(f, rng.uniform(-.8, .8) * half, rng.uniform(5, 25))
+            if hidden(route[f][:2], p_) or not spots.free(p_[0], p_[1], .9): continue
+            clump(p_[0], p_[1], int(rng.integers(10, 19)), rng.uniform(.8, 1.4)); placed += 1
     # 2. more set pieces along the lane, one every ~14 m, alternating sides
     if vignettes:
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(lane[:, :2], axis=0), axis=1))]); s_ = 1
@@ -208,13 +223,13 @@ def dress(sc, route, land, frames, trees_xy, seed=1, house=None, vignettes=True,
         for lx in (-2.6, 2.6):
             objs, _ = viking.brazier(int(rng.integers(1, 99))); p = at(lx, 5.5, 0); put(objs, p[0], p[1], 1.0, sink=.25, anchor=True)
         pa = math.atan2(at(0, 1, 0)[1] - at(0, 0, 0)[1], at(0, 1, 0)[0] - at(0, 0, 0)[0])
-        for lx in (-3.4, 3.4):
-            objs, _ = viking.fence(int(rng.integers(1, 99)), angle=0.0); p = at(lx, 13, 0); put(objs, p[0], p[1], 5.0, rz=pa, sink=.1, anchor=True)
-        objs, _ = viking.camp(int(rng.integers(1, 99))); p = at(-9, 9, 0); put(objs, p[0], p[1], 3.0, sink=.05, anchor=True)
+        for lx in (-3.0, 3.0):                                          # fences along both sides of the approach, inside the station's frame
+            objs, _ = viking.fence(int(rng.integers(1, 99)), angle=0.0); p = at(lx, 10.5, 0); put(objs, p[0], p[1], 5.0, rz=pa, sink=.1, anchor=True)
+        objs, _ = viking.camp(int(rng.integers(1, 99))); p = at(-6.5, 15, 0); put(objs, p[0], p[1], 3.0, sink=.05, anchor=True)
         wp = []
-        for row in range(3):
-            for k in range(6 - row):
-                y0 = (k - (5 - row) / 2) * .19; z0 = .1 + row * .17
+        for row in range(6):                                           # a woodpile 1.1 m high, 2.3 m long, against the wall
+            for k in range(12 - (row > 3)):
+                y0 = (k - (11 - (row > 3)) / 2) * .19 + rng.normal(0, .01); z0 = .1 + row * .17
                 wp.append((Vector((-.6, y0, z0)), Vector((.6, y0 + rng.normal(0, .02), z0)), rng.uniform(.08, .1)))
         wo = viking.split_logs('woodpile', wp, vg.wood_material('snag'), rng); p = at(5.3, 1.0, 0); put([wo], p[0], p[1], 1.0, rz=hrot, sink=0, anchor=True)
         for _ in range(16):

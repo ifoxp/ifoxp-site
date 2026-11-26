@@ -568,11 +568,15 @@ elif MODE == 'art':
         import dress
         hgt = route[:, 2] - land(route[:, 0], route[:, 1]); wood_f = np.nonzero(np.abs(hgt - 2.4) < .35)[0]
         txy = [tuple(o_.location[:2]) for o_ in sc.objects if o_.name.startswith('tree')]
-        if len(wood_f): dress.dress(sc, route, land, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
+        _dressed = []
+        if len(wood_f): _dressed = dress.dress(sc, route, land, list(range(int(wood_f[0]), int(wood_f[-1]) + 1, 4)), txy, int(os.environ.get('DRESS_SEED', 1)),
                                     house=(lambda lx, ly, lz: at_house(lx, ly, float(land(np.array([at_house(lx, ly, 0)[0]]), np.array([at_house(lx, ly, 0)[1]]))[0])), HROT),
                                     views=[STATIONS['house']], focus=[int(os.environ.get(k_, d_)) for k_, d_ in (('F1', 120), ('F2', 430), ('F3', 600)) if int(wood_f[0]) <= int(os.environ.get(k_, d_)) <= int(wood_f[-1])])
         print('DRESS wood frames', int(wood_f[0]) if len(wood_f) else None, int(wood_f[-1]) if len(wood_f) else None, flush=True)
     groundm = land_material('ground', 0, FOGC)
+    for o_ in (_dressed if os.environ.get('DRESS', '1') == '1' else []):   # snow skirts wear the ground's own material: no pale paper cut-outs
+        if o_.type == 'MESH' and any(k_ in o_.name for k_ in ('drift', 'mound', 'bank', 'sheet', 'collar', 'pad')):
+            for i_ in range(len(o_.data.materials)): o_.data.materials[i_] = groundm
     fine.data.materials.append(groundm)
     grid_o.data.materials.clear(); grid_o.data.materials.append(snowy_material('far_ground', 'cliff_side', 30, .55, FOGC, 0))   # far slopes: whole snow, rock only on the steep
     # 2. the river: ice creeping from the banks; 3. the waterfall: a curved, streaming curtain with mist at its foot

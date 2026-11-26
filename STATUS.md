@@ -213,5 +213,11 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   default, ENGINE=cycles; house station `STATIONS['house']` = at_house(8,22,5) looking at at_house(0,0,2.5).
   Hook for dressing: art branch after `print('trees placed', swapped)` (~L566), before `groundm = land_material`.
   Trees in wood: kept 14 m from house, 4.5 m from the lane.
+- OWNER DECISIONS 2026-11-26 07:30: (1) when zone 1 reaches 7 -> render a 2-3 s test of the wood flight in two
+  qualities (EEVEE 1280x576 vs Cycles 1920x864) for him to compare + a time estimate for the full film (~1300 frames);
+  (2) NEW ORDER of stages: 6 architecture (each building on its own, own critic loop) -> 7 final light/grade -> 5 dress
+  the other zones (with architecture also filling empty places). (3) Before stage 7: cache the heavy pieces (vignettes,
+  boulder/plant pools) in a library .blend and save the built scene, so light rounds only re-render.
+- PC: WSL now has 24 GB (owner set .wslconfig); all 4 zone stills in ONE process: ~9.5 min a round (peak 17 GB).
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
