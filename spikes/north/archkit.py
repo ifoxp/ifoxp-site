@@ -62,7 +62,7 @@ def _corner_pts(h, c):
                 for ax in range(3): pts.append(tuple(s[i] * (h[i] if i == ax else h[i] - c) for i in range(3)))
     return pts
 
-def cbox(B, key, M, size, c, rnd, rng, grain=0, tex=1.0, jitter=0.0, chips=0, taper=0.0):
+def cbox(B, key, M, size, c, rnd, rng, grain=0, tex=1.0, jitter=0.0, chips=0, taper=0.0, chip=None, ragged=0.0):
     """A chamfered box (chamfer c) of `size` placed by matrix M; grain = the local axis the texture's V runs along;
     jitter moves the corners (hand-hewn); chips knocks 0-n corners in; taper widens local x towards +y (a wedge for
     curved walls: taper = depth / (2 * radius))."""
@@ -74,9 +74,15 @@ def cbox(B, key, M, size, c, rnd, rng, grain=0, tex=1.0, jitter=0.0, chips=0, ta
         for k in range(8):
             d = Vector(rng.normal(0, jitter, 3))
             for j in range(3): pts[k * 3 + j] += d
+    if ragged:                                                             # a broken end: each corner of one end knocked back its own way
+        se = rng.choice([-1, 1])
+        for k in range(8):
+            if (pts[k * 3].x > 0) == (se > 0):
+                a = rng.uniform(0, ragged * size[0]); dz = rng.normal(0, ragged * .1)
+                for j in range(3): pts[k * 3 + j].x -= se * a; pts[k * 3 + j].z += dz * (1 if pts[k * 3 + j].z > 0 else 0)
     for _ in range(chips):
         k = int(rng.integers(8)); s = Vector(pts[k * 3]).normalized()
-        cut = rng.uniform(1.2, 2.6) * c
+        cut = rng.uniform(*chip) if chip else rng.uniform(1.2, 2.6) * c
         for j in range(3):
             ax = j; q = pts[k * 3 + j]; sg = 1 if q[ax] > 0 else -1
             q[ax] -= sg * cut * rng.uniform(.6, 1.0)
@@ -89,8 +95,105 @@ def cbox(B, key, M, size, c, rnd, rng, grain=0, tex=1.0, jitter=0.0, chips=0, ta
         uvs.append([(pts[i][u_] / tex + off[0], pts[i][v_] / tex + off[1]) for i in f])
     B.add(key, [M @ p for p in pts], faces, uvs, rnd)
 
+def _damage(layer, s, z, R, L, hc, top, cut, rng, wp):
+    """How battered a block is (0 sound .. 1 shattered), or None when it has fallen out. Blocks on a ruined edge (the
+    crown, a breach) are broken; elsewhere weathering varies in patches and a few blocks are missing from the face."""
+    base = .12 + .3 * max(0.0, noise.noise(wp * .25)) + .1 * rng.random()
+    edge = 0.0
+    if top and top(s) - z < hc * 1.6: edge = 1.0
+    if cut:
+        step = (L / 2 + .35) / max(R, 1e-3) if R < 1e5 else (L / 2 + .35)
+        if any(cut(layer, s + ds, z + dz, R) for ds, dz in ((step, 0), (-step, 0), (0, hc), (0, -hc))): edge = max(edge, .9)
+    d = max(base, edge * rng.uniform(.7, 1.0))
+    if layer < 2 and edge and rng.random() < .22: return None            # the edge crumbles further
+    if layer < 2 and not edge and base > .34 and rng.random() < .035: return None   # a block fallen out of the face
+    return d
+
+def _block(B, key, M, layer, L, d, hc, dmg, chamfer, rng, taper=0.0):
+    """One block of a wall with its damage: tilt, out of line, chipped corners, a broken end, cracked through."""
+    gap = .012 if layer < 2 else .0
+    if layer == 2:
+        cbox(B, key, M, (L, d, hc), .02, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.03, taper=taper); return
+    M = M @ Matrix.Translation((0, rng.normal(0, .004 + .03 * dmg ** 2), rng.normal(0, .01 * dmg))) @ Matrix.Rotation(rng.normal(0, .008 + .05 * dmg ** 2), 4, 'X') @ Matrix.Rotation(rng.normal(0, .008 + .04 * dmg ** 2), 4, 'Y') @ Matrix.Rotation(rng.normal(0, .02 * dmg ** 2), 4, 'Z')
+    chips = int(rng.integers(0, 2) + dmg * rng.uniform(1.5, 4.5)) + (int(rng.integers(2, 5)) if dmg > .65 else 0)
+    ragged = rng.uniform(.2, .55) if dmg > .65 and rng.random() < .75 else 0.0
+    big = dmg > .65                                                        # broken edges: deep spalls, not nicks
+    if dmg > .5 and rng.random() < .25 and L > .9:                         # cracked in two: two pieces, a dark gap, one sagging
+        f = rng.uniform(.35, .65); L1, L2 = L * f - .02, L * (1 - f) - .02
+        for sg, Lk in ((-1, L1), (1, L2)):
+            Mk = M @ Matrix.Translation((sg * (L / 2 - Lk / 2 - .01), 0, -.015 * (sg > 0) * dmg)) @ Matrix.Rotation(sg * rng.normal(0, .03), 4, 'Y')
+            cbox(B, key, Mk, (Lk - gap, d, hc - gap), chamfer, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.006 + .02 * dmg, chips=chips // 2 + 1, chip=(.04, .06 + .2 * dmg), taper=taper)
+        return
+    cbox(B, key, M, (L - gap, d, hc - gap), chamfer * (1 + dmg), float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.006 + .02 * dmg,
+         chips=chips, chip=(.15, .5) if big else (.04, .06 + .25 * dmg), taper=taper, ragged=ragged)
+
+def rubble(B, key, rng, c, R, H, n, size=(.2, .8)):
+    """A heap of broken blocks: fragments piled on a cone, the big ones low, each chipped and broken."""
+    c = Vector(c)
+    for k in range(n):
+        r = R * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi); sz = rng.uniform(*size) * (1.2 - .6 * k / n)
+        z = c.z + H * max(0.0, 1 - r / R) ** 1.3 * rng.uniform(.6, 1.0) - sz * .25
+        M = Matrix.Translation(c + Vector((math.cos(a) * r, math.sin(a) * r, z))) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .5), 4, 'X') @ Matrix.Rotation(rng.normal(0, .5), 4, 'Y')
+        cbox(B, key, M, (sz * rng.uniform(.8, 1.8), sz * rng.uniform(.6, 1.0), sz * rng.uniform(.4, .8)), .04, float(rng.uniform(0, 1)), rng, tex=1.6,
+             jitter=.02, chips=int(rng.integers(2, 5)), chip=(.04, .2 * sz + .05), ragged=rng.uniform(.1, .4))
+
+def stone_wall(B, rng, p0, p1, T, z0, z1, cut=None, top=None, skin=(.7, .6), course=(.55, .9), length=(1.0, 2.0),
+               keys=('stone', 'stone', 'core'), chamfer=.06, holes=(), ext=0.0):
+    """A straight wall of dressed blocks from p0 to p1 (xy), T thick, outer face on the right of p0 -> p1: two skins
+    and a rubble core, like stone_ring. holes = [(s_centre, half_width, z_bottom, z_spring[, arch_ring])] in metres
+    along the wall; top(s) the ruined or gabled top; cut(layer, s, z, None) ragged breaches; ext runs the courses past
+    both ends (to lap into the corners)."""
+    p0, p1 = Vector((p0[0], p0[1], 0)), Vector((p1[0], p1[1], 0)); Lw = (p1 - p0).length; u = (p1 - p0) / Lw; nrm = Vector((u.y, -u.x, 0))
+    ang = math.atan2(u.y, u.x); z = z0; out = []
+    while z < z1 - .2:
+        hc = min(rng.uniform(*course), z1 - z)
+        for layer, (oa, ob) in enumerate(((T / 2 - skin[0], T / 2), (-T / 2, -T / 2 + skin[1]), (-T / 2 + skin[1], T / 2 - skin[0]))):
+            oc, d = (oa + ob) / 2, ob - oa - (.02 if layer == 2 else 0)
+            ivals = [(-ext, Lw + ext)]
+            for hole in holes:
+                sc, half, zb_, zs = hole[:4]; ring = hole[4] if len(hole) > 4 else 0.0; zm_ = z + hc / 2
+                if zm_ < zb_: continue
+                if zm_ > zs:
+                    if not ring or zm_ - zs > half + ring: continue
+                    half = math.sqrt((half + ring) ** 2 - (zm_ - zs) ** 2)
+                nxt = []
+                for c0, c1 in ivals:
+                    if sc + half <= c0 or sc - half >= c1: nxt.append((c0, c1)); continue
+                    if sc - half > c0: nxt.append((c0, sc - half))
+                    if sc + half < c1: nxt.append((sc + half, c1))
+                ivals = nxt
+            off = rng.uniform(0, .5)
+            for c0, c1 in ivals:
+                span = c1 - c0; n = max(1, round(span / (rng.uniform(*length) * (1.4 if layer == 2 else 1))))
+                cuts = np.sort(rng.uniform(0, 1, n - 1)) if n > 1 else np.array([])
+                cuts = np.concatenate([[0], cuts * .6 + np.linspace(0, 1, n + 1)[1:-1] * .4 if n > 1 else [], [1]])
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    sa, sb = c0 + span * a, c0 + span * b; sm = (sa + sb) / 2; L = sb - sa
+                    if L < .2: continue
+                    zm = z + hc / 2
+                    if top and zm > top(sm) + (0 if layer < 2 else -.25): continue
+                    if cut and cut(layer, sm, zm, None): continue
+                    wp = p0 + u * sm + nrm * oc + Vector((0, 0, zm))
+                    dmg = _damage(layer, sm, zm, 1e9, L, hc, top, cut, rng, wp)
+                    if dmg is None: continue
+                    M = Matrix.Translation(wp) @ Matrix.Rotation(ang, 4, 'Z')
+                    _block(B, keys[layer], M, layer, L, d, hc, dmg, chamfer, rng)
+                    out.append((layer, wp, ang, L - .012, d, hc - .012, 0.0))
+        z += hc
+    return out
+
+def arch_line(B, rng, key, p0, p1, T, sc, half, z_spring, ring=.6, chamfer=.05):
+    """Voussoirs through a straight wall over an opening at sc (metres from p0), half wide, springing at z_spring."""
+    p0, p1 = Vector((p0[0], p0[1], 0)), Vector((p1[0], p1[1], 0)); u = (p1 - p0).normalized(); ang = math.atan2(u.y, u.x)
+    n = max(7, int(math.pi * (half + ring / 2) / .5) | 1)
+    for k in range(n):
+        f0, f1 = math.pi * k / n, math.pi * (k + 1) / n; fm = (f0 + f1) / 2; ra = half + ring / 2
+        s_ = sc - math.cos(fm) * ra; zz = z_spring + math.sin(fm) * ra
+        M = Matrix.Translation(p0 + u * s_ + Vector((0, 0, zz))) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(-(math.pi / 2 - fm), 4, 'Y')
+        cbox(B, key, M, ((f1 - f0) * ra - .015, T + .04, ring), chamfer, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.006, chips=int(rng.integers(0, 3)), chip=(.03, .1))
+
 def stone_ring(B, rng, R_out, R_in, z0, z1, cut=None, top=None, skin=(.7, .55), course=(.45, .7), length=(.8, 1.6),
-               batter=None, keys=('stone', 'stone', 'core'), chamfer=.05, holes=()):
+               batter=None, keys=('stone', 'stone', 'core'), chamfer=.05, holes=(), center=(0.0, 0.0)):
     """A round wall of dressed blocks: an outer and an inner skin of wedge-shaped blocks in courses, a rubble core
     between them. holes = [(theta, half_width, z_bottom, z_spring[, arch_ring])] are clean openings (each course's blocks
     fitted to the jambs, and above the springing to the back of the arch); cut(layer, theta, z, R) -> True removes a block (ragged breaches); top(theta) is the ruined
@@ -101,6 +204,7 @@ def stone_ring(B, rng, R_out, R_in, z0, z1, cut=None, top=None, skin=(.7, .55), 
         for layer, (Ra, Rb) in enumerate(((R_out - skin[0], R_out), (R_in, R_in + skin[1]), (R_in + skin[1], R_out - skin[0]))):
             Rb_ = Rb + (batter(z + hc / 2) if batter and layer == 0 else 0); Rc = (Ra + Rb_) / 2; d = Rb_ - Ra
             if layer == 2: Rc = (Ra + Rb) / 2; d = Rb - Ra - .02
+            if d <= .05: continue                                              # no room for a core (a thin parapet)
             ivals = [(0.0, 2 * math.pi)]; th0 = rng.uniform(0, 2 * math.pi)
             for hole in holes:                                                     # cut the course at the openings
                 tc, half, zb_, zs = hole[:4]; ring = hole[4] if len(hole) > 4 else 0.0
@@ -127,39 +231,48 @@ def stone_ring(B, rng, R_out, R_in, z0, z1, cut=None, top=None, skin=(.7, .55), 
                     zm = z + hc / 2
                     if top and zm > top(th % (2 * math.pi)) + (0 if layer < 2 else -.25): continue
                     if cut and cut(layer, th % (2 * math.pi), zm, Rc): continue
-                    gap = .012 if layer < 2 else .0
-                    M = Matrix.Translation((math.cos(th) * Rc, math.sin(th) * Rc, zm)) @ Matrix.Rotation(th - math.pi / 2, 4, 'Z')
-                    if layer < 2: M = M @ Matrix.Rotation(rng.normal(0, .008), 4, 'X') @ Matrix.Rotation(rng.normal(0, .008), 4, 'Y')
-                    cbox(B, keys[layer], M, (L - gap, d, hc - gap), chamfer if layer < 2 else .02, float(rng.uniform(0, 1)), rng,
-                         tex=1.6, jitter=.006 if layer < 2 else .02, chips=int(rng.integers(0, 2)) if layer < 2 else 0, taper=d / (2 * Rc))
-                    out.append((layer, th, zm, Rc, L - gap, d, hc - gap))
+                    wp = Vector((center[0] + math.cos(th) * Rc, center[1] + math.sin(th) * Rc, zm))
+                    dmg = _damage(layer, th % (2 * math.pi), zm, Rc, L, hc, top, cut, rng, wp)
+                    if dmg is None: continue
+                    M = Matrix.Translation(wp) @ Matrix.Rotation(th - math.pi / 2, 4, 'Z')
+                    _block(B, keys[layer], M, layer, L, d, hc, dmg, chamfer, rng, taper=d / (2 * Rc))
+                    out.append((layer, wp, th - math.pi / 2, L - .012, d, hc - .012, d / (2 * Rc)))
         z += hc
     return out
 
-def weather(o, level=2, amp=.02, size=.25):
-    """Round off a mesh of hard chamfered pieces (Catmull-Clark) and push its faces in and out a little, so stones and
-    split wood stop reading as low-poly blocks."""
+def weather(o, level=2, amp=.02, size=.25, simple=False):
+    """Round off a mesh of hard chamfered pieces (Catmull-Clark; simple=True keeps the shape and only adds faces)
+    and push its faces in and out a little, so stones and split wood stop reading as low-poly blocks."""
     sm = o.modifiers.new('round', 'SUBSURF'); sm.levels = sm.render_levels = level
+    if simple: sm.subdivision_type = 'SIMPLE'
     tx = bpy.data.textures.new(f'{o.name}.lumps', 'CLOUDS'); tx.noise_scale = size; tx.noise_depth = 2
     dm = o.modifiers.new('lumps', 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.mid_level = .5; dm.texture_coords = 'GLOBAL'
     o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); o.data.update()
 
-def snow_tops(objs, recs, rng, name='stonesnow', depth=.14, chance=.92, skip=None):
+def snow_tops(objs, recs, rng, name='stonesnow', depth=.14, chance=.92, skip=None, frag=None):
     """Pillows of snow on every block top left open to the sky: a ray straight up from the top finds nothing within
-    1.5 m. recs = stone_ring's records (layer, theta, z, radius, length, depth, height)."""
+    1.5 m. recs = stone_ring / stone_wall records (layer, centre, heading, length, depth, height, taper)."""
     from mathutils.bvhtree import BVHTree
     import bmesh
     bm = bmesh.new()
     for o in objs:
         if o.type == 'MESH': t = o.data.copy(); t.transform(o.matrix_world); bm.from_mesh(t); bpy.data.meshes.remove(t)
     bv = BVHTree.FromBMesh(bm); bm.free(); Bs = Build()
-    for (layer, th, z, Rc, L, d, h) in recs:
-        top = Vector((math.cos(th) * Rc, math.sin(th) * Rc, z + h / 2 + .01))
+    for (layer, pos, ang, L, d, h, tp) in recs:
+        if d <= .05 or L <= .1: continue                                   # a degenerate core course (a skin-only parapet)
+        top = pos + Vector((0, 0, h / 2 + .01))
         if skip and skip(top): continue
         if bv.ray_cast(top + Vector((0, 0, .02)), Vector((0, 0, 1)), 1.5)[0] is not None or rng.random() > chance: continue
+        hit = bv.ray_cast(top + Vector((0, 0, .6)), Vector((0, 0, -1)), 1.2)[0]       # sit on the block as it really is (tilted, spalled)
+        if hit is None or hit.z < top.z - .35: continue
+        top = Vector((top.x, top.y, hit.z - .02))
         t_ = depth * rng.uniform(.6, 1.2)
-        M = Matrix.Translation(top + Vector((0, 0, t_ * .35))) @ Matrix.Rotation(th - math.pi / 2, 4, 'Z')
-        cbox(Bs, 'snow', M, (L + .05, d + .05, t_), t_ * .45, 0.5, rng, jitter=.012, taper=d / (2 * Rc))
+        if frag is not None and rng.random() < .3:                         # a broken piece fallen onto the ledge, snow over both
+            fs_ = rng.uniform(.15, .4); fp = top + Vector((rng.normal(0, abs(L) * .25), rng.normal(0, abs(d) * .15), fs_ * .3))
+            cbox(frag, 'stone', Matrix.Translation(fp) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .3), 4, 'X'), (fs_ * 1.4, fs_, fs_ * .7), .03, rng.random(), rng, tex=1.6, jitter=.02, chips=3, chip=(.03, fs_ * .4), ragged=.3)
+            top = top + Vector((0, 0, fs_ * .4))
+        M = Matrix.Translation(top + Vector((0, 0, t_ * .35))) @ Matrix.Rotation(ang, 4, 'Z')
+        cbox(Bs, 'snow', M, (L + .05, d + .05, t_), t_ * .45, 0.5, rng, jitter=.012, taper=tp)
     out = Bs.build(name, dict(snow=snow()))
     print('SNOWTOPS', len(recs), 'blocks', sum(len(P['f']) for P in Bs.p.values()) // 26, 'capped', flush=True)
     for o in out:
@@ -273,7 +386,7 @@ def lathe_into(B, key, prof, M, rnd, n=24, tex=.5, deform=None):
 def _attr(nt, name): return node(nt, 'ShaderNodeAttribute', attribute_name=name)
 
 def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spread=(.75, 1.15), wet=.5, frost=.35,
-                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0):
+                   lichen=0.0, soot=0.0, rough_add=0.0, checks=0.0, streaks=0.0):
     """A photo-textured surface mapped by the piece's UVs: per-piece tone from 'rnd', darker and wetter in the lowest
     0.5 m ('hag'), frost on faces turned up, optional lichen blobs on up- and north faces, optional soot high up."""
     def make():
@@ -304,6 +417,13 @@ def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spre
         wm.inputs['To Max'].default_value = wet; L(wl.outputs[0], wm.inputs['Value'])
         dk = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); di = [k for k in dk.inputs if k.type == 'RGBA']
         L(wm.outputs['Result'], dk.inputs['Factor']); L(c, di[0]); di[1].default_value = (.35, .33, .32, 1); c = [k for k in dk.outputs if k.type == 'RGBA'][0]
+        if streaks:                                                            # rain streaks: long vertical stains in bands
+            sp = node(nt, 'ShaderNodeMapping'); sp.inputs['Scale'].default_value = (2.2, 2.2, .12); L(geo.outputs['Position'], sp.inputs['Vector'])
+            sn_ = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=5.0, Roughness=.6); L(sp.outputs['Vector'], sn_.inputs['Vector'])
+            sr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); sr.inputs['From Min'].default_value = .5; sr.inputs['From Max'].default_value = .68
+            sr.inputs['To Max'].default_value = streaks; L(sn_.outputs['Fac'], sr.inputs['Value'])
+            sm2 = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); s2 = [k for k in sm2.inputs if k.type == 'RGBA']
+            L(sr.outputs['Result'], sm2.inputs['Factor']); L(c, s2[0]); s2[1].default_value = (.4, .38, .36, 1); c = [k for k in sm2.outputs if k.type == 'RGBA'][0]
         if soot:                                                               # smoke-blackened high up indoors
             sz = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); sz.inputs['From Min'].default_value = 1.6; sz.inputs['From Max'].default_value = 3.2
             sz.inputs['To Max'].default_value = soot; L(hag.outputs['Fac'], sz.inputs['Value'])
