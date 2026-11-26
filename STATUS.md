@@ -206,5 +206,12 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   Polish left (not blocking): camp fire on a melted dark ring + ember bed; crates greyer; brazier arrises chipped.
 - NEXT = stage 4: zone 1 (the wood by the house) fully dressed along the camera route with the approved kits
   (boulders, trees, plants, props, vignettes incl. viking traces near the house) -> still -> critic -> owner.
+- Zone 1 map (blockout.py): metres x K=.45; `land(x,y)` vectorised height, `ground(x,y)` scalar; house HX,HY,HROT
+  (L131) ~(-119.25, 317.25), `at_house(lx,ly,lz)`, door on local +y (world ~(.64,-.77)); camera route `route =
+  timed(INTRO...)` (L354, 900 frames, 30 fps) leaves the house through the door, wood lane = `WOOD` (u 3.2/25..7.4/25,
+  eye 2.4 m); stills in `art` = route[F1/F2/F3] (default 120/430/600) -> out/blockout/art_<name>.png 1920x864, EEVEE
+  default, ENGINE=cycles; house station `STATIONS['house']` = at_house(8,22,5) looking at at_house(0,0,2.5).
+  Hook for dressing: art branch after `print('trees placed', swapped)` (~L566), before `groundm = land_material`.
+  Trees in wood: kept 14 m from house, 4.5 m from the lane.
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
