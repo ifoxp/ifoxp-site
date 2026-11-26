@@ -301,3 +301,18 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   snow_points(breaks=, lift=), paint_material(wear=), flags(skip=). snowmass SSS cut to .35 (was pink in warm sun).
 - Bridge polish left for assembly/light: fresh fracture faces + spalls, icicles under cornice/lintels, drifts at parapet
   feet, door-view gap lip, brazier pillar. NEXT: portal (About), then rune stones, then scattered structures.
+
+## Stage 6: portal done (2026-11-26, critic 7.2/10, shown to owner as v10)
+- spikes/north/portal.py: mystic plank door (7 planks, carved spine/X/sigil cut 3 cm by boolean) in a hand-laid stone
+  arch (tables LEFT/HEAD/RIGHT, glyph V-grooves with an emissive strip inside), two-step dais. Modes: sheet, anim, close,
+  strip (every 5th frame, for a critic who cannot play video), one <frame>. Default = owner's pick: VARIANT 'rewind'
+  (the collapse simulated forwards, played back at SL=.72) with 'glide' planks (eased, one turn about X; yaw squared to
+  the slot first, middle-out order -> planks never cross). Other variants kept: wave/heavy/vortex, hinge/flip.
+- Activation: stir 0.4 s -> gather ~1.8 s -> sigil drawn (pen tip, white core in blue rim) -> pulse when the ring closes ->
+  carving + frame glyphs wake ring-outwards (object attr 'delay') -> low blue-grey mist rolling out, sparks born on the
+  lines. Sun and sky dim to 62%. Pool spot on the steps, jamb grazing lights. ~4.8 s.
+- Lessons: bake() modifiers once before animating (10 s -> 1 s a frame, the GPU was idle); recalc normals after the
+  boolean bake (black blobs); Blender 5 video needs image_settings.media_type='VIDEO' before FFMPEG; the last key exactly
+  at home or pieces land with a residual twist; check spot directions (the pool was lighting the door, burning it out).
+- Left: keystone shard vs dressed wedge (owner's call), irregular worn glyph edges, the sigil reveal stroke still wide.
+- NEXT: rune stones (Kness station), then scattered large/medium structures; then stage 7 light/grade.
