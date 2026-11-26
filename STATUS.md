@@ -266,3 +266,19 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   treadwheel, spiral steps broken at the breach, galleries, hoist. First pass only. Plan: cliff behind it (east, +20 m in
   the blockout) with a rock-cut hall (facade, doors, lit interior), a courtyard with braziers, snow on all ledges.
 - Pitfall: the Telegram inbox is shared by all sessions; my watcher swallowed two of the owner's [admin] answers.
+
+### Stage 6 update (2026-11-26 evening)
+- House v2 after the owner's close-ups (`house.py -- close`): firewood stacked row on row (billets with pith-centred
+  end grain), wind boards 8x30 cm with horned tips, scanned stone footing, volume fire (`ak.fire_volume`). Owner: «будинок не поганий».
+- Tower: owner asked for broken stones + a much bigger complex; then chose the Midgard style (square, massive) over the
+  round "castle". v2 round 22 m (critic 4) -> v3 square 20x20 m, plinth, batter, band, lintels, turret, hall 33x16 m (5)
+  -> v4 shared courses, quoins, slanted breach, gallery (5) -> v5 granite, snow ridges (5) -> research (2 agents) ->
+  v6 `masonry.py` (~80 prototype stones as GN instances, own bevels/spalls/fresh breaks; directionless granite) + snow
+  as ONE SDF mass (`ak.snow_points` + `ak.snow_sdf`: Points to SDF Grid, close/open/Laplacian, Grid to Mesh) (5) ->
+  v7 finer stones, speckle, snow-mass shader (5). Owner chose: one close-up round, then move on; back to the tower in
+  stage 7 with the light. Open (critic v7): snow caps flat-topped with a wind edge and matte (not tubes), inner
+  masonry same granite/courses, per-block tone, frost blotches on vertical faces, Midgard ochre/iron/knotwork visible,
+  gable board texture, forge props sooty. Best cell: hall from the SE (6).
+- Owner's rule: the review page keeps EVERY version as images (v1 -> vN, what changed, critic score):
+  https://claude.ai/artifact/MvzXAedcft9tMVoezmdKfL (early shots stored in https://claude.ai/artifact/Aqhp4oDdSpYS8Jox6mVPTy).
+- NEXT: bridge (X posts, falls ruins), portal, rune stones; then scattered structures (large/medium) in the refs' style.
