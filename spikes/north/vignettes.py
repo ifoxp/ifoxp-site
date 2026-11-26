@@ -498,7 +498,7 @@ def lean(seed):
     rs = 5 - hit[3] if hit[0] is not None else .3
     G = g * (D + rs) + Vector((0, 0, -Rl * .1)); C = g * (rs + Rl * .8) + Vector((0, 0, hc))   # the foot sunk in the snow; the top pressed into the snag's side
     dirn = (C - G).normalized(); L = (C - G).length + Rl * .3
-    lt = dead_trunk(f'leaning.v{seed}', L, Rl, seed + 1, butt='snapped', stubs=(3, 6), longs=2, twigs=False, limb_up=-math.pi / 2)
+    lt = dead_trunk(f'leaning.v{seed}', L, Rl, seed + 1, butt='roots', taper=.4, flare=.5, stubs=(3, 6), longs=1, twigs=False, limb_up=-math.pi / 2, spike=(.06, .1))   # torn top, flared butt in the snow; one antler: a second reached the ground like a pole
     objs += lay(lt, Path([G, G + dirn * (L + 1)]), sb, cover=.3, depth=Rl * .16)   # a steep trunk keeps a line of snow, not a sleeve
     objs.append(kit.drift(sn, seed, height=.25, reach=1.0, res=.04, fillet=.06))   # the snag stands in a drift
     litter(objs, seed, D * .6 + 1, keep=bvh_of([o for o in objs if o.type == 'MESH' and o.parent is None]), centre=(g.x * D * .4, g.y * D * .4))
@@ -507,19 +507,19 @@ def lean(seed):
 def tallstump(seed):
     """A tall broken stump, its top torn into long splinters, the broken-off top lying beside it."""
     rng = np.random.default_rng(seed + 64000)
-    R0 = rng.uniform(.42, .55); H = 2 * R0 * rng.uniform(2.6, 3.4)   # stout: 3-4 diameters tall
+    R0 = rng.uniform(.42, .55); H = 2 * R0 * rng.uniform(2.2, 2.8)   # stout, and low enough that the camera sees the snow on its break
     st = dead_trunk(f'tallstump.v{seed}', H, R0, seed, butt='roots', taper=.25, stubs=(0, 2), longs=0, twigs=False, flare=.6,
-                    unwrap=False, slope=(40, 55), spike=(.18, .28))   # big flares marble the grain; no tall spike: on its own it reads as a rod stuck in
+                    unwrap=False, slope=(22, 35), spike=(.18, .28))   # a flatter break holds snow
     tl = math.radians(rng.uniform(3, 8)); ta = rng.uniform(0, 2 * math.pi)   # a slight lean
     objs = lay(st, Path([[0, 0, 0], [math.cos(ta) * math.tan(tl) * (H + 2), math.sin(ta) * math.tan(tl) * (H + 2), H + 2]]), standing=True, ice=.1, cover=.35)   # snow caps on the ledges of the break
     top_ = kit.snowcap(st['tr'], seed, depth=.11, cover=.62, voxel=.02, island=.02); top_.parent = None; objs.append(top_)   # thick caps with round lips on the teeth and ledges
-    objs.append(trees.mound(st['name'], seed, R0 * 3 + .4, rng.uniform(.08, .14), res=.03))
+    objs.append(kit.drift(objs[0], seed, height=rng.uniform(.18, .28), reach=R0 * 1.8, res=.03, fillet=.06))   # a drift, not a mound (its flat skirt shows its edge in a low sun)
     a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); Lt = rng.uniform(2, 4); Rt = st['R'](H) * .95
     tp = dead_trunk(f'fallentop.v{seed}', Lt, Rt, seed + 1, butt='snapped', taper=.8, stubs=(0, 2), longs=0, twigs=False, top=.25, unwrap=True)
     s0 = d * (R0 * 1.6 + .3) + Vector((0, 0, Rt * .45)); s1 = Vector((-d.y, d.x, 0)) * rng.uniform(-.6, .6)
     objs += lay(tp, Path([s0, s0 + (d + s1).normalized() * (Lt + 1)]), bvh_of([objs[0]]), ice=.3)
     litter(objs, seed, 3.0, keep=bvh_of([objs[0], tp['tr']]))
-    return objs, dict(target=(d.x * .8, d.y * .8, H * .5), dist=H * 1.7 + 2.5, height=1.4, az=math.degrees(a) + rng.choice([0, 180]) + rng.uniform(-25, 25), lens=35)   # the fallen top seen from its side
+    return objs, dict(target=(d.x * .8, d.y * .8, H * .5), dist=H * 1.7 + 2.5, height=2.0, az=math.degrees(a) + rng.choice([0, 180]) + rng.uniform(-25, 25), lens=35)   # the fallen top seen from its side
 
 def earth_patch(name, seed, c, rx, ry, d, filled=False):
     """The pit the roots came out of: dark torn earth low in the middle, a rim of thrown earth round it and a soft
@@ -681,9 +681,16 @@ def rootplate(seed):
     cap = kit.snowcap(tmp, seed, depth=.09, cover=.5, voxel=.022, island=.025); cap.parent = None   # a bead on the top rim, lines on the roots
     bpy.data.objects.remove(tmp); objs.append(cap)   # its foot is in the pad's bowl and berm, no drift sheet over the pit
     tops = sorted(t for t in np.linspace(.15, math.pi - .15, 60))                 # a rounded bead of snow along the top rim (a near-vertical plate
-    bead = [(Pc + (a1 * math.cos(t) + a2 * math.sin(t)) * rim(t) * .985 + Vector((0, 0, .03)), .07 + .05 * (noise.noise(Vector((t * 3, seed, 0))) + .5)) for t in tops]   # holds snow only on its rim)
+    bead = [(Pc + (a1 * math.cos(t) + a2 * math.sin(t)) * rim(t) * .985 + Vector((0, 0, .03)), (.04 + .11 * math.sin(t) ** 3) * (.75 + .5 * (noise.noise(Vector((t * 3, seed, 0))) + .5))) for t in tops]   # thick on top, thinning to nothing down the sides
     bead = [(p, r) for p, r in bead if p.z > .3]
-    if len(bead) > 3: objs.append(trees.tubes(f'rimsnow.v{seed}', [([p for p, _ in bead], [r for _, r in bead])], kit.snow_material()))
+    gaps = rng.uniform(.3, math.pi - .3, int(rng.integers(2, 4)))   # broken in 2-3 places
+    runs, cur = [], []
+    for t, (p, r) in zip(tops, bead):
+        if p.z > .3 and r > .045 and all(abs(t - g) > .09 for g in gaps): cur.append((p, r))
+        elif len(cur) > 3: runs.append(cur); cur = []
+        else: cur = []
+    if len(cur) > 3: runs.append(cur)
+    if runs: objs.append(trees.tubes(f'rimsnow.v{seed}', [([p for p, _ in run], [r for _, r in run]) for run in runs], kit.snow_material()))
     td = dead_trunk(f'rootfall.v{seed}', L, R0, seed, butt='roots', stubs=(4, 8), longs=1, twigs=False, flare=.45, unwrap=True, top=.6, limb_up=-math.pi / 2)
     az = rng.choice([-1, 1]) * rng.uniform(20, 35); ta = math.radians(rng.uniform(30, 45)) * np.sign(az)   # the trunk angles to the camera's side: off the line of sight, it shows past the plate
     d = Vector((math.sin(ta), math.cos(ta), 0))
@@ -734,12 +741,12 @@ def nook(seed):
         r_ = np.random.default_rng(s_ + 68000); H = r_.uniform(.9, 1.6); R0 = r_.uniform(.25, .38)   # a snapped trunk, not a sawn stump
         td = dead_trunk(f'nookstump.v{s_}', H, R0, s_, butt='roots', taper=.15, stubs=(0, 2), longs=0, twigs=False, top=.5, flare=.2,
                         unwrap=True, jag_max=H * .55, spike=(.15, .25))   # unrolled bark: straight grain, never agate
-        os_ = lay(td, Path([[0, 0, 0], [0, 0, H + 2]]), standing=True, ice=0, cover=.22, depth=.05)   # a thin cap: the break shows
-        return os_[0], [*os_[1:], trees.mound(td['name'], s_, R0 * 3 + .3, r_.uniform(.05, .1), res=.03)], R0 * 4
+        os_ = lay(td, Path([[0, 0, 0], [0, 0, H + 2]]), standing=True, ice=0, cover=.45, depth=.08)   # caps on the teeth
+        return os_[0], [*os_[1:], kit.drift(os_[0], s_, height=r_.uniform(.12, .2), reach=R0 * 1.6, res=.03, fillet=.05)], R0 * 4   # a drift, not a mound: a mound's wide flat skirt shows its edge in a low sun
     sg = rng.choice([-1, 1]); st = put(stump, seed, lee - sg * rng.uniform(.1, .4), .12)   # tucked against the rock
-    la_ = lee + sg * rng.uniform(.8, 1.1); p0 = foot(bv, la_, .05); dv = Vector((math.cos(la_), math.sin(la_), 0))   # a log run out from the rock: the pocket's other wall
-    Lg = rng.uniform(2.4, 3.4); Rg = rng.uniform(.26, .34); lg = dead_trunk(f'nooklog.v{seed}', Lg, Rg, seed + 3, butt='snapped', stubs=(1, 3), longs=0, twigs=False)
-    objs += lay(lg, Path([p0 + Vector((0, 0, Rg * .5)), p0 + Vector((0, 0, Rg * .5)) + (dv + Vector((-dv.y, dv.x, 0)) * sg * .35).normalized() * (Lg + 1)]), bv)
+    la_ = lee + sg * rng.uniform(.5, .7); p0 = foot(bv, la_, .05); dv = Vector((math.cos(la_), math.sin(la_), 0))   # a log run out from the rock past the stump: the pocket's other wall
+    Lg = rng.uniform(2.4, 3.4); Rg = rng.uniform(.26, .34); lg = dead_trunk(f'nooklog.v{seed}', Lg, Rg, seed + 3, butt='snapped', stubs=(1, 3), longs=0, twigs=False, top=.3)   # a short tear: no stray shards
+    objs += lay(lg, Path([p0 + Vector((0, 0, Rg * .5)), p0 + Vector((0, 0, Rg * .5)) + (dv - Vector((-dv.y, dv.x, 0)) * sg * .45).normalized() * (Lg + 1)]), bv)   # turning in towards the stump
     put(plants.juniper if rng.random() < .5 else plants.rosehip, seed, lee + rng.uniform(.7, 1.3) * rng.choice([-1, 1]), .3)
     la = lee + rng.uniform(-1, 1)                                  # lingonberry in one patch against the rock
     for k in range(int(rng.integers(2, 4))): put(plants.lingon, seed * 7 + k, la + rng.uniform(-.35, .35), rng.uniform(.02, .25))
@@ -812,6 +819,37 @@ def backdrop(seed, v):
         e.location = p; e.rotation_euler.z = rng.uniform(0, 2 * math.pi); objs.append(e)
     return objs
 
+def feather(objs, h=.06):
+    """Snow skirts (drifts, mounds, banks, pads) meet the stage ground with a crease of shading where their slope meets
+    its flat; bend their normals to straight up as they thin out to the ground, so the seam disappears."""
+    for o in objs:
+        if o.type != 'MESH' or not o.data.materials or not any(m and m.name.startswith(('snow', 'groundsnow')) for m in o.data.materials): continue
+        if not any(k in o.name for k in ('drift', 'mound', 'bank', 'pad')): continue
+        M = o.matrix_world; me = o.data
+        if any(k in o.name for k in ('mound', 'drift', 'bank')):   # no wide band a few millimetres over the ground: it shows as a hard-edged pale patch
+            dz = (M.to_3x3().inverted_safe() @ Vector((0, 0, 1)))
+            for v in me.vertices:
+                z = (M @ v.co).z
+                if z < .012: v.co -= dz * (.02 * (1 - max(z, 0) / .012))
+            me.update()
+        up = (o.matrix_world.to_3x3().inverted_safe() @ Vector((0, 0, 1))).normalized()
+        ns = []
+        for v in me.vertices:
+            z = (M @ v.co).z; w = float(kit.smoothstep(.003, h, z))
+            ns.append((up.lerp(v.normal, w)).normalized())
+        me.normals_split_custom_set_from_vertices(ns)
+        for i, m in enumerate(me.materials):                       # a skirt is a thin sheet over the ground: random-walk SSS through the two
+            if m and m.name == 'snow': me.materials[i] = skirt_snow()   # overlapping surfaces lights it up as a pale patch with a hard edge
+
+_skirt = None
+def skirt_snow():
+    global _skirt
+    if _skirt is None:
+        _skirt = kit.snow_material().copy(); _skirt.name = 'snowskirt'
+        for n in _skirt.node_tree.nodes:
+            if n.type == 'BSDF_PRINCIPLED': n.inputs['Subsurface Weight'].default_value = 0.0
+    return _skirt
+
 CONTEXT = os.environ.get('CONTEXT', '1') == '1'
 
 if MODE in ('sheet', 'one'):
@@ -825,7 +863,8 @@ if MODE in ('sheet', 'one'):
         tint = wn.nodes.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
         ti = [k for k in tint.inputs if k.type == 'RGBA']; wn.links.new(wn.nodes['Environment Texture'].outputs['Color'], ti[0]); ti[1].default_value = (.62, .76, 1.0, 1)
         wn.links.new([k for k in tint.outputs if k.type == 'RGBA'][0], bg_.inputs['Color'])
-        gr.data.materials[0] = ground_material(); fog()
+        if os.environ.get('GROUND', '1') == '1': gr.data.materials[0] = ground_material()
+        fog()
     gp, _, _ = kit.mesh_arrays(gr.data); gp[:, 2] *= kit.smoothstep(10, 16, np.hypot(gp[:, 0], gp[:, 1]))   # flat under a whole vignette
     gr.data.vertices.foreach_set('co', gp.astype(np.float32).ravel()); gr.data.update()
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
@@ -838,7 +877,9 @@ if MODE in ('sheet', 'one'):
     for kind, seed in jobs:
         objs, view = KINDS[kind](seed)
         if CONTEXT: objs += backdrop(seed * 13 + len(items), view)
-        scene_link(objs); items.append((objs, view))
+        hide = os.environ.get('HIDE')
+        if hide: objs = [o for o in objs if not any(k in o.name for k in hide.split(','))]   # debugging: leave out objects by name
+        scene_link(objs); feather(objs); items.append((objs, view))
         print(kind, seed, len(objs), 'objects', sum(len(o.data.polygons) for o in objs if o.type == 'MESH' and not o.name.startswith(('bg.', 'tallrock'))), 'faces', flush=True)
     def frame(item):
         objs, v = item
