@@ -6,6 +6,7 @@
 #
 #   blender -b -P house.py -- sheet [seed]          # 4 views on one sheet (out/arch/house_sheet_<seed>.png)
 #   blender -b -P house.py -- one <view> [seed]     # one view, 1920 x 864
+#   blender -b -P house.py -- close [seed]          # 6 close-ups (wood, gable, eave, footing, hearth, table)
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -83,30 +84,21 @@ def build(seed):
         ak.beam(B, 'logs', (x_, -Y - .05, ZE - .12), (x_, Y + .05, ZE - .12), .2, .22, rv(), rng, c=.035, jitter=.012, chips=2)   # adze-hewn square
     # moss chinking in the joints: a dark strip along each long-wall course (seen from inside and out)
     for x_, yy in ((sx * X, None) for sx in (-1, 1)): pass
-    # ---- sill stones under the corners and every ~2 m
-    for x_ in np.arange(-X, X + .1, X / 4):
-        for sy in (-1, 1):
-            if abs(x_) < .1 and sy > 0: continue                            # not under the threshold's middle
-            M = Matrix.Translation((x_ + rng.normal(0, .1), sy * Y, .16)) @ Matrix.Rotation(rng.normal(0, .3), 4, 'Z')
-            ak.cbox(B, 'stone', M, (rng.uniform(.5, .7), rng.uniform(.42, .55), .36), .06, rv(), rng, tex=1.2, jitter=.02, chips=1)
-    for y_ in (-Y / 2, Y / 2):
-        for sx in (-1, 1):
-            M = Matrix.Translation((sx * X, y_, .16)); ak.cbox(B, 'stone', M, (.5, .55, .36), .06, rv(), rng, tex=1.2, jitter=.02, chips=1)
-    for sy in (-1, 1):                                                     # dry-stone footing between the sill stones: no gap under the house
-        x_ = -X - .1
-        while x_ < X + .1:
-            w = rng.uniform(.25, .42); h_ = rng.uniform(.18, .28)
-            M = Matrix.Translation((x_ + w / 2, sy * Y + rng.normal(0, .03), h_ / 2 - .02)) @ Matrix.Rotation(rng.normal(0, .15), 4, 'Z')
-            ak.cbox(B, 'stone', M, (w, rng.uniform(.28, .36), h_), .04, rv(), rng, tex=1.2, jitter=.02, chips=1)
-            if rng.random() < .7: ak.cbox(B, 'stone', Matrix.Translation((x_ + w / 2 + rng.normal(0, .05), sy * Y, h_ + .06)) @ Matrix.Rotation(rng.normal(0, .3), 4, 'Z'), (w * .8, .26, .13), .03, rv(), rng, tex=1.2, jitter=.015, chips=1)
-            x_ += w + .015
+    STONES = ('boulder_01', 'rock_07', 'stone_01')
+    def footing_stone(p, along):                                           # scanned stones, half sunk, packed tight under the bottom log
+        a = STONES[int(rng.integers(len(STONES)))]; sz = rng.uniform(.26, .42)
+        return ak.scan(a, [f'{a}_LOD2'], at=Vector(p) - Vector((0, 0, sz * .25)), rz=rng.uniform(0, 6.3), tilt=(rng.normal(0, .2), rng.normal(0, .2)), fit=(sz * rng.uniform(1.1, 1.5), sz, sz * rng.uniform(.6, .85)), name=f'footing.{a}')
+    for sy in (-1, 1):
+        x_ = -X - .15
+        while x_ < X + .15:
+            w = rng.uniform(.26, .4); objs.extend(footing_stone((x_ + w / 2, sy * Y + rng.normal(0, .03), 0), 0)); x_ += w * .82
     for sx in (-1, 1):
         y_ = -Y
         while y_ < Y:
-            w = rng.uniform(.25, .42); h_ = rng.uniform(.18, .28)
-            ak.cbox(B, 'stone', Matrix.Translation((sx * X, y_ + w / 2, h_ / 2 - .02)) @ Matrix.Rotation(math.pi / 2 + rng.normal(0, .15), 4, 'Z'), (w, .32, h_), .04, rv(), rng, tex=1.2, jitter=.02, chips=1)
-            if rng.random() < .7: ak.cbox(B, 'stone', Matrix.Translation((sx * X, y_ + w / 2, h_ + .06)) @ Matrix.Rotation(math.pi / 2 + rng.normal(0, .3), 4, 'Z'), (w * .8, .26, .13), .03, rv(), rng, tex=1.2, jitter=.015, chips=1)
-            y_ += w + .015
+            w = rng.uniform(.26, .4); objs.extend(footing_stone((sx * X + rng.normal(0, .03), y_ + w / 2, 0), 1)); y_ += w * .82
+    for x_, y_ in [(sx * X, sy * Y) for sx in (-1, 1) for sy in (-1, 1)] + [(x_, sy * Y) for x_ in (-X / 2, X / 2) for sy in (-1, 1)]:   # big flat sill stones under the corners and mid-walls
+        a = ('boulder_01', 'boulder_01', 'rock_07')[int(rng.integers(3))]; sz = rng.uniform(.5, .7)
+        objs.extend(ak.scan(a, [f'{a}_LOD2'], at=(x_ + rng.normal(0, .05), y_ + rng.normal(0, .05), -.12), rz=rng.uniform(0, 6.3), fit=(sz, sz * .85, .42), name='sill'))
     # ---- door: posts, lintel board, an open plank leaf
     x0, x1, zt, zl = DOOR
     for xs in (x0 - .07, x1 + .07):
@@ -168,7 +160,7 @@ def build(seed):
     for sx in (lx0, lx1):
         ak.beam(B, 'boards', (sx, -lt0 * ca, zb(lt0 * ca) + .05), (sx, -lt1 * ca, zb(lt1 * ca) + .05), .06, .22, rv(), rng, c=.01, up=Vector((0, -sa, ca)))
     for sy in (-1, 1):                                                     # dead grass hanging from the turf edges
-        for k in range(40):                                                # only at the gable edges, where the snow stops short
+        for k in range(0):                                                 # (off: read as scattered sticks up close)
             x_ = rng.choice([-1, 1]) * (X + GABLE - .04); t_ = rng.uniform(.2, Y + EAVE - .1); yy = sy * t_; zz = zb(t_) + .19
             base = Vector((x_, yy, zz))
             for f in range(9):
@@ -180,8 +172,13 @@ def build(seed):
         for sy in (-1, 1):
             ya, yb_ = sy * (Y + EAVE + .05), -sy * .38
             za = ZE + .02 + (Y - sy * ya) * TN + .32; zb_ = ZE + .02 + (Y - sy * yb_) * TN + .32
-            ak.beam(B, 'paint', (xg, ya, za), (xg, yb_, zb_), .045, .24, rv(), rng, c=.01, up=Vector((0, sy * sa, ca)), chips=1)
-            ak.lathe_into(B, 'paint', [(0, -.03), (.16, -.03), (.17, 0), (.16, .03), (0, .03)], Matrix.Translation((xg, yb_ - sy * .05, zb_ + .14)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), rv(), n=18)   # the tips end in round discs
+            ak.beam(B, 'paint', (xg, ya, za), (xg, yb_, zb_), .08, .3, rv(), rng, c=.012, up=Vector((0, sy * sa, ca)), chips=1, jitter=.004)   # thick boards
+            d = Vector((0, -sy, TN)).normalized(); q = Vector((xg, yb_, zb_)); hgt = .3
+            for k in range(6):                                              # past the crossing the tip curls up and out like a horn
+                ang = math.radians(16 * (k + 1)); dd = (d * math.cos(ang) + Vector((0, 0, 1)) * math.sin(ang)).normalized()
+                dd = Vector((0, dd.y, dd.z)); q1 = q + dd * .09; hgt *= .84
+                ak.beam(B, 'paint', q - dd * .02, q1, .075, hgt, rv(), rng, c=.01, up=Vector((0, -dd.z * sy, abs(dd.y))) if False else Vector((0, sy * sa, ca)))
+                q = q1
     # ---- inside: earth floor, the side platforms, the hearth
     ak.cbox(B, 'floor', Matrix.Translation((0, 0, FLOOR / 2)), (2 * X - .1, 2 * Y - .1, FLOOR), .01, rv(), rng, tex=2.0)
     for sy in (-1, 1):
@@ -227,7 +224,7 @@ def build(seed):
                 stone=ak.photo_material('housestone', 'lichen_rock', tint=(.62, .66, .74), sat=.35, val=.5, normal=1.1, lichen=.25, frost=.12),
                 boards=ak.photo_material('boardwood', 'rough_wood', tint=(.55, .53, .5), sat=.3, val=.85, normal=1.0, frost=.3, soot=.95),
                 paint=ak.paint_material(color=(.42, .29, .11)), floor=ak.photo_material('earthfloor', 'forest_ground_04', tint=(.45, .4, .36), sat=.35, val=.55, frost=0, wet=0),
-                turf=vg.soil_material('turf', .45), bark=trees.bark_material('spruce'), ash=ak.photo_material('ashbed', 'forest_ground_04', tint=(.22, .21, .2), sat=0, val=.5, frost=0, wet=0),
+                turf=ak.photo_material('turf', 'forest_ground_04', tint=(.45, .38, .3), sat=.5, val=.55, normal=1.6, frost=.3, wet=0), bark=trees.bark_material('spruce'), ash=ak.photo_material('ashbed', 'forest_ground_04', tint=(.22, .21, .2), sat=0, val=.5, frost=0, wet=0),
                 fur=ak.photo_material('fur', 'curly_teddy_natural', tint=(.3, .24, .18), sat=.7, val=.7, frost=0, wet=0, normal=2.2, rough_add=.2),
                 iron=viking.iron_material(), linen=ak.photo_material('linen', 'rough_linen', tint=(.75, .7, .6), sat=.5, val=.9, frost=0, wet=0),
                 char=viking.char_material())
@@ -285,7 +282,7 @@ def build_props(B, rng, rv):
     objs.append(viking.flame_cards('lampflame', lamp + Vector((0, 0, .3)), .025, .06, 11))
     Lp = bpy.data.lights.new('lamp', 'POINT'); Lp.energy = 25; Lp.color = (1, .55, .2); Lp.shadow_soft_size = .02
     lo = bpy.data.objects.new('lamp', Lp); lo.location = lamp + Vector((0, 0, .36)); objs.append(lo)
-    ak.cbox(B, 'linen', Matrix.Translation((tx + .1, ty - .05, .81)) @ Matrix.Rotation(.3, 4, 'Z'), (.6, .42, .008), .003, rv(), rng, tex=.5)   # a cloth on the table
+
     # the loom against the left gable wall
     lx = -X + R + .35
     for dy in (-.75, .75): ak.beam(B, 'boards', (lx + .05, dy, FLOOR), (lx - .3, dy, 2.2), .09, .09, rv(), rng, c=.01, up=Vector((0, 1, 0)))
@@ -311,13 +308,31 @@ def build_props(B, rng, rv):
     objs += ak.scan('wooden_broom', at=(-.78, 2.5, FLOOR), rz=math.pi / 2, tilt=(.0, .12))
     cx = -1.55; cy = Y - R - .45
     objs += ak.scan('wooden_crate_02', at=(cx, cy, .62), rz=-math.pi / 2, scale=.78)   # its stencilled side to the wall
-    # firewood stacked outside along the front wall right of the window, under the eave, ends out
-    for row in range(9):
-        z_ = .3 + row * .15; x_ = 2.85 + (row % 2) * .07
-        while x_ < X + .1:
-            r_ = rng.uniform(.05, .1); dy = rng.uniform(-.07, .0); sk = rng.normal(0, .07)
-            ak.split_log(B, 'firewood', (x_ - sk * .2, Y + .22 + dy, z_ + r_), (x_ + sk * .2, Y + .64 + dy, z_ + r_ + rng.normal(0, .01)), r_, rv(), rng)
-            x_ += 2 * r_ + .005
+    # firewood stacked outside along the front wall right of the window, under the eave: on two poles, row on row,
+    # each billet resting on what is under it (a height map along the wall), the front ends flush, the backs ragged
+    x0w, x1w, step = 2.82, X + .1, .01
+    for yy in (Y + .3, Y + .56): ak.log(B, 'logs', (x0w - .06, yy, .07), (x1w + .06, yy, .07), .06, rv(), rng, n=10, rings=3, wob=.1)
+    tops = np.full(int((x1w - x0w) / step) + 1, .12)
+    for row in range(16):
+        if tops.mean() > 1.5: break
+        x = x0w + rng.uniform(0, .04)
+        while True:
+            kind = rng.choice(['half', 'quarter', 'third', 'round'], p=[.4, .3, .18, .12]); r_ = rng.uniform(.05, .085) * (1.2 if kind == 'quarter' else 1)
+            a0 = {'half': (0.0 if (row + int(x * 20)) % 3 else math.pi), 'round': 0.0}.get(kind, rng.uniform(0, 2 * math.pi)) + rng.normal(0, .12)
+            raw, c = ak.billet(kind, r_, rng, a0)
+            xs_ = np.array([-(a - c[0]) for a, b in raw]); zs_ = np.array([b - c[1] for a, b in raw]); w = xs_.max() - xs_.min()
+            if x + w > x1w: break
+            i = int((x - x0w) / step); i1_ = min(len(tops), i + int(w / step) + 1)
+            cx = x - xs_.min(); prof = []
+            for jj in range(i, i1_):                                        # rest on the highest point under the billet's lower outline
+                xx = x0w + jj * step - cx; near = np.abs(xs_ - xx) < max(step * 1.5, w / 10)
+                prof.append((jj, zs_[near].min() if near.any() else zs_.min(), zs_[near].max() if near.any() else zs_.max()))
+            cz = max(tops[jj] - lo for jj, lo, hi in prof) - .003
+            if cz + zs_.max() > 1.7: x += w; continue
+            for jj, lo, hi in prof: tops[jj] = max(tops[jj], cz + hi)
+            front = Y + .67 + rng.normal(0, .008); L_ = rng.uniform(.38, .46)
+            ak.split_log(B, 'firewood', (cx, front - L_, cz), (cx, front, cz), r_, rv(), rng, kind=kind, sec=(raw, c))
+            x += w + rng.uniform(.0, .008)
     cb = Vector((2.2, Y + 2.3, 0))                                         # a chopping block with an axe in it, chips round it
     objs += ak.scan('tree_stump_01', at=cb - Vector((0, 0, .08)), rz=rng.uniform(0, 6), scale=(.4, .4, .95))
     objs += ak.scan('wooden_axe_02', at=cb + Vector((.42, .1, 0)), rz=.4, tilt=(0, -.3))
@@ -433,10 +448,9 @@ def roof_and_snow(rng):
         for a_, b_ in ([(-1.4, 1.7)] if sy > 0 else [(.6, 2.9)]):           # only where heat escapes: over the door and lantern, over the hearth
             ic = ak.icicles(f'eaveice.{sy}.{a_}', (a_, sy * e, zb(e) - .02), (b_, sy * e, zb(e) - .02), rng, every=.1, lmax=.45, gaps=.6)
             if ic: objs.append(ic)
-            Bi = ak.Build(); ak.log(Bi, 'ice', (a_ - .2, sy * e, zb(e) - .015), (b_ + .2, sy * e, zb(e) - .015), .016, .5, rng, n=8, rings=12, wob=.35)   # the ice ridge they hang from
-            objs += Bi.build(f'eaveridge.{sy}', dict(ice=[ak.ice_material(), ak.ice_material()]))
+
     tw = Vector((2.85, Y + .16, .3 + 9 * .15 + .02))                       # a little snow on the woodpile's top row
-    objs.append(ak.roof_snow('woodsnow', tw, Vector((1, 0, 0)), Vector((0, 1, -.05)), X + .1 - 2.85, .45, .1, rng, lip=.04, droop=.03, res=.04, edge=.2))
+    objs.append(ak.roof_snow('woodsnow', tw, Vector((1, 0, 0)), Vector((0, 1, -.05)), X + .1 - 2.85, .45, .1, rng, lip=.04, droop=.03, res=.04, edge=.2, ridge=False))
     return objs
 
 def snow_ground(gr, rng, wind=(.4, -.2), H=.48, reach=1.7, half=(12, 10), res=.08):
@@ -482,15 +496,14 @@ def fire(rng):
     for k in range(24):
         q = Vector((hx + rng.normal(0, .25), hy + rng.normal(0, .1), FLOOR + .04)); acc.blob(q, rng.uniform(.03, .06), int(rng.integers(999)), flat=.6, subdiv=1, rough=.4)
     objs.append(acc.build('hearthcoals', viking.coal_material()))
-    objs.append(viking.flame_cards('hearthflames', Vector((hx, hy, FLOOR + .08)), .7, .75, 5))
-    objs.append(viking.flame_cards('hearthflames.b', Vector((hx + .35, hy + .05, FLOOR + .06)), .4, .45, 6))
+    objs.append(ak.fire_volume('hearthfire.vol', (hx, hy, FLOOR + .04), 1.0, .5, .9, seed=3))   # an emitting volume: soft tongues
     Lf = bpy.data.lights.new('hearthfire', 'POINT'); Lf.energy = 950; Lf.color = (1, .42, .12); Lf.shadow_soft_size = .1
     lo = bpy.data.objects.new('hearthfire', Lf); lo.location = (hx, hy, FLOOR + .55); objs.append(lo)
     # the smoke-hole shaft: a thicker column of haze down the beam, lit by the cold light only (the fire skips it)
     ca, sa = math.cos(PITCH), math.sin(PITCH); lc0 = Vector(((LJORE[0] + LJORE[1]) / 2, -(LJORE[2] + LJORE[3]) / 2 * ca, zb((LJORE[2] + LJORE[3]) / 2 * ca)))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.32, depth=lc0.z - FLOOR, location=(lc0.x, lc0.y + .25, (lc0.z + FLOOR) / 2)); sh_ = bpy.context.active_object; sh_.name = 'shaft'
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.24, depth=lc0.z - FLOOR, location=(lc0.x, lc0.y + .25, (lc0.z + FLOOR) / 2)); sh_ = bpy.context.active_object; sh_.name = 'shaft'
     sh_.rotation_euler = (math.radians(-6), 0, 0); bpy.context.scene.collection.objects.unlink(sh_)
-    msh = bpy.data.materials.new('shaft'); msh.use_nodes = True; nt_ = msh.node_tree; nt_.nodes.clear(); vo = nt_.nodes.new('ShaderNodeVolumeScatter'); vo.inputs['Density'].default_value = .05
+    msh = bpy.data.materials.new('shaft'); msh.use_nodes = True; nt_ = msh.node_tree; nt_.nodes.clear(); vo = nt_.nodes.new('ShaderNodeVolumeScatter'); vo.inputs['Density'].default_value = .02
     oo = nt_.nodes.new('ShaderNodeOutputMaterial'); nt_.links.new(vo.outputs[0], oo.inputs['Volume']); sh_.data.materials.append(msh); objs.append(sh_)
     try:
         rc = bpy.data.collections.new('hearthwood'); [rc.objects.link(o) for o in objs if o.name.startswith(('hearthwood', 'hearthcoals', 'shaft'))]
@@ -532,6 +545,12 @@ def fire(rng):
 VIEWS = [('station', (8, 22, 5), (0, 0, 2.5), 32), ('door', (3.2, 8.5, 1.8), (0, 2.6, 1.5), 28),
          ('start', (0, -2.2, 1.7), (0, 3, 1.55), 20, -1.4), ('inside', (.45, 1.35, 1.65), (-2.7, -1.3, .9), 20, -1.4)]
 
+CLOSE = [('wood', (3.0, Y + 2.0, 1.2), (3.65, Y + .4, .95), 35), ('gable', (7.8, 3.6, 5.2), (X + GABLE, 0, ZE + 1.6), 35),
+         ('eave', (.9, Y + 2.2, 2.3), (0, Y + .5, 2.75), 28), ('footing', (-2.2, Y + 1.7, .55), (-1.6, Y, .25), 35),
+         ('hearth', (.2, -1.7, 1.35), (1.75, -.1, .35), 24, -1.4), ('table', (-1.0, -1.3, 1.45), (-2.3, -.05, .8), 30, -1.4)]
+
+if MODE == 'close':
+    MODE = 'sheet'; VIEWS = CLOSE
 if MODE in ('sheet', 'one'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -542,6 +561,6 @@ if MODE in ('sheet', 'one'):
     ak.link(sc, objs)
     print('house', seed, len(objs), 'objects', sum(len(o.data.polygons) for o in objs if o.type == 'MESH'), 'faces', flush=True)
     if MODE == 'one':
-        v = [x for x in VIEWS if x[0] == ARGS[1]]
+        v = [x for x in VIEWS + CLOSE if x[0] == ARGS[1]]
         ak.shoot(sc, cam, v, os.path.join(ak.OUT, f'house_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
-    else: ak.shoot(sc, cam, VIEWS, os.path.join(ak.OUT, f'house_sheet_{seed}.png'), cols=2, size=(960, 432))
+    else: ak.shoot(sc, cam, VIEWS, os.path.join(ak.OUT, f'house_{"close" if VIEWS is CLOSE else "sheet"}_{seed}.png'), cols=2, size=(960, 432))

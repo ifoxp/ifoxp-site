@@ -221,28 +221,38 @@ def log(B, key, p0, p1, r, rnd, rng, n=12, taper=.0, rings=6, tex=1.5, flat=0.0,
     B.add(key, vs, fs, uvs, rnd, mi, smooth=True)
     for i in range(len(fs)): P['sm'][k0 + i] = mi[i] == 0
 
-def split_log(B, key, p0, p1, r, rnd, rng, kind=None, tex=1.5):
-    """A split billet of firewood: a half, a quarter or a third of a round, the bark arc rounded, the split faces
-    flat; ends use slot 1."""
-    kind = kind or rng.choice(['half', 'quarter', 'third', 'round'], p=[.35, .35, .2, .1])
-    span = dict(half=math.pi, quarter=math.pi / 2, third=2 * math.pi / 3, round=2 * math.pi)[kind]; a0 = rng.uniform(0, 2 * math.pi)
+def billet(kind, r, rng, a0=None, nn=26):
+    """The section of a split billet with the pith at (0, 0): a half, quarter or third of a round (or a whole round),
+    the bark arc a little out of round. Returns the outline and its centre of area."""
+    span = dict(half=math.pi, quarter=math.pi / 2, third=2 * math.pi / 3, round=2 * math.pi)[kind]
+    a0 = rng.uniform(0, 2 * math.pi) if a0 is None else a0; ph = rng.uniform(0, 50)
     sec = [(0.0, 0.0)] if kind != 'round' else []
-    nn = 14
-    for i in range(nn): a = a0 + span * i / (nn - 1) if kind != 'round' else a0 + 2 * math.pi * i / nn; k = 1 + .03 * rng.normal(); sec.append((math.cos(a) * r * k, math.sin(a) * r * k))
-    if kind != 'round':                                                    # the centre of mass of the section on the axis
-        cy, cz = np.mean([q[0] for q in sec]), np.mean([q[1] for q in sec]); sec = [(q[0] - cy, q[1] - cz) for q in sec]
-    p0, p1 = Vector(p0), Vector(p1); M = frame(p0, p1); L = (p1 - p0).length; m = len(sec); o = rnd * 37 % 10
-    cx_, cy_ = np.mean([q[0] for q in sec]), np.mean([q[1] for q in sec]); bev = .007   # a small bevel round each end: no razor edges
-    inner = [(cx_ + (a - cx_) * (1 - bev / max(r, .01) * 1.5), cy_ + (b - cy_) * (1 - bev / max(r, .01) * 1.5)) for a, b in sec]
+    for i in range(nn):
+        a = a0 + span * i / (nn - 1) if kind != 'round' else a0 + 2 * math.pi * i / nn
+        k = 1 + .04 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, ph)))
+        sec.append((math.cos(a) * r * k, math.sin(a) * r * k))
+    c = (float(np.mean([q[0] for q in sec])), float(np.mean([q[1] for q in sec])))
+    return sec, c
+
+def split_log(B, key, p0, p1, r, rnd, rng, kind=None, tex=1.5, sec=None):
+    """A split billet of firewood from p0 to p1 (its centre of area on that line): bark on the arc (slot 2, smooth),
+    flat split faces (slot 0), ends (slot 1) with a small bevel; the end UVs keep the pith at (0, 0) so the rings
+    centre on it."""
+    kind = kind or rng.choice(['half', 'quarter', 'third', 'round'], p=[.35, .35, .2, .1])
+    raw, c = sec if sec else billet(kind, r, rng)
+    sec = [(a - c[0], b - c[1]) for a, b in raw]
+    p0, p1 = Vector(p0), Vector(p1); M = frame(p0, p1); L = (p1 - p0).length; m = len(sec); o = rnd * 37 % 10; bev = .006
+    inner = [(a * (1 - bev / max(r, .01) * 1.6), b * (1 - bev / max(r, .01) * 1.6)) for a, b in sec]
+    rin = [(a + c[0], b + c[1]) for a, b in inner]
     vs = [M @ Vector((x, a, b)) for x in (-L / 2 + bev, L / 2 - bev) for a, b in sec] + [M @ Vector((x, a, b)) for x in (-L / 2, L / 2) for a, b in inner]
     fs, uvs, mi = [], [], []
     for i in range(m):
-        j = (i + 1) % m; fs.append((i, j, m + j, m + i)); mi.append(0 if kind != 'round' and i in (0, m - 1) else 2)   # split faces wood, the arc bark
-        uvs.append([(i * .05 + o, o), ((i + 1) * .05 + o, o), ((i + 1) * .05 + o, L / tex + o), (i * .05 + o, L / tex + o)])
-        fs.append((2 * m + j, 2 * m + i, i, j)); mi.append(1); uvs.append([inner[j], inner[i], sec[i], sec[j]])
-        fs.append((m + i, m + j, 3 * m + j, 3 * m + i)); mi.append(1); uvs.append([sec[i], sec[j], inner[j], inner[i]])
+        j = (i + 1) % m; fs.append((i, j, m + j, m + i)); mi.append(0 if kind != 'round' and i in (0, m - 1) else 2)
+        uvs.append([(i * .04 + o, o), ((i + 1) * .04 + o, o), ((i + 1) * .04 + o, L / tex + o), (i * .04 + o, L / tex + o)])
+        fs.append((2 * m + j, 2 * m + i, i, j)); mi.append(1); uvs.append([rin[j], rin[i], raw[i], raw[j]])
+        fs.append((m + i, m + j, 3 * m + j, 3 * m + i)); mi.append(1); uvs.append([raw[i], raw[j], rin[j], rin[i]])
     fs.append(tuple(range(3 * m - 1, 2 * m - 1, -1))); fs.append(tuple(range(3 * m, 4 * m))); mi += [1, 1]
-    uvs.append([inner[i] for i in range(m - 1, -1, -1)]); uvs.append([inner[i] for i in range(m)])
+    uvs.append([rin[i] for i in range(m - 1, -1, -1)]); uvs.append([rin[i] for i in range(m)])
     B._k(key); P = B.p[key]; k0 = len(P['f']); B.add(key, vs, fs, uvs, rnd, mi)
     for i in range(len(fs)): P['sm'][k0 + i] = mi[i] == 2
 
@@ -330,27 +340,43 @@ def photo_material(name, tex, tint=(1, 1, 1), sat=1.0, val=1.0, normal=1.0, spre
         return m
     return trees.mat(name, make)
 
-def endgrain_material(name='endgrain', base=(.24, .21, .17), soot=0.0):
-    """Sawn or axed log ends: rings round the UV centre, radial checks, greyed at the rim."""
+def endgrain_material(name='endgrain', base=(.24, .21, .17), soot=0.0, heart=.75):
+    """Sawn or split log ends: growth rings round the pith (UV origin), wandering and of uneven width, a darker heart,
+    radial drying checks running out from the pith, a weathered rim."""
     def make():
         m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
-        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap'); rnd = _attr(nt, 'rnd')
+        M_ = lambda op, a=None, b=None, c=None: node(nt, 'ShaderNodeMath', operation=op)
+        uv = node(nt, 'ShaderNodeUVMap', uv_map='UVMap'); rnd = _attr(nt, 'rnd'); sep = node(nt, 'ShaderNodeSeparateXYZ'); L(uv.outputs['UV'], sep.inputs['Vector'])
         dist = node(nt, 'ShaderNodeVectorMath', operation='LENGTH'); L(uv.outputs['UV'], dist.inputs[0])
-        wn = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=3.0); L(uv.outputs['UV'], wn.inputs['Vector'])
-        wd = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wn.outputs['Fac'], wd.inputs[0]); wd.inputs[1].default_value = .012; L(dist.outputs['Value'], wd.inputs[2])
-        ring = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); ring.inputs[1].default_value = 2 * math.pi / .006; L(wd.outputs[0], ring.inputs[0])
-        sn = node(nt, 'ShaderNodeMath', operation='SINE'); L(ring.outputs[0], sn.inputs[0])
-        rr = node(nt, 'ShaderNodeMapRange'); rr.inputs['From Min'].default_value = -1; rr.inputs['To Min'].default_value = .8; L(sn.outputs[0], rr.inputs['Value'])
-        cv = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE', Scale=8.0); L(uv.outputs['UV'], cv.inputs['Vector'])
-        ck = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); ck.inputs['From Min'].default_value = .0; ck.inputs['From Max'].default_value = .03
-        ck.inputs['To Min'].default_value = .35; L(cv.outputs['Distance'], ck.inputs['Value'])
-        k = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(rr.outputs['Result'], k.inputs[0]); L(ck.outputs['Result'], k.inputs[1])
-        tone = node(nt, 'ShaderNodeMapRange'); tone.inputs['To Min'].default_value = .7; tone.inputs['To Max'].default_value = 1.1; L(rnd.outputs['Fac'], tone.inputs['Value'])
-        k2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(k.outputs[0], k2.inputs[0]); L(tone.outputs['Result'], k2.inputs[1])
+        wn = node(nt, 'ShaderNodeTexNoise', Scale=18.0, Detail=4.0); L(uv.outputs['UV'], wn.inputs['Vector'])
+        wd = M_('MULTIPLY_ADD'); L(wn.outputs['Fac'], wd.inputs[0]); wd.inputs[1].default_value = .006; L(dist.outputs['Value'], wd.inputs[2])
+        ring = M_('MULTIPLY'); ring.inputs[1].default_value = 1 / .0035; L(wd.outputs[0], ring.inputs[0])
+        fr = M_('FRACT'); L(ring.outputs[0], fr.inputs[0])
+        late = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); late.inputs['From Min'].default_value = .65; late.inputs['From Max'].default_value = .95
+        late.inputs['To Min'].default_value = 1.0; late.inputs['To Max'].default_value = .72; L(fr.outputs[0], late.inputs['Value'])   # dark latewood bands
+        hr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); hr.inputs['From Min'].default_value = .02; hr.inputs['From Max'].default_value = .045
+        hr.inputs['To Min'].default_value = heart; L(dist.outputs['Value'], hr.inputs['Value'])                                     # a darker heart
+        ang = M_('ARCTAN2'); L(sep.outputs['Y'], ang.inputs[0]); L(sep.outputs['X'], ang.inputs[1])
+        an = node(nt, 'ShaderNodeTexNoise', Scale=40.0, Detail=2.0); L(uv.outputs['UV'], an.inputs['Vector'])
+        aw = M_('MULTIPLY_ADD'); L(an.outputs['Fac'], aw.inputs[0]); aw.inputs[1].default_value = .5; L(ang.outputs[0], aw.inputs[2])
+        rays = M_('MULTIPLY'); rays.inputs[1].default_value = 3.0; L(aw.outputs[0], rays.inputs[0]); sn = M_('SINE'); L(rays.outputs[0], sn.inputs[0])
+        ab = M_('ABSOLUTE'); L(sn.outputs[0], ab.inputs[0])
+        ck = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); ck.inputs['From Min'].default_value = .0; ck.inputs['From Max'].default_value = .05
+        ck.inputs['To Min'].default_value = .25; L(ab.outputs[0], ck.inputs['Value'])                                               # radial checks
+        cl = node(nt, 'ShaderNodeMapRange'); cl.inputs['From Min'].default_value = .006; cl.inputs['From Max'].default_value = .02; cl.inputs['To Min'].default_value = 1.0; cl.inputs['To Max'].default_value = 0.0
+        L(dist.outputs['Value'], cl.inputs['Value'])
+        cm_ = M_('MAXIMUM'); L(ck.outputs['Result'], cm_.inputs[0]); L(cl.outputs['Result'], cm_.inputs[1])                    # none right at the pith
+        cg = node(nt, 'ShaderNodeTexNoise', Scale=60.0); L(uv.outputs['UV'], cg.inputs['Vector'])
+        cgm = node(nt, 'ShaderNodeMapRange'); cgm.inputs['From Min'].default_value = .45; cgm.inputs['From Max'].default_value = .55; L(cg.outputs['Fac'], cgm.inputs['Value'])
+        ckm = M_('MAXIMUM'); L(cm_.outputs[0], ckm.inputs[0]); L(cgm.outputs['Result'], ckm.inputs[1])                          # only some rays open
+        k = M_('MULTIPLY'); L(late.outputs['Result'], k.inputs[0]); L(hr.outputs['Result'], k.inputs[1])
+        k3 = M_('MULTIPLY'); L(k.outputs[0], k3.inputs[0]); L(ckm.outputs[0], k3.inputs[1])
+        tone = node(nt, 'ShaderNodeMapRange'); tone.inputs['To Min'].default_value = .75; tone.inputs['To Max'].default_value = 1.15; L(rnd.outputs['Fac'], tone.inputs['Value'])
+        k2 = M_('MULTIPLY'); L(k3.outputs[0], k2.inputs[0]); L(tone.outputs['Result'], k2.inputs[1])
         cm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); cm.inputs['Factor'].default_value = 1.0; ci = [x for x in cm.inputs if x.type == 'RGBA']
         ci[0].default_value = (*[b * (1 - soot) for b in base], 1); L(k2.outputs[0], ci[1]); L([x for x in cm.outputs if x.type == 'RGBA'][0], p.inputs['Base Color'])
         p.inputs['Roughness'].default_value = .9
-        b = node(nt, 'ShaderNodeBump', Strength=.4); L(k.outputs[0], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
+        b = node(nt, 'ShaderNodeBump', Strength=.5, Distance=.003); L(k3.outputs[0], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
         return m
     return trees.mat(name, make)
 
@@ -402,9 +428,42 @@ def disc(B, key, M, r, t, rnd, n=40, tex=.25):
 
 def snow(): return kit.snow_material()
 
+def fire_volume(name, base, w, d, h, seed=0, strength=140.0):
+    """Fire as an emitting volume over a hearth: tongues of noise rising and thinning with height, hotter (whiter) at
+    the root, blackbody 900-1900 K; a smoky density fading in above. Far softer up close than flame cards."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(base[0], base[1], base[2] + h / 2)); o = bpy.context.active_object; o.name = name
+    o.scale = (w, d, h); bpy.context.scene.collection.objects.unlink(o)
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+    out = node(nt, 'ShaderNodeOutputMaterial'); pv = node(nt, 'ShaderNodeVolumePrincipled'); tc = node(nt, 'ShaderNodeTexCoord')
+    sep = node(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], sep.inputs['Vector'])           # 0..1 over the box
+    mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (w * 7, d * 7, h * 1.6); mp.inputs['Location'].default_value = (seed * 3.1, seed * 1.7, -seed * .9)
+    L(tc.outputs['Generated'], mp.inputs['Vector'])
+    nz = node(nt, 'ShaderNodeTexNoise', Scale=1.6, Detail=8.0, Roughness=.62, Distortion=2.2); L(mp.outputs['Vector'], nz.inputs['Vector'])
+    cx = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); cx.inputs[1].default_value = .5; L(sep.outputs['X'], cx.inputs[0])
+    cy = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); cy.inputs[1].default_value = .5; L(sep.outputs['Y'], cy.inputs[0])
+    cl = node(nt, 'ShaderNodeCombineXYZ'); L(cx.outputs[0], cl.inputs['X']); L(cy.outputs[0], cl.inputs['Y'])
+    rl = node(nt, 'ShaderNodeVectorMath', operation='LENGTH'); L(cl.outputs[0], rl.inputs[0])
+    wid = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(sep.outputs['Z'], wid.inputs[0]); wid.inputs[1].default_value = -.38; wid.inputs[2].default_value = .48   # narrower with height
+    rad = node(nt, 'ShaderNodeMath', operation='DIVIDE'); L(rl.outputs['Value'], rad.inputs[0]); L(wid.outputs[0], rad.inputs[1])
+    fall = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); fall.inputs['From Min'].default_value = 1.0; fall.inputs['From Max'].default_value = .2; L(rad.outputs[0], fall.inputs['Value'])
+    up = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); up.inputs['From Min'].default_value = 1.0; up.inputs['From Max'].default_value = .0; L(sep.outputs['Z'], up.inputs['Value'])
+    t1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(fall.outputs['Result'], t1.inputs[0]); L(up.outputs['Result'], t1.inputs[1])
+    t1b = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); t1b.inputs[1].default_value = .9; L(t1.outputs[0], t1b.inputs[0])
+    t2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(nz.outputs['Fac'], t2.inputs[0]); t2.inputs[1].default_value = 2.2; L(t1b.outputs[0], t2.inputs[2])
+    flame = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); flame.inputs['From Min'].default_value = 1.5; flame.inputs['From Max'].default_value = 1.85; L(t2.outputs[0], flame.inputs['Value'])
+    temp = node(nt, 'ShaderNodeMapRange'); temp.inputs['To Min'].default_value = 900; temp.inputs['To Max'].default_value = 1900; L(flame.outputs['Result'], temp.inputs['Value'])
+    L(temp.outputs['Result'], pv.inputs['Temperature'])
+    es = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); es.inputs[1].default_value = strength; L(flame.outputs['Result'], es.inputs[0]); L(es.outputs[0], pv.inputs['Blackbody Intensity'])
+    pv.inputs['Density'].default_value = 0.0                                # flame only: the smoke would glow in the fire light like a bulb
+    pv.inputs['Color'].default_value = (.3, .28, .26, 1)
+    L(pv.outputs[0], out.inputs['Volume']); o.data.materials.append(m)
+    try: m.cycles.emission_sampling = 'NONE'
+    except Exception: pass
+    return o
+
 # ---------------------------------------------------------------- scanned props (Poly Haven CC0)
 _SCANS = {}
-def scan(asset, names=None, at=(0, 0, 0), rz=0.0, scale=1.0, tilt=(0.0, 0.0), name=None):
+def scan(asset, names=None, at=(0, 0, 0), rz=0.0, scale=1.0, tilt=(0.0, 0.0), name=None, fit=None):
     """Linked copies of a scan's objects (all its meshes, or `names`), the whole group's bottom centre put at `at`,
     turned rz about z, tilted (x, y) and scaled (a number or (sx, sy, sz))."""
     if asset not in _SCANS:
@@ -423,6 +482,8 @@ def scan(asset, names=None, at=(0, 0, 0), rz=0.0, scale=1.0, tilt=(0.0, 0.0), na
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))); hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     off = Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))
+    if fit is not None:                                                    # fit=(sx, sy, sz) metres: scale each axis of the bounding box to that size
+        dims = hi - lo; scale = tuple(f / max(d, 1e-4) for f, d in zip(fit, dims))
     S = Matrix.Diagonal((*(scale if isinstance(scale, (tuple, list)) else (scale,) * 3), 1))
     M = Matrix.Translation(at) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(tilt[0], 4, 'X') @ Matrix.Rotation(tilt[1], 4, 'Y') @ S @ off
     out = []
@@ -473,16 +534,16 @@ def fur(o, length=.05, per_m2=9000, hang=0.0, colour=(.35, .25, .17), melanin=.7
     return o
 
 # ---------------------------------------------------------------- snow and ice on buildings
-def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35, holes=()):
+def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35, holes=(), ridge=True):
     """A blanket of snow on one roof plane: o = the ridge corner, u along the ridge (length U), v down the slope to the
     eave (length V); T thick, rounded off over the gable edges, running past the eave as a drooping cornice (lip).
     holes = [(s0, s1, t0, t1)]: melted open round a smoke hole (rounded rim, no faces inside)."""
     u, v = Vector(u).normalized(), Vector(v).normalized(); n = u.cross(v)
     if n.z < 0: n = -n
-    ph = rng.uniform(0, 100); nu = max(2, int(U / res)); nv = max(2, int((V + lip) / res))
+    ph = rng.uniform(0, 100); nu = max(2, int(U / res)); ov = .25 if ridge else 0.0; nv = max(2, int((V + lip + ov) / res))
     vs, fs, uvs, inside = [], [], [], []
     for j in range(nv + 1):
-        t = (V + lip) * j / nv
+        t = (V + lip + ov) * j / nv - ov
         for i in range(nu + 1):
             s = U * i / nu
             ge = min(s, U - s); g = float(kit.smoothstep(0, edge, ge)) ** .45                    # round over the gable ends
@@ -492,7 +553,7 @@ def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35
                 hin |= dh < 0; g *= float(kit.smoothstep(0, edge * .8, max(dh, 0))) ** .45
             q = Vector((s * .9, t * .9, ph))
             h = (T * (.55 + .55 * min(t / V, 1)) * (1 + .3 * noise.noise(q * .6) + .1 * noise.noise(q * 3)) + .03 * noise.noise(q * 1.6 + Vector((0, 0, 9))) + .018 * noise.noise(Vector((s * 4, t * 1.2, ph + 2)))) * g
-            h *= .35 + .65 * float(kit.smoothstep(.0, .7 + .4 * noise.noise(Vector((s * .5, ph, 7.0))), t))      # the wind scours the ridge
+            h *= .55 + .45 * float(kit.smoothstep(.0, .7 + .4 * noise.noise(Vector((s * .5, ph, 7.0))), t))      # the wind scours the ridge
             lp = lip * max(.25, .85 + .9 * noise.noise(Vector((s * .9, ph, 1.0))) + .7 * noise.noise(Vector((s * 3.2, ph, 2.0))))   # the cornice lumps out and breaks off
             tt = t
             if t > V:                                                         # the cornice: reaches out, droops, then a broken face drops below the eave
@@ -503,6 +564,7 @@ def roof_snow(name, o, u, v, U, V, T, rng, lip=.18, droop=.12, res=.12, edge=.35
                     h = top_ * (1 - kk) - T * (.3 + .25 * noise.noise(Vector((s * 1.8, ph, 4.0)))) * kk
             h += T * .35 * max(0.0, noise.noise(Vector((s * .35, t * .35, ph + 5)))) * g              # wind-packed swells
             h -= .07 * math.sin(math.pi * s / U) * (1 - t / (V + lip)) * g                               # the ridge sags a little in the middle
+            if t < 0: h = h * (1 + t / ov)                                    # past the ridge: tuck under the other slope's snow
             vs.append(o + u * s + v * tt + n * h); inside.append(hin)
     for j in range(nv):
         for i in range(nu):
