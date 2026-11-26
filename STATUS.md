@@ -316,3 +316,25 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   at home or pieces land with a residual twist; check spot directions (the pool was lighting the door, burning it out).
 - Left: keystone shard vs dressed wedge (owner's call), irregular worn glyph edges, the sigil reveal stroke still wide.
 - NEXT: rune stones (Kness station), then scattered large/medium structures; then stage 7 light/grade.
+
+## Stage 6: rune stones done (2026-11-26, critic 7.1/10, shown to owner as v1) — STAGE 6 COMPLETE
+- spikes/north/runestones.py (spec docs/superpowers/specs/2026-11-26-kness-runestones-design.md, plan
+  docs/superpowers/plans/2026-11-26-kness-runestones.md). Kness station: 4 big slabs (agents raven, planning board,
+  power-line pylon, calc volumes books) + 6 small. Modes: sheet, one, anim, strip, close, check (`check` asserts: signs
+  cut, crust chunks fill the layer, chunks over the sign fall, none re-enter the core or sink >25 cm; prints RUNES OK).
+- Build: convex slab hull with 1-3 bisect breaks; core = hull shrunk 18 cm + 3 planar breaks, re-hulled; crust =
+  power-diagram cells minus core (boolean MANIFOLD; EXACT dropped whole cells), remeshed + one shared GLOBAL RGB vector
+  field (breaks stay matched). Sign: chisel blows (13-19 cm, jittered) cut 12 cm; blue strip where the V is wider than
+  it + white 0.8 cm thread; per-object timing via object colour (pen R, core leak G, puff alpha A).
+- Anim: t0 = 6 + 36 i; band crawl rune row by row -> leak -> top-first slide-off -> sign draws -> jagged branching crack
+  with halo + under-snow lights runs to the next stone; ~7.5 s (END ~180).
+- Known, for the light stage: raven sign partly sunk (strip inside rock after the planar breaks), rubble stands in an
+  upright ring (settle flat, gap at the foot), even glow per stroke (brighter blow centres), raking side key light.
+- Lessons: a comment pasted mid-line ate the rest of a statement (lights at the origin) - put comments at line end;
+  re-hulling a cut bmesh in place doubles geometry - hull fresh points; a light strip wider than its V reads as a tube.
+
+## NEXT (owner's order, confirmed 2026-11-26)
+1. Stage 7 light and grade: teal + gold key, DOF, sun bloom; raking light on the stones/portal/tower; fix the
+   rune-stone list above and the tower issues; bridge polish (fresh fractures, icicles, parapet drifts, gap lip, brazier).
+2. Stage 5: generate the whole location (all zones dressed along the camera route, stations placed).
+3. Review stage: walk through everything with the owner and list what is missing.

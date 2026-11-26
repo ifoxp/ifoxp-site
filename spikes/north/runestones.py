@@ -57,10 +57,10 @@ SIGNS = {
                ((-.52, .42), (-.6, .7)), ((.52, .42), (.6, .7)),
                ((0, -.45), (-.26, -.7)), ((0, -.45), (.26, -.7)), ((0, -.45), (-.1, -.86)), ((0, -.45), (.1, -.86)),   # the tail, fanned
                ((-.26, -.7), (-.34, -.86)), ((.26, -.7), (.34, -.86))],
-    'planning': [((-.3, -.84), (-.24, .8)), ((.2, -.78), (.27, .86)), ((-.86, -.26), (.8, -.3)), ((-.8, .3), (.86, .22))]   # a board cut by hand: uneven, askew, overshooting
-                + [((-.56, .3), (-.48, .26)), ((-.48, .26), (-.32, .54)),                                              # a tick in one cell
-                   ((.1, -.12), (.34, .12)), ((.1, .12), (.34, -.12)),                                                 # a cross in another
-                   ((.44, -.44), (.56, -.32)), ((.56, -.32), (.44, -.2)), ((.44, -.2), (.32, -.32)), ((.32, -.32), (.44, -.44))],   # a lozenge
+    'planning': [((-.48, -.86), (-.44, .84)), ((-.02, -.8), (.04, .88)), ((.44, -.84), (.5, .8)),                 # a board of uneven cells, cut by hand: askew, overshooting
+                 ((-.86, -.5), (.84, -.55)), ((-.82, -.02), (.88, -.08)), ((-.84, .44), (.86, .38))]
+                + [((-.34, .64), (-.24, .56)), ((.1, .2), (.22, .1)), ((.3, -.34), (.38, -.26)), ((.3, -.18), (.38, -.1)),   # chisel ticks in a few cells: the work marked off
+                   ((-.66, -.28), (-.65, -.27)), ((-.26, -.72), (-.25, -.71)), ((.64, .62), (.65, .63))],                # and dots in others
 }
 # (name, x, y, height, width, depth, lean, sign): left to right in the order they wake (the projects' own order)
 BIG = [('agents', -7.6, .9, 4.4, 2.6, .85, .09, 'agents'), ('planning', -2.6, 0, 3.5, 2.05, .8, -.06, 'planning'),
@@ -155,6 +155,10 @@ def core(row, rng, mat, glyphm):
         top_ = max(n.dot(v.co) for v in bm.verts); res = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=n * (top_ - rng.uniform(.06, .14)), plane_no=n, clear_outer=True)
         cut = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
         if cut: bmesh.ops.edgeloop_fill(bm, edges=cut)
+    pts_ = [v.co.copy() for v in bm.verts]; bm.free(); bm = bmesh.new()    # still convex after the breaks: hull its points afresh, so the core is clean and closed
+    for q in pts_: bm.verts.new(q)
+    r = bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.delete(bm, geom=list({id(g): g for g in r['geom_interior'] + r['geom_unused'] if isinstance(g, bmesh.types.BMVert)}.values()), context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); inner_vol = bm.calc_volume()
     me = bpy.data.meshes.new(f'rune{name}'); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(f'rune{name}', me); place(o, row); o.data.materials.append(mat); o['solid'] = me0.name; o['cap'], o['tilt'] = cap, tilt; o['inner_vol'] = inner_vol
@@ -412,7 +416,7 @@ def animate(stones, rng):
             c['loose'] = 1
             out = Vector((loc.x * .6, loc.y * 1.6, 0))
             if out.length < .2: out = Vector((0, -1 if loc.y < 0 else 1, 0))
-            n = (mw.to_3x3() @ out).normalized(); n.z = 0; n.normalize(); n = (n + s['lean_to'] * .8).normalized()   # most of it falls one way
+            n = (mw.to_3x3() @ out).normalized(); n.z = 0; n.normalize(); nb = (n + s['lean_to'] * .8).normalized(); n = nb if nb.dot(n) > .4 else n   # most of it falls one way, never back across its stone
             e = bpy.data.objects.new(c.name + '.pivot', None); e.location = cen; e.rotation_mode = 'QUATERNION'; sc.collection.objects.link(e)
             c.parent = e; c.matrix_parent_inverse = Matrix.Translation(-cen)
             sample = [v - cen for v in vs[::max(1, len(vs) // 80)]]
@@ -483,7 +487,7 @@ def check_fall(stones, bad):
             sc.frame_set(f)
             for c in loose:
                 p = inv @ (c.matrix_world.translation if c.parent is None else c.parent.matrix_world.translation)
-                inside = all(lo[i] < p[i] < hi[i] for i in range(3)); st = state[c.name]
+                inside = all(lo[i] + .05 < p[i] < hi[i] - .05 for i in range(3)); st = state[c.name]   # 5 cm in: a centre on the box's skin is not inside
                 if not inside: st[0] = True
                 elif st[0]: st[1] = True
                 vs = c.data.vertices; low = min((c.matrix_world @ vs[i].co).z for i in range(0, len(vs), max(1, len(vs) // 60)))
