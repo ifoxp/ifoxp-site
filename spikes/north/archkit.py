@@ -157,7 +157,7 @@ def rubble(B, key, rng, c, R, H, n, size=(.2, .8)):
     c = Vector(c)
     for k in range(n):
         r = R * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi); sz = rng.uniform(*size) * (1.2 - .6 * k / n)
-        z = c.z + H * max(0.0, 1 - r / R) ** 1.3 * rng.uniform(.6, 1.0) - sz * .25
+        z = c.z + H * max(0.0, 1 - r / R) ** 1.3 * rng.uniform(.6, 1.0) - sz * .42   # half sunk
         M = Matrix.Translation(c + Vector((math.cos(a) * r, math.sin(a) * r, z))) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .5), 4, 'X') @ Matrix.Rotation(rng.normal(0, .5), 4, 'Y')
         dims = (sz * rng.uniform(.8, 1.8), sz * rng.uniform(.6, 1.0), sz * rng.uniform(.4, .8))
         if INST is not None:
@@ -444,6 +444,27 @@ def snow_ridges(objs, lines, rng, name='ridgesnow', depth=(.2, .4), step=.15, ac
             Bs.add('snow', vs, fs, [[(0, 0)] * 4] * len(fs), .5, smooth=True)
     return Bs.build(name, dict(snow=snow()))
 
+def snowmass_material():
+    """Snow in bulk (research: Real Snow shading): near-white, light passing deep into it (random walk, blue deepest), a
+    crust of fine lumps and broad wind ripples in the bump, and sparse glints on a clear coat."""
+    def make():
+        m = bpy.data.materials.new('snowmass'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
+        p.inputs['Base Color'].default_value = (.86, .88, .9, 1); p.inputs['Roughness'].default_value = .55
+        p.inputs['Subsurface Weight'].default_value = 1.0; p.inputs['Subsurface Radius'].default_value = (.18, .23, .3); p.inputs['Subsurface Scale'].default_value = .08
+        try: p.subsurface_method = 'RANDOM_WALK'
+        except Exception: pass
+        g = node(nt, 'ShaderNodeNewGeometry')
+        n1 = node(nt, 'ShaderNodeTexNoise', Scale=14.0, Detail=6.0); L(g.outputs['Position'], n1.inputs['Vector'])
+        n2 = node(nt, 'ShaderNodeTexNoise', Scale=2.5, Detail=3.0); L(g.outputs['Position'], n2.inputs['Vector'])
+        hm = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(n1.outputs['Fac'], hm.inputs[0]); hm.inputs[1].default_value = .35; L(n2.outputs['Fac'], hm.inputs[2])
+        b = node(nt, 'ShaderNodeBump', Strength=.35, Distance=.015); L(hm.outputs[0], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
+        mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (12, 12, 12); L(g.outputs['Position'], mp.inputs['Vector'])
+        gv = node(nt, 'ShaderNodeTexVoronoi', Scale=30.0, feature='N_SPHERE_RADIUS'); L(mp.outputs['Vector'], gv.inputs['Vector'])
+        gr = node(nt, 'ShaderNodeMapRange'); gr.inputs['From Min'].default_value = .525; gr.inputs['From Max'].default_value = .58; L(gv.outputs['Radius'], gr.inputs['Value'])
+        L(gr.outputs['Result'], p.inputs['Coat Weight']); p.inputs['Coat Roughness'].default_value = .1; p.inputs['Coat IOR'].default_value = 1.2
+        return m
+    return trees.mat('snowmass', make)
+
 def snow_sdf(name, pts, radii, voxel=.05, close=.12, open_=.07, smooth=4, mat=None):
     """One snow mass from many overlapping balls (research: Real Snow fuses metaballs; Blender 5 SDF grids): the
     points' signed distance field is closed (welds neighbours into one blanket), opened (rounds peaks into domes),
@@ -462,7 +483,7 @@ def snow_sdf(name, pts, radii, voxel=.05, close=.12, open_=.07, smooth=4, mat=No
         of = N.new('GeometryNodeSDFGridOffset'); of.inputs['Distance'].default_value = dist; L(g, of.inputs['Grid']); g = of.outputs[0]
     lp = N.new('GeometryNodeSDFGridLaplacian'); lp.inputs['Iterations'].default_value = smooth; L(g, lp.inputs['Grid']); g = lp.outputs[0]
     gm = N.new('GeometryNodeGridToMesh'); gm.inputs['Threshold'].default_value = 0.0; gm.inputs['Adaptivity'].default_value = .15; L(g, gm.inputs['Grid'])
-    sm = N.new('GeometryNodeSetMaterial'); sm.inputs['Material'].default_value = mat or snow(); L(gm.outputs[0], sm.inputs['Geometry'])
+    sm = N.new('GeometryNodeSetMaterial'); sm.inputs['Material'].default_value = mat or snowmass_material(); L(gm.outputs[0], sm.inputs['Geometry'])
     sh = N.new('GeometryNodeSetShadeSmooth'); L(sm.outputs[0], sh.inputs['Geometry']); L(sh.outputs[0], go.inputs[0])
     o.modifiers.new('snow', 'NODES').node_group = ng
     print('SNOWSDF', name, len(pts), 'balls', flush=True)
@@ -499,6 +520,19 @@ def snow_points(objs, area, rng, step=.12, T=(.22, .4), up=.55, skip=None, lip=T
                     zm = (za + zb_) / 2
                     if np.isnan(Z[j, i]) or Z[j, i] < zm - .12: Zf[j, i] = zm if np.isnan(Zf[j, i]) else max(Zf[j, i], zm)
     Z = Zf
+    keep = ~np.isnan(Z); seen = np.zeros_like(keep)                         # drop little islands of snow (< ~0.4 m2): they read as floating blobs
+    for j0 in range(ny):
+        for i0 in range(nx):
+            if not keep[j0, i0] or seen[j0, i0]: continue
+            stack, comp = [(j0, i0)], []; seen[j0, i0] = True
+            while stack:
+                j, i = stack.pop(); comp.append((j, i))
+                for dj in (-1, 0, 1):
+                    for di in (-1, 0, 1):
+                        jj, ii = j + dj, i + di
+                        if 0 <= jj < ny and 0 <= ii < nx and keep[jj, ii] and not seen[jj, ii] and abs(Z[jj, ii] - Z[j, i]) < .2: seen[jj, ii] = True; stack.append((jj, ii))
+            if len(comp) * step * step < .9:
+                for (j, i) in comp: Z[j, i] = np.nan
     pts, rad = [], []
     for j in range(ny):
         for i in range(nx):

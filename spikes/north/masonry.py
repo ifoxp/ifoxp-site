@@ -30,11 +30,10 @@ def _stone(name, size, rng, broken=False, spalls=2):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     bv = o.modifiers.new('bevel', 'BEVEL'); bv.limit_method = 'WEIGHT'; bv.width = .09; bv.segments = int(rng.integers(1, 4)); bv.profile = float(rng.uniform(.3, .8)); bv.harden_normals = False
-    ss = o.modifiers.new('sub', 'SUBSURF'); ss.subdivision_type = 'SIMPLE'; ss.levels = ss.render_levels = 3
-    for amp, sc in ((rng.uniform(.03, .06), rng.uniform(.35, .6)), (rng.uniform(.008, .014), .06)):   # block-sized lumps, then grain
+    ss = o.modifiers.new('sub', 'SUBSURF'); ss.subdivision_type = 'SIMPLE'; ss.levels = ss.render_levels = 5   # fine enough that the lumps bend smoothly, not fold like paper
+    for amp, sc in ((rng.uniform(.03, .06), rng.uniform(.35, .6)), (rng.uniform(.008, .014), .06)):   # block-sized lumps, then grain (pitting is in the bump)
         tx = bpy.data.textures.new(f'{name}.n{sc:.2f}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
         dm = o.modifiers.new(f'd{sc:.2f}', 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.mid_level = .5; dm.texture_coords = 'LOCAL'
-    dc = o.modifiers.new('dec', 'DECIMATE'); dc.ratio = .35
     dg = bpy.context.evaluated_depsgraph_get(); me2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me2.name = name
     bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     me2.polygons.foreach_set('use_smooth', np.ones(len(me2.polygons), bool)); me2.update()
@@ -106,11 +105,11 @@ def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), ba
     mo = nd('ShaderNodeTexNoise', Scale=.7, Detail=3.0, Roughness=.55); L(g.outputs['Position'], mo.inputs['Vector'])
     mr = nd('ShaderNodeValToRGB'); e = mr.color_ramp.elements
     e[0].position = .3; e[0].color = (*dark, 1); e[1].position = .72; e[1].color = (*light, 1); L(mo.outputs['Fac'], mr.inputs['Fac'])
-    vx = nd('ShaderNodeTexVoronoi', Scale=200.0); L(tc.outputs['Object'], vx.inputs['Vector'])
+    vx = nd('ShaderNodeTexVoronoi', Scale=110.0); L(tc.outputs['Object'], vx.inputs['Vector'])   # crystals 5-12 mm: they read at a few metres
     xr = nd('ShaderNodeValToRGB'); xr.color_ramp.interpolation = 'CONSTANT'; x = xr.color_ramp.elements
-    x[0].position = 0; x[0].color = (.015, .015, .018, 1); x[1].position = .15; x[1].color = (.5, .5, .52, 1)
-    x3 = xr.color_ramp.elements.new(.7); x3.color = (.9, .86, .84, 1); L(vx.outputs['Color'], xr.inputs['Fac'])
-    sp = nd('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); sp.inputs['Factor'].default_value = .35; si = [k for k in sp.inputs if k.type == 'RGBA']
+    x[0].position = 0; x[0].color = (.015, .015, .018, 1); x[1].position = .36; x[1].color = (.5, .5, .52, 1)
+    x3 = xr.color_ramp.elements.new(.6); x3.color = (.9, .86, .84, 1); L(vx.outputs['Color'], xr.inputs['Fac'])
+    sp = nd('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); sp.inputs['Factor'].default_value = .6; si = [k for k in sp.inputs if k.type == 'RGBA']
     L(mr.outputs['Color'], si[0]); L(xr.outputs['Color'], si[1]); c = [k for k in sp.outputs if k.type == 'RGBA'][0]
     hs = nd('ShaderNodeHueSaturation'); L(c, hs.inputs['Color'])            # per stone: value +-14 %, hue +-0.02
     tv = nd('ShaderNodeMapRange'); tv.inputs['To Min'].default_value = .78; tv.inputs['To Max'].default_value = 1.18; L(oi.outputs['Random'], tv.inputs['Value']); L(tv.outputs['Result'], hs.inputs['Value'])
@@ -125,9 +124,14 @@ def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), ba
         nf = nd('ShaderNodeMath', operation='MULTIPLY_ADD'); L(sep.outputs['Y'], nf.inputs[0]); nf.inputs[1].default_value = .5; L(sep.outputs['Z'], nf.inputs[2])
         ln = nd('ShaderNodeTexNoise', Scale=2.5, Detail=8.0, Roughness=.65); L(g.outputs['Position'], ln.inputs['Vector'])
         lm = nd('ShaderNodeMath', operation='MULTIPLY_ADD'); L(ln.outputs['Fac'], lm.inputs[0]); lm.inputs[1].default_value = .9; L(nf.outputs[0], lm.inputs[2])
-        lr = nd('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); lr.inputs['From Min'].default_value = 1.0; lr.inputs['From Max'].default_value = 1.15; lr.inputs['To Max'].default_value = .4; L(lm.outputs[0], lr.inputs['Value'])
-        lc = nd('ShaderNodeMix', data_type='RGBA'); li = [k for k in lc.inputs if k.type == 'RGBA']; L(lr.outputs['Result'], lc.inputs['Factor']); L(c, li[0]); li[1].default_value = (.34, .37, .32, 1)
+        lr = nd('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); lr.inputs['From Min'].default_value = 1.05; lr.inputs['From Max'].default_value = 1.2; lr.inputs['To Max'].default_value = .5; L(lm.outputs[0], lr.inputs['Value'])
+        lc = nd('ShaderNodeMix', data_type='RGBA'); li = [k for k in lc.inputs if k.type == 'RGBA']; L(lr.outputs['Result'], lc.inputs['Factor']); L(c, li[0]); li[1].default_value = (.14, .16, .12, 1)   # dark crust, not decals
         c = [k for k in lc.outputs if k.type == 'RGBA'][0]
+        fz = nd('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); fz.inputs['From Min'].default_value = .72; fz.inputs['From Max'].default_value = .95; fz.inputs['To Max'].default_value = .55; L(sep.outputs['Z'], fz.inputs['Value'])   # frost on faces turned up
+        fn_ = nd('ShaderNodeTexNoise', Scale=9.0, Detail=6.0); L(g.outputs['Position'], fn_.inputs['Vector'])
+        fq = nd('ShaderNodeMath', operation='MULTIPLY'); L(fz.outputs['Result'], fq.inputs[0]); L(fn_.outputs['Fac'], fq.inputs[1])
+        fc_ = nd('ShaderNodeMix', data_type='RGBA'); fi_ = [k for k in fc_.inputs if k.type == 'RGBA']; L(fq.outputs[0], fc_.inputs['Factor']); L(c, fi_[0]); fi_[1].default_value = (.62, .66, .72, 1)
+        c = [k for k in fc_.outputs if k.type == 'RGBA'][0]
         sz = nd('ShaderNodeSeparateXYZ'); L(g.outputs['Position'], sz.inputs['Vector'])   # the wet foot: darker in the lowest metre, ragged
         wn = nd('ShaderNodeTexNoise', Scale=1.5); L(g.outputs['Position'], wn.inputs['Vector'])
         wz = nd('ShaderNodeMath', operation='MULTIPLY_ADD'); L(wn.outputs['Fac'], wz.inputs[0]); wz.inputs[1].default_value = .8; L(sz.outputs['Z'], wz.inputs[2])
@@ -137,5 +141,8 @@ def granite_material(name, dark=(.035, .042, .055), light=(.095, .105, .125), ba
     L(c, p.inputs['Base Color'])
     rgh = nd('ShaderNodeMapRange'); rgh.inputs['To Min'].default_value = .62; rgh.inputs['To Max'].default_value = .9; L(xr.outputs['Color'], rgh.inputs['Value']); L(rgh.outputs['Result'], p.inputs['Roughness'])
     bn = nd('ShaderNodeTexNoise', Scale=30.0, Detail=8.0); L(tc.outputs['Object'], bn.inputs['Vector'])
-    b = nd('ShaderNodeBump', Strength=.25, Distance=.01); L(bn.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
+    pv = nd('ShaderNodeTexVoronoi', Scale=60.0); L(tc.outputs['Object'], pv.inputs['Vector'])                  # pitting: small cups where crystals fell out
+    pc_ = nd('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); pc_.inputs['From Min'].default_value = .0; pc_.inputs['From Max'].default_value = .12; L(pv.outputs['Distance'], pc_.inputs['Value'])
+    hm = nd('ShaderNodeMath', operation='MULTIPLY_ADD'); L(bn.outputs['Fac'], hm.inputs[0]); hm.inputs[1].default_value = .6; L(pc_.outputs['Result'], hm.inputs[2])
+    b = nd('ShaderNodeBump', Strength=.45, Distance=.008); L(hm.outputs[0], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
     return m

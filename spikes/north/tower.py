@@ -190,7 +190,7 @@ def build(seed):
     bx_, by_ = C - BREACH[0], H
     for (c, R_, H_, n) in (((bx_, by_ + 5.0, 0), 9.0, 3.0, 380), ((bx_ * .8, RI - 2.4, FLOOR), 2.8, 1.3, 70), ((-H - 2, -H - 2, 0), 5.5, 2.2, 150), ((x1 - 5, 2, zf), 4.5, 1.8, 110), ((x1 - 9, -4, zf), 3.0, 1.0, 50)):
         ak.rubble(B, 'stone', rng, c, R_, H_, n, size=(.3, 1.2))
-        objs.append(snow_cone(f'rubblesnow.{n}', c, R_ * .95, H_ * .75, rng))
+        if c[2] < 1: objs.append(snow_cone(f'rubblesnow.{n}', c, R_ * .95, H_ * .75, rng))
     for k in range(55):                                                    # big blocks thrown 5-12 m out from the breach, half buried
         a = math.radians(90 + rng.normal(0, 38)); r = rng.uniform(4, 13); sz = rng.uniform(.5, 1.6)
         M = Matrix.Translation((bx_ + math.cos(a) * r, by_ + math.sin(a) * r * .9, sz * .15)) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 4, 'X') @ Matrix.Rotation(rng.normal(0, .35), 4, 'Y')
@@ -247,6 +247,8 @@ def build(seed):
     for a, at, rz_, tl in (('cross_pein_hammer', (1.0, -3.0, FLOOR + .92), .3, (math.pi / 2, 0)), ('sledgehammer_01', (-.3, -2.6, FLOOR), .8, (0, .35)),
                            ('wooden_bucket_02', (4.3, .4, FLOOR), 0.0, (0, 0)), ('picke_dirty_01', (-1.4, -4.6, FLOOR), 2.0, (0, .3))):
         objs += ak.scan(a, at=at, rz=rz_, tilt=tl)
+    Lu = bpy.data.lights.new('forgeshaft', 'POINT'); Lu.energy = 2500; Lu.color = (1, .5, .22); Lu.shadow_soft_size = 1.5   # the forge's glow up the shaft: the breach is not a black hole
+    lu = bpy.data.objects.new('forgeshaft', Lu); lu.location = (2.0, -.5, 14.0); objs.append(lu)
     Lw = bpy.data.lights.new('forgebounce', 'AREA'); Lw.energy = 450; Lw.size = 6; Lw.color = (1, .55, .28)   # the forge glow thrown back off the floor
     lw = bpy.data.objects.new('forgebounce', Lw); lw.location = (1.5, -1.0, FLOOR + .3); lw.rotation_euler = (math.pi, 0, 0); objs.append(lw)
     try: lw.visible_camera = False
@@ -268,7 +270,11 @@ def build(seed):
                 iron=viking.iron_material(), char=[ak.photo_material('charwood', 'rough_wood', tint=(.08, .07, .065), sat=.2, val=.5, frost=0, wet=0, rough_add=.1), ak.endgrain_material('charend', base=(.03, .028, .026))],
                 leather=ak.photo_material('leather', 'brown_leather', tint=(.45, .36, .28), sat=.6, val=.6, frost=0, wet=0),
                 water=water_material())
+    mats['stone'], mats['stoneb'] = gran                                   # lintels, slabs, kerbs: the same granite as the stones
+    rubg = masonry.granite_material('granitecore', dark=(.025, .028, .034), light=(.07, .075, .085))   # the rubble core and inner faces: the same rock, darker, sooty
+    mats['core'] = mats['coreb'] = mats['rubwall'] = rubg
     mats['proxy'] = mats['stone']
+    mats['boards'] = ak.photo_material('towerboards2', 'rough_wood', tint=(.5, .48, .45), sat=.3, val=.75, frost=.35, soot=.4)
     built = B.build(f'tower{seed}', mats); objs += built
     objs.append(ak.INST.build(f'towerstones{seed}', col)); ak.INST = None
     for o in built:
@@ -276,7 +282,7 @@ def build(seed):
         if o.name.endswith(('.stone', '.stoneb')): ak.weather(o, level=2, amp=.025, size=.35, simple=True)   # lintels, slabs: uneven faces, crisp arrises
     # snow: one field over everything open to the sky (research: fused balls, closed, opened, smoothed), lips over the edges
     solid = [o for o in built if o.name.endswith(('.proxy', '.stone', '.core', '.rubwall', '.paint', '.boards', '.timber', '.flags'))]
-    inside = lambda p: abs(p.x) < RI - .2 and abs(p.y) < RI - .2 and p.z < 31     # not on the tower's floor, steps and galleries
+    inside = lambda p: abs(p.x) < RI - .2 and abs(p.y) < RI - .2 and p.z < 31 and not (p.y > RI - 5 and abs(p.x - 3.7) < 3.6 and p.z < FLOOR + 3)   # not on the floor, steps, galleries; yes on the heap under the breach
     pts, rad = ak.snow_points(solid, (-16.0, -15.5, HALL[1] + 1.5, 15.5), rng, step=.13, skip=lambda p: p.z < .45 or inside(p))
     objs.append(ak.snow_sdf(f'towersnow{seed}', pts, rad, voxel=.05, close=.22))
     return objs
@@ -387,7 +393,7 @@ if MODE in ('sheet', 'one'):
     sc = bpy.context.scene
     seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE == 'sheet' and len(ARGS) > 1 else 1)
     gr, cam = ak.stage(sc, flat=85, sun_az=115.0, sun_el=16.0, sun_energy=6.0, fog=.004)
-    objs = build(seed) + [ak.snow_banks(gr, [(0, 0, H + 1.3, H + 1.3), (TURRET[0], TURRET[1], TURRET[2] + .6, TURRET[2] + .6), ((HALL[0] + HALL[1]) / 2, 0, (HALL[1] - HALL[0]) / 2 + .8, HALL[2] + HALL[3] / 2 + 1.5)], np.random.default_rng(seed + 5), half=(60, 44), centre=(14, 0), res=.25, H=1.6, reach=3.6)]
+    objs = build(seed) + [ak.snow_banks(gr, [(0, 0, H + 1.3, H + 1.3), (TURRET[0], TURRET[1], TURRET[2] + .6, TURRET[2] + .6), ((HALL[0] + HALL[1]) / 2, 0, (HALL[1] - HALL[0]) / 2 + .8, HALL[2] + HALL[3] / 2 + 1.5)], np.random.default_rng(seed + 5), half=(60, 44), centre=(14, 0), res=.25, H=2.1, reach=4.2)]
     objs += ak.trees_around(seed, 22, 80, 50, avoid=[(30, 62, 10), (14, 27, 8), (52, -34, 10), (26, 0, 24)])
     ak.link(sc, objs)
     print('tower', seed, len(objs), 'objects', sum(len(o.data.polygons) for o in objs if o.type == 'MESH'), 'faces', flush=True)
