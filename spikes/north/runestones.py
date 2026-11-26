@@ -61,10 +61,14 @@ BIG = [('agents', -7.6, .9, 4.3, 2.35, .85, .04, 'agents'), ('planning', -2.6, 0
 SMALL = [(-11.2, 2.4, 1.5, .95, .5), (-5.1, 3.0, 1.2, .8, .45), (-.1, 2.6, 2.0, 1.05, .55), (5.0, 3.1, 1.35, .85, .5),
          (10.9, 2.2, 1.8, 1.0, .55), (12.6, -.6, 1.1, .75, .45)]
 
-def slab(h, w, d, rng):
+def head(row, rng):
+    """A slab's head: its height (cap) and how lopsided it is (tilt)."""
+    w = row[4]; return rng.uniform(.25, .45) * w, rng.uniform(-.25, .25) * w
+
+def slab(h, w, d, rng, cap, tilt):
     """A rune slab's mass: the convex hull of points on a tapering, flat-faced slab with a lopsided round head, buried
     40 cm. Convex, so its cells cut and cap cleanly."""
-    pts = []; tilt = rng.uniform(-.25, .25) * w; cap = rng.uniform(.25, .45) * w
+    pts = []
     for z in np.linspace(-.4, h - cap, 8):
         f = 1 - .22 * max(z, 0) / h; hw = w / 2 * f * rng.uniform(.96, 1.04); hd = d / 2 * (1 - .2 * max(z, 0) / h)
         for x in np.linspace(-hw, hw, 5):
@@ -102,9 +106,9 @@ def core(row, rng, mat, glyphm):
     """The core of a big stone: the slab shrunk under its crust, remeshed and roughened (rough, not polished), with its
     project's sign cut 5-6 cm deep as a chisel's V and a strip of blue light in the bottom of the cut."""
     name, x, y, h, w, d, lean, sk = row
-    bm = slab(h, w, d, rng); bm.to_mesh(me0 := bpy.data.meshes.new(f'rune{name}.solid')); shrink(bm, CRUST)
+    cap, tilt = head(row, rng); bm = slab(h, w, d, rng, cap, tilt); bm.to_mesh(me0 := bpy.data.meshes.new(f'rune{name}.solid')); shrink(bm, CRUST)
     me = bpy.data.meshes.new(f'rune{name}'); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new(f'rune{name}', me); place(o, row); o.data.materials.append(mat); o['solid'] = me0.name
+    o = bpy.data.objects.new(f'rune{name}', me); place(o, row); o.data.materials.append(mat); o['solid'] = me0.name; o['cap'], o['tilt'] = cap, tilt
     rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
     for amp, sc in ((.045, .5), (.02, .12), (.008, .04)):                  # rough fresh rock: shallow hollows, facets, grain
         tx = bpy.data.textures.new(f'rune{name}.n{sc}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
@@ -120,12 +124,116 @@ def core(row, rng, mat, glyphm):
     light = pt.strokes(f'rune{name}.light', segs, fy + .055, fy + .057, .03, centre=(0, zc)); light.data.materials.append(glyphm); light.parent = o
     return o, [light, cutter]
 
+def cells(bm0, seeds, wts):
+    """The slab cut into power-diagram cells (Voronoi with a weight per seed: uneven sizes, still a clean partition):
+    each cell is the slab bisected by the plane between its seed and every other, capped."""
+    out = []
+    for i, si in enumerate(seeds):
+        bm = bm0.copy()
+        for j, sj in enumerate(seeds):
+            if j == i or not bm.verts: continue
+            dv = sj - si; L_ = dv.length; n = dv / L_; c = (sj.length_squared - si.length_squared + wts[i] - wts[j]) / (2 * L_)
+            res = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=n * c, plane_no=n, clear_outer=True)
+            cut = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+            if cut and bm.verts:
+                try: bmesh.ops.edgeloop_fill(bm, edges=cut)
+                except Exception: bmesh.ops.holes_fill(bm, edges=cut)
+        if len(bm.verts) >= 4:                                             # sliver edges and doubled points from the many cuts break the boolean
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
+            bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); out.append(bm)
+        else: bm.free()
+    return out
+
+FIELD = []                              # the rock's one displacement field: chunks share it, so their breaks stay matched
+def field():
+    if not FIELD:
+        for amp, sc in ((.16, .6), (.07, .18), (.024, .05)):            # weathered hollows, eroded facets, grain - as a vector field
+            tx = bpy.data.textures.new(f'runefield{sc}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2; tx.cloud_type = 'COLOR'; FIELD.append((tx, amp))
+    return FIELD
+
+def crust(o, row, rng, mat):
+    """The weathered layer of a big stone in 20-35 chunks: the full slab cut into uneven cells, the core cut out of each
+    (leaving 12-25 cm of crust), remeshed and pushed by the shared field, so every break is rough and still fits its
+    neighbour. The chunks keep the stone's frame (their object space is the stone's: the rune band maps through it)."""
+    name = row[0]; bm0 = bmesh.new(); bm0.from_mesh(bpy.data.meshes[o['solid']]); bm0.normal_update()
+    faces = [f for f in bm0.faces if f.normal.z > -.7]; area = np.array([f.calc_area() for f in faces]); area /= area.sum()
+    n = int(rng.integers(24, 32)); seeds = []
+    for fi in rng.choice(len(faces), n, replace=False, p=area):
+        f = faces[fi]; vs = [v.co for v in f.verts]; b = rng.dirichlet(np.ones(len(vs)))
+        seeds.append(sum((v * float(k) for v, k in zip(vs, b)), Vector()) - f.normal * CRUST * .5)
+    wts = rng.uniform(0, .35, n) ** 2                                      # a few big slabs among the small
+    inner = bpy.data.objects.new(f'rune{name}.inner.cut', o.data.copy()); inner.hide_render = True; inner.display_type = 'WIRE'; place(inner, row)
+    out = []
+    for k, bm in enumerate(cells(bm0, seeds, wts)):
+        me = bpy.data.meshes.new(f'rune{name}.c{k}'); bm.to_mesh(me); bm.free()
+        c = bpy.data.objects.new(me.name, me); place(c, row); c.data.materials.append(mat)
+        bo = c.modifiers.new('core', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.solver = 'MANIFOLD'; bo.object = inner   # EXACT drops whole cells here
+        rm_ = c.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
+        for tx, amp in field():
+            dm = c.modifiers.new(tx.name, 'DISPLACE'); dm.texture = tx; dm.strength = amp; dm.texture_coords = 'GLOBAL'; dm.direction = 'RGB_TO_XYZ'
+        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); out.append(c)
+    bm0.free(); return out, inner
+
+def band_image(o, row, rng, res=(512, 1024)):
+    """The crust's worn rune band as a mask: a border band following the slab's edge up, over the head and down, filled
+    with staves and twigs of our own, rasterised with numpy. Mapped through the stone's object space (x, z)."""
+    name, x, y, h, w, d, lean, sk = row; cap, tilt = o['cap'], o['tilt']; W, H = res; img = np.zeros((H, W), np.float32)
+    X0, X1, Z0, Z1 = -w / 2 - .1, w / 2 + .1, -.4, h + .1; sx, sz = W / (X1 - X0), H / (Z1 - Z0)
+    def seg(a, b, r):
+        ax, az, bx, bz = (a[0] - X0) * sx, (a[1] - Z0) * sz, (b[0] - X0) * sx, (b[1] - Z0) * sz; rp = r * sx
+        i0, i1 = int(max(0, min(ax, bx) - rp - 2)), int(min(W, max(ax, bx) + rp + 2)); j0, j1 = int(max(0, min(az, bz) - rp - 2)), int(min(H, max(az, bz) + rp + 2))
+        if i1 <= i0 or j1 <= j0: return
+        X, Z = np.meshgrid(np.arange(i0, i1) + .5, np.arange(j0, j1) + .5); dx, dz = bx - ax, bz - az; L2 = dx * dx + dz * dz + 1e-9
+        t = np.clip(((X - ax) * dx + (Z - az) * dz) / L2, 0, 1); dd = np.hypot(X - ax - t * dx, Z - az - t * dz)
+        img[j0:j1, i0:i1] = np.maximum(img[j0:j1, i0:i1], np.clip(1.2 - dd / rp, 0, 1))
+    def path(inset):                                                      # the front face's edge, inset: up the left, over the head, down the right
+        hw = lambda z: w / 2 * (1 - .22 * max(z, 0) / h) - inset
+        pts = [(-hw(z), z) for z in np.linspace(.25, h - cap, 10)]
+        top = w / 2 * (1 - .22 * (h - cap) / h) - inset
+        pts += [(top * math.cos(a), h - cap + (cap - inset) * math.sin(a) + tilt * math.cos(a) * math.sin(a)) for a in np.linspace(math.pi, 0, 15)[1:-1]]
+        return pts + [(hw(z), z) for z in np.linspace(h - cap, .25, 10)]
+    for inset in (.12, .36):
+        p_ = path(inset)
+        for a, b in zip(p_[:-1], p_[1:]): seg(a, b, .018)
+    mid = path(.24); L = [0.0] + list(np.cumsum([math.dist(a, b) for a, b in zip(mid[:-1], mid[1:])]))
+    for s_ in np.arange(.4, L[-1] - .3, .3):                               # a rune every 30 cm along the band, upright to it
+        k = int(np.searchsorted(L, s_)) - 1; t = (s_ - L[k]) / max(L[k + 1] - L[k], 1e-6)
+        p0 = Vector(mid[k]).lerp(Vector(mid[k + 1]), t); tg = (Vector(mid[k + 1]) - Vector(mid[k])).normalized(); nm = Vector((-tg.y, tg.x))
+        seg(p0 - nm * .08, p0 + nm * .08, .014)                            # the stave
+        for _ in range(int(rng.integers(1, 3))):
+            a = p0 + nm * rng.uniform(-.06, .06); seg(a, a + nm * rng.choice([-1, 1]) * .06 + tg * rng.choice([-1, 1]) * .06, .012)   # its twigs
+    im = bpy.data.images.new(f'runeband{name}', W, H); px = np.ones((H, W, 4), np.float32); px[..., 0] = px[..., 1] = px[..., 2] = img
+    im.pixels.foreach_set(px.ravel()); im.pack(); return im, (X0, X1, Z0, Z1)
+
+def crust_material(gran, o, row, rng):
+    """The crust's skin: the portal's ten-thousand-winters granite (lichen, moss, streaks, snow), with this stone's rune
+    band cut shallow and worn (dark, bumped) and 'crawl' running a blue light up it, foot to head."""
+    m = pt.stone_material(gran); m.name = f'runecrust{row[0]}'; nt = m.node_tree; L = nt.links.new; N = ak.node; M = pt._math(nt)
+    p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); im, (X0, X1, Z0, Z1) = band_image(o, row, rng)
+    tc = N(nt, 'ShaderNodeTexCoord'); sp = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], sp.inputs[0])
+    cb = N(nt, 'ShaderNodeCombineXYZ'); L(M('DIVIDE', M('SUBTRACT', sp.outputs['X'], X0), X1 - X0), cb.inputs['X']); L(M('DIVIDE', M('SUBTRACT', sp.outputs['Z'], Z0), Z1 - Z0), cb.inputs['Y'])
+    tx = N(nt, 'ShaderNodeTexImage'); tx.image = im; tx.extension = 'CLIP'; L(cb.outputs[0], tx.inputs['Vector'])
+    nv = N(nt, 'ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT'); gm = N(nt, 'ShaderNodeNewGeometry'); L(gm.outputs['Normal'], nv.inputs[0])
+    ns = N(nt, 'ShaderNodeSeparateXYZ'); L(nv.outputs[0], ns.inputs[0]); front = M('LESS_THAN', ns.outputs['Y'], -.55)
+    mask = M('MULTIPLY', tx.outputs['Color'], front)
+    base = p.inputs['Base Color'].links[0].from_socket; mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']
+    L(M('MULTIPLY', mask, .8), mx.inputs['Factor']); L(base, i[0]); i[1].default_value = (.012, .013, .015, 1); L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+    bp = N(nt, 'ShaderNodeBump', Strength=.7, Distance=.012, invert=True); L(mask, bp.inputs['Height'])
+    if p.inputs['Normal'].links: L(p.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])
+    L(bp.outputs['Normal'], p.inputs['Normal'])
+    cr = N(nt, 'ShaderNodeValue'); cr.name = cr.label = 'crawl'                # 0 dark .. 1 lit to the head
+    up = M('MINIMUM', M('MAXIMUM', M('MULTIPLY', M('SUBTRACT', M('MULTIPLY', cr.outputs[0], row[3] + 1.0), sp.outputs['Z']), 3.0), 0.0), 1.0)
+    p.inputs['Emission Color'].default_value = (.08, .3, 1.0, 1); L(M('MULTIPLY', M('MULTIPLY', mask, up), 2.5), p.inputs['Emission Strength'])
+    return m
+
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; stones = []
     cm = core_material(); glyphm = pt.glyph_light(); pt.GLYPHM[0] = glyphm
+    gran = masonry.granite_material('runegranite', dark=(.06, .065, .075), light=(.15, .155, .165), speckle=.25)
     for row in BIG:
-        o, extras = core(row, rng, cm, glyphm); objs += [o] + extras
-        stones.append(dict(core=o, lights=[x for x in extras if x.name.endswith('.light')], row=row, chunks=[]))
+        o, extras = core(row, rng, cm, glyphm); crm = crust_material(gran, o, row, rng); chunks, inner = crust(o, row, rng, crm)
+        objs += [o] + extras + chunks + [inner]
+        stones.append(dict(core=o, lights=[x for x in extras if x.name.endswith('.light')], row=row, chunks=chunks, mat=crm))
     return objs, stones
 
 def check(objs, stones):
@@ -136,6 +244,14 @@ def check(objs, stones):
         if bo is None: bad.append(f"{o.name}: no sign cut"); continue
         bo.show_viewport = False; dg.update(); n0 = len(o.evaluated_get(dg).data.polygons); bo.show_viewport = True; dg.update()
         if n1 - n0 <= 50: bad.append(f"{o.name}: sign cut added only {n1 - n0} faces")
+    def vol(o):
+        bm = bmesh.new(); bm.from_mesh(o.evaluated_get(dg).to_mesh()); v = bm.calc_volume(signed=False); bm.free(); o.evaluated_get(dg).to_mesh_clear(); return v
+    for s in stones:                                                       # the crust whole: 20-35 chunks filling the layer between slab and core
+        n = len(s['chunks'])
+        if not 20 <= n <= 35: bad.append(f"{s['core'].name}: {n} chunks"); continue
+        bm = bmesh.new(); bm.from_mesh(bpy.data.meshes[s['core']['solid']]); vb = bm.calc_volume(); shrink(bm, CRUST); vc = bm.calc_volume(); bm.free()
+        cover = sum(vol(c) for c in s['chunks']) / (vb - vc)
+        if not .93 <= cover <= 1.12: bad.append(f"{s['core'].name}: chunks fill {cover:.2f} of the crust")
     print('RUNES OK' if not bad else 'RUNES FAIL\n  ' + '\n  '.join(bad), flush=True)
     if bad: sys.exit(1)
 
