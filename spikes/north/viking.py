@@ -130,8 +130,11 @@ def plank_material():
         tc = node(nt, 'ShaderNodeTexCoord'); mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1.5, 1.5, 45); L(tc.outputs['Object'], mp.inputs['Vector'])   # grain along the horizontal boards
         nz = node(nt, 'ShaderNodeTexNoise', Scale=1.0, Detail=10.0, Roughness=.7); L(mp.outputs['Vector'], nz.inputs['Vector'])
         ramp = node(nt, 'ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (.1, .102, .108, 1); ramp.color_ramp.elements[1].color = (.27, .275, .29, 1)   # silver-grey, cool
-        L(nz.outputs['Fac'], ramp.inputs['Fac']); L(ramp.outputs['Color'], p.inputs['Base Color']); p.inputs['Roughness'].default_value = .9
-        b = node(nt, 'ShaderNodeBump', Strength=.4); L(nz.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
+        ao = node(nt, 'ShaderNodeAmbientOcclusion', samples=8); ao.inputs['Distance'].default_value = .04
+        dk = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); dk.inputs['Factor'].default_value = 1.0; di = [k for k in dk.inputs if k.type == 'RGBA']
+        L(nz.outputs['Fac'], ramp.inputs['Fac']); L(ramp.outputs['Color'], di[0]); L(ao.outputs['AO'], di[1])   # dark in the board gaps
+        L([k for k in dk.outputs if k.type == 'RGBA'][0], p.inputs['Base Color']); p.inputs['Roughness'].default_value = .9
+        b = node(nt, 'ShaderNodeBump', Strength=.8); L(nz.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
         return m
     return trees.mat('planks', make)
 
@@ -201,13 +204,14 @@ def flame_cards(name, base, w, h, seed, n=3):
     ul = me.uv_layers.new(name='UVMap')
     for li, lp in enumerate(me.loops): ul.data[li].uv = uvs[lp.vertex_index]
     me.materials.append(flame_card_material()); o = bpy.data.objects.new(name, me)
-    o.visible_shadow = False
+    o.visible_shadow = False; o.visible_diffuse = False             # the point lights do the lighting; the cards would wash the wood out
     return o
 
-def coal_material():
-    """Coals and char: black, grey ash on the tops, fine warped cracks glowing 900-1400 K, gated so only some glow, more underneath."""
+def coal_material(ashy=True):
+    """Coals and char: black, grey ash on the tops (ash=False: none, an alligator-skin char instead), fine warped cracks
+    glowing, gated so only some glow, underneath."""
     def make():
-        m = bpy.data.materials.new('coal'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
+        m = bpy.data.materials.new('coal' if ashy else 'charwood'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
         p.inputs['Roughness'].default_value = .9
         tc = node(nt, 'ShaderNodeTexCoord'); g = node(nt, 'ShaderNodeNewGeometry'); nzz = node(nt, 'ShaderNodeSeparateXYZ'); L(g.outputs['Normal'], nzz.inputs['Vector'])
         ashn = node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=4.0); L(tc.outputs['Object'], ashn.inputs['Vector'])
@@ -216,6 +220,10 @@ def coal_material():
         ash = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(up.outputs['Result'], ash.inputs[0]); L(an.outputs['Result'], ash.inputs[1])
         col = node(nt, 'ShaderNodeMix', data_type='RGBA'); ci = [k for k in col.inputs if k.type == 'RGBA']; ci[0].default_value = (.025, .024, .023, 1); ci[1].default_value = (.3, .29, .28, 1)
         L(ash.outputs[0], col.inputs['Factor']); L([k for k in col.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+        if not ashy: col.inputs['Factor'].default_value = 0.0; nt.links.remove(col.inputs['Factor'].links[0])
+        if not ashy: p.inputs['Specular IOR Level'].default_value = .08; p.inputs['Roughness'].default_value = 1.0   # char is dead matte: no sheen of the lit snow
+        al = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); al.inputs['Scale'].default_value = 22.0; L(tc.outputs['Object'], al.inputs['Vector'])   # alligator-skin char
+        ab = node(nt, 'ShaderNodeBump', Strength=.8, Distance=.01); L(al.outputs['Distance'], ab.inputs['Height']); L(ab.outputs['Normal'], p.inputs['Normal'])
         wn = node(nt, 'ShaderNodeTexNoise', Scale=4.0, Detail=3.0); L(tc.outputs['Object'], wn.inputs['Vector'])
         ws = node(nt, 'ShaderNodeVectorMath', operation='SCALE'); ws.inputs['Scale'].default_value = .3; L(wn.outputs['Color'], ws.inputs[0])
         wa = node(nt, 'ShaderNodeVectorMath', operation='ADD'); L(tc.outputs['Object'], wa.inputs[0]); L(ws.outputs[0], wa.inputs[1])
@@ -230,7 +238,7 @@ def coal_material():
         bb = node(nt, 'ShaderNodeBlackbody'); L(tk.outputs['Result'], bb.inputs['Temperature']); L(bb.outputs['Color'], p.inputs['Emission Color'])
         k3 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); k3.inputs[1].default_value = 12.0; L(k2.outputs[0], k3.inputs[0]); L(k3.outputs[0], p.inputs['Emission Strength'])
         return m
-    return trees.mat('coal', make)
+    return trees.mat('coal' if ashy else 'charwood', make)
 
 # ---------------------------------------------------------------- parts
 def pole(p0, p1, r, rng, crook=.04, n=8):
@@ -520,7 +528,7 @@ def camp(seed):
     for k in range(n):                                                  # the ring of stones
         a = 2 * math.pi * k / n + rng.normal(0, .08); o, ps = vg.pebble(seed * 40 + k, rng.uniform(.3, .45))
         vg.place([o, *ps], (math.cos(a) * Rr, math.sin(a) * Rr, 0), rng.uniform(0, 6.3)); objs += [o, *ps]
-    char = coal_material()
+    char = coal_material(ashy=False)
     logs = []
     for k in range(int(rng.integers(3, 5))):                            # charred logs, ends to the middle
         a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); L_ = rng.uniform(.5, .8)
@@ -529,12 +537,19 @@ def camp(seed):
     acc = trees.Acc()
     for k in range(int(rng.integers(10, 16))):
         q = Vector((*rng.normal(0, Rr * .3, 2), .03)); acc.blob(q, rng.uniform(.03, .06), int(rng.integers(999)), flat=.6, subdiv=1, rough=.4)
-    objs.append(acc.build(f'campcoals.v{seed}', coal_material()))
+    objs.append(acc.build(f'campcoals.v{seed}', coal_material(ashy=False)))
     fl = trees.Acc()
     objs.append(flame_cards(f'campflames.v{seed}', Vector((0, 0, .06)), .55, .7, seed))
     objs.append(flame_cards(f'campflames.v{seed}.b', Vector((*rng.normal(0, .1, 2), .06)), .35, .4, seed + 1))
     Lf = bpy.data.lights.new(f'campfire.v{seed}', 'POINT'); Lf.energy = 130; Lf.color = (1, .47, .16); Lf.shadow_soft_size = .2   # ~1900 K, not blowing out the snow
     lo = bpy.data.objects.new(f'campfire.v{seed}', Lf); lo.location = (0, 0, .6); objs.append(lo)
+    try:                                                               # the fire does not light its own wood: char stays black, its cracks glow
+        rc = bpy.data.collections.new(f'firewood.v{seed}')
+        for o in objs:
+            if o.name.startswith(('camplogs', 'campcoals')): rc.objects.link(o)
+        lo.light_linking.receiver_collection = rc
+        for co_ in rc.collection_objects: co_.light_linking.link_state = 'EXCLUDE'
+    except Exception as e: print('light linking unavailable:', e, flush=True)
     az = rng.uniform(0, 360); ca = math.radians(az); a = math.atan2(math.cos(ca), -math.sin(ca)) + rng.uniform(-.6, .6)   # the bench beyond the fire from the camera
     d = Vector((math.cos(a), math.sin(a), 0)); sd = Vector((-d.y, d.x, 0))
     Lb = rng.uniform(2.2, 3.0); Rb = rng.uniform(.18, .24); c = d * (Rr + 1.0) - sd * Lb / 2 + Vector((0, 0, Rb * .6))
@@ -544,7 +559,7 @@ def camp(seed):
         sz = (rng.uniform(.45, .6), rng.uniform(.38, .48), rng.uniform(.35, .45)); q = d * (Rr + 1.0 + k * .1) + sd * (Lb * .5 + .8 + k * .65) * rng.choice([-1, 1])   # by the bench's end, beyond the fire
         cr = crate(f'crate.v{seed}.{k}', sz, seed * 9 + k); M = Matrix.Translation(q + Vector((0, 0, sz[2] / 2 - .03 + k * 0))) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z')
         for o in cr: o.data.transform(M); o.data.update()
-        tmpc = vg.joined_copy(cr[:1], f'tmp.crate{seed}{k}'); cc = kit.snowcap(tmpc, seed + k, depth=.05, cover=.5, voxel=.012, island=.02, peaks=0); cc.parent = None
+        tmpc = vg.joined_copy(cr[:1], f'tmp.crate{seed}{k}'); cc = kit.snowcap(tmpc, seed + k, depth=.035, cover=.5, voxel=.008, island=.02, peaks=0); cc.parent = None
         bpy.data.objects.remove(tmpc); objs += cr + [cc]
     vg.litter(objs, seed, 2.8, keep=vg.bvh_of([o for o in objs if o.type == 'MESH' and o.parent is None]), clumps=(2, 4), avoid=lambda p: p.xy.length < Rr + .3)
     return objs, dict(target=(0, 0, .35), dist=3.8, height=1.5, az=az, lens=32)
