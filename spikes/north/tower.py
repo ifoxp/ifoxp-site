@@ -15,6 +15,7 @@ ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 _argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
 import archkit as ak
+import masonry
 import vignettes as vg, viking, kit, trees
 sys.argv = _argv
 
@@ -30,6 +31,9 @@ WALLS = {'north': ((C, C), (-C, C)), 'west': ((-C, C), (-C, -C)), 'south': ((-C,
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; ph = rng.uniform(0, 100); recs = []; L = 2 * C
+    gran = (masonry.granite_material('granite'), masonry.granite_material('granitefresh', dark=(.16, .165, .18), light=(.3, .31, .33), fresh=True))
+    col, info = masonry.library(np.random.default_rng(seed + 101), gran)   # ~80 prototype stones; every wall block becomes one of them
+    ak.INST = masonry.Placer(info, np.random.default_rng(seed + 202))
     B = ak.Build(inside=lambda V: ((np.abs(V[:, 0]) < RI + .2) & (np.abs(V[:, 1]) < RI + .2)).astype(float))
     WID = {'north': 1, 'west': 2, 'south': 3, 'east': 4, 'n': 5, 'w': 6, 's': 7, 'e': 8}
     def crown(name):                                                       # a broken crown: long runs at one height, dropping in whole chunks
@@ -178,7 +182,7 @@ def build(seed):
             ak.beam(B, 'boards', a_, a_.lerp(b_, ln) + Vector((0, 0, -sag * math.sin(math.pi * ln) * .6)), bw - .015, rng.uniform(.04, .07), rng.uniform(), rng, c=.008, up=up, jitter=.01, chips=1 if not holed else 3)
         if sy < 0:
             hs_ = [(rng.uniform(2, xb - x0 - 3), 0, rng.uniform(.5, 3), 0) for _ in range(4)]; hs_ = [(a, a + rng.uniform(.8, 2.2), b_, b_ + rng.uniform(1, 3)) for a, _, b_, _ in hs_]
-            objs.append(ak.roof_snow('hallsnow', Vector((x0 - .3, 0, rz + .16)), Vector((1, 0, 0)), Vector((0, sy * math.cos(gp), -math.sin(gp))), xb - x0 + .2, (hw + .6) / math.cos(gp), .3, rng, lip=.22, droop=.1, edge=.6, ridge=False, ragged_end=True))
+            pass                                                           # (the roof's snow comes with the rest, from the snow field)
     for k in range(40):                                                    # roof debris on the hall floor under the holes
         q = Vector((rng.uniform(x0 + 4, x1 - 3), rng.uniform(-inner + .6, inner - .6), zf + .1)); a = rng.uniform(0, 6.3); ln = rng.uniform(.8, 2.6)
         ak.beam(B, 'boards', q, q + Vector((math.cos(a) * ln, math.sin(a) * ln, rng.uniform(0, .5))), .28, .06, rng.uniform(), rng, c=.008, jitter=.01)
@@ -247,8 +251,8 @@ def build(seed):
     lw = bpy.data.objects.new('forgebounce', Lw); lw.location = (1.5, -1.0, FLOOR + .3); lw.rotation_euler = (math.pi, 0, 0); objs.append(lw)
     try: lw.visible_camera = False
     except Exception: pass
-    Lk = bpy.data.lights.new('skyfill', 'AREA'); Lk.energy = 3500; Lk.size = 10; Lk.color = (.75, .85, 1.0)   # the open top and the breach let the sky in
-    lk = bpy.data.objects.new('skyfill', Lk); lk.location = (0, 0, 36); objs.append(lk)
+    Lk = bpy.data.lights.new('skyfill', 'AREA'); Lk.energy = 5000; Lk.size = 14; Lk.color = (.75, .85, 1.0)   # the open top and the breach let the sky in
+    lk = bpy.data.objects.new('skyfill', Lk); lk.location = (0, 0, 46); objs.append(lk)
     stone = ak.photo_material('towerstone', 'lichen_rock', sat=.9, val=1.0, normal=.9, lichen=.22, frost=.1, soot=.6, spread=(.72, 1.25), box=3.2, hue=.03, wet=.8, granite=((.05, .06, .078), (.13, .145, .175)))
     mats = dict(stone=stone, stoneb=ak.photo_material('towerbreak', 'lichen_rock', sat=.7, val=1.0, normal=2.0, lichen=0, frost=.05, spread=(.9, 1.1), box=1.6, rough_add=.1, granite=((.22, .23, .25), (.36, .37, .39))),
                 quoin=ak.photo_material('quoin', 'lichen_rock', sat=.8, val=1.0, normal=1.3, lichen=.3, frost=.1, spread=(.85, 1.15), box=2.2, hue=.02, wet=.8, granite=((.08, .09, .11), (.18, .2, .23))),
@@ -264,24 +268,17 @@ def build(seed):
                 iron=viking.iron_material(), char=[ak.photo_material('charwood', 'rough_wood', tint=(.08, .07, .065), sat=.2, val=.5, frost=0, wet=0, rough_add=.1), ak.endgrain_material('charend', base=(.03, .028, .026))],
                 leather=ak.photo_material('leather', 'brown_leather', tint=(.45, .36, .28), sat=.6, val=.6, frost=0, wet=0),
                 water=water_material())
+    mats['proxy'] = mats['stone']
     built = B.build(f'tower{seed}', mats); objs += built
-    Bf = ak.Build()
-    masonry = [o for o in built if o.name.endswith(('.stone', '.core', '.stoneb', '.rubwall', '.quoin', '.quoinb', '.paint', '.boards'))]
-    inbreach = lambda p: p.y > C - 2 and abs(C - p.x - BREACH[0]) < 6 and 9 < p.z < 34
-    objs += ak.snow_tops(masonry, recs, rng, depth=.25, skip=lambda p: not inbreach(p), frag=Bf, chance=.8)
-    lines = []
-    for name, (p0, p1) in WALLS.items():
-        lines.append((Vector(p0) * ((C + .1) / C), Vector(p1) * ((C + .1) / C), TW + .1))
-        b0, b1 = Vector(p0) * ((C + TW / 2 + .35) / C), Vector(p1) * ((C + TW / 2 + .35) / C); lines.append((b0, b1, .62, zband[0] + zband[1] + .9))
-    x0_, x1_, hw_, T_, _ = HALL
-    lines += [((x0_ + 1, hw_), (x1_, hw_), T_), ((x0_ + 1, -hw_), (x1_, -hw_), T_), ((x1_, -hw_), (x1_, hw_), T_)]
-    tx, ty, th_, tt = TURRET; tc = th_ - tt / 2
-    lines += [((tx + tc, ty + tc), (tx - tc, ty + tc), tt), ((tx - tc, ty + tc), (tx - tc, ty - tc), tt), ((tx - tc, ty - tc), (tx + tc, ty - tc), tt), ((tx + tc, ty - tc), (tx + tc, ty + tc), tt)]
-    lines += [(a.to_2d(), b.to_2d(), w, zf) for (a, b, w, zf) in glines]
-    objs += ak.snow_ridges(masonry, lines, rng)
-    built += Bf.build(f'towerfrag{seed}', dict(stone=stone)); objs += built[-1:]
+    objs.append(ak.INST.build(f'towerstones{seed}', col)); ak.INST = None
     for o in built:
-        if o.name.endswith(('.stone', '.stoneb')): ak.weather(o, level=2, amp=.025, size=.35, simple=True)   # uneven faces, crisp arrises
+        if o.name.endswith('.proxy'): o.hide_render = True; o.hide_viewport = False   # the boxes only steer snow and rays
+        if o.name.endswith(('.stone', '.stoneb')): ak.weather(o, level=2, amp=.025, size=.35, simple=True)   # lintels, slabs: uneven faces, crisp arrises
+    # snow: one field over everything open to the sky (research: fused balls, closed, opened, smoothed), lips over the edges
+    solid = [o for o in built if o.name.endswith(('.proxy', '.stone', '.core', '.rubwall', '.paint', '.boards', '.timber', '.flags'))]
+    inside = lambda p: abs(p.x) < RI - .2 and abs(p.y) < RI - .2 and p.z < 31     # not on the tower's floor, steps and galleries
+    pts, rad = ak.snow_points(solid, (-16.0, -15.5, HALL[1] + 1.5, 15.5), rng, step=.13, skip=lambda p: p.z < .45 or inside(p))
+    objs.append(ak.snow_sdf(f'towersnow{seed}', pts, rad, voxel=.05, close=.22))
     return objs
 
 def flags(B, rng, x0, x1, y0, y1, z):

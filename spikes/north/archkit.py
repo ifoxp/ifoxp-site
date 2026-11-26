@@ -110,9 +110,22 @@ def _damage(layer, s, z, R, L, hc, top, cut, rng, wp):
     if layer < 2 and not edge and base > .34 and rng.random() < .035: return None   # a block fallen out of the face
     return d
 
+INST = None   # a masonry.Placer: when set, wall blocks render as prototype stone instances and the boxes become a hidden proxy
+
 def _block(B, key, M, layer, L, d, hc, dmg, chamfer, rng, taper=0.0):
     """One block of a wall with its damage: tilt, out of line, chipped corners, a broken end, cracked through."""
     gap = .012 if layer < 2 else .0
+    if INST is not None and layer < 2:
+        Mi = M @ Matrix.Translation((0, rng.normal(0, .004 + .03 * dmg ** 2), rng.normal(0, .01 * dmg))) @ Matrix.Rotation(rng.normal(0, .01 + .05 * dmg ** 2), 4, 'X') @ Matrix.Rotation(rng.normal(0, .01 + .04 * dmg ** 2), 4, 'Y') @ Matrix.Rotation(rng.normal(0, .004 + .02 * dmg ** 2), 4, 'Z')
+        if dmg > .65 and L > .7 and rng.random() < .55:                    # shattered: two pieces left of three
+            f = rng.uniform(.3, .6); keep = rng.random() < .5
+            for (xc, Lk) in (((-L / 2 + L * f / 2), L * f - .03), ((L * f / 2), L * (1 - f) - .03)):
+                if keep: keep = False; continue
+                INST.add(Mi @ Matrix.Translation((xc, 0, -rng.uniform(0, .04))) @ Matrix.Rotation(rng.normal(0, .06), 4, 'Y'), (Lk, d * rng.uniform(.8, 1.0), (hc - gap) * rng.uniform(.8, 1.0)), broken=True)
+        else:
+            INST.add(Mi, (L - gap - .01, d - .01, hc - gap - .01), broken=dmg > .65 and rng.random() < .7)
+        cbox(B, 'proxy', M, (L - gap, d, hc - gap), chamfer, 0.5, rng, taper=taper)
+        return
     if layer == 2:
         cbox(B, key, M, (L, d, hc), .02, float(rng.uniform(0, 1)), rng, tex=1.6, jitter=.03, taper=taper); return
     M = M @ Matrix.Translation((0, rng.normal(0, .004 + .03 * dmg ** 2), rng.normal(0, .01 * dmg))) @ Matrix.Rotation(rng.normal(0, .008 + .05 * dmg ** 2), 4, 'X') @ Matrix.Rotation(rng.normal(0, .008 + .04 * dmg ** 2), 4, 'Y') @ Matrix.Rotation(rng.normal(0, .02 * dmg ** 2), 4, 'Z')
@@ -146,7 +159,10 @@ def rubble(B, key, rng, c, R, H, n, size=(.2, .8)):
         r = R * math.sqrt(rng.random()); a = rng.uniform(0, 2 * math.pi); sz = rng.uniform(*size) * (1.2 - .6 * k / n)
         z = c.z + H * max(0.0, 1 - r / R) ** 1.3 * rng.uniform(.6, 1.0) - sz * .25
         M = Matrix.Translation(c + Vector((math.cos(a) * r, math.sin(a) * r, z))) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z') @ Matrix.Rotation(rng.normal(0, .5), 4, 'X') @ Matrix.Rotation(rng.normal(0, .5), 4, 'Y')
-        cbox(B, key, M, (sz * rng.uniform(.8, 1.8), sz * rng.uniform(.6, 1.0), sz * rng.uniform(.4, .8)), .04, float(rng.uniform(0, 1)), rng, tex=1.6,
+        dims = (sz * rng.uniform(.8, 1.8), sz * rng.uniform(.6, 1.0), sz * rng.uniform(.4, .8))
+        if INST is not None:
+            INST.add(M, dims, broken=rng.random() < .6); cbox(B, 'proxy', M, dims, .04, .5, rng); continue
+        cbox(B, key, M, dims, .04, float(rng.uniform(0, 1)), rng, tex=1.6,
              jitter=.02, chips=int(rng.integers(2, 5)), chip=(.04, .2 * sz + .05), ragged=rng.uniform(.1, .4))
 
 def stone_wall(B, rng, p0, p1, T, z0, z1, cut=None, top=None, skin=(.7, .6), course=(.55, .9), length=(1.0, 2.0),
@@ -274,6 +290,7 @@ def snow_banks(gr, rects, rng, H=.9, reach=2.6, half=(40, 30), res=.2, wind=(.4,
     nz = np.array([[noise.noise(Vector((x * .18, y * .18, ph))) for x in xs[0]] for y in ys[:, 0]])
     fine = np.array([[noise.noise(Vector((x * 1.6, y * 1.6, ph + 7))) for x in xs[0]] for y in ys[:, 0]])
     h = H * (1 + .6 * nz) * (1 - kit.smoothstep(0, 1, d / R)) ** 2.0
+    h += .35 * (1 - kit.smoothstep(0, .9, d)) ** 2                        # a fillet curling up the wall: no hard seam where it meets the stone
     edge = kit.smoothstep(0, 2.0, np.minimum(half[0] - np.abs(xs - cx0), half[1] - np.abs(ys - cy0)))
     z = (h + .03 * fine) * edge
     z = np.where(d < -.05, -.05, z)
@@ -426,6 +443,83 @@ def snow_ridges(objs, lines, rng, name='ridgesnow', depth=(.2, .4), step=.15, ac
                     k0 = a * across + j; fs.append((k0, k0 + across, k0 + across + 1, k0 + 1))
             Bs.add('snow', vs, fs, [[(0, 0)] * 4] * len(fs), .5, smooth=True)
     return Bs.build(name, dict(snow=snow()))
+
+def snow_sdf(name, pts, radii, voxel=.05, close=.12, open_=.07, smooth=4, mat=None):
+    """One snow mass from many overlapping balls (research: Real Snow fuses metaballs; Blender 5 SDF grids): the
+    points' signed distance field is closed (welds neighbours into one blanket), opened (rounds peaks into domes),
+    smoothed, and meshed once."""
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(p) for p in pts], [], []); me.update()
+    a = me.attributes.new('radius', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.array(radii, np.float32))
+    o = bpy.data.objects.new(name, me)
+    ng = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    N = ng.nodes; L = ng.links.new
+    gi = N.new('NodeGroupInput'); go = N.new('NodeGroupOutput')
+    ra = N.new('GeometryNodeInputNamedAttribute'); ra.data_type = 'FLOAT'; ra.inputs['Name'].default_value = 'radius'
+    ps = N.new('GeometryNodePointsToSDFGrid'); ps.inputs['Voxel Size'].default_value = voxel
+    L(gi.outputs[0], ps.inputs['Points']); L(ra.outputs['Attribute'], ps.inputs['Radius']); g = ps.outputs[0]
+    for dist in (close, -close, -open_, open_):
+        of = N.new('GeometryNodeSDFGridOffset'); of.inputs['Distance'].default_value = dist; L(g, of.inputs['Grid']); g = of.outputs[0]
+    lp = N.new('GeometryNodeSDFGridLaplacian'); lp.inputs['Iterations'].default_value = smooth; L(g, lp.inputs['Grid']); g = lp.outputs[0]
+    gm = N.new('GeometryNodeGridToMesh'); gm.inputs['Threshold'].default_value = 0.0; gm.inputs['Adaptivity'].default_value = .15; L(g, gm.inputs['Grid'])
+    sm = N.new('GeometryNodeSetMaterial'); sm.inputs['Material'].default_value = mat or snow(); L(gm.outputs[0], sm.inputs['Geometry'])
+    sh = N.new('GeometryNodeSetShadeSmooth'); L(sm.outputs[0], sh.inputs['Geometry']); L(sh.outputs[0], go.inputs[0])
+    o.modifiers.new('snow', 'NODES').node_group = ng
+    print('SNOWSDF', name, len(pts), 'balls', flush=True)
+    return o
+
+def snow_points(objs, area, rng, step=.12, T=(.22, .4), up=.55, skip=None, lip=True, zmax=80.0):
+    """Balls for snow_sdf: rays straight down on a grid over area (x0, y0, x1, y1) find every up-facing surface open to
+    the sky; each hit gets a ball sitting on it. Where the neighbouring hit drops away (an edge) the ball is pushed out
+    and down and swollen: a lip that droops over the edge, broken by noise along it; patches thin out with the wind."""
+    from mathutils.bvhtree import BVHTree
+    import bmesh
+    bm = bmesh.new()
+    for o in objs:
+        if o.type == 'MESH': t = o.data.copy(); t.transform(o.matrix_world); bm.from_mesh(t); bpy.data.meshes.remove(t)
+    bv = BVHTree.FromBMesh(bm); bm.free(); ph = rng.uniform(0, 50)
+    x0, y0, x1, y1 = area; nx, ny = int((x1 - x0) / step) + 1, int((y1 - y0) / step) + 1
+    Z = np.full((ny, nx), np.nan); NZ = np.zeros((ny, nx))
+    for j in range(ny):
+        for i in range(nx):
+            x, y = x0 + i * step, y0 + j * step
+            hit = bv.ray_cast(Vector((x, y, zmax)), Vector((0, 0, -1)), zmax + 5)
+            if hit[0] is None or hit[1].z < up: continue
+            if skip and skip(hit[0]): continue
+            Z[j, i] = hit[0].z; NZ[j, i] = hit[1].z
+    Zf = Z.copy()                                                          # snow bridges gaps up to ~30 cm (between boards, joints)
+    for j in range(ny):
+        for i in range(nx):
+            for (dj, di) in ((0, 1), (1, 0)):
+                for k in (1, 2):
+                    a_ = (j - dj * k, i - di * k); b_ = (j + dj * k, i + di * k)
+                    if min(a_) < 0 or a_[0] >= ny or a_[1] >= nx or b_[0] >= ny or b_[1] >= nx: continue
+                    za, zb_ = Z[a_], Z[b_]
+                    if np.isnan(za) or np.isnan(zb_) or abs(za - zb_) > .12: continue
+                    zm = (za + zb_) / 2
+                    if np.isnan(Z[j, i]) or Z[j, i] < zm - .12: Zf[j, i] = zm if np.isnan(Zf[j, i]) else max(Zf[j, i], zm)
+    Z = Zf
+    pts, rad = [], []
+    for j in range(ny):
+        for i in range(nx):
+            z = Z[j, i]
+            if np.isnan(z): continue
+            near = sum(1 for dj in (-1, 0, 1) for di in (-1, 0, 1) if 0 <= j + dj < ny and 0 <= i + di < nx and not np.isnan(Z[j + dj, i + di]) and abs(Z[j + dj, i + di] - z) < .15)
+            if near < 8: continue                                          # a ledge under ~35 cm deep: snow does not stay on it
+            x, y = x0 + i * step, y0 + j * step
+            thin = float(kit.smoothstep(-.55, -.15, noise.noise(Vector((x * .7, y * .7, ph)))))       # wind breaks every half metre to two
+            if thin < .05: continue
+            t = rng.uniform(*T) * (.6 + .4 * thin)
+            p = Vector((x, y, z + t * .35)); r = t * .75
+            if lip:
+                out = Vector((0, 0, 0))
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    jj, ii = j + dj, i + di
+                    if not (0 <= jj < ny and 0 <= ii < nx) or np.isnan(Z[jj, ii]) or Z[jj, ii] < z - .3: out += Vector((di, dj, 0))
+                if out.length > 0 and noise.noise(Vector((x * 1.4, y * 1.4, ph + 3))) > -.25:
+                    out.normalize(); p += out * t * .45 - Vector((0, 0, t * .3)); r *= 1.3
+            pts.append(p); rad.append(r)
+    return pts, rad
 
 def arch(B, rng, key, theta, R_out, R_in, half, z_spring, ring=.6, n=None, chamfer=.05):
     """Voussoirs through the full thickness of a round wall over an opening `half` wide (arc length at the outer face)
