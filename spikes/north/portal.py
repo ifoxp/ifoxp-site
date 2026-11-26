@@ -14,7 +14,7 @@
 import bpy, bmesh, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from mathutils import Vector, Matrix, noise
+from mathutils import Vector, Matrix, Quaternion, noise
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODE = ARGS[0] if ARGS else 'sheet'
 _argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
@@ -27,8 +27,8 @@ DAIS = .6                               # the low dais' top
 W2, HS, HA, PT = 1.95, 7.0, 8.4, .32    # the door: half width, height at the sides and at the apex (about 1 : 2.2), plank thickness
 NP = 7                                  # planks
 SIG = (0.0, 4.9, 1.5)                   # the sigil on the door: x, z (above the dais) and outer radius
-END = 172                               # frames (24 fps)
-KEY = dict(stir=(18, 30), start=42, step=5, fly=8, dur=22, sigil=(126, 144), carve=(134, 152), mist=(138, 162), sparks=(144, 172))
+END = 150                               # frames (24 fps); animate() sets it from the last landing
+KEY = dict()                            # the light's moments, set by animate() from the last landing
 
 def top(x):
     """The door's rounded head: a circle through the side tops and the apex."""
@@ -92,7 +92,7 @@ def door_material():
     cut = M('MULTIPLY', M('MAXIMUM', carving, sig), front)
     base = p.inputs['Base Color'].links[0].from_socket
     oi = N(nt, 'ShaderNodeObjectInfo'); pt = N(nt, 'ShaderNodeHueSaturation'); L(base, pt.inputs['Color']); L(M('MULTIPLY_ADD', oi.outputs['Random'], .3, .85), pt.inputs['Value'])   # each plank its own grey
-    gv = N(nt, 'ShaderNodeHueSaturation'); gv.inputs['Value'].default_value = .62; L(pt.outputs['Color'], gv.inputs['Color'])   # the groove floor: the same wood in shadow
+    gv = N(nt, 'ShaderNodeHueSaturation'); gv.inputs['Value'].default_value = .45; L(pt.outputs['Color'], gv.inputs['Color'])   # the groove floor: the same wood in shadow
     dk = N(nt, 'ShaderNodeMix', data_type='RGBA'); di = [k for k in dk.inputs if k.type == 'RGBA']; L(cut, dk.inputs['Factor'])
     L(pt.outputs['Color'], di[0]); L(gv.outputs['Color'], di[1]); c = [k for k in dk.outputs if k.type == 'RGBA'][0]
     def mix(f, a, b):                                                      # ten thousand winters on the wood
@@ -104,7 +104,7 @@ def door_material():
     cn = N(nt, 'ShaderNodeTexNoise', Scale=1.0, Detail=3.0); L(cm.outputs[0], cn.inputs['Vector'])
     crack = M('LESS_THAN', M('ABSOLUTE', M('SUBTRACT', cn.outputs['Fac'], .5)), .012)   # long splits down the grain
     c = mix(M('MULTIPLY', crack, .95), c, (.012, .011, .01))
-    rot = ramp(M('SUBTRACT', 1.1, z), 0, .9); c = mix(M('MULTIPLY', rot, .8), c, (.06, .062, .05))   # rotted dark at the foot
+    rot = ramp(M('SUBTRACT', 1.1, z), 0, .7); c = mix(M('MULTIPLY', rot, .95), c, (.045, .047, .038))   # rotted dark at the foot
     mz = N(nt, 'ShaderNodeTexNoise', Scale=2.2, Detail=5.0); L(dpv.outputs[0], mz.inputs['Vector'])
     c = mix(M('MULTIPLY', M('MULTIPLY', ramp(M('SUBTRACT', 1.6, z), 0, .8), ramp(mz.outputs['Fac'], .5, .6)), .9), c, (.07, .1, .045))   # moss creeping up from the snow
     ln = N(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=8.0, Roughness=.75); L(dpv.outputs[0], ln.inputs['Vector'])
@@ -120,11 +120,15 @@ def door_material():
     ph = M('MULTIPLY', sigv.outputs[0], 2 * math.pi); rr = R - .17                # the pen: a round point riding the ring, a soft glow round it
     tx, tz = M('SUBTRACT', u, M('MULTIPLY', M('SINE', ph), rr)), M('SUBTRACT', v, M('MULTIPLY', M('COSINE', ph), rr))
     td = M('SQRT', M('ADD', M('MULTIPLY', tx, tx), M('MULTIPLY', tz, tz)))
-    tip = M('MULTIPLY', M('ADD', M('MULTIPLY', M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', td, .09), 1.0)), 20.0), M('MULTIPLY', M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', td, .45), 1.0)), 2.5)), drawing)
-    trail = M('MULTIPLY', M('MULTIPLY', sig, drawn), M('MULTIPLY', M('MAXIMUM', M('SUBTRACT', 1.0, M('DIVIDE', M('SUBTRACT', sigv.outputs[0], ang), .15)), 0.0), drawing))   # white-hot behind the pen, cooling to blue
+    tip = M('MULTIPLY', M('ADD', M('MULTIPLY', M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', td, .03), 1.0)), 14.0), M('MULTIPLY', M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', td, .4), 1.0)), 1.6)), drawing)   # a small hot core in a soft glow
+    trail = M('MULTIPLY', M('MULTIPLY', sig, drawn), M('MULTIPLY', M('POWER', M('MAXIMUM', M('SUBTRACT', 1.0, M('DIVIDE', M('SUBTRACT', sigv.outputs[0], ang), .3)), 0.0), 2.0), drawing))   # hot behind the pen, cooling to blue over a third of the ring
     halo = M('MULTIPLY', band(r, R - .17, .45), M('MULTIPLY', drawn, sigv.outputs[0]))
-    lit = M('ADD', M('ADD', M('MULTIPLY', M('MULTIPLY', sig, drawn), 8.0), M('MULTIPLY', halo, 1.1)), M('ADD', M('ADD', tip, M('MULTIPLY', trail, 10.0)), M('MULTIPLY', carving, M('MULTIPLY', carv.outputs[0], 5.0))))
-    p.inputs['Emission Color'].default_value = (.15, .45, 1.0, 1); L(M('MULTIPLY', lit, front), p.inputs['Emission Strength'])
+    rp = N(nt, 'ShaderNodeValue'); rp.name = rp.label = 'ringpre'; br = N(nt, 'ShaderNodeValue'); br.name = br.label = 'breath'
+    bn = N(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=1.5, Detail=2.0); L(dpv.outputs[0], bn.inputs['Vector']); L(br.outputs[0], bn.inputs['W'])
+    breathe = M('MULTIPLY_ADD', bn.outputs['Fac'], .5, .5)                    # the light breathes along the strokes
+    leak = M('MULTIPLY', crack, M('MULTIPLY', carv.outputs[0], .5))           # light seeping out of the splits
+    lit = M('ADD', M('ADD', M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', sig, drawn), breathe), 5.0), M('MULTIPLY', halo, .8)), M('ADD', M('ADD', tip, M('MULTIPLY', trail, 6.0)), M('ADD', M('MULTIPLY', M('MULTIPLY', carving, breathe), M('MULTIPLY', carv.outputs[0], 3.0)), M('ADD', leak, M('MULTIPLY', M('MULTIPLY', sig, rp.outputs[0]), .05)))))
+    p.inputs['Emission Color'].default_value = (.08, .3, 1.0, 1); L(M('MULTIPLY', lit, front), p.inputs['Emission Strength'])
     return m
 
 def stone_material(gran):
@@ -169,25 +173,27 @@ def stone_material(gran):
 def glyph_light():
     """The light in the bottom of a cut glyph: blue, with 'pre' (the stir) and 'glow' (the activation) as its strength."""
     m = bpy.data.materials.new('glyphlight'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = ak.node; M = _math(nt)
-    out = N(nt, 'ShaderNodeOutputMaterial'); em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.15, .45, 1.0, 1)
+    out = N(nt, 'ShaderNodeOutputMaterial'); em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.08, .3, 1.0, 1)
     pre = N(nt, 'ShaderNodeValue'); pre.name = pre.label = 'pre'; glow = N(nt, 'ShaderNodeValue'); glow.name = glow.label = 'glow'
-    L(M('ADD', M('MULTIPLY', glow.outputs[0], 3.0), M('MULTIPLY', pre.outputs[0], 3.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    L(M('ADD', M('MULTIPLY', glow.outputs[0], 1.8), M('MULTIPLY', pre.outputs[0], 2.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
     return m
 
 GLYPHM = [None]   # the glyph light material, for animate()
-GLYPHS = {1: [((0, .26), (.26, 0)), ((.26, 0), (0, -.26)), ((0, -.26), (-.26, 0)), ((-.26, 0), (0, .26)), ((-.05, 0), (.05, 0))],   # lozenge with an eye
+GLYPHS = {1: [((0, .26), (.26, 0)), ((.26, 0), (0, -.26)), ((0, -.26), (-.26, 0)), ((-.26, 0), (0, .26))],                       # lozenge (its eye: a round pupil, cut below)
           2: [((-.24, -.24), (.24, .24)), ((-.24, .24), (.24, -.24))],                                                         # cross
           3: [((0, -.32), (0, .32)), ((-.15, .16), (.15, .16)), ((-.15, -.16), (.15, -.16))]}                                 # barred stave
 
-def strokes(name, segs, y0, y1, w, centre=(0, 0)):
-    """Boxes along 2-D strokes (x, z) from y0 to y1: the cutter of a carving, or (y0 ~ y1) its strip of light."""
+def strokes(name, segs, y0, y1, w, centre=(0, 0), vee=1.0):
+    """Boxes along 2-D strokes (x, z) from y0 to y1: the cutter of a carving, or (y0 ~ y1) its strip of light. vee < 1
+    narrows the far end (y1) to that fraction and pulls its ends in: a chisel's V groove with tapered ends."""
     vs, fs = [], []
     for (a, b) in segs:
         a, b = Vector(a) + Vector(centre), Vector(b) + Vector(centre); d = (b - a); L_ = d.length
-        u = d / L_ if L_ > 1e-6 else Vector((1, 0)); n = Vector((-u.y, u.x)) * w / 2; a, b = a - u * w / 2, b + u * w / 2
+        u = d / L_ if L_ > 1e-6 else Vector((1, 0)); n = Vector((-u.y, u.x)) * w / 2
         k = len(vs)
-        for p in (a - n, b - n, b + n, a + n):
-            for y in (y0, y1): vs.append((p.x, y, p.y))
+        for sn, se in ((-1, -1), (-1, 1), (1, 1), (1, -1)):              # corners: side, end
+            for y, f in ((y0, 1.0), (y1, vee)):
+                q = (a if se < 0 else b) + u * se * w / 2 * (1 if f == 1.0 else .3) + n * sn * f; vs.append((q.x, y, q.y))
         fs += [(k, k + 2, k + 4, k + 6), (k + 1, k + 7, k + 5, k + 3), (k, k + 1, k + 3, k + 2), (k + 2, k + 3, k + 5, k + 4), (k + 4, k + 5, k + 7, k + 6), (k + 6, k + 7, k + 1, k)]
     me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update(); me.validate(); return bpy.data.objects.new(name, me)
 
@@ -242,7 +248,7 @@ RIGHT = [   ( .95, 2.25, 2.40, 2.00, 1.70, -.05, 0,   .05, .30),     # the right
             ( .80, 1.40, 1.62, 1.55, 1.45,  .09, 0,   .25, .05),
             ( .57, 1.55, 1.45, 1.30, 1.30, -.07, 0,   .10, .20),
             ( .65, 1.35, 1.52, 1.45, 1.35,  .05, 3,   .25, .10)]
-GAP, JOINT = .045, .025                 # the stones stand this far off the door, and off each other at the joints
+GAP, JOINT = .06, .025                  # the stones stand this far off the door, and off each other at the joints
 
 def edge(s):
     """The door's edge as a path from the left foot (s = 0) up, over the head and down to the right foot: the point
@@ -272,7 +278,7 @@ def carving_cutter():
     o.hide_render = True; o.display_type = 'WIRE'
     return o
 
-def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch, mark, rng):
+def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch, mark, rng, crown=False, crisp=False):
     """One stone of the frame: its inner face follows the door's edge from s0 to s1, its joints run out along the
     edge's normals, its outer face steps through ra, rm, rb; three corners spalled off by age, chamfered, remeshed and
     dented; a marked stone has its glyph cut 5-10 cm into the face with a strip of light in the bottom of the cut.
@@ -286,8 +292,8 @@ def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch, mark, rng):
     ex = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=Vector((0, depth, 0)), verts=[v for v in ex['geom'] if isinstance(v, bmesh.types.BMVert)])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     outs = [Vector((q.x - c2.x, q.y - c2.y)) for q in outer]
-    for _ in range(3):                                                     # corners spalled off by ten thousand winters
-        q = outs[int(rng.integers(len(outs)))]; ys = rng.choice([-1, 1]); k = Vector((q.x, ys * depth / 2, q.y))
+    for _ in range(0 if crisp else 3):                                     # corners spalled off by ten thousand winters (never the keystone's point)
+        q = outs[int(rng.choice([0, 1, 3, 4] if crown else range(len(outs))))]; ys = rng.choice([-1, 1]); k = Vector((q.x, ys * depth / 2, q.y))   # the crown's apex and the arch's inner line stay crisp
         n = (Vector((q.x, 0, q.y)).normalized() + Vector((0, ys * .9, 0)) + Vector(rng.normal(0, .3, 3))).normalized(); dd = rng.uniform(.12, .28)
         res = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=k - n * dd, plane_no=n, clear_outer=True)
         cut = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
@@ -296,17 +302,23 @@ def frame_stone(name, s0, s1, ra, rm, rb, depth, dy, cl, ch, mark, rng):
     o = bpy.data.objects.new(name, me)
     bv = o.modifiers.new('bevel', 'BEVEL'); bv.width = .035; bv.segments = 2; bv.limit_method = 'ANGLE'
     rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
-    for amp, sc in ((.13, .45), (.05, .16), (.014, .05)):               # weathered hollows, eroded facets, grain
+    for amp, sc in ((.1, .45), (.045, .16), (.014, .05)):               # weathered hollows, eroded facets, grain
         tx = bpy.data.textures.new(f'{name}.n{sc}', 'CLOUDS'); tx.noise_scale = sc; tx.noise_depth = 2
-        d = o.modifiers.new(f'd{sc}', 'DISPLACE'); d.texture = tx; d.strength = amp; d.texture_coords = 'LOCAL'                 # the dents fly with the stone
+        d = o.modifiers.new(f'd{sc}', 'DISPLACE'); d.texture = tx; d.strength = amp * (.5 if crisp else 1.0); d.texture_coords = 'LOCAL'                 # the dents fly with the stone
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
     extras = []
     if mark:                                                               # the glyph, cut in after the dents so its walls stay crisp
-        cutter = strokes(f'{name}.cut', GLYPHS[mark], -depth / 2 - .25, -depth / 2 + .1, .08); cutter.hide_render = True; cutter.display_type = 'WIRE'
+        cutter = strokes(f'{name}.cut', GLYPHS[mark], -depth / 2 - .25, -depth / 2 + .1, .1, vee=.15); cutter.hide_render = True; cutter.display_type = 'WIRE'   # a chisel's V
+        if mark == 1:
+            pu = ring(f'{name}.pupil', [(.001, .07)], None, (0, 0), -depth / 2 - .25, -depth / 2 + .1); bm_ = bmesh.new(); bm_.from_mesh(cutter.data); bm_.from_mesh(pu.data); bm_.to_mesh(cutter.data); bm_.free()
         bo = o.modifiers.new('glyph', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'; bo.object = cutter
         try: bo.use_self = True
         except AttributeError: pass
-        light = strokes(f'{name}.light', GLYPHS[mark], -depth / 2 + .088, -depth / 2 + .09, .055)
+        rim = o.modifiers.new('rim', 'BEVEL'); rim.width = .012; rim.segments = 2; rim.limit_method = 'ANGLE'   # the cut's rim worn round
+        tx = bpy.data.textures.new(f'{name}.rim', 'CLOUDS'); tx.noise_scale = .03; dr = o.modifiers.new('rimwear', 'DISPLACE'); dr.texture = tx; dr.strength = .005; dr.texture_coords = 'LOCAL'
+        light = strokes(f'{name}.light', GLYPHS[mark], -depth / 2 + .055, -depth / 2 + .057, .03)   # deep in the V, where the walls meet
+        if mark == 1:
+            pl = ring(f'{name}.pl', [(.001, .05)], None, (0, 0), -depth / 2 + .055, -depth / 2 + .057); bm_ = bmesh.new(); bm_.from_mesh(light.data); bm_.from_mesh(pl.data); bm_.to_mesh(light.data); bm_.free()
         extras = [cutter, light]
     return o, Vector((c2.x, dy, c2.y + DAIS)), extras
 
@@ -322,18 +334,18 @@ def mist_material():
     r = M('MULTIPLY', M('SQRT', M('ADD', M('MULTIPLY', dx, dx), M('MULTIPLY', dz, dz))), 2.0)
     fall = N(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); fall.inputs['From Min'].default_value = 1.0; fall.inputs['From Max'].default_value = .25; L(r, fall.inputs['Value'])
     dens = N(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); dens.inputs['From Min'].default_value = .38; dens.inputs['From Max'].default_value = .72; L(nz.outputs['Fac'], dens.inputs['Value'])
-    a = M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', dens.outputs['Result'], fall.outputs['Result']), mv.outputs[0], clamp=True), .85)
-    em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.2, .45, 1.0, 1); em.inputs['Strength'].default_value = 1.2
+    a = M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', dens.outputs['Result'], fall.outputs['Result']), mv.outputs[0], clamp=True), .6)
+    em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.25, .5, 1.0, 1); em.inputs['Strength'].default_value = 1.0
     tr = N(nt, 'ShaderNodeBsdfTransparent'); ad = N(nt, 'ShaderNodeAddShader'); L(tr.outputs[0], ad.inputs[0]); L(em.outputs[0], ad.inputs[1])   # additive: light on top of what is behind
     mx = N(nt, 'ShaderNodeMixShader'); L(a, mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(ad.outputs[0], mx.inputs[2])
     L(mx.outputs[0], out.inputs['Surface'])
     return m
 
-def sparks(n=150, seed=0):
+def sparks(n=80, seed=0):
     """Sparks rising off the door: points with their own speed and phase, carried up and wrapped by Scene Time, drawn as
     tiny glowing spheres; 'amount' (a Value in the node group) scales them in."""
     rng = np.random.default_rng(seed); me = bpy.data.meshes.new('sparks')
-    pts = np.stack([rng.uniform(-W2 + .1, W2 - .1, n), rng.uniform(-.6, -.18, n), rng.uniform(0, 1, n)], -1); me.from_pydata(pts.tolist(), [], [])   # off the door's face only
+    pts = np.stack([rng.normal(0, W2 * .55, n).clip(-W2 - .5, W2 + .5), rng.uniform(-.7, -.18, n), rng.uniform(0, 1, n)], -1); me.from_pydata(pts.tolist(), [], [])   # off the door's face, a few drifting past its edges
     o = bpy.data.objects.new('sparks', me); ng = bpy.data.node_groups.new('sparks', 'GeometryNodeTree')
     ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
     Nn = ng.nodes; L = ng.links.new
@@ -382,7 +394,7 @@ def build(seed):
     for side, rows in runs:
         for k, (s0, (al, ra, rm, rb, depth, dy, mark, cl, ch)) in enumerate(rows):
             if side == 'R': ra, rb, cl, ch = rb, ra, ch, cl                # the right side runs foot upwards in the table, downwards along the edge
-            o, c, extras = frame_stone(f'stone{side}{k}', s0, s0 + al, ra, rm, rb, depth, dy, cl, ch, mark, rng)
+            o, c, extras = frame_stone(f'stone{side}{k}', s0, s0 + al, ra, rm, rb, depth, dy, cl, ch, mark, rng, crown=side == 'H', crisp=side == 'H' and k == len(HEAD) // 2)
             o.location = c; o.data.materials.append(slabm); objs.append(o)
             for x in extras:
                 x.parent = o; objs.append(x)
@@ -411,9 +423,9 @@ def build(seed):
         pieces.append(dict(objs=ob, centre=Vector((0, -PT / 2, DAIS + zb)), seq=nl * .5 + 3.0 + .4 * k, kind='band', size=.2))
     # mist: puffs before the door, thickest at the threshold, spilling past its edges and down the steps
     mm = mist_material(); puffs = []
-    for k, (x, y, z, w, h) in enumerate(((0, -.25, DAIS - .1, 3.2, 2.6), (-1.3, -.55, DAIS - .2, 2.4, 2.0), (1.4, -.6, DAIS, 2.6, 2.2), (0, -.9, DAIS - .3, 3.6, 1.6),
-                                         (-2.6, -.4, DAIS - .1, 1.8, 1.6), (2.7, -.5, DAIS - .15, 1.9, 1.5), (-.8, -1.6, .1, 2.6, 1.0), (1.0, -1.9, 0.0, 2.4, .9),
-                                         (0, -.35, DAIS + 2.0, 2.8, 2.4))):
+    for k, (x, y, z, w, h) in enumerate(((0, -.25, DAIS - .1, 3.2, 2.6), (-1.35, -.55, DAIS - .15, 2.5, 2.1), (1.35, -.6, DAIS - .1, 2.5, 2.0), (0, -.9, DAIS - .3, 3.6, 1.6),
+                                         (-2.65, -.45, DAIS - .1, 1.8, 1.6), (2.65, -.5, DAIS - .15, 1.8, 1.5), (-.95, -1.7, .05, 2.5, 1.0), (.95, -1.75, .05, 2.5, 1.0),
+                                         (0, -.35, DAIS + 2.0, 2.8, 2.4), (-.7, -.22, DAIS + SIG[1] - .6, 1.4, 1.2), (.7, -.22, DAIS + SIG[1] - .5, 1.4, 1.2))):   # mirrored about the door; two small ones at the ring
         me = bpy.data.meshes.new(f'mist{k}'); me.from_pydata([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 0, h), (-w / 2, 0, h)], [], [(0, 1, 2, 3)]); me.materials.append(mm)
         mo = bpy.data.objects.new(f'mist{k}', me); mo.location = (x, y, z); objs.append(mo); puffs.append(mo)
     sp, amt = sparks(seed=seed); objs.append(sp)
@@ -449,52 +461,83 @@ def key_value(sock, pts):
     for f, v in pts: sock.default_value = v; sock.keyframe_insert('default_value', frame=f)
 
 def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
-    """The gathering: each piece hangs from an empty at its place; the empty starts where the piece lies fallen,
-    trembles while the marks stir, lifts, flies an arc to its place with a little overshoot and settles. Then the light."""
-    sc = bpy.context.scene; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
-    taken = []
+    """The gathering, in one breath: each piece hangs from an empty at its place and starts where it lies fallen. While
+    the marks stir, the marked stones lift and tremble. Then, one after another, each flies a single unbroken curve
+    from the ruin into its place, turning over and over on an axis of its own, settling in the last fifth and landing
+    a hair past before it seats: the stones foot to crown, alternating sides; then the planks centre outwards, each
+    sweeping in from the front down its own lane so none crosses another; then the bands swing in from the side.
+    When the last piece lands the sigil draws itself and the rest of the light follows (KEY, END set here)."""
+    global END
+    sc = bpy.context.scene; taken = []
+    order = {k: sorted([p for p in pieces if p['kind'] == k], key=lambda p: p['seq']) for k in ('slab', 'plank', 'band')}
+    for p in pieces: p['R0'] = fallen(p, rng, taken)
+    t0 = 12; s = t0; times = {}
+    for r, p in enumerate(order['slab']): times[id(p)] = (t0 + int(r * 2.0 + rng.uniform(0, 3)), int(rng.uniform(16, 23)))
+    last = max(a for a, d in times.values())
+    for r, p in enumerate(order['plank']): times[id(p)] = (last - 6 + int(r * 3.2 + rng.uniform(0, 2)), int(rng.uniform(17, 21)))
+    pl = max(a + d for a, d in (times[id(p)] for p in order['plank']))
+    for r, p in enumerate(order['band']): times[id(p)] = (pl - 6 + 4 * r, 14)
+    centre = Vector((0, 0, DAIS + HS / 2))
+    bez = lambda P, t: P[0] * (1 - t) ** 3 + P[1] * 3 * (1 - t) ** 2 * t + P[2] * 3 * (1 - t) * t * t + P[3] * t ** 3
+    ease = lambda t: t * t * (3 - 2 * t)
     for i, p in enumerate(pieces):
         e = bpy.data.objects.new(f'piv{i}', None); e.rotation_mode = 'QUATERNION'; F = Matrix.Translation(p['centre'])
         for o in p['objs']: o.parent = e; o.matrix_parent_inverse = F.inverted()
-        R0 = fallen(p, rng, taken)
-        l0, q0, _ = R0.decompose(); l1, q1, _ = F.decompose()
-        s = KEY['start'] + int(p['seq'] * KEY['step']) + int(rng.integers(0, 3)); fly = s + KEY['fly']; land = fly + KEY['dur']
-        up = Vector((0, 0, 1.0 + .5 * rng.random()))
-        if p['kind'] == 'plank':                                           # a plank stands up beside the door first, then slides in to close it
-            sd = 1 if l1.x > 0 else -1 if l1.x < 0 else rng.choice([-1, 1])
-            mid = Vector((l1.x + sd * 1.7, l1.y - 2.2, l1.z + .25))         # well in front of the arch, clear of its stones
-            qs = [q0, q0, q0.slerp(q1, .4), q1, q1, q1]
-            ls = [l0, l0, l0 + up, mid, l1 - Vector((sd * .04, 0, .03)), l1]   # it lands a hair past and snaps back
-        else:
-            mid = l0.lerp(l1, .45) + Vector((0, -2.0, 2.0 + 2 * p['size']))
-            qs = [q0, q0, q0.slerp(q1, .15), q0.slerp(q1, .65), q1, q1]
-            ls = [l0, l0, l0 + up, mid, l1 + (l1 - mid).normalized() * .18, l1]
-        fs = [0, s - 6, s + 4, (fly + land) // 2, land - 3, land + 4]
-        prev = None
-        for f, l, q in zip(fs, ls, qs):
+        l0, q0, _ = p['R0'].decompose(); l1, q1, _ = F.decompose(); s, d = times[id(p)]; k = p['kind']
+        if k == 'slab':                                                    # up out of the heap, round from outside and in front
+            out = Vector((l1.x - centre.x, 0, l1.z - centre.z)).normalized()
+            P = [l0, l0 + Vector((rng.normal(0, .6), rng.normal(-.5, .6), rng.uniform(1.2, 2.4))),
+                 l1 + out * rng.uniform(.8, 1.8) + Vector((0, -rng.uniform(.8, 1.8), rng.uniform(.4, 1.2))), l1]
+            axis = Vector(rng.normal(0, 1, 3)).normalized(); A = rng.uniform(.8, 2.2) * math.pi * rng.choice([-1, 1])
+        elif k == 'plank':                                                 # flipping over, then straight in down its own lane
+            P = [l0, l0 + Vector((rng.normal(0, .4), -1.0, rng.uniform(1.0, 2.0))), Vector((l1.x, l1.y - rng.uniform(2.2, 2.8), l1.z + rng.uniform(.2, .8))), l1]
+            axis = Vector((rng.normal(0, .4), rng.normal(0, .3), 1.0)).normalized() if rng.random() < .5 else Vector((1.0, rng.normal(0, .3), rng.normal(0, .3))).normalized()
+            A = rng.uniform(1.0, 2.0) * math.pi * rng.choice([-1, 1])
+        else:                                                              # a band swings in from its side
+            sd = rng.choice([-1, 1]); P = [l0, l0 + Vector((0, 0, 1.5)), l1 + Vector((sd * 2.6, -1.4, .3)), l1]
+            axis = Vector((0, 0, 1)); A = sd * math.pi
+        qa = Quaternion(axis, -A) @ q1; prev = None
+        keys = [(0, l0, q0), (s, l0, q0)]
+        for t in (.12, .25, .38, .5, .62, .74, .86, 1.0):
+            te = ease(t); tr = min(1.0, te / .8)                           # the turning is done by four fifths of the way
+            q = Quaternion(axis, A * tr) @ q0.slerp(qa, tr)
+            keys.append((s + round(t * d), bez(P, te) + ((P[3] - P[2]).normalized() * .05 if t == 1.0 else Vector()), q))
+        keys.append((s + d + 3, l1, q1))
+        for f, l, q in keys:
             q = q.copy()
             if prev is not None and prev.dot(q) < 0: q.negate()
             prev = q; e.location = l; e.rotation_quaternion = q
             e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
-        for f in range(KEY['stir'][0], s - 7, 3):                           # a tremor while the marks stir
-            e.location = l0 + Vector((rng.normal(0, .02), rng.normal(0, .02), abs(rng.normal(.025, .012)))); e.keyframe_insert('location', frame=f)   # lifting a little off the snow
-        p['land'] = land; bpy.context.scene.collection.objects.link(e)
+        marked = any(o.name.startswith('stone') and any(c.name.endswith('.light') for c in o.children) for o in p['objs'])
+        if marked:                                                         # the stir: a marked stone lifts off the snow and trembles
+            for f in range(4, max(5, s - 1), 2):
+                e.location = l0 + Vector((rng.normal(0, .015), rng.normal(0, .015), .05 * min(1.0, (f - 4) / 6))); e.keyframe_insert('location', frame=f)
+        p['land'] = s + d + 3; sc.collection.objects.link(e)
     land = max(p['land'] for p in pieces)
-    key_value(GLYPHM[0].node_tree.nodes['pre'].outputs[0], ((0, 0), (KEY['stir'][0], 0), (KEY['stir'][0] + 6, 1.0), (KEY['stir'][1] + 4, .3), (KEY['start'] + 10, .03), (END, .03)))   # the stir: a pulse, then barely an ember
+    KEY.update(stir=(4, 16), sigil=(land + 2, land + 16), carve=(land + 8, land + 22), mist=(land + 10, land + 30), sparks=(land + 12, land + 40))
+    END = land + 40; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
+    for sd_ in (-1, 1):                                                    # blue light flashing on the snow under each heap as the marks stir
+        hp = [p['R0'].translation for p in order['slab'] if (p['centre'].x > 0) == (sd_ > 0)]
+        Lh = bpy.data.lights.new(f'stir{sd_}', 'POINT'); Lh.color = (.2, .45, 1.0); Lh.shadow_soft_size = .5
+        lh = bpy.data.objects.new(f'stir{sd_}', Lh); lh.location = sum(hp, Vector()) / len(hp) + Vector((0, 0, .3)); sc.collection.objects.link(lh)
+        for f, v in ((0, 0), (4, 0), (10, 60), (18, 6), (28, 0)): Lh.energy = v; Lh.keyframe_insert('energy', frame=f)
+    key_value(GLYPHM[0].node_tree.nodes['pre'].outputs[0], ((0, 0), (4, 0), (10, 2.6), (16, .5), (28, .04), (END, .04)))   # the stir: a pulse near sigil strength, then barely an ember
     key_value(GLYPHM[0].node_tree.nodes['glow'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
     key_value(doorm.node_tree.nodes['sigil'].outputs[0], ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 1.0), (END, 1.0)))
+    key_value(doorm.node_tree.nodes['ringpre'].outputs[0], ((0, 0), (KEY['sigil'][0] - 6, 0), (KEY['sigil'][0], 1.0), (END, 1.0)))
     key_value(doorm.node_tree.nodes['carve'].outputs[0], ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 1.0), (END, 1.0)))
+    key_value(doorm.node_tree.nodes['breath'].outputs[0], ((0, 0), (END, 4.0)))
     key_value(mistm.node_tree.nodes['mist'].outputs[0], ((0, 0), (KEY['mist'][0], 0), (KEY['mist'][1], 1.0), (END, 1.0)))
-    key_value(mistm.node_tree.nodes['time'].outputs[0], ((0, 0), (END, 3.0)))
+    key_value(mistm.node_tree.nodes['time'].outputs[0], ((0, 0), (END, 2.5)))
     for mo in puffs:                                                       # the puffs rise and spread as the door wakes
         l = mo.location.copy(); out = 1 if l.x > .1 else -1 if l.x < -.1 else 0
-        for f, d, s in ((KEY['mist'][0], 0.0, 1.0), (END, 1.0, 1.3)):
-            mo.location = l + Vector((out * .35 * d, -.15 * d, .3 * d)); mo.scale = (s, s, s)
+        for f, dd, s_ in ((KEY['mist'][0], 0.0, 1.0), (END, 1.0, 1.3)):
+            mo.location = l + Vector((out * .35 * dd, -.15 * dd, .3 * dd)); mo.scale = (s_, s_, s_)
             mo.keyframe_insert('location', frame=f); mo.keyframe_insert('scale', frame=f)
-    for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['carve'][1], 260), (END, 260)): Ls.energy = v; Ls.keyframe_insert('energy', frame=f)
-    key_value(amt.outputs[0], ((0, 0), (KEY['sparks'][0], 0), (KEY['sparks'][0] + 10, 1.0), (END, 1.0)))
-    for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 500), (KEY['carve'][1], 1100), (END, 1100)): Lt.energy = v; Lt.keyframe_insert('energy', frame=f)
-    print('PORTAL pieces', len(pieces), 'last landing', land, flush=True)
+    for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['carve'][1], 200), (END, 200)): Ls.energy = v; Ls.keyframe_insert('energy', frame=f)
+    key_value(amt.outputs[0], ((0, 0), (KEY['sparks'][0], 0), (KEY['sparks'][0] + 8, 1.0), (END, 1.0)))
+    for f, v in ((0, 0), (KEY['sigil'][0], 0), (KEY['sigil'][1], 350), (KEY['carve'][1], 750), (END, 750)): Lt.energy = v; Lt.keyframe_insert('energy', frame=f)
+    print('PORTAL pieces', len(pieces), 'last landing', land, 'end', END, flush=True)
 
 def bake(objs):
     """Apply the stones' and planks' modifiers (chamfer, remesh, dents, the cut glyphs and carving) once, and drop the
@@ -528,7 +571,9 @@ if MODE in ('sheet', 'one', 'anim', 'close'):
         sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
         sc.render.filepath = os.path.join(ak.OUT, f'portal_anim_{seed}.mp4'); bpy.ops.render.render(animation=True)
     elif MODE == 'close':
-        sc.frame_set(124); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'portal_close_{seed}.png'), cols=2, size=(960, 864))
+        sc.frame_set(KEY['sigil'][0] - 1); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'portal_close_{seed}.png'), cols=2, size=(960, 864))
     elif MODE == 'one':
         kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
-    else: kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{seed}.png'), cols=2, size=(960, 432))
+    else:
+        ld = KEY['sigil'][0] - 2; MOMENTS = [0, 10, int(ld * .33), int(ld * .55), int(ld * .8), KEY['sigil'][0] + 6, KEY['carve'][1], END]; print('MOMENTS', MOMENTS, flush=True)
+        kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'portal_sheet_{seed}.png'), cols=2, size=(960, 432))
