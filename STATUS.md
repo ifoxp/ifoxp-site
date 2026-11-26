@@ -184,5 +184,7 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
 - Pitfalls found: trees.mound's wide flat skirt shows a hard pale edge in a low sun (use kit.drift for stumps); skirts on
   a wavy stage ground hover as black slits (stage ground flat to 32-48 m); kit.snowcap `peaks` scoops caps off stump tops
   (peaks=0); never put a `# comment` in the middle of a `;`-joined line when patching (it silently drops the rest).
-- Next: when tallstump hits 7 -> gallery artifact for the owner (show when he writes), then batch 2 (Viking traces:
+- r10: tallstump 7 -> ALL SIX at 7+ (batch 1 done 2026-11-26 02:10). Gallery for the owner (show it when he writes):
+  https://claude.ai/artifact/Q1xLfdEz6Jrzn58Nq3HbBf
+- Next: batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
