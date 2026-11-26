@@ -94,7 +94,12 @@ def stone_material():
         m = bpy.data.materials.new('blockstone'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
         out = node(nt, 'ShaderNodeOutputMaterial'); tc = node(nt, 'ShaderNodeTexCoord'); mp = node(nt, 'ShaderNodeMapping')
         mp.inputs['Scale'].default_value = (.3, .3, .3); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
-        b = textured_bsdf(nt, mp.outputs['Vector'], 'cliff_side', tint=(.82, .86, .92), saturation=.35, value=.9, normal=1.4)
+        b = textured_bsdf(nt, mp.outputs['Vector'], 'cliff_side', tint=(.82, .86, .92), saturation=.2, value=.85, normal=1.4)
+        col = b.inputs['Base Color'].links[0].from_socket; L = nt.links.new          # granite: the photo's streaks flattened, grey speckle over it
+        bc = node(nt, 'ShaderNodeBrightContrast'); bc.inputs['Contrast'].default_value = -.45; L(col, bc.inputs['Color'])
+        sp = node(nt, 'ShaderNodeTexVoronoi', Scale=180.0); L(tc.outputs['Object'], sp.inputs['Vector'])
+        mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mx.inputs['Factor'].default_value = .35; ci = [k for k in mx.inputs if k.type == 'RGBA']
+        L(bc.outputs[0], ci[0]); L(sp.outputs['Color'], ci[1]); L([k for k in mx.outputs if k.type == 'RGBA'][0], b.inputs['Base Color'])
         nt.links.new(b.outputs[0], out.inputs[0])
         return m
     return trees.mat('blockstone', make)
@@ -113,7 +118,10 @@ def lash(acc, c, a, b, r, rng, turns=(5, 8)):
         t = k / 24 * 2 * math.pi; ax = a if (k // 24) % 2 == 0 else b                # alternate round each pole
         u = ax.orthogonal().normalized(); v = ax.cross(u).normalized(); s = (k % 24) / 24 - .5
         pts.append(c + (u * math.cos(t) + v * math.sin(t)) * (r * 1.15) + ax * s * r * .9 + Vector(rng.normal(0, .002, 3)))
-    acc.append((pts, [.011] * len(pts)))
+    acc.append((pts, [.016] * len(pts)))
+    tail = [c + (a.cross(b).normalized() if a.cross(b).length > 1e-3 else Vector((1, 0, 0))) * r * 1.2]   # a frayed tail hanging off the knot
+    for k in range(5): tail.append(tail[-1] + Vector((*rng.normal(0, .01, 2), -.04)))
+    acc.append((tail, [.014, .013, .011, .009, .007, .005]))
 
 def fence(seed):
     """A run of 3-5 bays of a lashed-pole fence: each support two poles crossed in an X and lashed, the top rail laid in
@@ -137,7 +145,7 @@ def fence(seed):
             p0 = tops[i] + Vector((0, 0, -H + r)) + s * .3; p1 = tops[i + 1] + Vector((0, 0, -H + r)) + s * .5
             rails.append(pole(p0 - d * .3, p1 + d * .2, r * .9, rng)); continue
         p0, p1 = tops[i] + Vector((0, 0, r * 1.2)), tops[i + 1] + Vector((0, 0, r * 1.2))
-        rails.append(pole(p0 - d * .25, p1 + d * .25, r * rng.uniform(.85, 1.0), rng, crook=.02))
+        rails.append(pole(p0 - d * rng.uniform(.2, .4), p1 + d * rng.uniform(.2, .4), r * rng.uniform(.8, 1.15), rng, crook=.035))
         if rng.random() < .5:                                             # a lower rail, lashed lower down the X
             q0, q1 = p0 - Vector((0, 0, H * .45)), p1 - Vector((0, 0, H * .45))
             rails.append(pole(q0 - d * .2, q1 + d * .2, r * .8, rng, crook=.02))
@@ -145,10 +153,15 @@ def fence(seed):
     po = trees.tubes(f'fenceposts.v{seed}', poles, wood); ra = trees.tubes(f'fencerails.v{seed}', rails, wood)
     rp = trees.tubes(f'fencerope.v{seed}', ropes, rope_material())
     objs = [po, ra, rp]
-    tmp = vg.joined_copy([ra, rp], f'tmp.rails{seed}')
-    cap = woodsnow.loaf(tmp, seed, depth=.06, cover=.45, voxel=.012, island=.02, gaps=.2, end_fade=.05, name=f'fencesnow.v{seed}')   # snow along the rails
+    tmp = vg.joined_copy([ra, rp, po], f'tmp.rails{seed}')
+    cap = woodsnow.loaf(tmp, seed, depth=.09, cover=.5, voxel=.012, island=.02, gaps=.15, end_fade=.05, name=f'fencesnow.v{seed}')   # a pillow along the rails, caps on the post ends
     cap.parent = None; bpy.data.objects.remove(tmp); objs.append(cap)
-    objs.append(kit.drift(po, seed, height=.22, reach=.6, wind=wind, res=.04, fillet=.05))   # the posts stand in a drift
+    line = bpy.data.meshes.new('tmp.line'); vs = []                    # one continuous drift along the whole fence line, not a cone per post
+    for x in np.arange(-nb / 2 * bay, nb / 2 * bay, .05):
+        c = d * x + s * (bend * x * x / bay); vs += [c + s * .03, c - s * .03, c + s * .03 + d * .05, c - s * .03 + d * .05]
+    line.from_pydata(vs, [], [(i, i + 1, i + 3, i + 2) for i in range(0, len(vs), 4)]); lo_ = bpy.data.objects.new('tmp.line', line)
+    dr = kit.drift(lo_, seed, height=rng.uniform(.2, .32), reach=.9, wind=wind, res=.04, fillet=.05); dr.parent = None; dr.name = f'fencedrift.v{seed}'
+    bpy.data.objects.remove(lo_); objs.append(dr)
     vg.litter(objs, seed, nb * bay * .5, keep=vg.bvh_of([po, ra]), clumps=(3, 6))
     return objs, dict(target=(0, 0, H * .55), dist=nb * bay * .42 + 2.2, height=1.5, az=math.degrees(a) + rng.choice([0, 180]) + rng.choice([-1, 1]) * rng.uniform(25, 45), lens=30)   # oblique: the crossed posts read
 
@@ -182,13 +195,21 @@ def brazier(seed):
     two forged bands, coals glowing in it, a warm light; snow on the blocks' ledges, none in the bowl."""
     rng = np.random.default_rng(seed + 81000); wind, _ = vg.wind_of(rng)
     objs, z = [], -.15
-    w0 = rng.uniform(.6, .75); nbk = int(rng.integers(3, 5))
-    for k in range(nbk):
-        w = w0 * (1 - .08 * k) * rng.uniform(.95, 1.05); h = rng.uniform(.4, .55) if k < nbk - 1 else rng.uniform(.16, .22)   # a pillar 1.3-2 m, a thin capstone
-        b = block(f'pillar.v{seed}.{k}', (w, w * rng.uniform(.9, 1.05), h), seed * 10 + k)
+    w0 = rng.uniform(.55, .68); nbk = 3
+    for k in range(nbk):                                               # a wide plinth, a tall chamfered monolith, a thin capstone
+        w = (w0 * 1.35, w0, w0 * 1.15)[k]; h = (rng.uniform(.22, .3), rng.uniform(1.0, 1.35), rng.uniform(.14, .2))[k]
+        b = block(f'pillar.v{seed}.{k}', (w, w * rng.uniform(.92, 1.0), h), seed * 10 + k, bevel=(.05, .07, .04)[k])
         b.data.transform(Matrix.Translation((rng.normal(0, .015), rng.normal(0, .015), z + h / 2)) @ Matrix.Rotation(rng.normal(0, .04), 4, 'Z')); b.data.update()
         objs.append(b); z += h; wt = w
     top = z; iron = iron_material()
+    zb = objs[0].dimensions.z - .15 + objs[1].dimensions.z * rng.uniform(.55, .7); wb = w0 / 2; band = []   # our own carved band: three strands braided round the monolith
+    for k in range(3):
+        pts = []
+        for t in np.linspace(0, 1, 300):
+            th = 2 * math.pi * 3 * t + k * 2 * math.pi / 3; c_, s_ = math.cos(th), math.sin(th); rq = wb / max(abs(c_), abs(s_)) ** .9 * .995
+            pts.append(Vector((c_ * rq, s_ * rq, zb + .07 * math.sin(2 * math.pi * 3 * t * 3 + k * 2.1))))
+        band.append((pts, [.018] * len(pts)))
+    objs.append(trees.tubes(f'pillarband.v{seed}', band, stone_material()))
     R = w0 * rng.uniform(.62, .72); bowl = lathe(f'bowl.v{seed}', [(.05, 0), (R * .5, .03), (R * .8, .16), (R * .95, .32), (R * 1.06, .4), (R * 1.08, .42), (R * .98, .41), (R * .86, .3), (R * .7, .14), (R * .4, .06), (.04, .05)], iron)   # a deep forged bowl with a rolled lip
     bowl.data.transform(Matrix.Translation((0, 0, top + .1))); bowl.data.update(); objs.append(bowl)   # low on short legs, a heavy bowl, not a grill
     legs, bands = [], []
@@ -196,7 +217,10 @@ def brazier(seed):
         a = 2 * math.pi * k / 3 + rng.uniform(-.1, .1); o = Vector((math.cos(a), math.sin(a), 0)); fr = min(R * 1.1, wt * .42)   # the feet on the capstone
         legs.append(([o * R * .8 + Vector((0, 0, top + .26)), o * (R * .8 + fr) * .5 + Vector((0, 0, top + .08)), o * fr + Vector((0, 0, top + .01))], [.03, .03, .034]))
     for zz, rr in ((.18, R * .86), (.32, R * .99)):                    # forged bands round the bowl
-        bands.append(([Vector((math.cos(t) * rr, math.sin(t) * rr, top + zz)) for t in np.linspace(0, 2 * math.pi, 41)], [.012] * 41))
+        bands.append(([Vector((math.cos(t) * rr, math.sin(t) * rr, top + zz)) for t in np.linspace(0, 2 * math.pi, 41)], [.016] * 41))
+    for k in range(int(rng.integers(9, 13))):                          # a cage of bars rising out of the rim, curling out
+        a = 2 * math.pi * k / 12 + rng.uniform(-.05, .05); o = Vector((math.cos(a), math.sin(a), 0))
+        bands.append(([o * R * 1.0 + Vector((0, 0, top + .4)), o * R * 1.08 + Vector((0, 0, top + .55)), o * R * 1.2 + Vector((0, 0, top + .66))], [.014, .013, .011]))
     objs.append(trees.tubes(f'brazieriron.v{seed}', legs + bands, iron))
     acc = trees.Acc()                                                  # coals heaped in the bowl
     for k in range(int(rng.integers(14, 22))):
@@ -207,16 +231,121 @@ def brazier(seed):
     for k in range(int(rng.integers(5, 9))):
         tongue(fl, Vector((*rng.normal(0, R * .25, 2), top + .44)), rng.uniform(.18, .42), rng.uniform(.05, .09), rng)
     objs.append(fl.build(f'flames.v{seed}', flame_material()))
-    L_ = bpy.data.lights.new(f'fire.v{seed}', 'POINT'); L_.energy = 260; L_.color = (1, .55, .25); L_.shadow_soft_size = .15
+    L_ = bpy.data.lights.new(f'fire.v{seed}', 'POINT'); L_.energy = 700; L_.color = (1, .55, .25); L_.shadow_soft_size = .15
     lo = bpy.data.objects.new(f'fire.v{seed}', L_); lo.location = (0, 0, top + .55); objs.append(lo)
     stones = vg.joined_copy(objs[:nbk - 1], f'tmp.pillar{seed}')   # no snow on the capstone under the fire
-    cap = kit.snowcap(stones, seed, depth=.06, cover=.5, voxel=.015, island=.03); cap.parent = None
+    cap = kit.snowcap(stones, seed, depth=.08, cover=.5, voxel=.015, island=.03, peaks=0); cap.parent = None
     dr = kit.drift(stones, seed, height=.25, reach=.7, wind=wind, res=.03, fillet=.06); dr.parent = None
     bpy.data.objects.remove(stones); objs += [cap, dr]
     vg.litter(objs, seed, 2.2, keep=vg.bvh_of(objs[:nbk]), clumps=(2, 4))
     return objs, dict(target=(0, 0, top * .75), dist=5.2, height=1.8, az=rng.uniform(0, 360), lens=35)
 
-KINDS = {'fence': fence, 'brazier': brazier}
+def carved_material():
+    """The carved band: the post's dead wood a little darker in the cuts, with old red ochre left in the grooves."""
+    def make():
+        m = vg.wood_material('snag').copy(); m.name = 'carved'; nt = m.node_tree; L = nt.links.new
+        p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); src = p.inputs['Base Color'].links[0].from_socket
+        tc = node(nt, 'ShaderNodeTexCoord'); nz = node(nt, 'ShaderNodeTexNoise', Scale=9.0, Detail=6.0); L(tc.outputs['Object'], nz.inputs['Vector'])
+        r = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); r.inputs['From Min'].default_value = .45; r.inputs['From Max'].default_value = .6
+        r.inputs['To Max'].default_value = .3; L(nz.outputs['Fac'], r.inputs['Value'])
+        mx = node(nt, 'ShaderNodeMix', data_type='RGBA'); ci = [k for k in mx.inputs if k.type == 'RGBA']
+        L(r.outputs['Result'], mx.inputs['Factor']); L(src, ci[0]); ci[1].default_value = (.34, .1, .06, 1)
+        L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+        return m
+    return trees.mat('carved', make)
+
+def carved_post(seed):
+    """A carved wooden post of our own design: a squared, weathered timber 2.2-2.8 m, leaning a little, its top cut to
+    a low pyramid; a band of two interlaced strands winds round its upper third, over and under, with old ochre in the
+    cuts; a cap of snow on the top, a drift at its foot."""
+    import bmesh
+    rng = np.random.default_rng(seed + 82000); wind, _ = vg.wind_of(rng)
+    H = rng.uniform(2.2, 2.8); w = rng.uniform(.26, .34)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=Vector((w, w * rng.uniform(.85, 1), H)), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, H / 2 - .3)), verts=bm.verts)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=.02, segments=2, affect='EDGES')
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=10, use_grid_fill=True)
+    ph = rng.uniform(0, 100); top = H - .3
+    for v in bm.verts:
+        if v.co.z > top - w * .3: v.co.xy *= max(.15, (top + w * .2 - v.co.z) / (w * .5))     # the top cut to a low pyramid
+        n_ = Vector((v.co.x, v.co.y, 0)).normalized()
+        v.co += n_ * (.006 * noise.noise(v.co * 4 + Vector((ph, 0, 0))) - .01 * abs(noise.noise(Vector((v.co.z * 3, ph, 0)))))   # adzed, checked
+    me = bpy.data.meshes.new(f'post.v{seed}'); bm.to_mesh(me); bm.free()
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update(); me.materials.append(vg.wood_material('snag'))
+    po = bpy.data.objects.new(f'post.v{seed}', me)
+    strands = []; z0, z1 = top - w * .4 - H * .18, top - w * .4; turns = rng.uniform(3.0, 3.6)
+    for k in range(3):                                                 # two strands, half sunk in the wood, crossing over and under
+        pts, rr = [], []
+        for t in np.linspace(0, 1, 260):
+            th = 2 * math.pi * turns * t + k * 2 * math.pi / 3; c_, s_ = math.cos(th), math.sin(th)
+            rq = .5 * w / max(abs(c_), abs(s_)) ** .85                     # round the squared section
+            rq = rq * .985 + .01 * math.sin(2 * math.pi * turns * 3 * t + k * 2.1)   # over and under at every crossing
+            pts.append(Vector((c_ * rq, s_ * rq, z0 + (z1 - z0) * (.5 + .45 * math.sin(2 * math.pi * turns * t * .5 + k * 2.1))))); rr.append(.017)
+        strands.append((pts, rr))
+    for zz in (z0 - .04, z1 + .04):                                    # a bead line above and below the band
+        strands.append(([Vector((math.cos(a) * .5 * w / max(abs(math.cos(a)), abs(math.sin(a))) ** .85, math.sin(a) * .5 * w / max(abs(math.cos(a)), abs(math.sin(a))) ** .85, zz)) for a in np.linspace(0, 2 * math.pi, 121)], [.014] * 121))
+    band = trees.tubes(f'postband.v{seed}', strands, carved_material())
+    tl = Matrix.Rotation(math.radians(rng.uniform(2, 6)), 4, Vector((*rng.normal(0, 1, 2), 0)).normalized())
+    for o in (po, band): o.data.transform(tl); o.data.update()
+    objs = [po, band]
+    cap = kit.snowcap(po, seed, depth=.05, cover=.55, voxel=.012, island=.02, peaks=0); cap.parent = None; objs.append(cap)
+    objs.append(kit.drift(po, seed, height=.22, reach=.45, wind=wind, res=.025, fillet=.05))
+    vg.litter(objs, seed, 1.8, keep=vg.bvh_of([po]), clumps=(2, 4))
+    return objs, dict(target=(0, 0, H * .55), dist=3.6, height=1.6, az=rng.uniform(0, 360), lens=35)
+
+def crate(name, size, seed):
+    """A plank crate with two iron straps."""
+    import bmesh
+    rng = np.random.default_rng(seed); objs = []
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=.012, segments=2, affect='EDGES'); bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=8, use_grid_fill=True)
+    for v in bm.verts:                                                  # plank seams: grooves every ~12 cm round the sides
+        if abs(v.co.z) < size[2] / 2 - .01: v.co += Vector((v.co.x, v.co.y, 0)).normalized() * -.006 * (abs(math.sin(v.co.z / .12 * math.pi)) < .15)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.update(); me.materials.append(vg.wood_material('snag'))
+    objs.append(bpy.data.objects.new(name, me)); st = []
+    for x in (-size[0] * .3, size[0] * .3):
+        pts = [Vector((x, -size[1] / 2 - .006, -size[2] / 2)), Vector((x, -size[1] / 2 - .006, size[2] / 2 + .006)), Vector((x, size[1] / 2 + .006, size[2] / 2 + .006)), Vector((x, size[1] / 2 + .006, -size[2] / 2))]
+        st.append((pts, [.008] * 4))
+    objs.append(trees.tubes(name + '.straps', st, iron_material()))
+    return objs
+
+def camp(seed):
+    """A camp ring: 9-13 stones round a small fire of charred logs, embers and a few flames; a log laid as a bench and
+    two crates by it; the snow trodden back from the fire."""
+    rng = np.random.default_rng(seed + 83000); wind, _ = vg.wind_of(rng)
+    objs = []; Rr = rng.uniform(.55, .75); n = int(rng.integers(9, 14))
+    for k in range(n):                                                  # the ring of stones
+        a = 2 * math.pi * k / n + rng.normal(0, .08); o, ps = vg.pebble(seed * 40 + k, rng.uniform(.3, .45))
+        vg.place([o, *ps], (math.cos(a) * Rr, math.sin(a) * Rr, 0), rng.uniform(0, 6.3)); objs += [o, *ps]
+    char = trees.mat('char', lambda: ember_material().copy())   # charred: black char with a few embers in its cracks
+    logs = []
+    for k in range(int(rng.integers(3, 5))):                            # charred logs, ends to the middle
+        a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); L_ = rng.uniform(.5, .8)
+        logs.append(vg.pole(d * Rr * .9 + Vector((0, 0, .06)), -d * .05 + Vector((0, 0, .1 + .04 * k)), rng.uniform(.04, .06), rng) if hasattr(vg, 'pole') else pole(d * Rr * .9 + Vector((0, 0, .06)), -d * .05 + Vector((0, 0, .1 + .04 * k)), rng.uniform(.04, .06), rng))
+    objs.append(trees.tubes(f'camplogs.v{seed}', logs, char))
+    acc = trees.Acc()
+    for k in range(int(rng.integers(10, 16))):
+        q = Vector((*rng.normal(0, Rr * .3, 2), .03)); acc.blob(q, rng.uniform(.03, .06), int(rng.integers(999)), flat=.6, subdiv=1, rough=.4)
+    objs.append(acc.build(f'campcoals.v{seed}', ember_material()))
+    fl = trees.Acc()
+    for k in range(int(rng.integers(5, 8))): tongue(fl, Vector((*rng.normal(0, .1, 2), .1)), rng.uniform(.3, .55), rng.uniform(.06, .1), rng)
+    objs.append(fl.build(f'campflames.v{seed}', flame_material()))
+    Lf = bpy.data.lights.new(f'campfire.v{seed}', 'POINT'); Lf.energy = 220; Lf.color = (1, .55, .25); Lf.shadow_soft_size = .2
+    lo = bpy.data.objects.new(f'campfire.v{seed}', Lf); lo.location = (0, 0, .4); objs.append(lo)
+    a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); sd = Vector((-d.y, d.x, 0))   # a log bench on one side
+    Lb = rng.uniform(2.2, 3.0); Rb = rng.uniform(.18, .24); c = d * (Rr + 1.0) - sd * Lb / 2 + Vector((0, 0, Rb * .6))
+    bt = vg.dead_trunk(f'campbench.v{seed}', Lb, Rb, seed + 7, butt='snapped', stubs=(0, 2), longs=0, twigs=False, top=.3)
+    objs += vg.lay(bt, vg.Path([c, c + sd * (Lb + 1)]), ice=0)
+    for k in range(int(rng.integers(1, 3))):                            # crates stacked by the bench
+        sz = (rng.uniform(.45, .6), rng.uniform(.38, .48), rng.uniform(.35, .45)); q = -d * (Rr + 1.1) + sd * rng.uniform(-.6, .6)
+        cr = crate(f'crate.v{seed}.{k}', sz, seed * 9 + k); M = Matrix.Translation(q + Vector((0, 0, sz[2] / 2 - .03 + k * 0))) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z')
+        for o in cr: o.data.transform(M); o.data.update()
+        tmpc = vg.joined_copy(cr[:1], f'tmp.crate{seed}{k}'); cc = kit.snowcap(tmpc, seed + k, depth=.05, cover=.5, voxel=.012, island=.02, peaks=0); cc.parent = None
+        bpy.data.objects.remove(tmpc); objs += cr + [cc]
+    vg.litter(objs, seed, 2.8, keep=vg.bvh_of([o for o in objs if o.type == 'MESH' and o.parent is None]), clumps=(2, 4), avoid=lambda p: p.xy.length < Rr + .3)
+    return objs, dict(target=(0, 0, .35), dist=3.6, height=1.4, az=rng.uniform(0, 360), lens=32)
+
+KINDS = {'fence': fence, 'brazier': brazier, 'post': carved_post, 'camp': camp}
 
 if MODE in ('sheet', 'one'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
