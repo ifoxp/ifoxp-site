@@ -754,6 +754,38 @@ elif MODE == 'art':
         sc.render.resolution_x, sc.render.resolution_y = W, H
         MODE = 'all'
     rots = orient(route)
+    if os.environ.get('CLIP'):                                     # a test piece of the flight: CLIP=a:b, CLIP_Q=eevee|cycles -> out/clip_<q>/ + mp4
+        a_, b_ = (int(v_) for v_ in os.environ['CLIP'].split(':')); q_ = os.environ.get('CLIP_Q', 'eevee')
+        if q_ == 'eevee':
+            sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x, sc.render.resolution_y = 1280, 576
+            try: sc.eevee.taa_render_samples = int(os.environ.get('CLIP_SAMPLES', 32))
+            except Exception as e: print('eevee setting', e)
+        else:
+            sc.render.engine = 'CYCLES'; sc.render.resolution_x, sc.render.resolution_y = 1920, 864
+            sc.cycles.samples = int(os.environ.get('CLIP_SAMPLES', 64)); sc.cycles.use_denoising = True; sc.cycles.adaptive_threshold = .03
+            sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 2; sc.cycles.glossy_bounces = 1; sc.cycles.transparent_max_bounces = 8
+        folder = os.path.join(OUT, f'clip_{q_}'); t0 = time.time()
+        if os.environ.get('CLIP_SAVE'):                            # save the built scene with the camera keyed; render it in chunks of frames,
+            cam.animation_data_clear(); cam.rotation_mode = 'QUATERNION'   # one process per chunk (EEVEE leaks memory frame by frame)
+            for f_, (p_, qq_) in enumerate(zip(route[a_:b_], rots[a_:b_])):
+                cam.location = Vector(p_); cam.rotation_quaternion = qq_
+                cam.keyframe_insert('location', frame=f_); cam.keyframe_insert('rotation_quaternion', frame=f_)
+            sc.frame_start, sc.frame_end = 0, b_ - a_ - 1; os.makedirs(folder, exist_ok=True); sc.render.filepath = os.path.join(folder, 'f_')
+            bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f'clip_{q_}.blend'), compress=False)
+            print('CLIP SAVED', os.path.join(OUT, f'clip_{q_}.blend'), round(time.time() - t0), 's', flush=True); sys.exit(0)
+        shoot(route[a_:b_], rots[a_:b_], folder)
+        print(f'CLIP {q_} {b_ - a_} frames in {time.time() - t0:.0f} s = {(time.time() - t0) / (b_ - a_):.1f} s/frame', flush=True)
+        s2 = bpy.data.scenes.new('enc'); s2.render.fps = FPS; s2.sequence_editor_create()
+        files = sorted(f_ for f_ in os.listdir(folder) if f_.endswith('.png'))
+        seqs = s2.sequence_editor.strips if hasattr(s2.sequence_editor, 'strips') else s2.sequence_editor.sequences
+        st_ = seqs.new_image('f', os.path.join(folder, files[0]), 1, 1)
+        for f_ in files[1:]: st_.elements.append(f_)
+        s2.frame_start, s2.frame_end = 1, len(files)
+        r_ = s2.render; r_.resolution_x, r_.resolution_y = sc.render.resolution_x, sc.render.resolution_y; r_.image_settings.media_type = 'VIDEO'
+        r_.ffmpeg.format = 'MPEG4'; r_.ffmpeg.codec = 'H264'; r_.ffmpeg.constant_rate_factor = 'HIGH'; r_.ffmpeg.gopsize = 10; r_.ffmpeg.audio_codec = 'NONE'
+        r_.filepath = os.path.join(OUT, f'clip_{q_}.mp4')
+        with bpy.context.temp_override(scene=s2): bpy.ops.render.render(animation=True, scene=s2.name)
+        print('CLIP DONE', r_.filepath, flush=True); sys.exit(0)
     shots = {} if os.environ.get('FILM') else {'summit': (STATIONS['summit'][0], Vector(np.array(VIEW) - np.array(STATIONS['summit'][0])).to_track_quat('-Z', 'Y'))}
     for f in (() if os.environ.get('FILM') else (int(os.environ.get('F1', 120)), int(os.environ.get('F2', 430)), int(os.environ.get('F3', 600)))):
         shots[f'f{f:03d}'] = (tuple(route[f]), rots[f])

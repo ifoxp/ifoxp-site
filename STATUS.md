@@ -223,6 +223,11 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   .2-.3 h <= .3 m, smoothstep falloff, 1.5-2x stretched to lee, -5 cm windward scoop, smooth-max combine) + tree wells
   (-.2..-.4 m within .7 crown, deepest downhill); terrain 0.2-0.25 m near the camera; bury rocks 20-35 % h, logs 30-50 %
   diam; later: prop bottoms blend to ground (Data Transfer normals, ground_dz attribute). r4 = skirts removed (interim).
+- RENDER ON WINDOWS (2026-11-26): Blender 5.0.1 portable at G:\Claude\blender, work folder G:\Claude\ff (owner's choice).
+  Same zone-1 frame: EEVEE 1280x576 46 s in WSL (Mesa d3d12) -> 17 s native; Cycles 1920x864 64 spp OptiX 35 s, CUDA 75 s.
+  Full film ~1300 frames: EEVEE native ~6 h, Cycles OptiX ~12.5 h. EEVEE animation leaks memory -> chunks per process
+  (blockout CLIP_SAVE=1 saves the keyed scene; pack textures before moving it to G:). TODO: port the scripts' ~/ff paths
+  to a root variable so Windows Blender runs them directly; then WSL memory can go down to ~8 GB.
 - PC: WSL now has 24 GB (owner set .wslconfig); all 4 zone stills in ONE process: ~9.5 min a round (peak 17 GB).
 - Then (old plan) batch 2 (Viking traces:
   lashed fence, carved post, stone pillar + brazier, camp ring), then scatter + zone 1.
