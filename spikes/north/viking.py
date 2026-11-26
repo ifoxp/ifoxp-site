@@ -129,7 +129,7 @@ def plank_material():
         m = bpy.data.materials.new('planks'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
         tc = node(nt, 'ShaderNodeTexCoord'); mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1.5, 1.5, 45); L(tc.outputs['Object'], mp.inputs['Vector'])   # grain along the horizontal boards
         nz = node(nt, 'ShaderNodeTexNoise', Scale=1.0, Detail=10.0, Roughness=.7); L(mp.outputs['Vector'], nz.inputs['Vector'])
-        ramp = node(nt, 'ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (.16, .155, .15, 1); ramp.color_ramp.elements[1].color = (.4, .39, .38, 1)
+        ramp = node(nt, 'ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (.1, .102, .108, 1); ramp.color_ramp.elements[1].color = (.27, .275, .29, 1)   # silver-grey, cool
         L(nz.outputs['Fac'], ramp.inputs['Fac']); L(ramp.outputs['Color'], p.inputs['Base Color']); p.inputs['Roughness'].default_value = .9
         b = node(nt, 'ShaderNodeBump', Strength=.4); L(nz.outputs['Fac'], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
         return m
@@ -223,7 +223,7 @@ def coal_material():
         cr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); cr.inputs['From Min'].default_value = .014; cr.inputs['From Max'].default_value = .0; L(vo.outputs['Distance'], cr.inputs['Value'])
         gn = node(nt, 'ShaderNodeTexNoise', Scale=2.0); L(tc.outputs['Object'], gn.inputs['Vector'])
         gt = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); gt.inputs['From Min'].default_value = .5; gt.inputs['From Max'].default_value = .6; L(gn.outputs['Fac'], gt.inputs['Value'])
-        dn = node(nt, 'ShaderNodeMapRange'); dn.inputs['From Min'].default_value = 1.0; dn.inputs['From Max'].default_value = -1.0; dn.inputs['To Min'].default_value = .25; L(nzz.outputs['Z'], dn.inputs['Value'])
+        dn = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); dn.inputs['From Min'].default_value = -.1; dn.inputs['From Max'].default_value = -.7; L(nzz.outputs['Z'], dn.inputs['Value'])   # cracks glow only underneath
         k1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(cr.outputs['Result'], k1.inputs[0]); L(gt.outputs['Result'], k1.inputs[1])
         k2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(k1.outputs[0], k2.inputs[0]); L(dn.outputs['Result'], k2.inputs[1])
         tk = node(nt, 'ShaderNodeMapRange'); tk.inputs['To Min'].default_value = 1150; tk.inputs['To Max'].default_value = 1500; L(k2.outputs[0], tk.inputs['Value'])
@@ -415,12 +415,20 @@ def carved_band_material(seed, z0, z1, turns):
     rs = M('MAXIMUM'); L(strand, rs.inputs[0]); L(rr_.outputs[0], rs.inputs[1])
     gv = M('SUBTRACT'); L(inb.outputs['Result'], gv.inputs[0]); L(rs.outputs[0], gv.inputs[1]); gr = M('MAXIMUM'); L(gv.outputs[0], gr.inputs[0]); gr.inputs[1].default_value = 0.0   # groove = in the band, not raised
     dk = node(nt, 'ShaderNodeMix', data_type='RGBA'); ci = [k for k in dk.inputs if k.type == 'RGBA']; L(gr.outputs[0], dk.inputs['Factor'])
-    L(src, ci[0]); ci[1].default_value = (.06, .058, .055, 1); L([k for k in dk.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+    gm = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); gm.inputs['Factor'].default_value = 1.0; gi = [k for k in gm.inputs if k.type == 'RGBA']
+    L(src, gi[0]); gi[1].default_value = (.68, .68, .68, 1)                    # the cut ground ~30 % darker, not black
+    L(src, ci[0]); L([k for k in gm.outputs if k.type == 'RGBA'][0], ci[1]); L([k for k in dk.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
     hb = M('SUBTRACT'); hb.inputs[0].default_value = 1.0; L(gr.outputs[0], hb.inputs[1])
     nb = p.inputs['Normal'].links[0].from_socket if p.inputs['Normal'].links else None
     b = node(nt, 'ShaderNodeBump', Strength=1.0, Distance=.012); L(hb.outputs[0], b.inputs['Height'])
     if nb is not None: L(nb, b.inputs['Normal'])
     L(b.outputs['Normal'], p.inputs['Normal'])
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')     # and really cut: 12 mm of displacement (strands and rims stand, the ground sinks)
+    ds = node(nt, 'ShaderNodeDisplacement'); ds.inputs['Midlevel'].default_value = 1.0; ds.inputs['Scale'].default_value = .012; L(hb.outputs[0], ds.inputs['Height']); L(ds.outputs[0], out.inputs['Displacement'])
+    try: m.displacement_method = 'BOTH'
+    except Exception:
+        try: m.cycles.displacement_method = 'BOTH'
+        except Exception: pass
     return m
 
 def carved_post(seed):
@@ -439,6 +447,7 @@ def carved_post(seed):
         if v.co.z > top - w * .5: v.co.xy *= max(.12, (top + w * .1 - v.co.z) / (w * .6))     # the top cut to a pyramid
         elif top - w * .5 - .1 < v.co.z < top - w * .5 - .06: v.co.xy *= .76                 # a deep notched neck under the cap
         n_ = Vector((v.co.x, v.co.y, 0)).normalized()
+        if v.co.z > top - w * .5: continue                              # the cap keeps flat planes
         v.co += n_ * (.006 * noise.noise(v.co * 4 + Vector((ph, 0, 0))) - .01 * abs(noise.noise(Vector((v.co.z * 3, ph, 0)))))   # adzed, checked
     z1b = top - w * .5 - .22; z0b = z1b - H * .2                    # the band below the neck
     for v in bm.verts:                                                 # the band's ground cut back 12 mm
@@ -449,13 +458,33 @@ def carved_post(seed):
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co)
     at = me.attributes.new('carve', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', co)   # the carving's own coordinates (before the lean)
     po = bpy.data.objects.new(f'post.v{seed}', me)
+    sub = po.modifiers.new('sub', 'SUBSURF'); sub.subdivision_type = 'SIMPLE'; sub.levels = sub.render_levels = 4   # vertices for the carving to cut into
+    for pl in me.polygons:
+        if pl.center.z > top - w * .5: pl.use_smooth = False           # a faceted pyramid cap
     tl = Matrix.Rotation(math.radians(rng.uniform(2, 6)), 4, Vector((*rng.normal(0, 1, 2), 0)).normalized())
     po.data.transform(tl); po.data.update()
     objs = [po]
     cap = kit.snowcap(po, seed, depth=.05, cover=.55, voxel=.012, island=.02, peaks=0); cap.parent = None; objs.append(cap)
-    objs.append(outline_drift([Vector((x * w / 2 * 1.05, y * w / 2 * 1.05, 0)) for x, y in square(40)], seed, height=.17, reach=.6, wind=(wind[0] * 2.2, wind[1] * 2.2)))   # a drift with a long lee tail
+    objs.append(outline_drift([Vector((x * w / 2 * 1.05, y * w / 2 * 1.05, 0)) for x, y in square(40)], seed, height=.1, reach=.45, wind=(wind[0] * 2.5, wind[1] * 2.5)))   # a low drift with a lee tail
     vg.litter(objs, seed, 1.8, keep=vg.bvh_of([po]), clumps=(2, 4))
     return objs, dict(target=(0, 0, H * .55), dist=3.6, height=1.6, az=rng.uniform(0, 360), lens=35)
+
+def split_logs(name, logs, mat, rng):
+    """Split firewood: quarter-round billets (a triangle with one rounded side) between two points, ends cut square."""
+    import bmesh
+    bm = bmesh.new()
+    for p0, p1, r in logs:
+        ax = (p1 - p0); L_ = ax.length; ax.normalize(); u = ax.orthogonal().normalized(); v = ax.cross(u); rot = rng.uniform(0, 2 * math.pi)
+        prof = [Vector((0, 0))] + [Vector((math.cos(a), math.sin(a))) * r * rng.uniform(.95, 1.05) for a in np.linspace(rot, rot + math.pi / 2, 6)]
+        rings = []
+        for t in (0, 1):
+            rings.append([bm.verts.new(p0 + ax * L_ * t + (u * q.x + v * q.y)) for q in prof])
+        n = len(prof)
+        for i in range(n): bm.faces.new((rings[0][i], rings[0][(i + 1) % n], rings[1][(i + 1) % n], rings[1][i]))
+        bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.update(); me.materials.append(mat)
+    return bpy.data.objects.new(name, me)
 
 def crate(name, size, seed):
     """A crate of boards: 4-6 boards a face with finger-wide gaps, corner posts, two iron straps; the fence's weathered wood."""
@@ -495,8 +524,8 @@ def camp(seed):
     logs = []
     for k in range(int(rng.integers(3, 5))):                            # charred logs, ends to the middle
         a = rng.uniform(0, 2 * math.pi); d = Vector((math.cos(a), math.sin(a), 0)); L_ = rng.uniform(.5, .8)
-        logs.append(vg.pole(d * Rr * .9 + Vector((0, 0, .06)), -d * .05 + Vector((0, 0, .1 + .04 * k)), rng.uniform(.04, .06), rng) if hasattr(vg, 'pole') else pole(d * Rr * .9 + Vector((0, 0, .06)), -d * .05 + Vector((0, 0, .1 + .04 * k)), rng.uniform(.04, .06), rng))
-    objs.append(trees.tubes(f'camplogs.v{seed}', logs, char))
+        logs.append((d * Rr * .9 + Vector((0, 0, .06)), -d * .05 + Vector((0, 0, .1 + .04 * k)), rng.uniform(.06, .09)))
+    objs.append(split_logs(f'camplogs.v{seed}', logs, char, rng))
     acc = trees.Acc()
     for k in range(int(rng.integers(10, 16))):
         q = Vector((*rng.normal(0, Rr * .3, 2), .03)); acc.blob(q, rng.uniform(.03, .06), int(rng.integers(999)), flat=.6, subdiv=1, rough=.4)
@@ -512,7 +541,7 @@ def camp(seed):
     bt = vg.dead_trunk(f'campbench.v{seed}', Lb, Rb, seed + 7, butt='roots', flare=0.0, taper=.15, stubs=(0, 2), longs=0, twigs=False, slope=(3, 6), teeth=(0, 1))   # cut ends, no splinters
     objs += vg.lay(bt, vg.Path([c, c + sd * (Lb + 1)]), ice=0, depth=.05)   # a thin cap: the log shows
     for k in range(int(rng.integers(1, 3))):                            # crates stacked by the bench
-        sz = (rng.uniform(.45, .6), rng.uniform(.38, .48), rng.uniform(.35, .45)); q = d * (Rr + 1.0 + k * .1) + sd * (Lb * .5 + .45 + k * .6) * rng.choice([-1, 1])   # by the bench's end, beyond the fire
+        sz = (rng.uniform(.45, .6), rng.uniform(.38, .48), rng.uniform(.35, .45)); q = d * (Rr + 1.0 + k * .1) + sd * (Lb * .5 + .8 + k * .65) * rng.choice([-1, 1])   # by the bench's end, beyond the fire
         cr = crate(f'crate.v{seed}.{k}', sz, seed * 9 + k); M = Matrix.Translation(q + Vector((0, 0, sz[2] / 2 - .03 + k * 0))) @ Matrix.Rotation(rng.uniform(0, 6.3), 4, 'Z')
         for o in cr: o.data.transform(M); o.data.update()
         tmpc = vg.joined_copy(cr[:1], f'tmp.crate{seed}{k}'); cc = kit.snowcap(tmpc, seed + k, depth=.05, cover=.5, voxel=.012, island=.02, peaks=0); cc.parent = None
