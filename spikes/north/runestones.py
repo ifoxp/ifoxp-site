@@ -87,6 +87,25 @@ def shrink(bm, t):
     bm.normal_update(); moves = [(v, v.normal.copy()) for v in bm.verts]
     for v, n in moves: v.co -= n * t
 
+def along(me, segs):
+    """'along' on a strokes() mesh: how far the pen has come (0..1) at each corner, stroke by stroke in the list's order."""
+    Ls = [math.dist(a, b) for a, b in segs]; cum = np.concatenate([[0], np.cumsum(Ls)]) / sum(Ls); vals = []
+    for k in range(len(segs)): a, b = cum[k], cum[k + 1]; vals += [a, a, b, b, b, b, a, a]   # strokes(): corners (a, a, b, b, b, b, a, a)
+    at = me.attributes.new('along', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.array(vals, np.float32))
+
+def sign_light():
+    """The light in a sign's cut, drawn by a pen: the object's colour R is the pen's progress (0..1, keyed per sign); lit
+    behind the pen, white-hot at its tip, the portal's blue after."""
+    m = bpy.data.materials.new('signlight'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = ak.node; M = pt._math(nt)
+    out = N(nt, 'ShaderNodeOutputMaterial'); em = N(nt, 'ShaderNodeEmission'); at = N(nt, 'ShaderNodeAttribute', attribute_type='GEOMETRY', attribute_name='along')
+    oi = N(nt, 'ShaderNodeObjectInfo'); sp = N(nt, 'ShaderNodeSeparateColor'); L(oi.outputs['Color'], sp.inputs[0]); prog = sp.outputs[0]
+    behind = M('SUBTRACT', prog, at.outputs['Fac']); drawn = M('GREATER_THAN', behind, 0.0)
+    tip = M('MULTIPLY', drawn, M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .05), 1.0)))
+    mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; i[0].default_value = (.08, .3, 1.0, 1); i[1].default_value = (.75, .88, 1.0, 1)
+    L(tip, mx.inputs['Factor']); L([k for k in mx.outputs if k.type == 'RGBA'][0], em.inputs['Color'])
+    L(M('ADD', M('MULTIPLY', drawn, 2.2), M('MULTIPLY', tip, 9.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    return m
+
 def core_material():
     """The stone under the crust: the same granite, darker and fresher (no lichen, no snow), crevices black."""
     m = masonry.granite_material('runecore', dark=(.05, .055, .062), light=(.12, .125, .135), speckle=.45).copy(); m.name = 'runecore'
@@ -96,6 +115,9 @@ def core_material():
     mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; L(ao.outputs['Color'], i[0]); i[1].default_value = (.008, .009, .01, 1)
     inv = N(nt, 'ShaderNodeMath', operation='SUBTRACT'); inv.inputs[0].default_value = 1.0; L(ao.outputs['AO'], inv.inputs[1]); L(inv.outputs[0], mx.inputs['Factor'])
     L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
+    oi = N(nt, 'ShaderNodeObjectInfo'); sp = N(nt, 'ShaderNodeSeparateColor'); L(oi.outputs['Color'], sp.inputs[0])   # G: the light leaking through the crust's cracks
+    p.inputs['Emission Color'].default_value = (.08, .3, 1.0, 1); mu = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); mu.inputs[1].default_value = 3.0
+    L(sp.outputs[1], mu.inputs[0]); L(mu.outputs[0], p.inputs['Emission Strength'])
     return m
 
 def place(o, row):
@@ -122,6 +144,7 @@ def core(row, rng, mat, glyphm):
     except AttributeError: pass
     rim = o.modifiers.new('rim', 'BEVEL'); rim.width = .01; rim.segments = 2; rim.limit_method = 'ANGLE'
     light = pt.strokes(f'rune{name}.light', segs, fy + .055, fy + .057, .03, centre=(0, zc)); light.data.materials.append(glyphm); light.parent = o
+    along(light.data, segs)
     return o, [light, cutter]
 
 def cells(bm0, seeds, wts):
@@ -228,13 +251,157 @@ def crust_material(gran, o, row, rng):
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; stones = []
-    cm = core_material(); glyphm = pt.glyph_light(); pt.GLYPHM[0] = glyphm
+    cm = core_material(); glyphm = sign_light()
     gran = masonry.granite_material('runegranite', dark=(.06, .065, .075), light=(.15, .155, .165), speckle=.25)
     for row in BIG:
         o, extras = core(row, rng, cm, glyphm); crm = crust_material(gran, o, row, rng); chunks, inner = crust(o, row, rng, crm)
         objs += [o] + extras + chunks + [inner]
         stones.append(dict(core=o, lights=[x for x in extras if x.name.endswith('.light')], row=row, chunks=chunks, mat=crm))
+    small = []
+    for k, (x, y, h, w, d) in enumerate(SMALL):                           # the small stones: whole, their crust stays; only their band wakes
+        row = (f'small{k}', x, y, h, w, d, rng.normal(0, .04), None); cap, tilt = head(row, rng)
+        bm = slab(h, w, d, rng, cap, tilt); me = bpy.data.meshes.new(f'rune{row[0]}'); bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new(me.name, me); place(o, row); o['cap'], o['tilt'] = cap, tilt
+        rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
+        for tx, amp in field():
+            dm = o.modifiers.new(tx.name, 'DISPLACE'); dm.texture = tx; dm.strength = amp * .7; dm.texture_coords = 'GLOBAL'; dm.direction = 'RGB_TO_XYZ'
+        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); mt = crust_material(gran, o, row, rng); o.data.materials.append(mt)
+        objs.append(o); small.append(dict(obj=o, mat=mt, row=row))
+    lines = ground_lines(stones, rng); objs += lines
+    for s_ in stones: s_['small'], s_['lines'] = small, lines
     return objs, stones
+
+def ground_lines(stones, rng):
+    """The power line: a thin ribbon of light lying in the snow from each big stone's foot to the next, wavering a
+    little; 'along' runs 0..1 down each, and the object's colour R is how far the light has run (keyed per line)."""
+    m = bpy.data.materials.new('linelight'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = ak.node; M = pt._math(nt)
+    out = N(nt, 'ShaderNodeOutputMaterial'); em = N(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (.08, .3, 1.0, 1)
+    at = N(nt, 'ShaderNodeAttribute', attribute_type='GEOMETRY', attribute_name='along'); oi = N(nt, 'ShaderNodeObjectInfo'); sp = N(nt, 'ShaderNodeSeparateColor'); L(oi.outputs['Color'], sp.inputs[0])
+    behind = M('SUBTRACT', sp.outputs[0], at.outputs['Fac']); tip = M('MULTIPLY', M('GREATER_THAN', behind, 0.0), M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .08), 1.0)))
+    L(M('ADD', M('MULTIPLY', M('GREATER_THAN', behind, 0.0), 1.6), M('MULTIPLY', tip, 8.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    out_ = []
+    for a, b in zip(stones[:-1], stones[1:]):
+        pa = Vector((a['row'][1], a['row'][2] - a['row'][5] / 2 - .7)); pb = Vector((b['row'][1], b['row'][2] - b['row'][5] / 2 - .7)); n_ = int((pb - pa).length / .05)
+        nm = Vector((-(pb - pa).y, (pb - pa).x)).normalized(); ph = rng.uniform(0, 9)
+        pts = [pa.lerp(pb, t) + nm * (.18 * math.sin(t * 9 + ph) + .08 * math.sin(t * 23 + 2 * ph)) * math.sin(math.pi * t) for t in np.linspace(0, 1, n_ + 1)]
+        vs, fs, al = [], [], []
+        for k, q in enumerate(pts):
+            tg = (pts[min(k + 1, n_)] - pts[max(k - 1, 0)]).normalized(); sd = Vector((-tg.y, tg.x)) * .035
+            vs += [(*(q - sd), .025), (*(q + sd), .025)]; al += [k / n_] * 2
+            if k: fs.append((2 * k - 2, 2 * k - 1, 2 * k + 1, 2 * k))
+        me = bpy.data.meshes.new(f'runeline{len(out_)}'); me.from_pydata(vs, [], fs); me.materials.append(m)
+        at_ = me.attributes.new('along', 'FLOAT', 'POINT'); at_.data.foreach_set('value', np.array(al, np.float32))
+        out_.append(bpy.data.objects.new(me.name, me))
+    return out_
+
+G = 9.81 / 576.0                        # gravity, metres per frame squared at 24 fps
+
+def snow_puff_material():
+    """A puff of snow dust kicked up where a chunk lands: a soft round card, lit like snow; its object colour's alpha
+    fades it out."""
+    m = bpy.data.materials.new('runepuff'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = ak.node; M = pt._math(nt)
+    out = N(nt, 'ShaderNodeOutputMaterial'); tc = N(nt, 'ShaderNodeTexCoord'); s_ = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], s_.inputs[0])
+    dx, dz = M('SUBTRACT', s_.outputs['X'], .5), M('SUBTRACT', s_.outputs['Z'], .5); r = M('MULTIPLY', M('SQRT', M('ADD', M('MULTIPLY', dx, dx), M('MULTIPLY', dz, dz))), 2.0)
+    nz = N(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=4.0); L(tc.outputs['Object'], nz.inputs['Vector']); oi = N(nt, 'ShaderNodeObjectInfo')
+    a = M('MULTIPLY', M('MULTIPLY', M('MAXIMUM', M('SUBTRACT', 1.0, r), 0.0), M('MULTIPLY', nz.outputs['Fac'], 1.6)), oi.outputs['Alpha'], clamp=True)
+    df = N(nt, 'ShaderNodeBsdfDiffuse'); df.inputs['Color'].default_value = (.85, .88, .93, 1); tr = N(nt, 'ShaderNodeBsdfTransparent')
+    mx = N(nt, 'ShaderNodeMixShader'); L(a, mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(df.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs['Surface'])
+    return m
+
+def key_color(o, pts, ch=0):
+    """Key one channel of an object's colour (Object Info reads it in the materials)."""
+    for f, v in pts:
+        c = list(o.color); c[ch] = v; o.color = c; o.keyframe_insert('color', frame=f)
+
+def animate(stones, rng):
+    """The stones wake one after another (t0 = 6 + 36 i): the band's runes crawl with light (t0..t0+8), blue leaks from
+    the cracks (t0+3..t0+10), the chunks loosen out of sync and fall - ballistic, tumbling outwards, one bounce, a puff
+    of snow - (from t0+8), the sign draws itself (t0+22..t0+36), the line runs on to the next stone (t0+30..t0+38)."""
+    global END
+    sc = bpy.context.scene; puffm = snow_puff_material(); Z = Vector((0, 0, 1)); last = 0
+    for i, s in enumerate(stones):
+        t0 = 6 + 36 * i; o = s['core']; s['t0'] = t0; mw = o.matrix_world; inv = mw.inverted()
+        bb = [Vector(c_) for c_ in o.bound_box]; blo = Vector([min(v[k] for v in bb) for k in range(3)]); bhi = Vector([max(v[k] for v in bb) for k in range(3)])
+        inside = lambda p: all(blo[k] - .05 < (inv @ p)[k] < bhi[k] + .05 for k in range(3))
+        pt.key_value(s['mat'].node_tree.nodes['crawl'].outputs[0], ((0, 0), (t0, 0), (t0 + 8, 1.0), (t0 + 16, 1.0), (t0 + 32, 0)))   # the fallen chunks go dark again
+        key_color(o, ((0, 0), (t0 + 3, 0), (t0 + 9, 1.0), (t0 + 11, .7), (t0 + 15, 0)), 1)   # the leak through the cracks, out before the core is bare
+        for c in s['chunks']:
+            vs = [c.matrix_world @ v.co for v in c.data.vertices]; cen = sum(vs, Vector()) / len(vs)
+            if cen.z < .3 or min(v.z for v in vs) < -.1: continue           # the foot, and what the snow holds, stay
+            c['loose'] = 1; loc = mw.inverted() @ cen                      # in the stone's frame: which face it sits on
+            out = Vector((loc.x * .6, loc.y * 1.6, 0))
+            if out.length < .2: out = Vector((0, -1 if loc.y < 0 else 1, 0))
+            n = (mw.to_3x3() @ out).normalized(); n.z = 0; n.normalize()
+            e = bpy.data.objects.new(c.name + '.pivot', None); e.location = cen; e.rotation_mode = 'QUATERNION'; sc.collection.objects.link(e)
+            c.parent = e; c.matrix_parent_inverse = Matrix.Translation(-cen)
+            sample = [v - cen for v in vs[::max(1, len(vs) // 80)]]
+            tl = t0 + 8 + rng.uniform(0, 5); tf = tl + 4 + rng.uniform(0, 3)
+            ax = Z.cross(n).normalized(); w = rng.uniform(.04, .09); push = rng.uniform(.02, .06)
+            def key(f, p, q): e.location = p; e.rotation_quaternion = q; e.keyframe_insert('location', frame=f); e.keyframe_insert('rotation_quaternion', frame=f)
+            key(0, cen, Quaternion()); key(int(tl), cen, Quaternion())
+            for f in range(int(tl) + 1, int(tf) + 1):                       # loosening: out a few cm, trembling
+                u = (f - tl) / (tf - tl); key(f, cen + n * push * u + Vector(rng.normal(0, .006, 3)), Quaternion(ax, .02 * u))
+            p_ = cen + n * push; q = Quaternion(ax, .02); v = n * rng.uniform(.03, .055) + Vector((0, 0, rng.uniform(0, .02))); bounced = False
+            for f in range(int(tf) + 1, int(tf) + 70):
+                v.z -= G; p_ = p_ + v; q = Quaternion(ax, w) @ q
+                low = min((q @ x).z for x in sample) + p_.z
+                if low < -.07:                                             # into the snow
+                    p_.z += -.07 - low
+                    if not bounced and v.z < -.06:
+                        bounced = True; v = Vector((v.x * .45, v.y * .45, -v.z * .22)); w *= .35
+                        if len(vs) > 2500:
+                            pf = bpy.data.objects.new(c.name + '.puff', bpy.data.meshes.new(c.name + '.puff')); pf.data.from_pydata([(-.5, 0, 0), (.5, 0, 0), (.5, 0, 1), (-.5, 0, 1)], [], [(0, 1, 2, 3)])
+                            pf.data.materials.append(puffm); pf.location = (p_.x, p_.y - .3, -.05); sc.collection.objects.link(pf)
+                            for ff, sz, al in ((f - 1, .01, 0.0), (f, .5, 1.0), (f + 5, 1.4, .8), (f + 18, 1.9, 0.0)):
+                                pf.scale = (sz, sz, sz * .7); pf.keyframe_insert('scale', frame=ff); key_color(pf, ((ff, al),), 3)
+                    else:                                                  # at rest; one landed against the core slides clear of it
+                        key(f, p_, q)
+                        for _ in range(25):
+                            if not inside(p_): break
+                            f += 1; p_ = p_ + n * .04; key(f, p_, q)
+                        last = max(last, f); break
+                key(f, p_, q)
+        for l in s['lights']: key_color(l, ((0, 0), (t0 + 22, 0), (t0 + 36, 1.05)), 0)
+        Lp = bpy.data.lights.new(f'pool{i}', 'POINT'); Lp.color = (.2, .45, 1.0); Lp.shadow_soft_size = .8
+        lp = bpy.data.objects.new(Lp.name, Lp); lp.location = mw @ Vector((0, -s['row'][5] / 2 - 1.3, 1.1)); sc.collection.objects.link(lp)
+        for f, v_ in ((0, 0), (t0 + 22, 0), (t0 + 36, 220)): Lp.energy = v_; Lp.keyframe_insert('energy', frame=f)
+        if i < len(s['lines']):
+            ln = s['lines'][i]; key_color(ln, ((0, 0), (t0 + 30, 0), (t0 + 38, 1.02)), 0)
+            for sm in s['small']:                                          # a small stone wakes as the line passes it
+                xa, xb = s['row'][1], stones[i + 1]['row'][1]; x = sm['row'][1]
+                if min(xa, xb) <= x < max(xa, xb): tp = t0 + 30 + 8 * (x - xa) / (xb - xa); pt.key_value(sm['mat'].node_tree.nodes['crawl'].outputs[0], ((0, 0), (int(tp), 0), (int(tp) + 10, 1.0)))
+    for sm in stones[0]['small']:                                          # the ones beyond the ends wake with their nearest stone
+        if not sm['mat'].node_tree.nodes['crawl'].outputs[0].default_value and not (sm['mat'].node_tree.animation_data and sm['mat'].node_tree.animation_data.action):
+            t = stones[0]['t0'] + 6 if sm['row'][1] < stones[0]['row'][1] else stones[-1]['t0'] + 30
+            pt.key_value(sm['mat'].node_tree.nodes['crawl'].outputs[0], ((0, 0), (t, 0), (t + 10, 1.0)))
+    END = max(last, stones[-1]['t0'] + 36) + 18; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
+    KEY.update(first=stones[0]['t0'], last=stones[-1]['t0'])
+    sun = bpy.data.lights.get('sun'); bgs = sc.world.node_tree.nodes['Background'].inputs['Strength'] if sc.world else None   # the day dims as the stones wake
+    for f, k_ in ((0, 1.0), (stones[0]['t0'] + 10, 1.0), (stones[1]['t0'] + 20, .7), (END, .62)):
+        if sun: sun.energy = 3.0 * k_; sun.keyframe_insert('energy', frame=f)
+        if bgs: bgs.default_value = .6 * k_; bgs.keyframe_insert('default_value', frame=f)
+    print('RUNES end', END, flush=True)
+
+def check_fall(stones, bad):
+    """After animate(): every loose chunk leaves its core and never goes back in; nothing sinks under the snow."""
+    sc = bpy.context.scene
+    for s in stones:
+        o = s['core']; bb = [Vector(c) for c in o.bound_box]; lo = Vector([min(v[i] for v in bb) for i in range(3)]); hi = Vector([max(v[i] for v in bb) for i in range(3)]); inv = o.matrix_world.inverted()   # the core's own box
+        loose = [c for c in s['chunks'] if c.get('loose')]
+        if len(loose) < len(s['chunks']) * .7: bad.append(f"{o.name}: only {len(loose)} of {len(s['chunks'])} chunks fall"); continue
+        state = {c.name: [False, False] for c in loose}                       # left the core, came back
+        for f in range(0, END + 1, 4):
+            sc.frame_set(f)
+            for c in loose:
+                p = inv @ (c.matrix_world.translation if c.parent is None else c.parent.matrix_world.translation)
+                inside = all(lo[i] < p[i] < hi[i] for i in range(3)); st = state[c.name]
+                if not inside: st[0] = True
+                elif st[0]: st[1] = True
+                vs = c.data.vertices; low = min((c.matrix_world @ vs[i].co).z for i in range(0, len(vs), max(1, len(vs) // 60)))
+                if low < -.25: bad.append(f"{c.name}: sinks to {low:.2f} at frame {f}"); break
+        for n_, (left, back) in state.items():
+            if not left: bad.append(f"{n_}: never leaves its core")
+            if back: bad.append(f"{n_}: falls back into its core")
 
 def check(objs, stones):
     """The guards of the plan's Review Focus; each failure is printed by name."""
@@ -252,7 +419,10 @@ def check(objs, stones):
         bm = bmesh.new(); bm.from_mesh(bpy.data.meshes[s['core']['solid']]); vb = bm.calc_volume(); shrink(bm, CRUST); vc = bm.calc_volume(); bm.free()
         cover = sum(vol(c) for c in s['chunks']) / (vb - vc)
         if not .93 <= cover <= 1.12: bad.append(f"{s['core'].name}: chunks fill {cover:.2f} of the crust")
-    print('RUNES OK' if not bad else 'RUNES FAIL\n  ' + '\n  '.join(bad), flush=True)
+    return bad
+
+def report(bad):
+    print('RUNES OK' if not bad else 'RUNES FAIL\n  ' + '\n  '.join(bad[:20]), flush=True)
     if bad: sys.exit(1)
 
 VIEW = ('front', (0, -20, 2.4), (0, 0, 2.2), 32)
@@ -263,16 +433,30 @@ if MODE in ('sheet', 'one', 'anim', 'close', 'strip', 'check'):
     sc = bpy.context.scene
     seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if len(ARGS) > 1 and MODE != 'one' else 1)
     if MODE == 'check':
-        objs, stones = build(seed); ak.link(sc, objs); check(objs, stones)
+        objs, stones = build(seed); ak.link(sc, objs); bad = check(objs, stones); pt.bake(objs, ('rune',))
+        animate(stones, np.random.default_rng(seed + 7))
+        t = time.time(); sc.frame_set(60); print('RUNES frame set', round(time.time() - t, 2), 's', flush=True)
+        check_fall(stones, bad); report(bad)
     else:
         gr, cam = ak.stage(sc, flat=40, sun_az=115.0, sun_el=14.0, sun_energy=3.0, fog=.008)
         objs, stones = build(seed)
         objs += ak.trees_around(seed, 22, 90, 80, avoid=[(0, -18, 9)])
         ak.link(sc, objs); keep = [o for o in objs if not o.name.endswith('.cut')]; pt.bake(objs, ('rune',)); objs = keep
-        pt.GLYPHM[0].node_tree.nodes['glow'].outputs[0].default_value = 1.0   # until animate() exists: the signs lit
+        animate(stones, np.random.default_rng(seed + 7))
         _, loc, tgt, lens = VIEW
         cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.clip_start = .05
-        if MODE == 'close':
-            ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'runes_close_{seed}.png'), cols=2, size=(960, 864))
+        if MODE == 'anim':
+            sc.render.resolution_x, sc.render.resolution_y = 960, 432; sc.cycles.samples = int(os.environ.get('SAMPLES', 24))
+            try: sc.render.image_settings.media_type = 'VIDEO'             # Blender 5: video is a media type before it is a format
+            except (AttributeError, TypeError): pass
+            sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
+            sc.render.filepath = os.path.join(ak.OUT, f'runes_anim_{seed}.mp4'); bpy.ops.render.render(animation=True)
+        elif MODE == 'strip':
+            sc.cycles.samples = 16; kit.sheet(sc, list(range(0, END + 1, 6)), lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'runes_strip_{seed}.png'), cols=4, size=(480, 216))
+        elif MODE == 'sheet':
+            t0 = KEY['first']; MOMENTS = [0, t0 + 6, t0 + 14, t0 + 26, t0 + 40, KEY['last'] + 14, KEY['last'] + 36, END]; print('MOMENTS', MOMENTS, flush=True)
+            kit.sheet(sc, MOMENTS, lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'runes_sheet_{seed}.png'), cols=2, size=(960, 432))
+        elif MODE == 'close':
+            sc.frame_set(END); ak.shoot(sc, cam, CLOSE, os.path.join(ak.OUT, f'runes_close_{seed}.png'), cols=2, size=(960, 864))
         elif MODE == 'one':
             kit.sheet(sc, [int(ARGS[1])], lambda f: sc.frame_set(f), os.path.join(ak.OUT, f'runes_{ARGS[1]}_{seed}.png'), cols=1, size=(1920, 864))
