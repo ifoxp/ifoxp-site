@@ -545,3 +545,12 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   river's real line (river_x from the water mesh): west bank -> landing 11 m at the bridge -> long slope to 24 m by
   -130 with the road (ROAD: ledge to -55, ramp to 24 m at -125, cut only); east: the tower's terrace 5 m to +72, a
   gentle rise to 24 m by +165; sine wobble off the terrace; cliff scans within 170 m hidden. Page v5.
+- Stage 5 v6 (owner: "це краще, продовжуй"): stones row centred 21 m east of the river's real line (stood in the
+  water); portal seated on ground_z and shown awake (sc.frame_set(portal.END)); put(name, make, loc) now adopts every
+  new root the build linked into sc.collection (the portal's animation pivots were left at the world origin) but not
+  objects in other collections (masonry prototypes). Page v6. Known: faint mist-box edges at the portal's base; small
+  rune stones dark (parked stage 7 item); stones still 'moss' blockout boxes hidden ok.
+- NEXT (stage 5): 2. the WATERFALL on its own test stage (waterfall.py) - research first (GoW-like falls: layered
+  sheets, foam, spray volume, wet rock, ice), then into the zone at FALL_Y (the teal placeholder box); 3. dressing
+  every zone along the route; 4. scattered structures. Run: SAVE5=1 GORGE=bridge blw -b out/blockout/art_scene.blend
+  -P place.py -P reshot.py -P light.py -- film <shots> (~4-5 min); light-only rounds on out/s5/stage5_bridge.blend.
