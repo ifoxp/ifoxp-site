@@ -54,7 +54,7 @@ def sky(sc, name, az, strength=.55):
         if o.type == 'MESH' and any(m and 'cloud' in m.name.lower() for m in o.data.materials): o.hide_render = True
     print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {math.degrees(((vy + .5) / H_ - .5) * math.pi):.0f}', flush=True)
 
-def sun_disc(sc, az, el, size=.2, power=12000.0, glow=5.0, aureole=.3):
+def sun_disc(sc, az, el, size=.3, power=15000.0, glow=5.0, aureole=.3):
     """The sun seen in frame: a disc (and a tight glow round it) added to the world, for camera rays only, so it lights
     nothing twice (the Sun lamp is the light); the haze, the clouds' edges and the bloom do the rest."""
     wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND')
@@ -71,7 +71,8 @@ def sun_disc(sc, az, el, size=.2, power=12000.0, glow=5.0, aureole=.3):
     k = N('ShaderNodeMath'); k.operation = 'MULTIPLY_ADD'; L(dk.outputs['Result'], k.inputs[0]); k.inputs[1].default_value = power; L(gl.outputs[0], k.inputs[2])
     k2 = N('ShaderNodeMath'); k2.operation = 'MULTIPLY_ADD'; L(gl.outputs[0], k2.inputs[0]); k2.inputs[1].default_value = glow - 1.0; L(k.outputs[0], k2.inputs[2])
     lp = N('ShaderNodeLightPath'); cam_ = N('ShaderNodeMath'); cam_.operation = 'MULTIPLY'; L(k2.outputs[0], cam_.inputs[0]); L(lp.outputs['Is Camera Ray'], cam_.inputs[1])
-    col = N('ShaderNodeMix'); col.label = 'sundisc'; col.data_type = 'RGBA'; col.blend_type = 'ADD'; L(cam_.outputs[0], [i for i in col.inputs if i.name == 'Factor'][0])
+    col = N('ShaderNodeMix'); col.label = 'sundisc'; col.data_type = 'RGBA'; col.blend_type = 'ADD'; col.clamp_factor = False   # unclamped: the factor IS the sun's radiance (clamped, it was a dull +1 sticker)
+    L(cam_.outputs[0], [i for i in col.inputs if i.name == 'Factor'][0])
     src = bg.inputs['Color'].links[0].from_socket; L(src, [i for i in col.inputs if i.name == 'A' and i.type == 'RGBA'][0])
     [i for i in col.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (1.0, .86, .7, 1); L([o for o in col.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
 
@@ -110,7 +111,7 @@ def cycles(sc):
     c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6.0
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
-def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.95, 1.0, 1.05), gain=(1.1, 1.0, .85), sat=1.0, vignette=.3):
+def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.93, .98, 1.07), gain=(1.1, 1.0, .85), sat=1.0, vignette=.36):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
     a little less saturation, a soft vignette and a trace of dispersion."""
@@ -148,14 +149,14 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.95, 1.0, 1.05), gain=(
     except Exception as e: print('atmos balance', e)
     sock(cb, 'Lift', 'RGBA').default_value = (*lift, 1); sock(cb, 'Gain', 'RGBA').default_value = (*gain, 1)
     sb = N('CompositorNodeGlare'); sb.label = 'sunbloom'; L(cb.outputs[0], sb.inputs['Image'])   # the sun alone: a wide warm veiling glare, unclamped
-    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 30.0), ('Clamp', False), ('Strength', .7), ('Size', .9), ('Tint', (1.0, .85, .6, 1.0))):
+    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 20.0), ('Clamp', False), ('Strength', 1.3), ('Size', .95), ('Tint', (1.0, .85, .6, 1.0))):
         try: sock(sb, n_).default_value = v_
         except Exception as e: print('atmos sunbloom', n_, e)
     sbo = N('ShaderNodeMix'); sbo.data_type = 'RGBA'; sbo.blend_type = 'ADD'; [i for i in sbo.inputs if i.name == 'Factor'][0].default_value = 1.0
     L(cb.outputs[0], [i for i in sbo.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(sb.outputs['Glare'] if 'Glare' in sb.outputs else sb.outputs[0], [i for i in sbo.inputs if i.name == 'B' and i.type == 'RGBA'][0])
     cb_out = [o for o in sbo.outputs if o.type == 'RGBA'][0]
     bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb_out, bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
-    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .45), ('Size', .55)):
+    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .2), ('Size', .25)):
         try: sock(bm, n_).default_value = v_
         except Exception as e: print('atmos beams', n_, e)
     add_ = N('ShaderNodeMix'); add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
@@ -245,6 +246,11 @@ def mist(sc, k=1.0):
     """The gorge's mist sleeves thinner (k), so the rock reads through them."""
     for m in bpy.data.materials:
         if m.name.startswith(('fog_low', 'fog_mid', 'river_mist')) and m.node_tree:
+            for n in m.node_tree.nodes:                                    # bright mist, not murk: white, forward scattering, no absorption
+                if n.type == 'PRINCIPLED_VOLUME':
+                    n.inputs['Color'].default_value = (1, 1, 1, 1); n.inputs['Anisotropy'].default_value = .6
+                    try: n.inputs['Absorption Color'].default_value = (0, 0, 0, 1)
+                    except KeyError: pass
             for n in m.node_tree.nodes:
                 if n.type in ('PRINCIPLED_VOLUME', 'VOLUME_SCATTER') and not n.inputs['Density'].links: n.inputs['Density'].default_value *= k; fog_track(n.inputs['Density'], n.inputs['Density'].default_value)
 
@@ -306,7 +312,7 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
-    for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
+    for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk
         try: sc.view_settings.look = look; break
         except TypeError: pass
     sc.view_settings.exposure = exposure if exposure is not None else float(os.environ.get('EXPOSURE', -.3))
