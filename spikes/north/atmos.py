@@ -174,7 +174,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     L(ld.outputs[0], go.inputs[0])
     return ng
 
-def depth_fog(sc, ng, color=(.95, .86, .7), level=.5, near=25.0, far=160.0):   # backlit air: pale gold
+def depth_fog(sc, ng, color=(.95, .86, .7), level=.5, near=40.0, far=200.0):   # backlit air: pale gold
     """Air in the wood, after the render: a second view layer 'clean' renders without volumes (16 spp, no denoise, the mist blurred 4 px) for a
     Mist pass free of volume speckle; the frame mixes toward a warm grey by amount * (1 - (1 - mist)^2), mist 0 at `near`
     and 1 at `far`. The amount lives in a Value node labelled 'dfog' (dfog() sets it per shot; 0 skips the layer)."""
@@ -223,7 +223,7 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey a
     gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
     a = N('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a.inputs[0]); a.inputs[1].default_value = -1.0 / H; a.inputs[2].default_value = z0 / H
     e = N('ShaderNodeMath'); e.operation = 'EXPONENT'; L(a.outputs[0], e.inputs[0])
-    d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0)
+    d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0); HAZE_SCALED.append(d.inputs[1])
     L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
 
 def shafts(sc, centres, r=90.0, top=25.0, dens=4e-3):
@@ -294,9 +294,11 @@ FOG_SCALED = []                    # (socket, base density): the densities fog_m
 def fog_track(sock_, base):
     FOG_SCALED.append((sock_, base))
 
-def fog_mul(k):
-    """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista)."""
-    for s_, base in FOG_SCALED: s_.default_value = base * k
+HAZE_SCALED = []                   # the world haze alone, which haze_mul() scales on top
+def fog_mul(k, haze_k=1.0):
+    """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista); haze_k
+    thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too)."""
+    for s_, base in FOG_SCALED: s_.default_value = base * k * (haze_k if s_ in HAZE_SCALED else 1.0)
 
 def clouds(sc, az, el):
     """Hero cumulus round the sun (cumulus.py), seen from the middle of the vistas that face it (summit, house)."""
