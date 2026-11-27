@@ -705,8 +705,12 @@ elif MODE == 'art':
     if FULL:                                                                                 # the first hero's peaks (scene.py far_raw): warped ridged noise, sharp crests, over 40% of the real valley
         X_, Y_ = rc_[:, 0], rc_[:, 1] - 250
         wx = X_ / 2600 + fbm(X_ / 3000, Y_ / 3000, 4, 7) * 1.4; wy = Y_ / 2600 + fbm(X_ / 3000 + 9, Y_ / 3000, 4, 8) * 1.4
-        peaks = (ridged(wx, wy, 9, 11) ** 1.5) * float(os.environ.get('PEAKS', 1800)) * smooth(2500, 7000, r_)   # far off, rising towards the back
+        rn = ridged(wx, wy, 9, 11); rn = rn ** (1.5 + .7 * smooth(.6, 1.0, rn))                 # sharper crests in the top third
+        peaks = rn * float(os.environ.get('PEAKS', 1800)) * smooth(2500, 7000, r_)                # far off, rising towards the back
         rc_[:, 2] = rc_[:, 2] * .4 + peaks - 60 * (1 - smooth(1400, 1700, r_))
+        n1 = NDEM + 1; zz = rc_[:, 2].reshape(n1, n1); gy2, gx2 = np.gradient(zz, PIX); steep = smooth(.6, 1.0, np.hypot(gx2, gy2)).ravel()   # > ~35 degrees
+        STEP = 25.0; q = rc_[:, 2] / STEP; t = q - np.floor(q); terr = (np.floor(q) + smooth(.7, 1.0, t)) * STEP              # ledges: 25 m steps, soft risers
+        rc_[:, 2] = rc_[:, 2] + (terr - rc_[:, 2]) * steep * smooth(2500, 4000, r_)                                         # snow settles on them
     rme_.vertices.foreach_set('co', rc_.ravel()); rme_.update(); rme_.polygons.foreach_set('use_smooth', np.ones(len(rme_.polygons), dtype=bool))
     rme_.materials.append(mountain_material('ranges', 250, .83) if FULL else snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006, spread=.22))   # a soft snow line on the far slopes   # rock shows wherever the real slopes steepen
     # 7. clouds: a high sheet, broken by noise into wisps and heavier banks over the hills

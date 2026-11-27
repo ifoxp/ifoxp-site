@@ -133,7 +133,7 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.45, .7, 1.0)):   # blue air: th
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0
     L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
 
-def shafts(sc, centres, r=90.0, top=28.0, dens=4e-3):
+def shafts(sc, centres, r=90.0, top=28.0, dens=2.5e-3):
     """Thin forward-scattering haze in the wood round the given points: the sun's shafts between the trunks. Its
     density fades out over the last third towards every side, so no box edge shows."""
     out = []
@@ -176,10 +176,13 @@ def lakes(sc, r_in=2600.0, z0=-70.0, top=45.0, dens=4e-3):
     m = bpy.data.materials.new('fog_lakes'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
     out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.92, .95, 1.0, 1); vs.inputs['Anisotropy'].default_value = .5
     gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
-    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = (z0 + top) / 2; hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(sp.outputs['Z'], hz.inputs['Value'])
+    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = z0 + .4 * (top - z0); hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(sp.outputs['Z'], hz.inputs['Value'])
     rr = N('ShaderNodeVectorMath'); rr.operation = 'LENGTH'; cxy = N('ShaderNodeCombineXYZ'); L(sp.outputs['X'], cxy.inputs['X']); sub = N('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L(sp.outputs['Y'], sub.inputs[0]); sub.inputs[1].default_value = 250; L(sub.outputs[0], cxy.inputs['Y']); L(cxy.outputs[0], rr.inputs[0])
     ring = N('ShaderNodeMapRange'); ring.interpolation_type = 'SMOOTHSTEP'; ring.inputs['From Min'].default_value = r_in; ring.inputs['From Max'].default_value = r_in + 1200; L(rr.outputs['Value'], ring.inputs['Value'])   # none in the bowl itself
-    mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(hz.outputs['Result'], mu.inputs[0]); L(ring.outputs['Result'], mu.inputs[1]); L(mu.outputs[0], vs.inputs['Density'])
+    mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(hz.outputs['Result'], mu.inputs[0]); L(ring.outputs['Result'], mu.inputs[1])
+    nz = N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = .0012; nz.inputs['Detail'].default_value = 3.0; L(gm.outputs['Position'], nz.inputs['Vector'])   # broken into banks, ~800 m
+    nr = N('ShaderNodeMapRange'); nr.inputs['From Min'].default_value = .35; nr.inputs['From Max'].default_value = .65; nr.inputs['To Min'].default_value = .3; L(nz.outputs['Fac'], nr.inputs['Value'])
+    mu2 = N('ShaderNodeMath'); mu2.operation = 'MULTIPLY'; L(mu.outputs[0], mu2.inputs[0]); L(nr.outputs['Result'], mu2.inputs[1]); L(mu2.outputs[0], vs.inputs['Density'])
     L(vs.outputs[0], out.inputs['Volume']); o.data.materials.append(m)
 
 def mist(sc, k=.5):

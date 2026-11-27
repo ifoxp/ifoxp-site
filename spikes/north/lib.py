@@ -166,12 +166,12 @@ def mountain_material(name, scale=60.0, snow_line=.88, spread=.07, strata=32.0):
     big = node(nt, 'ShaderNodeTexNoise', Scale=.0025, Detail=4.0); L(geo.outputs['Position'], big.inputs['Vector'])   # whole faces lighter or darker, ~400 m
     band = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); band.inputs['From Min'].default_value = .55; band.inputs['From Max'].default_value = .8; L(wv.outputs['Fac'], band.inputs['Value'])
     shade = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(big.outputs['Fac'], shade.inputs[0]); shade.inputs[1].default_value = .7; shade.inputs[2].default_value = .65
-    dk = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(band.outputs['Result'], dk.inputs[0]); dk.inputs[1].default_value = -.1; L(shade.outputs[0], dk.inputs[2])
+    dk = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(band.outputs['Result'], dk.inputs[0]); dk.inputs[1].default_value = -.25; L(shade.outputs[0], dk.inputs[2])
     base = rock.inputs['Base Color'].links[0].from_socket
     mul = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mul.inputs['Factor'].default_value = 1.0; cin = [s for s in mul.inputs if s.type == 'RGBA']
     L(base, cin[0]); cmb = node(nt, 'ShaderNodeCombineColor'); [L(dk.outputs[0], cmb.inputs[i]) for i in range(3)]; L(cmb.outputs[0], cin[1])
     L([s for s in mul.outputs if s.type == 'RGBA'][0], rock.inputs['Base Color'])
-    bp = node(nt, 'ShaderNodeBump', Strength=.15, Distance=2.0); L(wv.outputs['Fac'], bp.inputs['Height'])   # the strata stand out as ledges
+    bp = node(nt, 'ShaderNodeBump', Strength=.5, Distance=2.0); L(wv.outputs['Fac'], bp.inputs['Height'])   # the strata stand out as ledges
     if rock.inputs['Normal'].links: L(rock.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])
     L(bp.outputs['Normal'], rock.inputs['Normal'])
     snow = snow_bsdf(nt, co)

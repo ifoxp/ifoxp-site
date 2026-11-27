@@ -350,3 +350,8 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   site's hero (stratified grey rock cliffs, snow on ledges/gullies, sharp peaks), not "just snow": recipe in
   spikes/north/scene.py (spike c3c4e9c, plates in spikes/north/day/) -> plan Task 2b.
 - Scattered large/medium structures (owner's stage-6 list) moved to stage 5 (placed when the location is generated).
+- Owner 2026-11-27 (later): (4) the WATERFALL needs a lot of work -> moved to the next stage (stage 5), not stage 7.
+  (5) CLOUDS must be breathtaking: towering, voluminous sunlit cumulus with silver edges against deep blue (his ref: a
+  photo of big white cumulus over a hill) -> research running; then a sky pass (volumetric hero clouds / better plate).
+- Stage 7 critic: r1 5, r2 6 (zone shots). Mountains: hero peaks (warped ridged, sharper crests), 25 m ledges on
+  slopes >35 deg, rock texture at 250 m (60 m tiled into stripes), fog lakes broken by noise.
