@@ -1,0 +1,128 @@
+# Stage 5, step 1: the real buildings at their stations in the zone. Runs on the saved art scene before light.py:
+#   blw -b out/blockout/art_scene.blend -P place.py -P light.py -- film gorge,tower,stones,portal,house
+# Each building is built by its own script and moved into the blockout's frame (the scripts were drawn in it: the
+# bridge's origin is the river under it, the tower stands at bridge x 22.2 with its floor at the deck's sill); the
+# blockout's boxes for it are hidden. Station shots are added to sc['shots'] for light.py.
+#   env GORGE=bridge (default): the zone's ground round the bridge takes the bridge stage's gorge (west ledge at the
+#       road, flat bluff east under the tower and its hall); GORGE=zone: the zone's 24 m V-gorge kept, the bridge deck,
+#       the tower's floor and plinth raised to its east rim.  PLACE_SEED (1).
+import bpy, sys, os, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+from mathutils import Vector, Matrix
+
+_argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
+import archkit as ak, kit
+import house, tower, bridge, portal, runestones
+sys.argv = _argv
+
+sc = bpy.context.scene
+SEED = int(os.environ.get('PLACE_SEED', 1)); GORGE = os.environ.get('GORGE', 'bridge')
+RX_, TY = -42.1, 167.4                         # the river under the bridge (the bridge's origin), from blockout.py
+TX, TZ = RX_ + bridge.XT + tower.H, 5.03       # the tower's centre and its ground (its floor is the deck's sill)
+HX, HY, HZ, HROT = -119.2, 317.2, 34.97, math.radians(-140)
+PX, PY, PZ = 85.5, 135.0, 24.82
+SX, SY = -16.75, 117.9                         # the rune stones' row (the stones station looks at it from 18 m south)
+RIM = 24.6                                     # the zone gorge's east rim at the bridge (GORGE=zone)
+
+GROUND = [o for o in sc.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith('Grid') and len(o.data.vertices) > 100000)]   # the coarse and the fine ground only (a small 'Grid' was the river's water: reshaped, it sank the river)
+print('PLACE ground', [(o.name, len(o.data.vertices)) for o in GROUND], flush=True)
+
+def ground_z(x, y):
+    """The zone's ground under (x, y): a ray down that skips everything but the ground meshes."""
+    dg = bpy.context.evaluated_depsgraph_get(); p = Vector((x, y, 2000.0))
+    for _ in range(40):
+        hit, loc, _, _, ob, _ = sc.ray_cast(dg, p, Vector((0, 0, -1)))
+        if not hit: return 0.0
+        if ob in GROUND: return loc.z
+        p = loc - Vector((0, 0, .01))
+    return 0.0
+
+def hide(kinds, near=None, r=0.0):
+    n = 0
+    for o in sc.objects:
+        if o.get('kind') in kinds and (near is None or math.hypot(o.location.x - near[0], o.location.y - near[1]) < r):
+            o.hide_render = True; o.hide_viewport = True; n += 1
+    return n
+
+def bake(objs):
+    """Apply every placed mesh's modifiers once (remesh, displace, the signs' exact booleans, bevels) and drop the
+    cutters: unbaked, Blender re-ran them on the CPU before every frame (a station still took minutes, the GPU at 5 %).
+    Geometry-node modifiers (the masonry's instanced stones) stay: realised, they would flood the memory."""
+    dg = bpy.context.evaluated_depsgraph_get(); n = 0
+    for o in objs:
+        if o.type != 'MESH' or not o.modifiers or o.name.endswith('.cut') or any(m.type == 'NODES' for m in o.modifiers): continue
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); old = o.data; o.modifiers.clear(); o.data = me; n += 1
+        if old.users == 0: bpy.data.meshes.remove(old)
+    cut = [o for o in objs if o.name.endswith('.cut')]
+    for o in cut: bpy.data.objects.remove(o)
+    print(f'PLACE baked {n}, dropped {len(cut)} cutters', flush=True)
+    return [o for o in objs if o not in cut]
+
+def put(name, objs, loc, rot=0.0):
+    """Parent the objects' roots to one empty at loc, turned rot about z: the building moves as one."""
+    e = bpy.data.objects.new(f'site.{name}', None); e.location = loc; e.rotation_euler.z = rot; sc.collection.objects.link(e)
+    ak.link(sc, objs); objs = bake(objs)
+    for o in objs:
+        if o.parent is None: o.parent = e
+    print(f'PLACE {name}: {len(objs)} objects at {tuple(round(v, 1) for v in loc)}', flush=True)
+    return e
+
+def reshape(region, target, fall=25.0):
+    """Blend the ground meshes to target(x, y) inside region = (x0, x1, y0, y1), falling off over `fall` metres; the
+    trees and dressed pieces standing there ride along (or go, where a building now stands)."""
+    x0, x1, y0, y1 = region; movers = []
+    for o in sc.objects:                                                   # what stands on the ground there, measured before
+        if o in GROUND or o.parent is not None or o.type not in ('MESH', 'EMPTY') or o.name.startswith('site.'): continue
+        if x0 - fall < o.location.x < x1 + fall and y0 - fall < o.location.y < y1 + fall and max(o.dimensions) < 40:
+            movers.append((o, ground_z(o.location.x, o.location.y)))
+    for g in GROUND:
+        me = g.data; co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        w_ = np.array(g.matrix_world); wc = co @ w_[:3, :3].T + w_[:3, 3]
+        dx = np.maximum(np.maximum(x0 - wc[:, 0], wc[:, 0] - x1), 0); dy = np.maximum(np.maximum(y0 - wc[:, 1], wc[:, 1] - y1), 0)
+        w = 1 - kit.smoothstep(0, fall, np.hypot(dx, dy)); sel = w > 0
+        if sel.sum() < 1000: continue                                     # a coarse mesh (the ranges' DEM, ~20 m cells) only lifts a sheet over the river
+        wc[sel, 2] = wc[sel, 2] * (1 - w[sel]) + target(wc[sel, 0], wc[sel, 1]) * w[sel]
+        co = (wc - w_[:3, 3]) @ np.linalg.inv(w_[:3, :3]).T; me.vertices.foreach_set('co', co.ravel()); me.update()
+        print(f'PLACE reshaped {g.name}: {int(sel.sum())} vertices', flush=True)
+    gone = 0
+    for o, z0 in movers:
+        z1 = ground_z(o.location.x, o.location.y)
+        lx = o.location.x - RX_
+        if TX - RX_ - tower.H - 3 < lx < TX - RX_ + tower.H + 36 and abs(o.location.y - TY) < 14 or abs(o.location.y - TY) < 5 and -35 < lx < 14:
+            bpy.data.objects.remove(o); gone += 1; continue                # where the tower, its hall and the bridge stand
+        o.location.z += z1 - z0
+    print(f'PLACE moved {len(movers) - gone} pieces, removed {gone}', flush=True)
+
+# --- the bridge and the tower over the gorge
+hide(('tower', 'bridge', 'vine'), (TX, TY), 60); hide(('ruin', 'fire'), (TX, TY), 30)
+bridge.tower_stub = lambda *a, **k: None                                  # the real tower stands there now
+if GORGE == 'bridge':
+    reshape((RX_ - 40, RX_ + 70, TY - 30, TY + 30), lambda x, y: bridge.ground(x - RX_, y - TY))
+    t_z, b_z = TZ, 0.0
+else:                                                                      # the zone's gorge: everything up to its east rim
+    dz = RIM - 5.0
+    for k_ in ('DECK', 'SPRING', 'CORN'): setattr(bridge, k_, getattr(bridge, k_) + dz)
+    for k_ in ('FLOOR', 'PLINTH'): setattr(tower, k_, getattr(tower, k_) + dz)
+    t_z, b_z = TZ, 0.0
+put('bridge', bridge.build(SEED), (RX_, TY, b_z))
+put('tower', tower.build(SEED), (TX, TY, t_z))
+
+# --- the house, the portal, the rune stones
+hide(('house', 'fire'), (HX, HY), 12); put('house', house.build(SEED), (HX, HY, HZ), HROT)
+hide(('portal',), (PX, PY), 15); put('portal', portal.build(SEED), (PX, PY, PZ))
+hide(('moss',), (SX, SY), 25)
+objs_, stones_ = runestones.build(SEED); put('stones', objs_, (SX, SY, ground_z(SX, SY)))
+
+# --- station shots for light.py (position, quaternion)
+def shot(p, t): return (tuple(p), tuple((Vector(t) - Vector(p)).to_track_quat('-Z', 'Y')))
+shots = sc['shots'].to_dict() if 'shots' in sc else {}
+shots.update(gorge=shot((RX_ + 2, TY - 62, 46), (RX_ + 10, TY, 6)),          # high over the river downstream: down into the gorge, the bridge and the tower
+             tower=shot((TX - 6, TY - 42, TZ + 16), (TX + 4, TY, TZ + 12)),
+             stones=shot((SX + 6, SY - 14, ground_z(SX + 6, SY - 14) + 3.5), (SX, SY, ground_z(SX, SY) + 2.0)),
+             portal=shot((PX - 3, PY - 26, PZ + 6), (PX, PY, PZ + 4)))
+sc['shots'] = shots
+print('PLACE done, shots', list(shots), flush=True)
+if os.environ.get('SAVE5'):                                               # the placed scene, so a light round needn't rebuild five buildings (~3.5 min)
+    f_ = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 's5', f'stage5_{GORGE}.blend'); os.makedirs(os.path.dirname(f_), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('PLACE saved', f_, flush=True)

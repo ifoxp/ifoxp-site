@@ -527,3 +527,9 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   stage (10.7 at -26, 23.6 at -38); the east differs: the zone rises to 24 m by x+34 (the hall would be buried).
   House (-119.2, 317.2, 35.0) rot -140 deg = house.py's frame (station view (8,22,5)->(0,0,2.5) same in both);
   portal (85.5, 135.0, 24.8); stones station cam (-16.75, 99.9, 7) -> (-16.75, 117.9, 2.5).
+- Stage 5 v1 (page https://claude.ai/artifact/MrNVKSoafyNi8FfSYP1zLD, own page as the owner asked): place.py puts all
+  5 buildings, bakes their modifiers (unbaked: CPU re-ran remesh/booleans before every frame, GPU at 5 %, 6-7 min a
+  run), saves out/s5/stage5_<GORGE>.blend (SAVE5=1); reshot.py re-aims shots in a saved scene; light.py STATIONS5 =
+  gorge/tower/stones/portal (own SUN, LENS, EXPO). Full res 32 spp: portal 19 s, tower 34 s, stones 56 s, gorge 69 s.
+  reshape(): only fine meshes (>=1000 verts in the region) - the ranges' DEM (Grid.002, ~20 m cells) lifted a sheet
+  over the river. Waiting: the owner's pick A/B for the gorge.
