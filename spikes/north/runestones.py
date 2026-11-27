@@ -105,6 +105,7 @@ def along(me, segs):
     Ls = [math.dist(a, b) for a, b in segs]; cum = np.concatenate([[0], np.cumsum(Ls)]) / sum(Ls); vals = []
     for k in range(len(segs)): a, b = cum[k], cum[k + 1]; vals += [a, a, b, b, b, b, a, a]   # strokes(): corners (a, a, b, b, b, b, a, a)
     at = me.attributes.new('along', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.array(vals, np.float32))
+    at = me.attributes.new('metres', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.array(vals, np.float32) * sum(Ls))   # for the blows' rhythm
 
 def sign_light(hot=False):
     """The light in a sign's cut, drawn by a pen: the object's colour R is the pen's progress (0..1, keyed per sign); lit
@@ -116,7 +117,9 @@ def sign_light(hot=False):
     tip = M('MULTIPLY', drawn, M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .05), 1.0)))
     mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; i[0].default_value = (.7, .85, 1.0, 1) if hot else (.028, .205, 1.0, 1); i[1].default_value = (.75, .88, 1.0, 1)
     L(tip, mx.inputs['Factor']); L([k for k in mx.outputs if k.type == 'RGBA'][0], em.inputs['Color'])   # #2f7dff, white only at the pen and in the thread
-    L(M('ADD', M('MULTIPLY', drawn, 2.2 if hot else 1.8), M('MULTIPLY', tip, 8.0)), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    mt = N(nt, 'ShaderNodeAttribute', attribute_type='GEOMETRY', attribute_name='metres')   # brighter at each blow's centre (blows every 22 cm), dimmer where two meet
+    blow = M('POWER', M('ADD', .5, M('MULTIPLY', .5, M('COSINE', M('MULTIPLY', mt.outputs['Fac'], 2 * math.pi / .22)))), 2.0)
+    L(M('MULTIPLY', M('ADD', M('MULTIPLY', drawn, 2.2 if hot else 1.8), M('MULTIPLY', tip, 8.0)), M('ADD', .55, M('MULTIPLY', blow, .9))), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
     return m
 
 def core_material():
@@ -150,9 +153,14 @@ def core(row, rng, mat, glyphm):
     project's sign cut 5-6 cm deep as a chisel's V and a strip of blue light in the bottom of the cut."""
     name, x, y, h, w, d, lean, sk = row
     cap, tilt = head(row, rng); bm = slab(h, w, d, rng, cap, tilt); bm.to_mesh(me0 := bpy.data.meshes.new(f'rune{name}.solid')); shrink(bm, CRUST)
+    fy = -d / 2 + CRUST; zc = h * .52; sw = min(1.0, (w - 2 * CRUST - .45) / 2.0)   # the front face, the sign's centre and scale
+    sign_pts = [Vector((x * sw, fy, zc + z * sw)) for sg in SIGNS[sk] for (x, z) in sg]
     for _ in range(3):                                                     # big planar breaks on the corners: large form that catches the light
         n = Vector((rng.choice([-1, 1]) * rng.uniform(.6, 1.0), -rng.uniform(.2, .7), rng.uniform(-.3, .5))).normalized()
-        top_ = max(n.dot(v.co) for v in bm.verts); res = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=n * (top_ - rng.uniform(.06, .14)), plane_no=n, clear_outer=True)
+        top_ = max(n.dot(v.co) for v in bm.verts); off = top_ - rng.uniform(.06, .14)
+        off = max(off, max(n.dot(q) for q in sign_pts) + .2)              # never through the sign (the raven's wing sank into a break)
+        if off >= top_ - .02: continue
+        res = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=n * off, plane_no=n, clear_outer=True)
         cut = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
         if cut: bmesh.ops.edgeloop_fill(bm, edges=cut)
     pts_ = [v.co.copy() for v in bm.verts]; bm.free(); bm = bmesh.new()    # still convex after the breaks: hull its points afresh, so the core is clean and closed
@@ -163,7 +171,6 @@ def core(row, rng, mat, glyphm):
     me = bpy.data.meshes.new(f'rune{name}'); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(f'rune{name}', me); place(o, row); o.data.materials.append(mat); o['solid'] = me0.name; o['cap'], o['tilt'] = cap, tilt; o['inner_vol'] = inner_vol
     rm_ = o.modifiers.new('remesh', 'REMESH'); rm_.mode = 'VOXEL'; rm_.voxel_size = .03
-    fy = -d / 2 + CRUST; zc = h * .52; sw = min(1.0, (w - 2 * CRUST - .45) / 2.0)   # the front face, the sign's centre and scale
     o.vertex_groups.new(name='rough'); ve = o.modifiers.new('all', 'VERTEX_WEIGHT_EDIT'); ve.vertex_group = 'rough'; ve.use_add = True; ve.default_weight = 1.0; ve.add_threshold = .5
     ctr = bpy.data.objects.new(f'rune{name}.signc.cut', None); ctr.parent = o; ctr.location = (0, fy, zc)
     vp = o.modifiers.new('calm', 'VERTEX_WEIGHT_PROXIMITY'); vp.vertex_group = 'rough'; vp.target = ctr; vp.proximity_mode = 'OBJECT'
@@ -441,10 +448,15 @@ def animate(stones, rng):
                             pf.data.materials.append(puffm); pf.location = (p_.x, p_.y - .3, -.05); sc.collection.objects.link(pf)
                             for ff, sz, al, up_ in ((f - 1, .01, 0.0, 0), (f, .3, .55, 0), (f + 4, .75, .4, .15), (f + 12, 1.05, 0.0, .4)):   # up and gone in half a second
                                 pf.scale = (sz, sz, sz * .7); pf.location.z = -.05 + up_; pf.keyframe_insert('scale', frame=ff); pf.keyframe_insert('location', frame=ff); key_color(pf, ((ff, al),), 3)
-                    else:                                                  # at rest; one landed against the core slides clear of it
-                        key(f, p_, q)
+                    else:                                                  # at rest: a shell of crust tips over onto its face, clear of the foot
+                        key(f, p_, q); nw = q @ n; up = Z if nw.z >= 0 else -Z; qf = nw.rotation_difference(up) @ q
+                        sink_f = min(sink, .05); p0_ = p_.copy()
+                        for k_ in range(1, 9):
+                            u = k_ / 8; u = u * u * (3 - 2 * u); qq = q.slerp(qf, u); pp = p0_ + n * .25 * u
+                            pp.z = -sink_f - min((qq @ x).z for x in sample); f += 1; key(f, pp, qq)
+                        p_, q = pp, qq
                         for _ in range(25):
-                            if not inside(p_): break
+                            if not inside(p_ - n * .2): break              # a hand's width of snow between it and the stone
                             f += 1; p_ = p_ + n * .04; key(f, p_, q)
                         last = max(last, f); break
                 key(f, p_, q)
@@ -468,9 +480,10 @@ def animate(stones, rng):
     END = max(last, stones[-1]['t0'] + 36) + 18; sc.frame_start, sc.frame_end = 0, END; sc.render.fps = 24
     KEY.update(first=stones[0]['t0'], last=stones[-1]['t0'])
     sun = bpy.data.lights.get('sun'); bgs = sc.world.node_tree.nodes['Background'].inputs['Strength'] if sc.world else None   # the day dims as the stones wake
+    e0 = sun.energy if sun else 0; b0 = bgs.default_value if bgs else 0   # dim from what the light is (the stage 7 rig's sun is 9.2, the old stage's 3)
     for f, k_ in ((0, 1.0), (stones[0]['t0'] + 10, 1.0), (stones[1]['t0'] + 20, .7), (END, .62)):
-        if sun: sun.energy = 3.0 * k_; sun.keyframe_insert('energy', frame=f)
-        if bgs: bgs.default_value = .6 * k_; bgs.keyframe_insert('default_value', frame=f)
+        if sun: sun.energy = e0 * k_; sun.keyframe_insert('energy', frame=f)
+        if bgs: bgs.default_value = b0 * k_; bgs.keyframe_insert('default_value', frame=f)
     print('RUNES end', END, flush=True)
 
 def check_fall(stones, bad):
@@ -538,6 +551,7 @@ if MODE in ('sheet', 'one', 'anim', 'close', 'strip', 'check'):
         animate(stones, np.random.default_rng(seed + 7))
         _, loc, tgt, lens = VIEW
         cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.clip_start = .05
+        ak.view_sun(sc, loc, tgt)
         if MODE == 'anim':
             sc.render.resolution_x, sc.render.resolution_y = 960, 432; sc.cycles.samples = int(os.environ.get('SAMPLES', 24))
             try: sc.render.image_settings.media_type = 'VIDEO'             # Blender 5: video is a media type before it is a format

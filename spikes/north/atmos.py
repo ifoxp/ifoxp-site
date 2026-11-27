@@ -30,13 +30,14 @@ def sun(sc, az, el, energy=9.2):
         o = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sc.collection.objects.link(o)
     a, e = math.radians(az), math.radians(el)
     to_sun = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
-    old = o.matrix_world.to_3x3() @ Vector((0, 0, 1))
+    old = o.rotation_euler.to_matrix() @ Vector((0, 0, 1))              # not matrix_world: stale between calls with no depsgraph update (a sheet's views turned the photo sun wrong)
     o.rotation_euler = (-to_sun).to_track_quat('-Z', 'Y').to_euler()
     o.data.color = SUN_COLOR; o.data.energy = energy; o.data.angle = math.radians(.53)
     turn = math.atan2(to_sun.x, to_sun.y) - math.atan2(old.x, old.y)
     if sc.world and sc.world.use_nodes:
         for n in sc.world.node_tree.nodes:
-            if n.type == 'MAPPING': n.inputs['Rotation'].default_value[2] -= turn
+            if n.type == 'MAPPING' and n.label == 'skymap' and SKYSUN: n.inputs['Rotation'].default_value = sky_rot(az)[0]   # set afresh: a tilted photo cannot be turned by adding to Z
+            elif n.type == 'MAPPING': n.inputs['Rotation'].default_value[2] -= turn
     return o
 
 def sky(sc, name, az, strength=.55):
@@ -47,14 +48,9 @@ def sky(sc, name, az, strength=.55):
     w = sc.world or bpy.data.worlds.new('world'); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
     out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(next(f for f in (os.path.join(root, 'hdri', f'{name}{x}') for x in ('.hdr', '.exr')) if os.path.exists(f)))
     W_, H_ = env.image.size; px = np.array(env.image.pixels[:], np.float32).reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
-    a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; a = math.radians(az); phi = math.atan2(math.cos(a), math.sin(a))   # Blender's equirect angle of the key's direction, atan2(y, x) (a sign slip here put a kept photo sun ~56 deg off the lamp)
-    e_img = ((vy + .5) / H_ - .5) * math.pi; rot = (0, 0, a_img - phi + math.radians(float(os.environ.get('SKY_TURN', 0))))   # SKY_TURN: bring its clouds to the sun
-    if os.environ.get('SKY_EL'):                                           # tilt the photo so its sun stands at SKY_EL (its horizon hides behind the ranges)
-        from mathutils import Matrix, Euler
-        def u(az_, el_): return Vector((math.cos(el_) * math.cos(az_), math.cos(el_) * math.sin(az_), math.sin(el_)))
-        e_t = math.radians(float(os.environ['SKY_EL'])); ax = u(a_img, e_t).cross(u(a_img, e_img)).normalized()
-        rot = tuple((Matrix.Rotation(e_t - e_img, 3, ax) @ Euler(rot, 'XYZ').to_matrix()).to_euler('XYZ')); e_img = e_t
-    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = rot
+    a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; e_img = ((vy + .5) / H_ - .5) * math.pi
+    SKYSUN.update(a=a_img, e=e_img); rot, e_img = sky_rot(az)
+    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.label = 'skymap'; mp.inputs['Rotation'].default_value = rot
     L(tc.outputs['Generated'], mp.inputs['Vector']); L(mp.outputs['Vector'], env.inputs['Vector'])
     cl = N('ShaderNodeMix'); cl.data_type = 'RGBA'; cl.blend_type = 'MIX'; cl.clamp_result = True   # the photographed sun clamped away: only our sun shines
     [i for i in cl.inputs if i.name == 'Factor'][0].default_value = 0.0; L(env.outputs['Color'], [i for i in cl.inputs if i.name == 'A' and i.type == 'RGBA'][0])
@@ -72,6 +68,18 @@ def sky(sc, name, az, strength=.55):
     e_img = math.degrees(e_img)
     print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {e_img:.1f}', flush=True)
     return e_img
+
+SKYSUN = {}                                                                # the photo's own sun (equirect angle, elevation), found by sky()
+def sky_rot(az):
+    """The sky mapping's rotation that stands the photo's sun at azimuth az (and at SKY_EL, if set); and its elevation."""
+    from mathutils import Matrix, Euler
+    a_img, e_img = SKYSUN['a'], SKYSUN['e']; a = math.radians(az); phi = math.atan2(math.cos(a), math.sin(a))   # Blender's equirect angle of the key's direction, atan2(y, x) (a sign slip here put a kept photo sun ~56 deg off the lamp)
+    rot = (0, 0, a_img - phi + math.radians(float(os.environ.get('SKY_TURN', 0))))   # SKY_TURN: bring its clouds to the sun
+    if os.environ.get('SKY_EL'):                                           # tilt the photo so its sun stands at SKY_EL (its horizon hides behind the ranges)
+        def u(az_, el_): return Vector((math.cos(el_) * math.cos(az_), math.cos(el_) * math.sin(az_), math.sin(el_)))
+        e_t = math.radians(float(os.environ['SKY_EL'])); ax = u(a_img, e_t).cross(u(a_img, e_img)).normalized()
+        rot = tuple((Matrix.Rotation(e_t - e_img, 3, ax) @ Euler(rot, 'XYZ').to_matrix()).to_euler('XYZ')); e_img = e_t
+    return rot, e_img
 
 def sun_disc(sc, az, el, size=.3, power=15000.0, glow=5.0, aureole=.3):
     """The sun seen in frame: a disc (and a tight glow round it) added to the world, for camera rays only, so it lights

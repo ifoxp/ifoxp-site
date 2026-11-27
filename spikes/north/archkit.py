@@ -1038,6 +1038,7 @@ def icicles(name, p0, p1, rng, every=.12, lmax=.45, gaps=.35):
 def stage(sc, flat=30.0, hdri='kloofendal_28d_misty_puresky', sun_az=125.0, sun_el=22.0, sun_energy=2.2, fog=.012):
     """vignettes' context stage (misty sky tinted blue, weak gold sun, valley fog, snow ground with bare patches),
     flat out to `flat` metres so a building's footprint sits level."""
+    if os.environ.get('RIG', '1') != '0': fog = max(fog, .006)            # stage 7: air on every stage (the critic: hard horizons, no air)
     gr = kit.stage(sc, hdri=hdri, sun_el=sun_el, sun_az=sun_az)
     sc.cycles.transparent_max_bounces = 48; sc.cycles.sample_clamp_indirect = 3.0
     sun = bpy.data.lights['sun']; sun.energy = sun_energy; sun.color = (1, .9, .8); sun.angle = math.radians(5)
@@ -1052,7 +1053,34 @@ def stage(sc, flat=30.0, hdri='kloofendal_28d_misty_puresky', sun_az=125.0, sun_
     try: sc.cycles.denoiser = 'OPTIX' if sys.platform == 'win32' else 'OPENIMAGEDENOISE'
     except TypeError: pass
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
+    if os.environ.get('RIG', '1') != '0': rig(sc, 180.0 - sun_az, sun_el)   # kit.stage's azimuth runs the other way round from atmos'
     return gr, cam
+
+def rig(sc, az, el):
+    """Stage 7's light on a building's stage (atmos): the owner's photo sky with its own sun for the eye, the gold lamp
+    at the stage's own angle, the blue sky fill, the grade. None of the zone's air (haze, fog lakes, banks: they sit on
+    the zone's map); the stage keeps its local fog. RIG=0 = the old stage light. STAGE_EXPO, the exposure (0)."""
+    import atmos
+    for k_, v_ in (('SKY', 'kloppenheim_06_puresky'), ('SKY_SUN', '1'), ('SKY_STRENGTH', '.385')): os.environ.setdefault(k_, v_)
+    os.environ['SKY_EL'] = str(el)                                        # the photo's sun stands where this stage's lamp is
+    atmos.sun(sc, az, el); atmos.sky(sc, os.environ['SKY'], az, float(os.environ['SKY_STRENGTH'])); atmos.move_sun(sc, az, el); atmos.sky_tint(sc)
+    bpy.data.objects['sun'].data.color = tuple(float(x) for x in os.environ.get('STAGE_SUN', '1,.83,.64').split(','))   # gold, but lit snow white-gold, not cream (critic)
+    atmos.cycles(sc); sc.cycles.diffuse_bounces = 4                        # the interiors live on bounce light
+    atmos.HIGHLIGHT_TINT = (1.07, 1.0, .8); atmos.SHADOW_TINT = (.84, .95, 1.1)   # grade() reads them when it builds: the split carries the gold and the blue (sat stays low)
+    ng = atmos.grade(sc, lift=(.99, 1.0, 1.04), sat=1.1)                  # darks ~15-20 sRGB, cool; the ochre paint not plastic
+    fm = bpy.data.materials.get('fog')                                     # the stage's valley fog: thinner and cool (a warm low sun through it milked every frame beige)
+    if fm:
+        v_ = next(n for n in fm.node_tree.nodes if n.type == 'VOLUME_SCATTER'); v_.inputs['Density'].default_value *= float(os.environ.get('STAGE_FOG', .7))
+        v_.inputs['Anisotropy'].default_value = .15; v_.inputs['Color'].default_value = (.72, .82, .96, 1)
+    for n in ng.nodes:                                                    # no rays: a sheet has many cameras and beams() aims at one
+        if n.label == 'beams': n.mute = True
+        if n.label == 'beams_add': [i for i in n.inputs if i.name == 'Factor'][0].default_value = 0.0
+    sc.view_settings.view_transform = 'AgX'
+    for look in (os.environ.get('LOOK', 'AgX - High Contrast'), 'AgX - Medium High Contrast'):
+        try: sc.view_settings.look = look; break
+        except TypeError: pass
+    sc.view_settings.exposure = float(os.environ.get('STAGE_EXPO', -.5))
+    sc['rig'] = 1; print(f'RIG stage: sun {az}/{el}', flush=True)
 
 def trees_around(seed, r0, r1, n, avoid=(), fixed=()):
     """Instanced trees from the approved kit in a ring r0..r1 round the origin, kept out of the `avoid` (x, y, r) circles."""
@@ -1075,7 +1103,19 @@ def shoot(sc, cam, views, out, cols=2, size=(960, 432)):
     def fr(v):
         _, loc, tgt, lens = v[:4]; sc.view_settings.exposure = v[4] if len(v) > 4 else ex0; cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
         cam.data.clip_start = .05
+        view_sun(sc, loc, tgt)
     kit.sheet(sc, views, fr, out, cols=cols, size=size)
+
+def view_sun(sc, loc, tgt):
+    """Stage 7 (rig on): the sun rakes the view from the side, STAGE_SIDE degrees off its axis (130: three-quarter from behind
+    the camera; at 110 the faces towards the camera only grazed and read as shade), STAGE_EL high (12), from the side that lights the face the view is aimed at."""
+    if not sc.get('rig'): return
+    import atmos; f_ = Vector(tgt) - Vector(loc); h = math.degrees(math.atan2(f_.x, f_.y)); side = float(os.environ.get('STAGE_SIDE', 130)); el = float(os.environ.get('STAGE_EL', 12))
+    hit, _, nrm, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector(loc), f_.normalized())
+    def to_sun(a): a, e = math.radians(a), math.radians(el); return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+    sgn = 1 if not hit or nrm.dot(to_sun(h + side)) >= nrm.dot(to_sun(h - side)) else -1
+    os.environ['SKY_EL'] = str(el); atmos.sun(sc, h + sgn * side, el)
+    print(f'VIEWSUN heading {h:.0f} sun {h + sgn * side:.0f} hit {hit} normal {tuple(round(x, 2) for x in nrm)}', flush=True)
 
 def link(sc, objs):
     for o in objs:

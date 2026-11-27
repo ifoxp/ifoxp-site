@@ -194,8 +194,8 @@ def ochre_timber():
         ad = N(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L_(jn.outputs['Fac'], ad.inputs[0]); ad.inputs[1].default_value = .08; L_(g.outputs['Pointiness'], ad.inputs[2])
         L_(ad.outputs[0], wr.inputs['Value'])
         mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); mi = [k for k in mx.inputs if k.type == 'RGBA']; L_(wr.outputs['Result'], mx.inputs['Factor'])
-        mi[0].default_value = (.38, .19, .038, 1); mi[1].default_value = (.06, .05, .04, 1)
-        L_([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color']); p.inputs['Roughness'].default_value = .55
+        mi[0].default_value = (.24, .15, .07, 1); mi[1].default_value = (.06, .05, .04, 1)   # weathered ochre, half the chroma (stage 7 critic: saturated plastic)
+        L_([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color']); p.inputs['Roughness'].default_value = .78
         mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (.6, 14.0, 14.0); L_(tc.outputs['Object'], mp.inputs['Vector'])   # grain along the length
         gn = N(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=8.0); L_(mp.outputs[0], gn.inputs['Vector'])
         bp = N(nt, 'ShaderNodeBump', Strength=.3, Distance=.01); L_(gn.outputs['Fac'], bp.inputs['Height']); L_(bp.outputs['Normal'], p.inputs['Normal'])
@@ -207,7 +207,7 @@ def ochre_stone():
     def make():
         m = bpy.data.materials.new('ochrestone'); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L_ = nt.links.new
         n = ak.node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=3.0); r = ak.node(nt, 'ShaderNodeValToRGB'); L_(n.outputs['Fac'], r.inputs['Fac'])
-        r.color_ramp.elements[0].color = (.2, .1, .024, 1); r.color_ramp.elements[1].color = (.26, .125, .03, 1)
+        r.color_ramp.elements[0].color = (.15, .095, .05, 1); r.color_ramp.elements[1].color = (.2, .13, .066, 1)
         loss = ak.node(nt, 'ShaderNodeTexNoise', Scale=2.2, Detail=6.0, Roughness=.65); lm = ak.node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
         lm.inputs['From Min'].default_value = .6; lm.inputs['From Max'].default_value = .64; L_(loss.outputs['Fac'], lm.inputs['Value'])   # paint flaked off in patches, the stone showing
         mx = ak.node(nt, 'ShaderNodeMix', data_type='RGBA'); mi = [k for k in mx.inputs if k.type == 'RGBA']; L_(lm.outputs['Result'], mx.inputs['Factor'])

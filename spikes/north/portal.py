@@ -77,12 +77,18 @@ def door_material():
     u = s.outputs['X']; z = s.outputs['Z']; v = M('SUBTRACT', z, SIG[1]); au = M('ABSOLUTE', u)
     r = M('SQRT', M('ADD', M('MULTIPLY', u, u), M('MULTIPLY', v, v)))
     band = lambda x, c, w: M('LESS_THAN', M('ABSOLUTE', M('SUBTRACT', x, c)), w)
-    R = SIG[2]; ring = M('MAXIMUM', band(r, R, .07), band(r, R - .34, .05))
+    n_w = N(nt, 'ShaderNodeTexNoise', Scale=2.6, Detail=2.0); n_c = N(nt, 'ShaderNodeTexNoise', Scale=38.0, Detail=4.0, Roughness=.7); n_t = N(nt, 'ShaderNodeTexNoise', Scale=7.0, Detail=1.0)
+    for n_ in (n_w, n_c, n_t): L(dpv.outputs[0], n_.inputs['Vector'])
+    wob = M('MULTIPLY', M('SUBTRACT', n_w.outputs['Fac'], .5), .05)       # cut by hand (stage 7 critic: a clean vector graphic): the path wanders a few cm,
+    chip = M('MULTIPLY', M('SUBTRACT', n_c.outputs['Fac'], .5), .03)      # the edges are chipped,
+    wid = M('MULTIPLY_ADD', n_t.outputs['Fac'], .7, .65)                  # and each blow's width differs
+    band_h = lambda x, c, w, k=1.0: M('LESS_THAN', M('ABSOLUTE', M('ADD', M('SUBTRACT', x, c), wob)), M('ADD', M('MULTIPLY', wid, w), M('MULTIPLY', chip, k)))
+    R = SIG[2]; ring = M('MAXIMUM', band_h(r, R, .07), band_h(r, R - .34, .05))
     a01 = M('DIVIDE', M('ADD', M('ARCTAN2', u, v), math.pi), 2 * math.pi)   # 0 at the bottom, .5 at the top, round
     ticks = M('MULTIPLY', M('LESS_THAN', M('FRACT', M('MULTIPLY', a01, 16)), .11), M('MULTIPLY', M('GREATER_THAN', r, R - .3), M('LESS_THAN', r, R - .04)))
-    loz = M('MAXIMUM', band(M('ADD', au, M('ABSOLUTE', v)), .7, .045), M('LESS_THAN', r, .12))
+    loz = M('MAXIMUM', band_h(M('ADD', au, M('ABSOLUTE', v)), .7, .045), M('LESS_THAN', M('ADD', r, chip), .12))
     sig = M('MAXIMUM', M('MAXIMUM', ring, ticks), loz)
-    core = M('MAXIMUM', M('MAXIMUM', band(r, R, .022), band(r, R - .34, .015)), band(M('ADD', au, M('ABSOLUTE', v)), .7, .013))   # the white-hot thread inside the blue
+    core = M('MAXIMUM', M('MAXIMUM', band_h(r, R, .022, .2), band_h(r, R - .34, .015, .2)), band_h(M('ADD', au, M('ABSOLUTE', v)), .7, .013, .2))   # the white-hot thread inside the blue
     spine = M('MULTIPLY', M('LESS_THAN', au, .045), M('MULTIPLY', M('GREATER_THAN', z, .6), M('LESS_THAN', z, SIG[1] - R - .05)))
     lz1 = band(M('ADD', au, M('ABSOLUTE', M('SUBTRACT', z, 1.4))), .32, .035); lz2 = band(M('ADD', au, M('ABSOLUTE', M('SUBTRACT', z, 2.5))), .32, .035)
     xm = M('MULTIPLY', M('LESS_THAN', M('ABSOLUTE', M('SUBTRACT', au, M('MULTIPLY', M('SUBTRACT', z, SIG[1] + R + .5), .8))), .045),
@@ -753,9 +759,10 @@ def animate(pieces, rng, slabm, doorm, mistm, amt, Lt, puffs, Ls):
     for Lj in JAMBS:
         for f, v in ((0, 0), (KEY['carve'][0], 0), (KEY['carve'][1], 45), (END, 45)): Lj.energy = v; Lj.keyframe_insert('energy', frame=f)
     sun = bpy.data.lights.get('sun'); bgs = sc.world.node_tree.nodes['Background'].inputs['Strength']   # the day dims as the door wakes, so its blue carries
+    e0 = sun.energy if sun else 0; b0 = bgs.default_value if bgs else 0   # dim from what the light is (the stage 7 rig's sun is 9.2, the old stage's 3)
     for f, k_ in ((0, 1.0), (KEY['sigil'][0], 1.0), (KEY['carve'][1], .62), (END, .62)):
-        if sun: sun.energy = 3.0 * k_; sun.keyframe_insert('energy', frame=f)
-        bgs.default_value = .6 * k_; bgs.keyframe_insert('default_value', frame=f)
+        if sun: sun.energy = e0 * k_; sun.keyframe_insert('energy', frame=f)
+        bgs.default_value = b0 * k_; bgs.keyframe_insert('default_value', frame=f)
     ps = min(int(alt[id(p)][1]) if VARIANT != 'wave' else 0 for p in pieces if p['kind'] == 'plank')
     key_value(doorm.node_tree.nodes['lay'].outputs[0], ((0, 1.0), (ps, 1.0), (ps + 14, 0.0)))   # the snow slides off as the planks lift
     print('PORTAL pieces', len(pieces), 'last landing', land, 'end', END, flush=True)
@@ -786,6 +793,7 @@ if MODE in ('sheet', 'one', 'anim', 'close', 'strip'):
     print('portal', seed, len(objs), 'objects', flush=True)
     _, loc, tgt, lens = VIEW
     cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.clip_start = .05
+    ak.view_sun(sc, loc, tgt)
     if MODE == 'anim':
         sc.render.resolution_x, sc.render.resolution_y = 960, 432; sc.cycles.samples = int(os.environ.get('SAMPLES', 24))
         try: sc.render.image_settings.media_type = 'VIDEO'                 # Blender 5: video is a media type before it is a format
