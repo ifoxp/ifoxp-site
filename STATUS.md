@@ -409,4 +409,7 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   2-3 more receding ridges behind the summit range, f120 back to blue-grey; (3) valley fog lake: soft top, warm sun-side
   top, cool underside, tree bases sinking in; (4) backlit ridges: thin gold rim on ridgelines/snow ledges; (5) shadow
   chroma: conifer masses deep teal-green, not crushed black; f120 saturation. Then full-res set, page v7, owner.
-- Perf talk with the owner is still due before tuning render time (earlier frames ~18 s).
+- PERF FOUND (2026-11-27): light.py never called use_gpu(); PC Blender prefs had no device -> stage 7 rendered on the CPU
+  (3-7 min/frame). Now GPU only (use_gpu aborts without the RTX 5070). OptiX full res 32 spp: summit 15.8 s, house 16.7 s,
+  f120 30.9 s (the 'clean' depth-fog layer doubles it); whole 3-shot run 72 s incl. loading the 1.2 GB file. PROFILE=1
+  prints each render phase. Page v7 = these frames.

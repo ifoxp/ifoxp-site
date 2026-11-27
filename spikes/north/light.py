@@ -5,6 +5,7 @@
 #   presets: base (the scene as built); gold (low warm sun from the side, cool sky, bloom, teal/gold grade, vignette, DOF)
 #   env: SAMPLES (24), HALF=1 (960 x 432 for rounds), SUN_AZ / SUN_EL (degrees: azimuth from +y towards +x, elevation)
 import bpy, sys, os, time, math
+T_START = time.time()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector, Quaternion
 import atmos, lib
@@ -107,6 +108,12 @@ if PRESET == 'film':
 PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
 PRESETS[PRESET](sc)
 cam.rotation_mode = 'QUATERNION'
+if os.environ.get('PROFILE'):                                       # where a frame's time goes: each change of Blender's render status, timed
+    _pf = {'k': None, 't0': time.time()}
+    def _stats(st):
+        st = st.split('|')[-1].strip(); k_ = ''.join(c for c in st if not c.isdigit())[:28]
+        if k_ != _pf['k']: _pf['k'] = k_; print(f'PROF {time.time() - _pf["t0"]:7.1f} s  {st[:90]}', flush=True)
+    bpy.app.handlers.render_stats.append(_stats); print(f'PROF setup done after {time.time() - T_START:.1f} s', flush=True)
 if os.environ.get('NOVOL'):                                         # profiling: what each part costs
     for vl_ in sc.view_layers: vl_.use_volumes = False
 if os.environ.get('NOCOMP'): sc.render.use_compositing = False
