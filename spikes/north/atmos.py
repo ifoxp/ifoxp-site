@@ -7,7 +7,7 @@
 import bpy, math, os
 from mathutils import Vector
 
-SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.6,.3').split(','))   # ~3200 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep); the shade's blue comes from FILL_TINT
+SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.66,.38').split(','))   # ~3200 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep); the shade's blue comes from FILL_TINT
 SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue, the sky not cyan)
 SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.88,.96,1.04').split(','))     # multiplied into the shade (luminance under ~.45)
 HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.06,1.0,.72').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
@@ -61,7 +61,7 @@ def sky(sc, name, az, strength=.55):
     vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
     if os.environ.get('SKY_SUN'):                                          # keep the photo's own sun for the eye: its clouds were lit by it (silver linings in the right place)
         lp = N('ShaderNodeLightPath'); cm = N('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.clamp_factor = False   # ...while the land is lit by the lamp alone (no second sun)
-        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .4)); fill.inputs[1].default_value = tuple(k_ * c for c in FILL_TINT); FILL.append((fill, k_))   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
+        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .5)); fill.inputs[1].default_value = tuple(k_ * c for c in FILL_TINT); FILL.append((fill, k_))   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
         L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(fill.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
         L([o for o in cm.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
     else: L(vm.outputs[0], bg.inputs['Color'])
@@ -318,11 +318,11 @@ def lakes(sc, r_in=None, z0=-70.0, top=None, dens=None, amp=None):
     heaped into banks by noise (amp metres up and down) and fading out over the top half, so the valley floors fill
     with white and the trees there sink into it."""
     if bpy.data.objects.get('fog_lakes'): return
-    r_in = float(os.environ.get('LAKE_RIN', 700)) if r_in is None else r_in; top = float(os.environ.get('LAKE_TOP', 60)) if top is None else top
-    dens = float(os.environ.get('LAKE_D', 3e-3)) if dens is None else dens; amp = float(os.environ.get('LAKE_AMP', 25)) if amp is None else amp
+    r_in = float(os.environ.get('LAKE_RIN', 400)) if r_in is None else r_in; top = float(os.environ.get('LAKE_TOP', 50)) if top is None else top
+    dens = float(os.environ.get('LAKE_D', 7e-3)) if dens is None else dens; amp = float(os.environ.get('LAKE_AMP', 25)) if amp is None else amp
     bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.active_object; o.name = 'fog_lakes'; o.scale = (40000, 40000, top + amp - z0); o.location = (0, 250, (top + amp + z0) / 2)
     m = bpy.data.materials.new('fog_lakes'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
-    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.92, .95, 1.0, 1); vs.inputs['Anisotropy'].default_value = .5
+    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.84, .9, 1.0, 1); vs.inputs['Anisotropy'].default_value = float(os.environ.get('LAKE_G', .75))   # gold only towards the sun, blue-grey elsewhere
     gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
     bk = N('ShaderNodeTexNoise'); bk.inputs['Scale'].default_value = 1 / 350; bk.inputs['Detail'].default_value = 4.0; bk.inputs['Roughness'].default_value = .55; L(gm.outputs['Position'], bk.inputs['Vector'])   # the banks' tops, ~350 m
     zb = N('ShaderNodeMath'); zb.operation = 'MULTIPLY_ADD'; L(bk.outputs['Fac'], zb.inputs[0]); zb.inputs[1].default_value = -2 * amp; L(sp.outputs['Z'], zb.inputs[2])   # z less the bank's rise
@@ -344,7 +344,7 @@ def banks(sc, n=None, y_edge=1450.0, x_span=(-1350.0, 1350.0), seed=7):
     if n <= 0 or bpy.data.objects.get('bank0'): return []
     dens = float(os.environ.get('BANK_D', .006)); rng = __import__('random').Random(seed); obs = []
     m = bpy.data.materials.new('fog_banks'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
-    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.88, .93, 1.0, 1); vs.inputs['Anisotropy'].default_value = .65   # cool white: the gold comes from the sun's side alone
+    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.84, .9, 1.0, 1); vs.inputs['Anisotropy'].default_value = .8   # cool white: the gold comes from the sun's side alone
     tc = N('ShaderNodeTexCoord'); ln = N('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L(tc.outputs['Object'], ln.inputs[0])
     sh = N('ShaderNodeMapRange'); sh.interpolation_type = 'SMOOTHSTEP'; sh.inputs['From Min'].default_value = 1.0; sh.inputs['From Max'].default_value = .35; L(ln.outputs['Value'], sh.inputs['Value'])   # soft all round
     nz = N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.2; nz.inputs['Detail'].default_value = 6.0; nz.inputs['Roughness'].default_value = .6; L(tc.outputs['Object'], nz.inputs['Vector'])

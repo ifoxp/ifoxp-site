@@ -454,4 +454,7 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   (main layer Z) now blurred 3 px. volume_biased on (VOL_BIASED, no visible change, kept). Second low haze term HAZE_D1
   2e-4 / HAZE_H1 200 (the near massifs' feet). Banks: 24, y 1450 -400/+250, z 25-45, 300-560 x 220-420 x 55-110 m,
   cool white (.88,.93,1). f120 sun 1,.91,.78. Times c5: summit 21.8 s, f120 32.2 s, house 18.4 s.
-- c5 pending.
+- c5 6.9 (fog 5.8, forest 6.9 clean). The visible summit plain is 240-1200 m away (20 mm, pitch 3: horizon ~y 488);
+  the fog started past it. -> LAKE_RIN 400, LAKE_D 7e-3, LAKE_TOP 50, lake colour .84,.9,1 with LAKE_G .75; banks g .8;
+  SUN_RGB 1,.66,.38, SKY_FILL .5; passes FILLRGB .66,.8,1.12, DFOG f120 .2. Times c6: summit 22.5 s, f120 31.9 s, house 19.3 s.
+- c6 pending (attempt 6 of 7 for stage 7's light items; research again if it fails, park at >=6 after c7).
