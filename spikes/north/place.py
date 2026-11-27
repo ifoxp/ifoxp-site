@@ -116,7 +116,10 @@ def gorge(x, y, z):
     (24 m) as a rock step behind and beside the tower and its hall, not a long smooth snow ramp (the owner: from the
     tower's side the slopes made no sense)."""
     lx, ly = x - RX_, y - TY
-    m = kit.smoothstep(-62.0, -42.0, lx) * (1 - kit.smoothstep(66.0, 74.0, lx)) * (1 - kit.smoothstep(26.0, 34.0, np.abs(ly)))
+    ex = 4.0 * np.sin(ly * .11 + 1.3) + 2.0 * np.sin(ly * .29 + .4)          # the step's line wanders (a straight box read as a quarry)
+    ey = 4.0 * np.sin(lx * .09 + 2.1) + 2.0 * np.sin(lx * .23 + .9)
+    r = np.hypot(np.maximum(lx - (52.0 + ex), 0), np.maximum(np.abs(ly) - (16.0 + ey), 0))   # a rounded corner: distance past an inner box
+    m = kit.smoothstep(-62.0, -42.0, lx) * (1 - kit.smoothstep(14.0, 22.0, r))
     return road(lx, ly, z * (1 - m) + bridge.ground(lx, ly) * m)
 
 if GORGE == 'bridge':
