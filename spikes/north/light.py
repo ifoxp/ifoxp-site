@@ -7,7 +7,7 @@
 import bpy, sys, os, time, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector, Quaternion
-import atmos
+import atmos, lib
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 CHECK = bool(ARGS) and ARGS[0] == 'check'                           # `-- check <preset>`: render every shot and measure it
 if CHECK: ARGS = ARGS[1:]
@@ -16,6 +16,7 @@ ONLY = ARGS[1].split(',') if len(ARGS) > 1 else None
 OUT = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 'light'); os.makedirs(OUT, exist_ok=True)
 
 sc = bpy.context.scene; cam = sc.camera
+if not lib.use_gpu(sc): raise SystemExit('NO GPU: the RTX 5070 was not found; refusing to render on the CPU')   # OptiX on the RTX 5070 + persistent data: the saved file had no device in the prefs, so every stage 7 frame rendered on the CPU
 def sock(node, name, kind=None):
     """A node's input by name (and socket type, where Blender 5 doubles a name for a float and a colour version)."""
     return next(i for i in node.inputs if i.name == name and (kind is None or i.type == kind))
@@ -106,6 +107,10 @@ if PRESET == 'film':
 PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
 PRESETS[PRESET](sc)
 cam.rotation_mode = 'QUATERNION'
+if os.environ.get('NOVOL'):                                         # profiling: what each part costs
+    for vl_ in sc.view_layers: vl_.use_volumes = False
+if os.environ.get('NOCOMP'): sc.render.use_compositing = False
+if os.environ.get('NOCLEAN') and 'clean' in sc.view_layers: atmos.dfog = lambda sc_, k: None; sc.view_layers['clean'].use = False
 sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 for name, (p_, q_) in sc['shots'].items():

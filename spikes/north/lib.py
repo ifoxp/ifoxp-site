@@ -9,7 +9,7 @@ MODELS = os.path.join(FF, 'models')
 
 def use_gpu(sc):
     """Render on the PC's RTX card: OptiX (the RT cores, ~2x CUDA) when Blender runs natively on Windows, CUDA under
-    WSL (OptiX fails to compile its kernel there); fall back to the CPU if there is no card."""
+    WSL (OptiX fails to compile its kernel there). No card: stop (the owner: renders run on the GPU only, never the CPU)."""
     prefs = bpy.context.preferences.addons['cycles'].preferences
     try:
         kind = os.environ.get('GPU_API') or ('OPTIX' if sys.platform == 'win32' else 'CUDA')
@@ -24,7 +24,7 @@ def use_gpu(sc):
             print('RENDER ON', gpus[0].name); return True
     except Exception as e:
         print('no GPU:', e)
-    sc.cycles.device = 'CPU'; return False
+    raise SystemExit('NO GPU: the RTX 5070 was not found; refusing to render on the CPU (owner: GPU only; tell the owner)')
 
 # ---------------------------------------------------------------- noise
 def vnoise(x, y, seed):

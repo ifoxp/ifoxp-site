@@ -56,7 +56,7 @@ def smooth(e0, e1, x):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'
-sc.cycles.device = 'CPU'
+sys.path.insert(0, HERE); from lib import use_gpu; use_gpu(sc)   # the GPU only (it was 'CPU' here)
 sc.cycles.use_denoising = True
 sc.cycles.max_bounces = 6
 sc.view_settings.view_transform = 'AgX'

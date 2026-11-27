@@ -18,7 +18,8 @@ OUT = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out',
 def lab():
     sc = bpy.context.scene
     for o in list(sc.objects): bpy.data.objects.remove(o)
-    sc.render.engine = 'CYCLES'; lib.use_gpu(sc)
+    sc.render.engine = 'CYCLES'
+    if not lib.use_gpu(sc): raise SystemExit('NO GPU: the RTX 5070 was not found; refusing to render on the CPU')
     az, el = float(os.environ.get('SUN_AZ', -28)), float(os.environ.get('SUN_EL', 11))
     cd = bpy.data.cameras.new('cam'); cd.lens = 28; cd.clip_end = 100000.0; cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
     cam.location = (0, 0, 1300); a, e = math.radians(az + 6), math.radians(el - 4)
