@@ -5,8 +5,12 @@
 #   presets: base (the scene as built); gold (low warm sun from the side, cool sky, bloom, teal/gold grade, vignette, DOF)
 #   env: SAMPLES (24), HALF=1 (960 x 432 for rounds), SUN_AZ / SUN_EL (degrees: azimuth from +y towards +x, elevation)
 import bpy, sys, os, time, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector, Quaternion
+import atmos
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+CHECK = bool(ARGS) and ARGS[0] == 'check'                           # `-- check <preset>`: render every shot and measure it
+if CHECK: ARGS = ARGS[1:]
 PRESET = ARGS[0] if ARGS else 'base'
 ONLY = ARGS[1].split(',') if len(ARGS) > 1 else None
 OUT = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 'light'); os.makedirs(OUT, exist_ok=True)
@@ -23,9 +27,9 @@ def grade(sc, bloom=.45, lift=(.965, 1.0, 1.045), gain=(1.06, 1.0, .93), vignett
     ng.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N = ng.nodes.new; L = ng.links.new
     rl = N('CompositorNodeRLayers'); go = N('NodeGroupOutput')
     gl = N('CompositorNodeGlare'); L(rl.outputs['Image'], gl.inputs['Image'])
-    try: sock(gl, 'Type').default_value = 'Bloom'
+    try: sock(gl, 'Type').default_value = 'Fog Glow'
     except Exception as e: print('glare type', e)
-    for n_, v_ in (('Threshold', 1.0), ('Strength', bloom), ('Size', .6), ('Quality', 'High')):
+    for n_, v_ in (('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 6.0), ('Strength', bloom), ('Size', .6), ('Quality', 'High')):   # a clamp: the sun's hot spot can't flood the frame
         try: sock(gl, n_).default_value = v_
         except Exception as e: print('glare', n_, e)
     cb = N('CompositorNodeColorBalance'); L(gl.outputs[0], cb.inputs['Image'])
@@ -46,14 +50,46 @@ def gold(sc):
     az, el = math.radians(float(os.environ.get('SUN_AZ', 60))), math.radians(float(os.environ.get('SUN_EL', 16)))
     to_sun = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
     so = bpy.data.objects['sun']; old = so.matrix_world.to_3x3() @ Vector((0, 0, 1))      # the old direction towards the sun
-    so.rotation_euler = (-to_sun).to_track_quat('-Z', 'Y').to_euler(); so.data.color = (1.0, .66, .38); so.data.energy = 6.5
+    so.rotation_euler = (-to_sun).to_track_quat('-Z', 'Y').to_euler(); so.data.color = (1.0, .72, .47); so.data.energy = 6.5; so.data.angle = math.radians(.53)   # ~4000 K, the real sun's disc: crisp shadows
     turn = math.atan2(to_sun.x, to_sun.y) - math.atan2(old.x, old.y)                     # the photographed sky follows its sun
     for n in sc.world.node_tree.nodes:
         if n.type == 'MAPPING': n.inputs['Rotation'].default_value[2] -= turn
+    wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND'); src = bg.inputs['Color'].links[0].from_socket
+    tint = wn.nodes.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; [i for i in tint.inputs if i.name == 'Factor'][0].default_value = 1.0   # the sky's fill cooler: blue shadows on the snow
+    wn.links.new(src, [i for i in tint.inputs if i.name == 'A' and i.type == 'RGBA'][0]); [i for i in tint.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (.82, .93, 1.15, 1)
+    wn.links.new([o for o in tint.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
+    ps = [Vector(p_) for p_, _ in sc['shots'].values()]; lo = Vector([min(v[i] for v in ps) for i in range(3)]); hi = Vector([max(v[i] for v in ps) for i in range(3)])
+    bpy.ops.mesh.primitive_cube_add(size=1); hz = bpy.context.active_object; hz.name = 'wood_haze'   # thin haze where the camera flies: the sun's shafts through the trees
+    hz.location = ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z + 4); hz.scale = (hi.x - lo.x + 160, hi.y - lo.y + 160, 40)
+    hm = bpy.data.materials.new('wood_haze'); hm.use_nodes = True; ht = hm.node_tree; ht.nodes.clear(); vo = ht.nodes.new('ShaderNodeVolumeScatter'); ho = ht.nodes.new('ShaderNodeOutputMaterial')
+    vo.inputs['Density'].default_value = float(os.environ.get('WOOD_HAZE', .0025)); vo.inputs['Anisotropy'].default_value = .55; vo.inputs['Color'].default_value = (.85, .9, 1.0, 1)
+    ht.links.new(vo.outputs[0], ho.inputs['Volume']); hz.data.materials.append(hm); hm.cycles.volume_step_rate = 4
     grade(sc)
-    cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 4.0
+    cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0      # vistas: deep focus, never a miniature
 
-PRESETS = {'base': lambda sc: None, 'gold': gold}
+def measure(path, name, dt):
+    """The plan's guards on a rendered frame: no clipped snow, a real spread of light, blue shadows on snow, a sane time."""
+    import numpy as np
+    im = bpy.data.images.load(path); W_, H_ = im.size; px = np.array(im.pixels[:], np.float32).reshape(H_, W_, 4)[..., :3]; bpy.data.images.remove(im)
+    lum = px @ np.array([.2126, .7152, .0722], np.float32); bad = []
+    clip = float((lum > .98).mean())
+    if clip > .005: bad.append(f'{name}: {clip:.1%} of the frame clipped')
+    p10, p90 = np.percentile(lum, (10, 90))
+    if p90 - p10 < .35: bad.append(f'{name}: flat, p90-p10 {p90 - p10:.2f}')
+    mx, mn = px.max(-1), px.min(-1); snow = (lum > .15) & ((mx - mn) / np.maximum(mx, 1e-4) < .25)   # pale, nearly grey: snow and its shadows
+    snow[int(H_ * .6):] = False                                          # the lower 60% only (pixel rows run bottom-up): no sky, no far fog
+    if snow.sum() > 500:
+        sl = lum[snow]; dark = snow & (lum < np.percentile(sl, 33)); br = float((px[dark][:, 2] / np.maximum(px[dark][:, 0], 1e-4)).mean())
+        if br < 1.08: bad.append(f'{name}: snow shadows grey, blue/red {br:.2f}')
+    if os.environ.get('HALF') and dt > 60: bad.append(f'{name}: {dt:.0f} s a shot')
+    print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
+
+BAD = []
+def film(sc):
+    """The film's rig (atmos.py), deep focus for the zone's vistas."""
+    atmos.apply(sc, cam); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
+
+PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
 PRESETS[PRESET](sc)
 cam.rotation_mode = 'QUATERNION'
 sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
@@ -63,6 +99,9 @@ for name, (p_, q_) in sc['shots'].items():
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_)
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
-        cam.data.dof.focus_distance = (loc_ - cam.location).length if hit else 1000.0
-    sc.render.filepath = os.path.join(OUT, f'{PRESET}_{name}.png'); t0 = time.time(); bpy.ops.render.render(write_still=True)
-    print('LIGHT', PRESET, name, round(time.time() - t0, 1), 's', flush=True)
+        cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away
+    sc.render.filepath = os.path.join(OUT, f'{PRESET}_{name}.png'); t0 = time.time()
+    if not os.environ.get('MEASURE_ONLY'): bpy.ops.render.render(write_still=True)
+    dt = time.time() - t0; print('LIGHT', PRESET, name, round(dt, 1), 's', flush=True)
+    if CHECK: BAD += measure(sc.render.filepath, name, dt)
+if CHECK: print('ATMOS OK' if not BAD else '\n'.join('ATMOS FAIL ' + b for b in BAD), flush=True)
