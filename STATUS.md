@@ -381,3 +381,16 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   warm grey (.85,.82,.75), 10 -> 80 m; (2) snow on the mountain ledges + range value steps; (3) volumetric hero clouds on
   their own test stage (SDF falloff, low density, rims, one clipping the sun); (4) perf: full-res frames 4.5 min (owner 2026-11-27: earlier frames took ~18 s; TALK TO HIM before tuning perf);
   (5) then Task 3: the rig on the architecture stages (+ rune-stone, tower, bridge open items).
+
+## Stage 7 sky decision (2026-11-27, later)
+- Volumetric clouds (procedural puffs, then JangaFX CC0 Cloud Pack VDBs in ff/clouds_vdb on the PC) never beat the photo
+  sky: critic 5-6. Owner: "one cloud only, research and do the best". Research: GoW skies = painted/photo domes + mist.
+- Now: SKY=kloppenheim_06_puresky (Poly Haven CC0, 8k in ff/hdri) with SKY_SUN=1 (its own sun kept for camera rays,
+  clamped for lighting x SKY_FILL .6), SKY_EL=12 (photo tilted so its sun stands at 12 deg, lamp aligned), SUMMIT_PITCH=3,
+  house PITCH 4. Critic r31: sky 7, overall 5.5 (land grade bleached, mountains flat, f120 cyan). Page v6 at full quality.
+  Command: SUMMIT_PITCH=3 SKY_EL=12 SKY_SUN=1 SKY=kloppenheim_06_puresky SKY_STRENGTH=.385 ./blw -b .../art_scene.blend -P light.py -- film
+- Bugs fixed: sky() equirect angle sign (a kept photo sun stood ~56 deg off the lamp); a muted Sun Beams Glare passed the
+  whole image to the add, doubling every frame with the sun out of view (+1 stop now in EXPO); stale camera matrix aimed
+  the beams at the previous shot; Total bounces 8 capped volume bounces.
+- NEXT: land grade (warm lights/teal shadows, less bleach), mountains aerial layering, f120 warmth + fog shafts; owner to
+  say whether the sun may stay behind the cloud (rays) or must show its disc.

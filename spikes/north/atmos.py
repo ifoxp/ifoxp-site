@@ -56,7 +56,8 @@ def sky(sc, name, az, strength=.55):
     vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
     if os.environ.get('SKY_SUN'):                                          # keep the photo's own sun for the eye: its clouds were lit by it (silver linings in the right place)
         lp = N('ShaderNodeLightPath'); cm = N('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.clamp_factor = False   # ...while the land is lit by the lamp alone (no second sun)
-        L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(vm.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
+        fill = N('ShaderNodeVectorMath'); fill.operation = 'SCALE'; L(vm.outputs[0], fill.inputs[0]); fill.inputs['Scale'].default_value = float(os.environ.get('SKY_FILL', .6))   # its light on the land, apart from how bright it looks: a bright photo flattened the snow
+        L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(fill.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
         L([o for o in cm.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
     else: L(vm.outputs[0], bg.inputs['Color'])
     L(bg.outputs[0], out.inputs[0])
@@ -127,7 +128,7 @@ def cycles(sc):
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
 def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1.13, 1.03, .81)   # red never above green in the shadows (violet), gold not salmon in the lights
-    , sat=1.0, vignette=.36):
+    , sat=float(os.environ.get('GRADE_SAT', 1.12)), vignette=.36):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
     a little less saturation, a soft vignette and a trace of dispersion."""
