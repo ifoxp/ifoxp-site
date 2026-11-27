@@ -481,8 +481,15 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   hand-cut (wobble, chips, widths). Bridge ochre half chroma; bridge STAGE_EL 24 + 64 spp (gorge).
 - Critic (whole set): r1 5.5, r2 6, r3 6.5 (house 7, portal 7 PASS; tower 5.5, bridge 5.5, runes 6) -> research ->
   r4 6 (warm drift, rune glow disconnected by a mid-line comment) -> r5 6.5 (rig itself ~7; materials hold it) -> r6 5.5
-  (Box Sharpen banded skies, haloed edges: removed) -> r7 pending (sharpen off, rune crust grey: portal stone_material got
-  lichen/rust/moss_top params).
+  (Box Sharpen banded skies, haloed edges: removed) -> r7 6.5: rig light+grade 7.5; house 7/7 PASS; tower 7/6,
+  bridge 7/6, portal 7/6.5, runes 6.5/6 -> PARKED at r7 (7 tries, all >=6; owner's rule) with the material items below.
+  Page v9 published (Version 30): https://claude.ai/artifact/MvzXAedcft9tMVoezmdKfL; frames out/arch/v9 on the PC.
+- PARKED (return at the end of everything, with research 2's numbers): tower ashlar variety/chips/joints + inside snow;
+  bridge snow banks (wind edges, sastrugi) + ochre trim; portal big sigil (break the ring); rune stones: crust albedo to
+  match the bridge granite, small stones' floor >= .08 (or no band darkening), signs redrawn as rune-staves; house roof
+  snow ripples (0.2-0.5 m, stronger). Plus the zone-1 POLISH LIST above.
+- NEXT: stage 5 (generate the whole location: all zones dressed along the camera route, stations placed, the waterfall,
+  scattered large/medium structures).
 - PITFALL hit 3x this run: a comment appended mid-line swallows the rest of the statements (sign emission unlinked, sky
   desat unlinked, crust nt undefined). Put comments ONLY at the very end of a line; grep '#[^']*; L(' after edits.
 - Research 2 (materials; for the return to the parked items): granite ashlar length .6-1.8x, courses 1-2 heights, corner
