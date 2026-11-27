@@ -85,7 +85,8 @@ def measure(path, name, dt):
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
 BAD = []; RIG = {}
-FOG = {'summit': .5, 'house': .25, 'f120': 1.3, 'f430': 1.0, 'f600': 1.6}   # per shot; in the film this becomes a curve keyed along the scroll
+FOG = {'summit': .5, 'house': .25, 'f120': 1.3, 'f430': 1.0, 'f600': 1.6}
+SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
     RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
@@ -100,7 +101,8 @@ if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_)
-    if RIG: atmos.beams(sc, cam, RIG['az'], RIG['el'])             # the sun's rays aimed at where it stands in this frame
+    if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
+        saz, sel = SUN.get(name, (RIG['az'], RIG['el'])); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
     if RIG: atmos.fog_mul(FOG.get(name, 1.0))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))

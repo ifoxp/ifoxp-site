@@ -61,7 +61,7 @@ def sun_disc(sc, az, el, size=.2, power=12000.0, glow=5.0, aureole=.3):
     if any(n.label == 'sundisc' for n in wn.nodes) or not bg.inputs['Color'].links: return
     N = wn.nodes.new; L = wn.links.new; a, e = math.radians(az), math.radians(el)
     tc = N('ShaderNodeTexCoord'); nv = N('ShaderNodeVectorMath'); nv.operation = 'NORMALIZE'; L(tc.outputs['Generated'], nv.inputs[0])
-    dt = N('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; L(nv.outputs[0], dt.inputs[0]); dt.inputs[1].default_value = (math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))
+    dt = N('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; dt.label = 'sundir'; L(nv.outputs[0], dt.inputs[0]); dt.inputs[1].default_value = (math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))
     c0, c1 = math.cos(math.radians(size * 1.15)), math.cos(math.radians(size))
     dk = N('ShaderNodeMapRange'); dk.interpolation_type = 'SMOOTHSTEP'; dk.inputs['From Min'].default_value = c0; dk.inputs['From Max'].default_value = c1; L(dt.outputs['Value'], dk.inputs['Value'])
     gl = N('ShaderNodeMath'); gl.operation = 'POWER'; mx_ = N('ShaderNodeMath'); mx_.operation = 'MAXIMUM'; L(dt.outputs['Value'], mx_.inputs[0]); mx_.inputs[1].default_value = 0.0
@@ -84,6 +84,14 @@ def beams(sc, cam, az, el):
     v = world_to_camera_view(sc, cam, p); inside = v.z > 0 and -.1 < v.x < 1.1 and -.1 < v.y < 1.1
     b.mute = not inside
     if inside: sock(b, 'Sun Position').default_value = (v.x, v.y)
+
+def move_sun(sc, az, el):
+    """The sun for this part of the film (it may travel between chapters): the lamp and the seen disc."""
+    a, e = math.radians(az), math.radians(el); d = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+    o = bpy.data.objects.get('sun')
+    if o: o.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+    for n in sc.world.node_tree.nodes:
+        if n.label == 'sundir': n.inputs[1].default_value = d
 
 def sky_tint(sc, tint=SKY_TINT):
     """Multiply the world's colour by a cool tint (once): the sky lights the shadows, so the shadows go blue."""
