@@ -798,6 +798,10 @@ elif MODE == 'art':
         shots['house'] = (hp, Vector(np.array(hl) - np.array(hp)).to_track_quat('-Z', 'Y'))
     if os.environ.get('ONLY'): shots = {k_: v_ for k_, v_ in shots.items() if k_ in os.environ['ONLY'].split(',')}
     os.makedirs(OUT, exist_ok=True); cam.rotation_mode = 'QUATERNION'
+    if os.environ.get('ART_SAVE'):                                 # stage 7: keep the built zone and its shots, so light rounds only re-render (light.py)
+        sc['shots'] = {k_: [list(p_), list(q_)] for k_, (p_, q_) in shots.items()}
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'art_scene.blend'), compress=False)
+        print('ART SAVED', os.path.join(OUT, 'art_scene.blend'), list(shots), flush=True); sys.exit(0)
     for name, (p_, q_) in shots.items():
         cam.location = p_; cam.rotation_quaternion = q_
         sc.render.filepath = os.path.join(OUT, f'art_{name}.png'); t0 = time.time(); bpy.ops.render.render(write_still=True)
