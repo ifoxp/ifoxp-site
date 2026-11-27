@@ -355,3 +355,10 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   photo of big white cumulus over a hill) -> research running; then a sky pass (volumetric hero clouds / better plate).
 - Stage 7 critic: r1 5, r2 6 (zone shots). Mountains: hero peaks (warped ridged, sharper crests), 25 m ledges on
   slopes >35 deg, rock texture at 250 m (60 m tiled into stripes), fog lakes broken by noise.
+- Owner 2026-11-27 (later): (6) test frames looked soapy -> they are HALF res 24 spp + denoise + jpg; full quality shown
+  (1920x864, 64 spp). (7) The SUN must be seen in frame, above all in the last main frame (house) -> sun at az -28,
+  el 14 (in the sky gap over the house and in the summit view), a camera-only sun disc in the world, Sun Beams from
+  the disc alone (threshold 100). (8) Fog thick while flying through, light on the big vistas -> per-shot fog_mul
+  (summit .25, house .5, passes 1.0); in the film: a fog curve keyed along the scroll / driven by camera height.
+- PERF: full-res 64 spp frames now take 4.5-5.5 min (heterogeneous haze/shafts/lakes); the film needs <=40 s ->
+  optimise before the film render (constant-density slabs, fewer volumes, 32 spp, Biased volume test).

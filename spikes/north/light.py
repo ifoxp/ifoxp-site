@@ -84,10 +84,11 @@ def measure(path, name, dt):
     if os.environ.get('HALF') and dt > 60: bad.append(f'{name}: {dt:.0f} s a shot')
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
-BAD = []
+BAD = []; RIG = {}
+FOG = {'summit': .25, 'house': .5, 'f120': 1.0, 'f430': 1.0, 'f600': 1.0}   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
-    atmos.apply(sc, cam); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
+    RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
     wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
     atmos.shafts(sc, wood); atmos.snow(sc)
 
@@ -99,6 +100,8 @@ if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_)
+    if RIG: atmos.beams(sc, cam, RIG['az'], RIG['el'])             # the sun's rays aimed at where it stands in this frame
+    if RIG: atmos.fog_mul(FOG.get(name, 1.0))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
         cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away

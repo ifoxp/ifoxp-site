@@ -50,6 +50,35 @@ def sky(sc, name, az, strength=.55):
         if o.type == 'MESH' and any(m and 'cloud' in m.name.lower() for m in o.data.materials): o.hide_render = True
     print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {math.degrees(((vy + .5) / H_ - .5) * math.pi):.0f}', flush=True)
 
+def sun_disc(sc, az, el, size=.32, power=2500.0, glow=8.0):
+    """The sun seen in frame: a disc (and a tight glow round it) added to the world, for camera rays only, so it lights
+    nothing twice (the Sun lamp is the light); the haze, the clouds' edges and the bloom do the rest."""
+    wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND')
+    if any(n.label == 'sundisc' for n in wn.nodes) or not bg.inputs['Color'].links: return
+    N = wn.nodes.new; L = wn.links.new; a, e = math.radians(az), math.radians(el)
+    tc = N('ShaderNodeTexCoord'); nv = N('ShaderNodeVectorMath'); nv.operation = 'NORMALIZE'; L(tc.outputs['Generated'], nv.inputs[0])
+    dt = N('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; L(nv.outputs[0], dt.inputs[0]); dt.inputs[1].default_value = (math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))
+    c0, c1 = math.cos(math.radians(size * 1.15)), math.cos(math.radians(size))
+    dk = N('ShaderNodeMapRange'); dk.interpolation_type = 'SMOOTHSTEP'; dk.inputs['From Min'].default_value = c0; dk.inputs['From Max'].default_value = c1; L(dt.outputs['Value'], dk.inputs['Value'])
+    gl = N('ShaderNodeMath'); gl.operation = 'POWER'; mx_ = N('ShaderNodeMath'); mx_.operation = 'MAXIMUM'; L(dt.outputs['Value'], mx_.inputs[0]); mx_.inputs[1].default_value = 0.0
+    L(mx_.outputs[0], gl.inputs[0]); gl.inputs[1].default_value = 3000.0
+    k = N('ShaderNodeMath'); k.operation = 'MULTIPLY_ADD'; L(dk.outputs['Result'], k.inputs[0]); k.inputs[1].default_value = power; L(gl.outputs[0], k.inputs[2])
+    k2 = N('ShaderNodeMath'); k2.operation = 'MULTIPLY_ADD'; L(gl.outputs[0], k2.inputs[0]); k2.inputs[1].default_value = glow - 1.0; L(k.outputs[0], k2.inputs[2])
+    lp = N('ShaderNodeLightPath'); cam_ = N('ShaderNodeMath'); cam_.operation = 'MULTIPLY'; L(k2.outputs[0], cam_.inputs[0]); L(lp.outputs['Is Camera Ray'], cam_.inputs[1])
+    col = N('ShaderNodeMix'); col.label = 'sundisc'; col.data_type = 'RGBA'; col.blend_type = 'ADD'; L(cam_.outputs[0], [i for i in col.inputs if i.name == 'Factor'][0])
+    src = bg.inputs['Color'].links[0].from_socket; L(src, [i for i in col.inputs if i.name == 'A' and i.type == 'RGBA'][0])
+    [i for i in col.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (1.0, .86, .7, 1); L([o for o in col.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
+
+def beams(sc, cam, az, el):
+    """Sun Beams in the grade, aimed at where the sun stands in this frame (muted when it is out of frame)."""
+    from bpy_extras.object_utils import world_to_camera_view
+    ng = sc.compositing_node_group; b = next((n for n in ng.nodes if n.label == 'beams'), None) if ng else None
+    if b is None: return
+    a, e = math.radians(az), math.radians(el); p = cam.matrix_world.translation + Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * 5000
+    v = world_to_camera_view(sc, cam, p); inside = v.z > 0 and -.1 < v.x < 1.1 and -.1 < v.y < 1.1
+    b.mute = not inside
+    if inside: sock(b, 'Sun Position').default_value = (v.x, v.y)
+
 def sky_tint(sc, tint=SKY_TINT):
     """Multiply the world's colour by a cool tint (once): the sky lights the shadows, so the shadows go blue."""
     wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND')
@@ -104,7 +133,13 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.92, 1.0, 1.03), gain=(1
     try: sock(cb, 'Type').default_value = 'Lift/Gamma/Gain'
     except Exception as e: print('atmos balance', e)
     sock(cb, 'Lift', 'RGBA').default_value = (*lift, 1); sock(cb, 'Gain', 'RGBA').default_value = (*gain, 1)
-    hs = N('CompositorNodeHueSat'); L(cb.outputs[0], hs.inputs['Image']); hs.inputs['Saturation'].default_value = sat
+    bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb.outputs[0], bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
+    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .6), ('Size', .6)):
+        try: sock(bm, n_).default_value = v_
+        except Exception as e: print('atmos beams', n_, e)
+    add_ = N('ShaderNodeMix'); add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
+    L(cb.outputs[0], [i for i in add_.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(bm.outputs['Glare'] if 'Glare' in bm.outputs else bm.outputs[0], [i for i in add_.inputs if i.name == 'B' and i.type == 'RGBA'][0])   # the rays alone, added
+    hs = N('CompositorNodeHueSat'); L([o for o in add_.outputs if o.type == 'RGBA'][0], hs.inputs['Image']); hs.inputs['Saturation'].default_value = sat
     em = N('CompositorNodeEllipseMask'); sock(em, 'Size').default_value = (1.3, 1.3)
     bl = N('CompositorNodeBlur'); L(em.outputs[0], bl.inputs['Image'])
     try: sock(bl, 'Size').default_value = (240, 240)
@@ -130,7 +165,7 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.45, .7, 1.0)):   # blue air: th
     gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
     a = N('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a.inputs[0]); a.inputs[1].default_value = -1.0 / H; a.inputs[2].default_value = z0 / H
     e = N('ShaderNodeMath'); e.operation = 'EXPONENT'; L(a.outputs[0], e.inputs[0])
-    d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0
+    d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0)
     L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
 
 def shafts(sc, centres, r=90.0, top=28.0, dens=2.5e-3):
@@ -144,7 +179,7 @@ def shafts(sc, centres, r=90.0, top=28.0, dens=2.5e-3):
         tc = N('ShaderNodeTexCoord'); ab = N('ShaderNodeVectorMath'); ab.operation = 'ABSOLUTE'; L(tc.outputs['Object'], ab.inputs[0])
         sp = N('ShaderNodeSeparateXYZ'); L(ab.outputs[0], sp.inputs[0]); mx = N('ShaderNodeMath'); mx.operation = 'MAXIMUM'; L(sp.outputs['X'], mx.inputs[0]); L(sp.outputs['Y'], mx.inputs[1])
         mx2 = N('ShaderNodeMath'); mx2.operation = 'MAXIMUM'; L(mx.outputs[0], mx2.inputs[0]); L(sp.outputs['Z'], mx2.inputs[1])
-        fd = N('ShaderNodeMapRange'); fd.interpolation_type = 'SMOOTHSTEP'; fd.inputs['From Min'].default_value = .66; fd.inputs['From Max'].default_value = 1.0; fd.inputs['To Min'].default_value = dens; fd.inputs['To Max'].default_value = 0.0
+        fd = N('ShaderNodeMapRange'); fd.interpolation_type = 'SMOOTHSTEP'; fd.inputs['From Min'].default_value = .66; fd.inputs['From Max'].default_value = 1.0; fd.inputs['To Min'].default_value = dens; fd.inputs['To Max'].default_value = 0.0; fog_track(fd.inputs['To Min'], dens)
         L(mx2.outputs[0], fd.inputs['Value']); L(fd.outputs['Result'], vs.inputs['Density']); L(vs.outputs[0], out_.inputs['Volume']); o.data.materials.append(m); out.append(o)
     return out
 
@@ -176,7 +211,7 @@ def lakes(sc, r_in=2600.0, z0=-70.0, top=45.0, dens=4e-3):
     m = bpy.data.materials.new('fog_lakes'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
     out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.92, .95, 1.0, 1); vs.inputs['Anisotropy'].default_value = .5
     gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
-    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = z0 + .4 * (top - z0); hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(sp.outputs['Z'], hz.inputs['Value'])
+    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = z0 + .4 * (top - z0); hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(sp.outputs['Z'], hz.inputs['Value']); fog_track(hz.inputs['To Min'], dens)
     rr = N('ShaderNodeVectorMath'); rr.operation = 'LENGTH'; cxy = N('ShaderNodeCombineXYZ'); L(sp.outputs['X'], cxy.inputs['X']); sub = N('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L(sp.outputs['Y'], sub.inputs[0]); sub.inputs[1].default_value = 250; L(sub.outputs[0], cxy.inputs['Y']); L(cxy.outputs[0], rr.inputs[0])
     ring = N('ShaderNodeMapRange'); ring.interpolation_type = 'SMOOTHSTEP'; ring.inputs['From Min'].default_value = r_in; ring.inputs['From Max'].default_value = r_in + 1200; L(rr.outputs['Value'], ring.inputs['Value'])   # none in the bowl itself
     mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(hz.outputs['Result'], mu.inputs[0]); L(ring.outputs['Result'], mu.inputs[1])
@@ -190,7 +225,15 @@ def mist(sc, k=.5):
     for m in bpy.data.materials:
         if m.name.startswith(('fog_low', 'fog_mid', 'river_mist')) and m.node_tree:
             for n in m.node_tree.nodes:
-                if n.type in ('PRINCIPLED_VOLUME', 'VOLUME_SCATTER') and not n.inputs['Density'].links: n.inputs['Density'].default_value *= k
+                if n.type in ('PRINCIPLED_VOLUME', 'VOLUME_SCATTER') and not n.inputs['Density'].links: n.inputs['Density'].default_value *= k; fog_track(n.inputs['Density'], n.inputs['Density'].default_value)
+
+FOG_SCALED = []                    # (socket, base density): the densities fog_mul() scales
+def fog_track(sock_, base):
+    FOG_SCALED.append((sock_, base))
+
+def fog_mul(k):
+    """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista)."""
+    for s_, base in FOG_SCALED: s_.default_value = base * k
 
 def focus(sc, cam, fstop=11.0, near=15.0):
     """Depth of field focused on what the frame's centre sees, never nearer than `near` (vistas: deep, no miniature)."""
@@ -203,10 +246,10 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', 60)); el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 22))   # 22: the valley walls hide anything lower
     s = sun(sc, az, el)
     if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
-    sky_tint(sc); cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    sky_tint(sc); sun_disc(sc, az, el); cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
     sc.view_settings.view_transform = 'AgX'
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
         try: sc.view_settings.look = look; break
         except TypeError: pass
     sc.view_settings.exposure = exposure if exposure is not None else float(os.environ.get('EXPOSURE', -.3))
-    return dict(sun=s, grade=ng)
+    return dict(sun=s, grade=ng, az=az, el=el)
