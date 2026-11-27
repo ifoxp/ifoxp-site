@@ -395,3 +395,18 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
 - OWNER 2026-11-27: the sky is great; the sun behind the cloud with rays is cool -> keep. These are now light.py film
   defaults (FILM_ENV). NEXT: land grade (warm lights/teal shadows, less bleach), mountains aerial layering, f120 warmth +
   fog shafts.
+
+## Stage 7 grade rounds after the sky (2026-11-27, evening)
+- Critic r31 5.5 -> r33 5.5 -> r35 5.5 -> r37 5.5 -> r38 6.0 (sky 7.5, light 6, grade 6, mountains 6, fog 4.5, sun 6).
+  House is the best frame. Frames: scratchpad s7t/r38 (half res). Defaults now (atmos/light): SUN_RGB 1,.55,.28 (~3000 K),
+  SKY_FILL .4 tinted (.72,.96,1.12), LOOK 'AgX - High Contrast', EXPO summit -.35 house -.05 f120 .05, HAZE_G .1 (world
+  haze forward scatter; .4 veiled the backlit ranges), LIFT .95,.99,1.03, split toning by luminance in grade()
+  (SHADOW_TINT .72,.9,1.12 under ~.45; HIGHLIGHT_TINT 1.08,.94,.76 over .5..2.5), DFOG f120 .15 pale blue.
+- Round knobs (env, passed by blw): EXPO_SHIFT, LOOK, SUN_RGB, SKY_FILL, LIFT, HAZE_G, SHADOW_TINT, HIGHLIGHT_TINT,
+  SKY_EL, SKY_SUN, SUMMIT_PITCH, GRADE_SAT, CLOUDS (volumetric heroes, off), CLOUD_VD.
+- NEXT (critic r38 list): (1) the split in the LIGHT: sun ~4000 K gold, sky fill clearly blue (~10000 K) so lit-but-shaded
+  snow in f120 goes blue (luminance split misses mid-bright shade); (2) aerial perspective: farther ranges lighter/bluer,
+  2-3 more receding ridges behind the summit range, f120 back to blue-grey; (3) valley fog lake: soft top, warm sun-side
+  top, cool underside, tree bases sinking in; (4) backlit ridges: thin gold rim on ridgelines/snow ledges; (5) shadow
+  chroma: conifer masses deep teal-green, not crushed black; f120 saturation. Then full-res set, page v7, owner.
+- Perf talk with the owner is still due before tuning render time (earlier frames ~18 s).
