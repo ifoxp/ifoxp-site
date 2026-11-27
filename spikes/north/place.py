@@ -69,7 +69,7 @@ def put(name, objs, loc, rot=0.0):
     return e
 
 def reshape(region, target, fall=25.0):
-    """Blend the ground meshes to target(x, y) inside region = (x0, x1, y0, y1), falling off over `fall` metres; the
+    """Blend the ground meshes to target(x, y, z) inside region = (x0, x1, y0, y1), falling off over `fall` metres; the
     trees and dressed pieces standing there ride along (or go, where a building now stands)."""
     x0, x1, y0, y1 = region; movers = []
     for o in sc.objects:                                                   # what stands on the ground there, measured before
@@ -82,14 +82,14 @@ def reshape(region, target, fall=25.0):
         dx = np.maximum(np.maximum(x0 - wc[:, 0], wc[:, 0] - x1), 0); dy = np.maximum(np.maximum(y0 - wc[:, 1], wc[:, 1] - y1), 0)
         w = 1 - kit.smoothstep(0, fall, np.hypot(dx, dy)); sel = w > 0
         if sel.sum() < 1000: continue                                     # a coarse mesh (the ranges' DEM, ~20 m cells) only lifts a sheet over the river
-        wc[sel, 2] = wc[sel, 2] * (1 - w[sel]) + target(wc[sel, 0], wc[sel, 1]) * w[sel]
+        wc[sel, 2] = wc[sel, 2] * (1 - w[sel]) + target(wc[sel, 0], wc[sel, 1], wc[sel, 2]) * w[sel]
         co = (wc - w_[:3, 3]) @ np.linalg.inv(w_[:3, :3]).T; me.vertices.foreach_set('co', co.ravel()); me.update()
         print(f'PLACE reshaped {g.name}: {int(sel.sum())} vertices', flush=True)
     gone = 0
     for o, z0 in movers:
         z1 = ground_z(o.location.x, o.location.y)
         lx = o.location.x - RX_
-        if TX - RX_ - tower.H - 3 < lx < TX - RX_ + tower.H + 36 and abs(o.location.y - TY) < 14 or abs(o.location.y - TY) < 5 and -35 < lx < 14:
+        if TX - RX_ - tower.H - 3 < lx < TX - RX_ + tower.H + 36 and abs(o.location.y - TY) < 14 or abs(o.location.y - TY) < 5 and -35 < lx < 14 or abs(o.location.y - TY) < 16 and ROAD[2] - 10 < lx < ROAD[0] + 2:
             bpy.data.objects.remove(o); gone += 1; continue                # where the tower, its hall and the bridge stand
         o.location.z += z1 - z0
     print(f'PLACE moved {len(movers) - gone} pieces, removed {gone}', flush=True)
@@ -97,8 +97,26 @@ def reshape(region, target, fall=25.0):
 # --- the bridge and the tower over the gorge
 hide(('tower', 'bridge', 'vine'), (TX, TY), 60); hide(('ruin', 'fire'), (TX, TY), 30)
 bridge.tower_stub = lambda *a, **k: None                                  # the real tower stands there now
+ROAD = (-30.0, -55.0, -125.0, bridge.DECK, 24.0)   # bridge-local x: the west end, the ledge's end, the ramp's top; the road's height there and on the plateau
+
+def road(lx, ly, z):
+    """The road off the bridge's west end (the owner: stepping off the bridge straight into a hill made no sense): a
+    level ledge at the deck's height, then a ramp cut into the bank up to the wood's plateau; flat 4 m either side of
+    its line, cut slopes out to 14 m; it only cuts, never fills."""
+    x0, x1, x2, z0, z2 = ROAD
+    zr = z0 + (z2 - z0) * np.clip((x1 - lx) / (x1 - x2), 0, 1) ** 1.2
+    wide = 1 + 1.4 * kit.smoothstep(x1 - 10, x0, lx)                     # a broad landing at the bridge's end, narrowing up the ramp
+    cut = zr + (z - zr) * kit.smoothstep(6.0 * wide, 22.0 * wide, np.abs(ly))   # gentle cut slopes: steep ones read as a ravine
+    on = (lx < x0 + 2) & (lx > x2 - 10)
+    return np.where(on & (z > zr), np.minimum(z, cut), z)
+
+def gorge(x, y, z):
+    """The bridge stage's gorge by the bridge and the tower, the zone's own ground further west; the road cut through both."""
+    lx, ly = x - RX_, y - TY; w = kit.smoothstep(-62.0, -42.0, lx)
+    return road(lx, ly, z * (1 - w) + bridge.ground(lx, ly) * w)
+
 if GORGE == 'bridge':
-    reshape((RX_ - 40, RX_ + 70, TY - 30, TY + 30), lambda x, y: bridge.ground(x - RX_, y - TY))
+    reshape((RX_ + ROAD[2] - 10, RX_ + 70, TY - 45, TY + 45), gorge)
     cl = [o for o in sc.objects if ('cliff' in o.name.lower() or o.data and 'cliff' in o.data.name.lower() or o.instance_collection and 'cliff' in o.instance_collection.name.lower()) and RX_ - 70 < o.location.x < RX_ + 100 and TY - 60 < o.location.y < TY + 60]
     for o in cl: o.hide_render = True; o.hide_viewport = True          # the gorge's photoscanned cliffs stood on the old V: over the lowered ground they hung in the air
     print(f'PLACE hid {len(cl)} cliffs', flush=True)
