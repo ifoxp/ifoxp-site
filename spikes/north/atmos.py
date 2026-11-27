@@ -40,7 +40,7 @@ def sky(sc, name, az, strength=.55):
     import numpy as np
     root = os.environ.get('FF_ROOT', os.path.expanduser('~/ff'))
     w = sc.world or bpy.data.worlds.new('world'); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
-    out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(os.path.join(root, 'hdri', f'{name}.hdr'))
+    out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(next(f for f in (os.path.join(root, 'hdri', f'{name}{x}') for x in ('.hdr', '.exr')) if os.path.exists(f)))
     W_, H_ = env.image.size; px = np.array(env.image.pixels[:], np.float32).reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
     a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; a = math.radians(az); phi = math.atan2(math.cos(a), -math.sin(a))   # Blender's equirect angle of the key's direction
     tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, a_img - phi)
