@@ -111,12 +111,16 @@ def road(lx, ly, z):
     return np.where(on & (z > zr), np.minimum(z, cut), z)
 
 def gorge(x, y, z):
-    """The bridge stage's gorge by the bridge and the tower, the zone's own ground further west; the road cut through both."""
-    lx, ly = x - RX_, y - TY; w = kit.smoothstep(-62.0, -42.0, lx)
-    return road(lx, ly, z * (1 - w) + bridge.ground(lx, ly) * w)
+    """The bridge stage's gorge in a box round the bridge and the tower's terrace, the zone's own ground outside it; the
+    road cut through both. The box's sides are short (8 m): east of the river the terrace (5 m) meets the wood's level
+    (24 m) as a rock step behind and beside the tower and its hall, not a long smooth snow ramp (the owner: from the
+    tower's side the slopes made no sense)."""
+    lx, ly = x - RX_, y - TY
+    m = kit.smoothstep(-62.0, -42.0, lx) * (1 - kit.smoothstep(66.0, 74.0, lx)) * (1 - kit.smoothstep(26.0, 34.0, np.abs(ly)))
+    return road(lx, ly, z * (1 - m) + bridge.ground(lx, ly) * m)
 
 if GORGE == 'bridge':
-    reshape((RX_ + ROAD[2] - 10, RX_ + 70, TY - 45, TY + 45), gorge)
+    reshape((RX_ + ROAD[2] - 10, RX_ + 80, TY - 45, TY + 45), gorge, fall=6.0)
     cl = [o for o in sc.objects if ('cliff' in o.name.lower() or o.data and 'cliff' in o.data.name.lower() or o.instance_collection and 'cliff' in o.instance_collection.name.lower()) and RX_ - 70 < o.location.x < RX_ + 100 and TY - 60 < o.location.y < TY + 60]
     for o in cl: o.hide_render = True; o.hide_viewport = True          # the gorge's photoscanned cliffs stood on the old V: over the lowered ground they hung in the air
     print(f'PLACE hid {len(cl)} cliffs', flush=True)
