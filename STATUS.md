@@ -370,3 +370,14 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   One try showed the wanted silver rim. NEXT: build the cloud on its own test stage (GN Points to Volume / SDF falloff,
   density 4e-3-8e-3, two-lobe phase, 8-16 bounces, noise in hundreds of metres), then place 6-9 round the sun.
   Research briefs (sun, clouds): JangaFX EmberGen cloud VDBs are CC0; avoid the Disney (CC BY-SA) and Intel clouds.
+- Stage 7 honest critic (GoW 2018 brief, light/sun/clouds/fog/grade/mountains only): r1 4 -> 5 -> 6 -> 6 -> 6.5 -> 6.5
+  -> 6.5 -> 6 (r8) -> fixed after r8. Sun now 7/10 (bug: the disc went through a CLAMPED Mix factor = a dull +1 sticker;
+  clamp_factor=False). Current light.py presets: SKY=sunflowers_puresky SKY_STRENGTH=.385 SKY_TURN=120 (clouds round the
+  sun), sun per chapter (vistas -28/11 in frame; passes 60/22), per-shot FOG/EXPO/SUNK/SKYK dicts in light.py,
+  exposure vistas -0.6 (AgX whitens near-white: lit snow lost its gold at -0.3), lift (.9,.97,1.03) (red>green = violet),
+  gain (1.1,1.03,.85). Wood haze box must sit on the forest floor (it floated above the trunks); denser wood haze only
+  goes navy (canopy shade scatters the blue fill).
+- NEXT in stage 7: (1) forest depth via a compositor depth fog from a SECOND view layer without volumes (clean Mist/Z),
+  warm grey (.85,.82,.75), 10 -> 80 m; (2) snow on the mountain ledges + range value steps; (3) volumetric hero clouds on
+  their own test stage (SDF falloff, low density, rims, one clipping the sun); (4) perf: full-res frames 4.5 min;
+  (5) then Task 3: the rig on the architecture stages (+ rune-stone, tower, bridge open items).

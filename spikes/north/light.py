@@ -85,9 +85,10 @@ def measure(path, name, dt):
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
 BAD = []; RIG = {}
-FOG = {'summit': 1.0, 'house': .25, 'f120': 6.5, 'f430': 1.0, 'f600': 1.0}
+FOG = {'summit': 1.0, 'house': .25, 'f120': 2.0, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
 EXPO = {'summit': -.6, 'house': -.3, 'f120': -.15, 'f430': -.3, 'f600': -.3}
-SUNK = {'f120': 1.4}                                               # the forest's sun stronger: gold pools, not grey   # per shot: vistas darker (gold kept), passes brighter (sunny)
+SUNK = {'f120': 1.4}                                               # the forest's sun stronger: gold pools, not grey
+SKYK = {'house': 1.7}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
@@ -108,6 +109,7 @@ for name, (p_, q_) in sc['shots'].items():
         if name in SUN: atmos.beams(sc, cam, saz, -90)                  # the passes: no sun in frame, no rays
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure)
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0)
+        bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG: atmos.fog_mul(FOG.get(name, 1.0))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
