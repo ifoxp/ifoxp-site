@@ -50,7 +50,7 @@ def sky(sc, name, az, strength=.55):
         if o.type == 'MESH' and any(m and 'cloud' in m.name.lower() for m in o.data.materials): o.hide_render = True
     print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {math.degrees(((vy + .5) / H_ - .5) * math.pi):.0f}', flush=True)
 
-def sun_disc(sc, az, el, size=.32, power=2500.0, glow=8.0):
+def sun_disc(sc, az, el, size=.22, power=6000.0, glow=4.0, aureole=.12):
     """The sun seen in frame: a disc (and a tight glow round it) added to the world, for camera rays only, so it lights
     nothing twice (the Sun lamp is the light); the haze, the clouds' edges and the bloom do the rest."""
     wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND')
@@ -61,7 +61,9 @@ def sun_disc(sc, az, el, size=.32, power=2500.0, glow=8.0):
     c0, c1 = math.cos(math.radians(size * 1.15)), math.cos(math.radians(size))
     dk = N('ShaderNodeMapRange'); dk.interpolation_type = 'SMOOTHSTEP'; dk.inputs['From Min'].default_value = c0; dk.inputs['From Max'].default_value = c1; L(dt.outputs['Value'], dk.inputs['Value'])
     gl = N('ShaderNodeMath'); gl.operation = 'POWER'; mx_ = N('ShaderNodeMath'); mx_.operation = 'MAXIMUM'; L(dt.outputs['Value'], mx_.inputs[0]); mx_.inputs[1].default_value = 0.0
-    L(mx_.outputs[0], gl.inputs[0]); gl.inputs[1].default_value = 3000.0
+    L(mx_.outputs[0], gl.inputs[0]); gl.inputs[1].default_value = 8000.0                               # a tight glow round the core
+    au = N('ShaderNodeMath'); au.operation = 'POWER'; L(mx_.outputs[0], au.inputs[0]); au.inputs[1].default_value = 60.0   # the aureole: ~10 degrees of warm light in the air
+    gl2 = N('ShaderNodeMath'); gl2.operation = 'MULTIPLY_ADD'; L(au.outputs[0], gl2.inputs[0]); gl2.inputs[1].default_value = aureole / max(glow - 1.0, 1e-3); L(gl.outputs[0], gl2.inputs[2]); gl = gl2
     k = N('ShaderNodeMath'); k.operation = 'MULTIPLY_ADD'; L(dk.outputs['Result'], k.inputs[0]); k.inputs[1].default_value = power; L(gl.outputs[0], k.inputs[2])
     k2 = N('ShaderNodeMath'); k2.operation = 'MULTIPLY_ADD'; L(gl.outputs[0], k2.inputs[0]); k2.inputs[1].default_value = glow - 1.0; L(k.outputs[0], k2.inputs[2])
     lp = N('ShaderNodeLightPath'); cam_ = N('ShaderNodeMath'); cam_.operation = 'MULTIPLY'; L(k2.outputs[0], cam_.inputs[0]); L(lp.outputs['Is Camera Ray'], cam_.inputs[1])
@@ -126,7 +128,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.92, 1.0, 1.03), gain=(1
         img = mix(math_('MULTIPLY', air, math_('LESS_THAN', z, 1e5)), rl.outputs['Image'], fog)
     else: img = rl.outputs['Image']
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
-    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 6.0), ('Strength', bloom), ('Size', .6)):
+    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not
         try: sock(gl, n_).default_value = v_
         except Exception as e: print('atmos glare', n_, e)
     cb = N('CompositorNodeColorBalance'); L(gl.outputs[0], cb.inputs['Image'])
@@ -134,7 +136,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.92, 1.0, 1.03), gain=(1
     except Exception as e: print('atmos balance', e)
     sock(cb, 'Lift', 'RGBA').default_value = (*lift, 1); sock(cb, 'Gain', 'RGBA').default_value = (*gain, 1)
     bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb.outputs[0], bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
-    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .6), ('Size', .6)):
+    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .2), ('Size', .4)):
         try: sock(bm, n_).default_value = v_
         except Exception as e: print('atmos beams', n_, e)
     add_ = N('ShaderNodeMix'); add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
@@ -235,6 +237,40 @@ def fog_mul(k):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista)."""
     for s_, base in FOG_SCALED: s_.default_value = base * k
 
+def clouds(sc, az, el, n=9, seed=3, origin=(0.0, 250.0, 0.0)):
+    """Hero cumulus round the sun (the owner: more, bigger clouds; some over the sun, some lit by it): each a cluster of
+    spheres turned into a volume (Mesh to Volume), billowed by a displacement and eroded at the edges by noise in the
+    shader, so the thin rims catch the sun from behind (the silver lining). Placed 5-9 km out, within ~15 degrees of the
+    sun, bases ~1.2-1.8 km up."""
+    import numpy as np
+    rng = np.random.default_rng(seed); out = []
+    m = bpy.data.materials.new('cloud'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
+    o_ = N('ShaderNodeOutputMaterial'); pv = N('ShaderNodeVolumePrincipled'); pv.inputs['Color'].default_value = (1, 1, 1, 1); pv.inputs['Anisotropy'].default_value = .75
+    at = N('ShaderNodeAttribute'); at.attribute_name = 'density'
+    tc = N('ShaderNodeTexCoord'); nz = N('ShaderNodeTexNoise'); nz.noise_dimensions = '3D'; nz.inputs['Scale'].default_value = .004; nz.inputs['Detail'].default_value = 8.0; nz.inputs['Roughness'].default_value = .6   # ~250 m billows (object space is metres)
+    L(tc.outputs['Object'], nz.inputs['Vector'])
+    er = N('ShaderNodeMapRange'); er.interpolation_type = 'SMOOTHSTEP'; er.inputs['From Min'].default_value = .42; er.inputs['From Max'].default_value = .6; L(nz.outputs['Fac'], er.inputs['Value'])
+    md = N('ShaderNodeMath'); md.operation = 'MULTIPLY'; L(at.outputs['Fac'], md.inputs[0]); L(er.outputs['Result'], md.inputs[1])
+    dd = N('ShaderNodeMath'); dd.operation = 'MULTIPLY'; L(md.outputs[0], dd.inputs[0]); dd.inputs[1].default_value = float(os.environ.get('CLOUD_D', .02))
+    L(dd.outputs[0], pv.inputs['Density']); L(pv.outputs[0], o_.inputs['Volume'])
+    spots = [(-26, -3), (-17, 2), (-10, -5), (-7, 4), (8, -4), (12, 3), (20, -2), (30, 1), (1, 7.5)][:n]   # framing the sun, low over the peaks (their shadows miss the stations); the last above it, its edge over the disc
+    for k, (da, de) in enumerate(spots):
+        a = math.radians(az + da + rng.uniform(-2, 2)); e = math.radians(max(4.0, el + de)); dist = rng.uniform(5500, 8500)
+        c = Vector(origin) + Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * dist
+        size = rng.uniform(1000, 2200)
+        bm_ = bpy.data.meshes.new(f'cloudsrc{k}'); import bmesh; bm = bmesh.new()
+        for j in range(int(rng.integers(9, 16))):                          # puffs: big low ones, smaller towers on top
+            r = size * rng.uniform(.18, .34); off = Vector((rng.normal(0, size * .3), rng.normal(0, size * .2), abs(rng.normal(0, size * .18)) + r * .4))
+            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r, matrix=__import__('mathutils').Matrix.Translation(off))
+        bm.to_mesh(bm_); bm.free(); src = bpy.data.objects.new(f'cloudsrc{k}', bm_); src.location = c; src.hide_render = True; sc.collection.objects.link(src)
+        vd = bpy.data.volumes.new(f'cloud{k}'); vo = bpy.data.objects.new(f'cloud{k}', vd); vo.location = c; sc.collection.objects.link(vo); vo.data.materials.append(m)
+        mv = vo.modifiers.new('m2v', 'MESH_TO_VOLUME'); mv.object = src; mv.resolution_mode = 'VOXEL_SIZE'; mv.voxel_size = size / 60; mv.density = 1.0
+        try: mv.use_fill_volume = True
+        except AttributeError: pass                                           # Blender 5: the interior is always filled
+        out.append(vo)
+    sc.cycles.volume_bounces = int(os.environ.get('VOL_BOUNCES', 8))
+    return out
+
 def focus(sc, cam, fstop=11.0, near=15.0):
     """Depth of field focused on what the frame's centre sees, never nearer than `near` (vistas: deep, no miniature)."""
     cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = fstop
@@ -246,7 +282,9 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', 60)); el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 22))   # 22: the valley walls hide anything lower
     s = sun(sc, az, el)
     if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
-    sky_tint(sc); sun_disc(sc, az, el); cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    sky_tint(sc); sun_disc(sc, az, el)
+    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
         try: sc.view_settings.look = look; break

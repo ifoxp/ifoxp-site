@@ -362,3 +362,11 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   (summit .25, house .5, passes 1.0); in the film: a fog curve keyed along the scroll / driven by camera height.
 - PERF: full-res 64 spp frames now take 4.5-5.5 min (heterogeneous haze/shafts/lakes); the film needs <=40 s ->
   optimise before the film render (constant-density slabs, fewer volumes, 32 spp, Biased volume test).
+- Sky/sun (owner, 2026-11-27): sun SMALLER with a real sun effect (not a flat layer) -> camera-only disc .22 deg, x6000,
+  tight glow + faint aureole, Fog Glow max 12, Sun Beams .2 (round, soft glow now). MORE and BIGGER clouds, some over the
+  sun, some lit by it (silver/gold rims, rays) -> sky sunflowers_puresky (more clouds than DaySkyHDRI040B) + hero
+  volumetric clouds (atmos.clouds, CLOUDS=1): first tries failed (shader noise in metres -> blocky; clouds on the
+  sun line shadowed the stations; 9 dense clouds -> dark grey lumps and square cut-offs at the volume grid bounds).
+  One try showed the wanted silver rim. NEXT: build the cloud on its own test stage (GN Points to Volume / SDF falloff,
+  density 4e-3-8e-3, two-lobe phase, 8-16 bounces, noise in hundreds of metres), then place 6-9 round the sun.
+  Research briefs (sun, clouds): JangaFX EmberGen cloud VDBs are CC0; avoid the Disney (CC BY-SA) and Intel clouds.
