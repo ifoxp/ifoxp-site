@@ -473,7 +473,10 @@ def snowmass_material():
         n1 = node(nt, 'ShaderNodeTexNoise', Scale=14.0, Detail=6.0); L(g.outputs['Position'], n1.inputs['Vector'])
         n2 = node(nt, 'ShaderNodeTexNoise', Scale=2.5, Detail=3.0); L(g.outputs['Position'], n2.inputs['Vector'])
         hm = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(n1.outputs['Fac'], hm.inputs[0]); hm.inputs[1].default_value = .35; L(n2.outputs['Fac'], hm.inputs[2])
-        b = node(nt, 'ShaderNodeBump', Strength=.35, Distance=.015); L(hm.outputs[0], b.inputs['Height']); L(b.outputs['Normal'], p.inputs['Normal'])
+        b = node(nt, 'ShaderNodeBump', Strength=.35, Distance=.015); L(hm.outputs[0], b.inputs['Height'])
+        wm = node(nt, 'ShaderNodeMapping'); wm.inputs['Scale'].default_value = (.35, 1.6, .9); L(g.outputs['Position'], wm.inputs['Vector'])   # wind-scoured ripples and sastrugi, ~0.5-2 m (stage 7 critic: a smooth marshmallow slab)
+        wr = node(nt, 'ShaderNodeTexNoise', Scale=3.0, Detail=4.0, Roughness=.6, Distortion=.6); L(wm.outputs['Vector'], wr.inputs['Vector'])
+        b2 = node(nt, 'ShaderNodeBump', Strength=.8, Distance=.05); L(wr.outputs['Fac'], b2.inputs['Height']); L(b.outputs['Normal'], b2.inputs['Normal']); L(b2.outputs['Normal'], p.inputs['Normal'])
         mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (12, 12, 12); L(g.outputs['Position'], mp.inputs['Vector'])
         gv = node(nt, 'ShaderNodeTexVoronoi', Scale=30.0, feature='N_SPHERE_RADIUS'); L(mp.outputs['Vector'], gv.inputs['Vector'])
         gr = node(nt, 'ShaderNodeMapRange'); gr.inputs['From Min'].default_value = .525; gr.inputs['From Max'].default_value = .58; L(gv.outputs['Radius'], gr.inputs['Value'])
@@ -859,7 +862,7 @@ def disc(B, key, M, r, t, rnd, n=40, tex=.25):
         fs.append((2 + 2 * i, 3 + 2 * i, 3 + 2 * j, 2 + 2 * j)); uvs.append([P(i), P(i), P(j), P(j)])
     B.add(key, vs, fs, uvs, rnd)
 
-def snow(): return kit.snow_material()
+def snow(): return snowmass_material()                                 # stage 7: the roofs and tops in the same bulk snow as the SDF masses (ripples, glints, deep light)
 
 def fire_volume(name, base, w, d, h, seed=0, strength=140.0):
     """Fire as an emitting volume over a hearth: tongues of noise rising and thinning with height, hotter (whiter) at
@@ -1064,16 +1067,22 @@ def rig(sc, az, el):
     for k_, v_ in (('SKY', 'kloppenheim_06_puresky'), ('SKY_SUN', '1'), ('SKY_STRENGTH', '.385')): os.environ.setdefault(k_, v_)
     os.environ['SKY_EL'] = str(el)                                        # the photo's sun stands where this stage's lamp is
     atmos.sun(sc, az, el); atmos.sky(sc, os.environ['SKY'], az, float(os.environ['SKY_STRENGTH'])); atmos.move_sun(sc, az, el); atmos.sky_tint(sc)
-    bpy.data.objects['sun'].data.color = tuple(float(x) for x in os.environ.get('STAGE_SUN', '1,.88,.6').split(','))   # gold, but lit snow white-gold, not cream (critic)
+    bpy.data.objects['sun'].data.color = tuple(float(x) for x in os.environ.get('STAGE_SUN', '1,.93,.8').split(','))   # gold, but lit snow white-gold, not cream (critic)
     atmos.set_fill(tuple(float(x) for x in os.environ.get('STAGE_FILL', '.85,.95,1.1').split(',')))   # research: the blue fill mixed with the gold sun made lit snow pink; ~8000 K, not saturated blue
     atmos.cycles(sc); sc.cycles.diffuse_bounces = 4                        # the interiors live on bounce light
-    atmos.HIGHLIGHT_TINT = (1.0, .99, .9); atmos.SHADOW_TINT = (.84, .95, 1.1)   # grade() reads them when it builds: the split carries the gold and the blue (sat stays low)
+    atmos.HIGHLIGHT_TINT = (1.0, 1.0, .96); atmos.SHADOW_TINT = (.84, .95, 1.1)   # grade() reads them when it builds: the split carries the gold and the blue (sat stays low)
     ng = atmos.grade(sc, lift=(1.005, 1.015, 1.05), sat=1.1)              # a floor under the darks (~15-18 sRGB), cool; the ochre paint not plastic
     wn = sc.world.node_tree                                                # the photo sky as the eye sees it: less saturated (cyan on the stages)
     cm = next((n for n in wn.nodes if n.type == 'MIX' and n.inputs['Factor'].links and n.inputs['Factor'].links[0].from_node.type == 'LIGHT_PATH'), None)
     if cm:
         b_ = [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0]; src = b_.links[0].from_socket
-        hs = wn.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = float(os.environ.get('STAGE_SKYSAT', .7)); hs.inputs['Hue'].default_value = .536; wn.links.new(src, hs.inputs['Color']); wn.links.new(hs.outputs['Color'], b_)
+        hs = wn.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = float(os.environ.get('STAGE_SKYSAT', .7)); hs.inputs['Hue'].default_value = .472; wn.links.new(src, hs.inputs['Color']); wn.links.new(hs.outputs['Color'], b_)   # hue -10 deg: toward teal (+13 went lilac)
+    go = next(n for n in ng.nodes if n.type == 'GROUP_OUTPUT'); last = go.inputs[0].links[0].from_socket   # a light unsharp: the 32 spp denoise softened every stone edge
+    sh_ = ng.nodes.new('CompositorNodeFilter'); ng.links.new(last, sh_.inputs['Image']); ng.links.new(sh_.outputs[0], go.inputs[0])
+    for t_ in ('Box Sharpen', 'Sharpen', 'Sharpen Box', 'Diamond Sharpen'):
+        try: atmos.sock(sh_, 'Type').default_value = t_; break
+        except Exception: pass
+    print('stage sharpen', atmos.sock(sh_, 'Type').default_value, flush=True); atmos.sock(sh_, 'Factor').default_value = float(os.environ.get('STAGE_SHARP', .3))
     fm = bpy.data.materials.get('fog')                                     # the stage's valley fog: thinner and cool (a warm low sun through it milked every frame beige)
     if fm:
         v_ = next(n for n in fm.node_tree.nodes if n.type == 'VOLUME_SCATTER'); v_.inputs['Density'].default_value *= float(os.environ.get('STAGE_FOG', .7))

@@ -31,7 +31,7 @@ WALLS = {'north': ((C, C), (-C, C)), 'west': ((-C, C), (-C, -C)), 'south': ((-C,
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; ph = rng.uniform(0, 100); recs = []; L = 2 * C
-    gran = (masonry.granite_material('granite', dark=(.12, .125, .135), light=(.26, .27, .29)),   # stage 7 research: granite albedo ~.2 (PBR charts .35-.4), the dark from AO, not the colour (~.1 read black)
+    gran = (masonry.granite_material('granite', dark=(.12, .13, .15), light=(.22, .235, .265)),   # stage 7 research: granite albedo ~.2 (PBR charts .35-.4), the dark from AO, not the colour (~.1 read black)
             masonry.granite_material('granitefresh', dark=(.22, .225, .24), light=(.38, .39, .41), fresh=True))
     col, info = masonry.library(np.random.default_rng(seed + 101), gran)   # ~80 prototype stones; every wall block becomes one of them
     ak.INST = masonry.Placer(info, np.random.default_rng(seed + 202))

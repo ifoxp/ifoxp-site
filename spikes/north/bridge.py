@@ -45,7 +45,7 @@ def ground(x, y):
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; ph = rng.uniform(0, 100)
-    gran = (masonry.granite_material('bridgegranite', dark=(.12, .122, .13), light=(.26, .26, .27), speckle=.25), masonry.granite_material('granitefresh', dark=(.24, .24, .25), light=(.4, .4, .41), fresh=True, speckle=.3))   # stage 7: albedo ~.2   # paler and warmer than the tower's: the refs' bridge stone
+    gran = (masonry.granite_material('bridgegranite', dark=(.12, .13, .148), light=(.23, .24, .265), speckle=.25), masonry.granite_material('granitefresh', dark=(.24, .24, .25), light=(.4, .4, .41), fresh=True, speckle=.3))   # stage 7: albedo ~.2   # paler and warmer than the tower's: the refs' bridge stone
     col, info = masonry.library(np.random.default_rng(seed + 101), gran, dressed=True)   # ashlar: chamfered 2-4 cm, true faces
     ak.INST = masonry.Placer(info, np.random.default_rng(seed + 202)); ak.WEAR = .35   # dressed ashlar, sound away from the break
     B = ak.Build()
