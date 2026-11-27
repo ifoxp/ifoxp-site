@@ -34,6 +34,22 @@ def sun(sc, az, el, energy=6.5):
             if n.type == 'MAPPING': n.inputs['Rotation'].default_value[2] -= turn
     return o
 
+def sky(sc, name, az, strength=.55):
+    """Rebuild the world on the photographed sky `name` (ff/hdri/<name>.hdr): find its sun (the brightest pixel) and
+    turn it to stand at azimuth az, behind the Sun lamp."""
+    import numpy as np
+    root = os.environ.get('FF_ROOT', os.path.expanduser('~/ff'))
+    w = sc.world or bpy.data.worlds.new('world'); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
+    out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(os.path.join(root, 'hdri', f'{name}.hdr'))
+    W_, H_ = env.image.size; px = np.array(env.image.pixels[:], np.float32).reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
+    a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; a = math.radians(az); phi = math.atan2(math.cos(a), -math.sin(a))   # Blender's equirect angle of the key's direction
+    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, a_img - phi)
+    L(tc.outputs['Generated'], mp.inputs['Vector']); L(mp.outputs['Vector'], env.inputs['Vector']); L(env.outputs['Color'], bg.inputs['Color']); L(bg.outputs[0], out.inputs[0])
+    bg.inputs['Strength'].default_value = strength
+    for o in sc.objects:                                                   # a painted cloud deck would hide the photographed sky
+        if o.type == 'MESH' and any(m and 'cloud' in m.name.lower() for m in o.data.materials): o.hide_render = True
+    print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {math.degrees(((vy + .5) / H_ - .5) * math.pi):.0f}', flush=True)
+
 def sky_tint(sc, tint=SKY_TINT):
     """Multiply the world's colour by a cool tint (once): the sky lights the shadows, so the shadows go blue."""
     wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND')
@@ -100,7 +116,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.95, 1.0, 1.07), gain=(1
     L(ld.outputs[0], go.inputs[0])
     return ng
 
-def haze(sc, d0=2.5e-4, H=600.0, z0=0.0, color=(.8, .86, .95)):
+def haze(sc, d0=2.5e-4, H=600.0, z0=0.0, color=(.62, .8, 1.0)):   # blue air: the refs' cyan depth
     """Aerial perspective in the render: the world haze falls off with height, d0 * exp(-(z - z0) / H) (about 15 km
     visibility on the valley floor, thin overhead so the sky stays clear). Uses the scene's big haze cube, or makes one."""
     cube = next((o for o in sc.objects if o.type == 'MESH' and o.active_material and o.active_material.node_tree and max(o.dimensions) > 10000
@@ -108,13 +124,49 @@ def haze(sc, d0=2.5e-4, H=600.0, z0=0.0, color=(.8, .86, .95)):
     if cube is None:
         bpy.ops.mesh.primitive_cube_add(size=1); cube = bpy.context.active_object; cube.name = 'haze'; cube.scale = (24000, 24000, 6000); cube.location = (0, 0, 2900)
         cube.data.materials.append(bpy.data.materials.new('haze'))
-    m = cube.active_material; m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
-    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
+    m = cube.active_material; m.use_nodes = True; nt = m.node_tree; L = nt.links.new; N = nt.nodes.new
+    nt.nodes.clear()                                                       # the old world-wide low layer goes: its flat top cut a line across the far slopes (the gorge keeps its own sleeves)
+    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); L(vs.outputs[0], out.inputs['Volume'])
+    gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
     a = N('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a.inputs[0]); a.inputs[1].default_value = -1.0 / H; a.inputs[2].default_value = z0 / H
     e = N('ShaderNodeMath'); e.operation = 'EXPONENT'; L(a.outputs[0], e.inputs[0])
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0
-    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4
-    L(vs.outputs[0], out.inputs['Volume']); return cube
+    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
+
+def shafts(sc, centres, r=90.0, top=28.0, dens=1.5e-3):
+    """Thin forward-scattering haze in the wood round the given points: the sun's shafts between the trunks. Its
+    density fades out over the last third towards every side, so no box edge shows."""
+    out = []
+    for k, c in enumerate(centres):
+        bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.name = f'shafts{k}'; o.location = (c[0], c[1], c[2] + top / 2 - 4); o.scale = (r, r, top / 2)
+        m = bpy.data.materials.new(f'shafts{k}'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
+        out_ = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Anisotropy'].default_value = .6; vs.inputs['Color'].default_value = (.9, .93, 1.0, 1)
+        tc = N('ShaderNodeTexCoord'); ab = N('ShaderNodeVectorMath'); ab.operation = 'ABSOLUTE'; L(tc.outputs['Object'], ab.inputs[0])
+        sp = N('ShaderNodeSeparateXYZ'); L(ab.outputs[0], sp.inputs[0]); mx = N('ShaderNodeMath'); mx.operation = 'MAXIMUM'; L(sp.outputs['X'], mx.inputs[0]); L(sp.outputs['Y'], mx.inputs[1])
+        mx2 = N('ShaderNodeMath'); mx2.operation = 'MAXIMUM'; L(mx.outputs[0], mx2.inputs[0]); L(sp.outputs['Z'], mx2.inputs[1])
+        fd = N('ShaderNodeMapRange'); fd.interpolation_type = 'SMOOTHSTEP'; fd.inputs['From Min'].default_value = .66; fd.inputs['From Max'].default_value = 1.0; fd.inputs['To Min'].default_value = dens; fd.inputs['To Max'].default_value = 0.0
+        L(mx2.outputs[0], fd.inputs['Value']); L(fd.outputs['Result'], vs.inputs['Density']); L(vs.outputs[0], out_.inputs['Volume']); o.data.materials.append(m); out.append(o)
+    return out
+
+def snow(sc, near=None, r_near=120.0):
+    """Snow's response everywhere: no colour brighter than 0.80 (fresh snow's albedo), so lit snow keeps its texture;
+    a little bluish subsurface on the snowy materials (Burley: cheap)."""
+    n_clamp = 0
+    for m in bpy.data.materials:
+        if not (m.use_nodes and m.node_tree): continue
+        snowy = 'snow' in m.name.lower() or any(n.type == 'RGB' and min(n.outputs[0].default_value[:3]) > .82 for n in m.node_tree.nodes)
+        for n in m.node_tree.nodes:
+            socks = [n.outputs[0]] if n.type == 'RGB' else [i for i in n.inputs if i.type == 'RGBA' and not i.links]
+            for sk in socks:
+                v = sk.default_value
+                if len(v) >= 3 and min(v[:3]) > .82 and max(v[:3]) - min(v[:3]) < .12:
+                    k = .8 / max(v[:3]); sk.default_value = (v[0] * k, v[1] * k, v[2] * k, *v[3:]); n_clamp += 1
+            if snowy and n.type == 'BSDF_PRINCIPLED':
+                try:
+                    n.subsurface_method = 'BURLEY'; n.inputs['Subsurface Weight'].default_value = max(n.inputs['Subsurface Weight'].default_value, .15)
+                    n.inputs['Subsurface Radius'].default_value = (.5, .7, 1.0); n.inputs['Subsurface Scale'].default_value = .03
+                except Exception as e: print('atmos snow sss', m.name, e)
+    print('ATMOS snow: clamped', n_clamp, 'whites', flush=True)
 
 def focus(sc, cam, fstop=11.0, near=15.0):
     """Depth of field focused on what the frame's centre sees, never nearer than `near` (vistas: deep, no miniature)."""
@@ -125,7 +177,9 @@ def focus(sc, cam, fstop=11.0, near=15.0):
 def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     """The whole rig. sun_az / sun_el default to SUN_AZ / SUN_EL in the environment, else 60 / 22."""
     az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', 60)); el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 22))   # 22: the valley walls hide anything lower
-    s = sun(sc, az, el); sky_tint(sc); cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 2.5e-4)), float(os.environ.get('HAZE_H', 600))); ng = grade(sc)
+    s = sun(sc, az, el)
+    if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .55)))
+    sky_tint(sc); cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 2.5e-4)), float(os.environ.get('HAZE_H', 600))); ng = grade(sc)
     sc.view_settings.view_transform = 'AgX'
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):
         try: sc.view_settings.look = look; break

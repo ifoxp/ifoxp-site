@@ -338,3 +338,15 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
    rune-stone list above and the tower issues; bridge polish (fresh fractures, icicles, parapet drifts, gap lip, brazier).
 2. Stage 5: generate the whole location (all zones dressed along the camera route, stations placed).
 3. Review stage: walk through everything with the owner and list what is missing.
+
+## Stage 7 in progress (2026-11-27)
+- Spec docs/superpowers/specs/2026-11-27-stage7-light-design.md, plan docs/superpowers/plans/2026-11-27-stage7-light.md.
+  `atmos.py` = the one rig (sun 60/22, sky, height haze, shafts, snow, grade); `light.py -- [check] film` renders the
+  saved zone (`ART_SAVE=1 blockout.py -- art` -> out/blockout/art_scene.blend) in ~3.5 min a round (HALF=1).
+- Owner 2026-11-27: (1) the world from height should look like his GoW refs AllInfoProjects/gow/201842518487_1.jpg and
+  images.jpg (blue sky with clouds, cyan depth, golden light, valley fog lakes) -> SKY=kloofendal_48d_partly_cloudy_puresky
+  (Poly Haven, now in ff/hdri); the painted 'clouds' plane is hidden. (2) A fog line across the mountains = the old
+  world-wide low fog layer's flat top -> removed (height haze instead). (3) BACKGROUND MOUNTAINS must look like the first
+  site's hero (stratified grey rock cliffs, snow on ledges/gullies, sharp peaks), not "just snow": recipe in
+  spikes/north/scene.py (spike c3c4e9c, plates in spikes/north/day/) -> plan Task 2b.
+- Scattered large/medium structures (owner's stage-6 list) moved to stage 5 (placed when the location is generated).

@@ -81,6 +81,17 @@ rendered frames: clipping, exposure, and the blue of the shadows. Critic rounds 
 - [ ] Step 2: Send the five shots to the critic, with the spec and the refs. Iterate until the score is 7 or above.
   After 3 rounds without progress, research before more tweaks. Commit after each round.
 
+### Task 2b: Background mountains like the old hero (owner, 2026-11-27)
+The owner: the distant mountains must look like the first site's hero, not "just snow". That means stratified grey
+rock cliffs with snow on the ledges and in the gullies, sharp peaks, and layers in depth. The source of that look is
+`spikes/north/scene.py` (spike c3c4e9c: far range and mid ridges with Poly Haven rock and snow textures; the plates
+are in `spikes/north/day/`). The owner's GoW refs from height
+(`AllInfoProjects/gow/201842518487_1.jpg`, `images.jpg`) add a blue sky with clouds, cyan depth, and fog lakes in
+the valleys.
+- [ ] Step 1: Port scene.py's mountain recipe onto the blockout's `ranges` mesh (Grid.002, real Norwegian elevation)
+  and the near slopes: rock wherever the slope is steep, strata, snow only on flats and in gullies, sharper ridges.
+- [ ] Step 2: Render the summit and the other shots under the rig, then run critic rounds until it scores 7.
+
 ### Task 3: Architecture under the rig
 
 **Files:** Modify `spikes/north/archkit.py` (`stage()` calls `atmos.apply`), plus `runestones.py`, `tower.py` and

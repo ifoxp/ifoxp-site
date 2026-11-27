@@ -88,6 +88,8 @@ BAD = []
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
     atmos.apply(sc, cam); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
+    wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
+    atmos.shafts(sc, wood); atmos.snow(sc)
 
 PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
 PRESETS[PRESET](sc)
