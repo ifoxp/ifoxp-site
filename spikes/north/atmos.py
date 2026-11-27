@@ -111,7 +111,8 @@ def cycles(sc):
     c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6.0
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
-def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.93, .98, 1.07), gain=(1.1, 1.0, .85), sat=1.0, vignette=.36):
+def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.93, 1.0, 1.06), gain=(1.1, 1.03, .85)   # red never above green in the shadows (violet), gold not salmon in the lights
+    , sat=1.0, vignette=.36):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
     a little less saturation, a soft vignette and a trace of dispersion."""
@@ -149,7 +150,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.93, .98, 1.07), gain=(
     except Exception as e: print('atmos balance', e)
     sock(cb, 'Lift', 'RGBA').default_value = (*lift, 1); sock(cb, 'Gain', 'RGBA').default_value = (*gain, 1)
     sb = N('CompositorNodeGlare'); sb.label = 'sunbloom'; L(cb.outputs[0], sb.inputs['Image'])   # the sun alone: a wide warm veiling glare, unclamped
-    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 20.0), ('Clamp', False), ('Strength', 1.3), ('Size', .95), ('Tint', (1.0, .85, .6, 1.0))):
+    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 20.0), ('Clamp', False), ('Strength', .9), ('Size', .8), ('Tint', (1.0, .85, .6, 1.0))):
         try: sock(sb, n_).default_value = v_
         except Exception as e: print('atmos sunbloom', n_, e)
     sbo = N('ShaderNodeMix'); sbo.data_type = 'RGBA'; sbo.blend_type = 'ADD'; [i for i in sbo.inputs if i.name == 'Factor'][0].default_value = 1.0
@@ -197,7 +198,7 @@ def shafts(sc, centres, r=90.0, top=28.0, dens=4e-3):
     for k, c in enumerate(centres):
         bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.name = f'shafts{k}'; o.location = (c[0], c[1], c[2] + top / 2 - 4); o.scale = (r, r, top / 2)
         m = bpy.data.materials.new(f'shafts{k}'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
-        out_ = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Anisotropy'].default_value = .75; vs.inputs['Color'].default_value = (.9, .93, 1.0, 1)
+        out_ = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Anisotropy'].default_value = .75; vs.inputs['Color'].default_value = (1.0, .95, .88, 1)   # warm where the sun lights it
         tc = N('ShaderNodeTexCoord'); ab = N('ShaderNodeVectorMath'); ab.operation = 'ABSOLUTE'; L(tc.outputs['Object'], ab.inputs[0])
         sp = N('ShaderNodeSeparateXYZ'); L(ab.outputs[0], sp.inputs[0]); mx = N('ShaderNodeMath'); mx.operation = 'MAXIMUM'; L(sp.outputs['X'], mx.inputs[0]); L(sp.outputs['Y'], mx.inputs[1])
         mx2 = N('ShaderNodeMath'); mx2.operation = 'MAXIMUM'; L(mx.outputs[0], mx2.inputs[0]); L(sp.outputs['Z'], mx2.inputs[1])
