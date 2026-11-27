@@ -9,6 +9,8 @@ from mathutils import Vector
 
 SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.55,.28').split(','))   # ~3000 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep)
 SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue, the sky not cyan)
+SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.72,.9,1.12').split(','))     # multiplied into the shade (luminance under ~.45)
+HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.08,.94,.76').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
 
 def sock(node, name, kind=None):
@@ -127,7 +129,7 @@ def cycles(sc):
     c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6.0
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
-def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1.13, 1.03, .81)   # red never above green in the shadows (violet), gold not salmon in the lights
+def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in os.environ.get('LIFT', '.95,.99,1.03').split(',')), gain=(1.13, 1.03, .81)   # red never above green in the shadows (violet), gold not salmon in the lights
     , sat=float(os.environ.get('GRADE_SAT', 1.12)), vignette=.36):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
@@ -165,12 +167,19 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     try: sock(cb, 'Type').default_value = 'Lift/Gamma/Gain'
     except Exception as e: print('atmos balance', e)
     sock(cb, 'Lift', 'RGBA').default_value = (*lift, 1); sock(cb, 'Gain', 'RGBA').default_value = (*gain, 1)
-    sb = N('CompositorNodeGlare'); sb.label = 'sunbloom'; L(cb.outputs[0], sb.inputs['Image'])   # the sun alone: a wide warm veiling glare, unclamped
+    bw = N('CompositorNodeRGBToBW'); L(cb.outputs[0], bw.inputs[0])       # split toning by brightness (a global lift tinted everything one colour and milked the blacks)
+    def ramp(lo, hi, inv=False):
+        r = N('ShaderNodeMapRange'); r.interpolation_type = 'SMOOTHSTEP'; L(bw.outputs[0], r.inputs['Value']); r.inputs['From Min'].default_value = lo; r.inputs['From Max'].default_value = hi
+        if inv: r.inputs['To Min'].default_value, r.inputs['To Max'].default_value = 1.0, 0.0
+        return r.outputs['Result']
+    sh = mix(ramp(.03, .45, True), cb.outputs[0], SHADOW_TINT, 'MULTIPLY')   # the shade toward teal-navy, the black floor kept (a multiply)
+    cbo = mix(ramp(.5, 2.5), sh, HIGHLIGHT_TINT, 'MULTIPLY')                # the sunlit snow toward gold
+    sb = N('CompositorNodeGlare'); sb.label = 'sunbloom'; L(cbo, sb.inputs['Image'])   # the sun alone: a wide warm veiling glare, unclamped
     for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 20.0), ('Clamp', False), ('Strength', .8), ('Size', .65), ('Tint', (1.0, .85, .6, 1.0))):
         try: sock(sb, n_).default_value = v_
         except Exception as e: print('atmos sunbloom', n_, e)
     sbo = N('ShaderNodeMix'); sbo.data_type = 'RGBA'; sbo.blend_type = 'ADD'; [i for i in sbo.inputs if i.name == 'Factor'][0].default_value = 1.0
-    L(cb.outputs[0], [i for i in sbo.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(sb.outputs['Glare'] if 'Glare' in sb.outputs else sb.outputs[0], [i for i in sbo.inputs if i.name == 'B' and i.type == 'RGBA'][0])
+    L(cbo, [i for i in sbo.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(sb.outputs['Glare'] if 'Glare' in sb.outputs else sb.outputs[0], [i for i in sbo.inputs if i.name == 'B' and i.type == 'RGBA'][0])
     cb_out = [o for o in sbo.outputs if o.type == 'RGBA'][0]
     bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb_out, bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
     for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .05), ('Size', .2)):   # faint: stronger drew a plaid round the sun
@@ -240,7 +249,7 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey a
     a = N('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a.inputs[0]); a.inputs[1].default_value = -1.0 / H; a.inputs[2].default_value = z0 / H
     e = N('ShaderNodeMath'); e.operation = 'EXPONENT'; L(a.outputs[0], e.inputs[0])
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0); HAZE_SCALED.append(d.inputs[1])
-    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
+    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = float(os.environ.get('HAZE_G', .1)); return cube   # .4 threw a warm veil over the backlit ranges (we look into the sun)
 
 def shafts(sc, centres, r=90.0, top=25.0, dens=4e-3):
     """Thin forward-scattering haze in the wood round the given points: the sun's shafts between the trunks. Its
