@@ -133,6 +133,7 @@ def sky_tint(sc, tint=SKY_TINT):
 def cycles(sc):
     c = sc.cycles
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.volume_bounces = 8, 3, 2, 2, 0
+    c.volume_biased = os.environ.get('VOL_BIASED', '1') == '1'   # ray-marched volumes: Blender 5's unbiased default left salt-and-pepper in the wood's far haze
     c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6.0
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
@@ -169,7 +170,10 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
     sb = N('CompositorNodeBlur'); L(img, sb.inputs['Image'])                     # the 8k photo sky's own sensor grain (1:1 at 20 mm, AgX lifts it): softened on the sky alone
     try: sock(sb, 'Size').default_value = (float(os.environ.get('SKY_SOFT', 5.0)),) * 2; SKY_BLUR.append(sock(sb, 'Size'))
     except Exception as e: print('sky blur', e)
-    img = mix(math_('GREATER_THAN', z, 1e5), img, [o for o in sb.outputs if o.type == 'RGBA'][0])
+    skm = N('CompositorNodeBlur'); L(math_('GREATER_THAN', z, 1e5), skm.inputs['Image'])   # Z is one sample, unfiltered: a hard mask from it salts every needle edge
+    try: sock(skm, 'Size').default_value = (3, 3)
+    except Exception as e: print('sky mask blur', e)
+    img = mix([o for o in skm.outputs if o.type in ('RGBA', 'VALUE')][0], img, [o for o in sb.outputs if o.type == 'RGBA'][0])
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
     for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not
         try: sock(gl, n_).default_value = v_
@@ -217,7 +221,7 @@ def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   
     vl0 = sc.view_layers[0]; vl = sc.view_layers.get('clean') or sc.view_layers.new('clean')
     for lc0, lc in zip(vl0.layer_collection.children, vl.layer_collection.children):   # the same collections as the film's layer
         lc.exclude = lc0.exclude
-    vl.use_volumes = False; vl.use_pass_mist = True; vl.use_pass_z = True; vl.samples = 16; vl.use = False
+    vl.use_volumes = False; vl.use_pass_mist = True; vl.samples = 16; vl.use = False
     try: vl.cycles.use_denoising = False
     except Exception as e: print('atmos clean denoise', e)
     ms = sc.world.mist_settings; ms.start = near; ms.depth = far - near; ms.falloff = 'LINEAR'
@@ -235,7 +239,7 @@ def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   
     try: sock(bl, 'Size').default_value = (4, 4)
     except Exception as e: print('atmos dfog blur', e)
     inv = math_('SUBTRACT', 1.0, bl.outputs[0]); fac = math_('MULTIPLY', amt.outputs[0], math_('SUBTRACT', 1.0, math_('MULTIPLY', inv, inv)))
-    fac = math_('MULTIPLY', fac, math_('LESS_THAN', rl.outputs['Depth'], 1e5))      # never on the photo sky (its Mist is 1)
+    # no sky mask here: the clean layer's Z is one unfiltered sample, and any mask from it salted the far needles (c3/c4)
     m = N('ShaderNodeMix'); m.data_type = 'RGBA'; L(fac, [i for i in m.inputs if i.name == 'Factor'][0])
     L(rl0.outputs['Image'], [i for i in m.inputs if i.name == 'A' and i.type == 'RGBA'][0])
     [i for i in m.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (*(c * level for c in color), 1)
@@ -263,7 +267,12 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey a
     a = N('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a.inputs[0]); a.inputs[1].default_value = -1.0 / H; a.inputs[2].default_value = z0 / H
     e = N('ShaderNodeMath'); e.operation = 'EXPONENT'; L(a.outputs[0], e.inputs[0])
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0); HAZE_SCALED.append(d.inputs[1])
-    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = float(os.environ.get('HAZE_G', .1))
+    d1 = float(os.environ.get('HAZE_D1', 2e-4)); H1 = float(os.environ.get('HAZE_H1', 200))   # a second, low layer: the ranges' feet stand in thicker air than their crests (c4: near massifs had none)
+    a1 = N('ShaderNodeMath'); a1.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a1.inputs[0]); a1.inputs[1].default_value = -1.0 / H1; a1.inputs[2].default_value = z0 / H1
+    e1 = N('ShaderNodeMath'); e1.operation = 'EXPONENT'; L(a1.outputs[0], e1.inputs[0])
+    m1 = N('ShaderNodeMath'); m1.operation = 'MULTIPLY'; m1.use_clamp = False; L(e1.outputs[0], m1.inputs[0]); m1.inputs[1].default_value = d1; fog_track(m1.inputs[1], d1); HAZE_SCALED.append(m1.inputs[1])
+    dd = N('ShaderNodeMath'); dd.operation = 'ADD'; dd.use_clamp = False; L(d.outputs[0], dd.inputs[0]); L(m1.outputs[0], dd.inputs[1])
+    L(dd.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = float(os.environ.get('HAZE_G', .1))
     ry = N('ShaderNodeVolumeScatter'); ry.inputs['Color'].default_value = (.175, .41, 1.0, 1); ry.inputs['Density'].default_value = float(os.environ.get('RAYLEIGH', 3.3e-5))   # the air itself (Rayleigh, sea level): blue in-scatter, warm what it lets through
     try: ry.phase = 'RAYLEIGH'
     except Exception as e: print('atmos rayleigh phase', e)
@@ -327,15 +336,15 @@ def lakes(sc, r_in=None, z0=-70.0, top=None, dens=None, amp=None):
     mu2 = N('ShaderNodeMath'); mu2.operation = 'MULTIPLY'; L(mu.outputs[0], mu2.inputs[0]); L(nr.outputs['Result'], mu2.inputs[1]); L(mu2.outputs[0], vs.inputs['Density'])
     L(vs.outputs[0], out.inputs['Volume']); o.data.materials.append(m)
 
-def banks(sc, n=None, y_edge=1650.0, x_span=(-1350.0, 1350.0), seed=7):
+def banks(sc, n=None, y_edge=1450.0, x_span=(-1350.0, 1350.0), seed=7):
     """Heaped fog banks along the far edge of the snow plateau (its straight rim sat on the horizon like a ruler):
     flattened noisy blobs, 250-500 m across and 40-90 m high, some rising over the rim, forward-scattering so the sun
     side glows gold and the far side and their own undersides stay blue-grey. BANKS = count, BANK_D = density."""
-    n = int(os.environ.get('BANKS', 16)) if n is None else n
+    n = int(os.environ.get('BANKS', 24)) if n is None else n
     if n <= 0 or bpy.data.objects.get('bank0'): return []
     dens = float(os.environ.get('BANK_D', .006)); rng = __import__('random').Random(seed); obs = []
     m = bpy.data.materials.new('fog_banks'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
-    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (1.0, .97, .94, 1); vs.inputs['Anisotropy'].default_value = .65
+    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.88, .93, 1.0, 1); vs.inputs['Anisotropy'].default_value = .65   # cool white: the gold comes from the sun's side alone
     tc = N('ShaderNodeTexCoord'); ln = N('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L(tc.outputs['Object'], ln.inputs[0])
     sh = N('ShaderNodeMapRange'); sh.interpolation_type = 'SMOOTHSTEP'; sh.inputs['From Min'].default_value = 1.0; sh.inputs['From Max'].default_value = .35; L(ln.outputs['Value'], sh.inputs['Value'])   # soft all round
     nz = N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.2; nz.inputs['Detail'].default_value = 6.0; nz.inputs['Roughness'].default_value = .6; L(tc.outputs['Object'], nz.inputs['Vector'])
@@ -347,7 +356,7 @@ def banks(sc, n=None, y_edge=1650.0, x_span=(-1350.0, 1350.0), seed=7):
     for i in range(n):
         x = x_span[0] + (x_span[1] - x_span[0]) * (i + rng.uniform(.1, .9)) / n
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0); o = bpy.context.active_object; o.name = f'bank{i}'
-        o.location = (x, y_edge + rng.uniform(-220, 120), 25 + rng.uniform(5, 30)); o.scale = (rng.uniform(250, 480), rng.uniform(160, 300), rng.uniform(40, 90))
+        o.location = (x, y_edge + rng.uniform(-400, 250), 25 + rng.uniform(0, 20)); o.scale = (rng.uniform(300, 560), rng.uniform(220, 420), rng.uniform(55, 110))   # down on the plateau: its far half buried
         o.rotation_euler = (0, 0, rng.uniform(-.4, .4)); o.data.materials.append(m); obs.append(o)
     return obs
 

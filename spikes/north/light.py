@@ -98,7 +98,7 @@ PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESE
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
 SKYK = {'house': float(os.environ.get('HOUSE_SKY', .8))}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}
-SUNRGB = {k: (1.0, .88, .7) for k in ('f120', 'f430', 'f600')}       # the passes' high sun ~5000 K (the vistas' 3200 K amber turned the wood's snow to sand)
+SUNRGB = {k: (1.0, .91, .78) for k in ('f120', 'f430', 'f600')}       # the passes' high sun ~5000 K (the vistas' 3200 K amber turned the wood's snow to sand)
 FILLRGB = {k: (.5, .78, 1.4) for k in ('f120', 'f430', 'f600')}      # and a clearly blue sky in their shade       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""

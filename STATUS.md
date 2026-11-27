@@ -449,4 +449,9 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   depth fog for vistas tried (VISTA_AIR, DRANGE per shot) -> flat pale mass, off (0). Sky blur off for the passes.
 - fog_mul: the world haze is scaled by HAZEK alone now (HOUSE_HAZE .5), the shot's FOG no longer empties it.
 - Times c4 (full res): summit 19.6 s (2 volume bounces, +20 %), f120 31.4 s, house 17.2 s.
-- c4 pending.
+- c4 6.8 (sky 8.2, light 7, fog 5.6, f120 6.5: speckle). The f120 speckle = the dfog sky mask from the clean layer's
+  Z (one unfiltered sample; volume_biased and NOVOL changed nothing, DFOG=0 removed it) -> mask dropped; the sky-blur mask
+  (main layer Z) now blurred 3 px. volume_biased on (VOL_BIASED, no visible change, kept). Second low haze term HAZE_D1
+  2e-4 / HAZE_H1 200 (the near massifs' feet). Banks: 24, y 1450 -400/+250, z 25-45, 300-560 x 220-420 x 55-110 m,
+  cool white (.88,.93,1). f120 sun 1,.91,.78. Times c5: summit 21.8 s, f120 32.2 s, house 18.4 s.
+- c5 pending.
