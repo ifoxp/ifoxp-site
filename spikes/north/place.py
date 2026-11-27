@@ -110,21 +110,44 @@ def road(lx, ly, z):
     on = (lx < x0 + 2) & (lx > x2 - 10)
     return np.where(on & (z > zr), np.minimum(z, cut), z)
 
+CROSS = (RX_ + 15.0, TY)                      # the crossing: the middle of the valley rebuilt round the bridge and the tower
+RIVX = []                                      # the river's real line (its water mesh), so the new bed lies under the water
+
+def river_x(y):
+    if not RIVX:
+        w_ = next((o for o in sc.objects if o.type == 'MESH' and o.name.startswith('river') and 'mist' not in o.name), None)
+        co = np.array([w_.matrix_world @ v.co for v in w_.data.vertices]) if w_ else np.zeros((0, 3))
+        ys = np.arange(TY - 200, TY + 200, 4.0); xs = []
+        for y_ in ys:
+            sel = np.abs(co[:, 1] - y_) < 3 if len(co) else np.zeros(0, bool)
+            xs.append(float(np.median(co[sel, 0])) if sel.any() else np.nan)
+        xs = np.array(xs); ok = ~np.isnan(xs)
+        RIVX.extend([ys[ok], xs[ok]] if ok.any() else [np.array([TY]), np.array([RX_])])
+        print(f'PLACE river line: {int(ok.sum())} samples, x at the bridge {np.interp(TY, *RIVX):.1f}', flush=True)
+    return np.interp(y, RIVX[0], RIVX[1])
+
+VX = np.array([-175, -130, -62, -45, -27, -22, -16.5, -9, 0, 9, 11.4, 13, 72, 104, 165.])   # across the valley, from the river's line
+VZ = np.array([24, 23.5, 13.5, 11.2, 10.6, 5, 0, -2, -2.6, -2, 4.2, 5, 5.2, 13, 24.])      # (west: the bank, the landing, the long slope up; east: the tower's terrace, a gentle rise)
+
+def valley(x, y):
+    """The new valley's ground: the profile above across the river's line, a gentle wander, no walls."""
+    lr = x - river_x(y); ly = y - TY
+    z = np.interp(lr, VX, VZ)
+    calm = (1 - kit.smoothstep(60.0, 76.0, lr)) * kit.smoothstep(10.0, 14.0, lr) * (1 - kit.smoothstep(26.0, 34.0, np.abs(ly)))   # the terrace stays level
+    wob = 1.4 * np.sin(x * .061 + y * .023) + .9 * np.sin(x * .17 - y * .11 + 2.0) + .5 * np.sin(y * .29 + x * .07)
+    slope = kit.smoothstep(14.0, 30.0, np.abs(lr + 8))                     # none in the river's bed
+    return z + wob * slope * (1 - calm)
+
 def gorge(x, y, z):
-    """The bridge stage's gorge in a box round the bridge and the tower's terrace, the zone's own ground outside it; the
-    road cut through both. The box's sides are short (8 m): east of the river the terrace (5 m) meets the wood's level
-    (24 m) as a rock step behind and beside the tower and its hall, not a long smooth snow ramp (the owner: from the
-    tower's side the slopes made no sense)."""
-    lx, ly = x - RX_, y - TY
-    ex = 4.0 * np.sin(ly * .11 + 1.3) + 2.0 * np.sin(ly * .29 + .4)          # the step's line wanders (a straight box read as a quarry)
-    ey = 4.0 * np.sin(lx * .09 + 2.1) + 2.0 * np.sin(lx * .23 + .9)
-    r = np.hypot(np.maximum(lx - (52.0 + ex), 0), np.maximum(np.abs(ly) - (16.0 + ey), 0))   # a rounded corner: distance past an inner box
-    m = kit.smoothstep(-62.0, -42.0, lx) * (1 - kit.smoothstep(14.0, 22.0, r))
-    return road(lx, ly, z * (1 - m) + bridge.ground(lx, ly) * m)
+    """The owner: the gorge's walls by the crossing made no sense - rebuild the land within ~150 m into a valley that
+    reads: the river widening, the tower's low terrace on the east bank, a long slope with the road up the west. The
+    zone's own gorge comes back gradually past 90-160 m."""
+    m = 1 - kit.smoothstep(90.0, 160.0, np.hypot(x - CROSS[0], y - CROSS[1]))
+    return road(x - RX_, y - TY, z * (1 - m) + valley(x, y) * m)
 
 if GORGE == 'bridge':
-    reshape((RX_ + ROAD[2] - 10, RX_ + 80, TY - 45, TY + 45), gorge, fall=6.0)
-    cl = [o for o in sc.objects if ('cliff' in o.name.lower() or o.data and 'cliff' in o.data.name.lower() or o.instance_collection and 'cliff' in o.instance_collection.name.lower()) and RX_ - 70 < o.location.x < RX_ + 100 and TY - 60 < o.location.y < TY + 60]
+    reshape((CROSS[0] - 165, CROSS[0] + 165, CROSS[1] - 165, CROSS[1] + 165), gorge, fall=4.0)
+    cl = [o for o in sc.objects if ('cliff' in o.name.lower() or o.data and 'cliff' in o.data.name.lower() or o.instance_collection and 'cliff' in o.instance_collection.name.lower()) and math.hypot(o.location.x - CROSS[0], o.location.y - CROSS[1]) < 170]
     for o in cl: o.hide_render = True; o.hide_viewport = True          # the gorge's photoscanned cliffs stood on the old V: over the lowered ground they hung in the air
     print(f'PLACE hid {len(cl)} cliffs', flush=True)
     t_z, b_z = TZ, 0.0

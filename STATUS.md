@@ -540,3 +540,8 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   hidden. reshot.py adds 'wide' and 'side'; place.py adds r1..r7 (the flight's own views). Page v2 published.
   Low-poly flight clips: ~/ff/out/film/intro (WSL home on the PC), labels out/blockout/intro_keys.json.
   NEXT: station framing/light per station, then the waterfall (own stage), then dressing all zones.
+- Stage 5 v3-v5 (owner: the gorge by the crossing made no sense; 'you may rebuild ~150 m of relief, it must look
+  logical'): place.py gorge() now rebuilds a VALLEY within 90-160 m of CROSS (RX_+15, TY): profile VX/VZ across the
+  river's real line (river_x from the water mesh): west bank -> landing 11 m at the bridge -> long slope to 24 m by
+  -130 with the road (ROAD: ledge to -55, ramp to 24 m at -125, cut only); east: the tower's terrace 5 m to +72, a
+  gentle rise to 24 m by +165; sine wobble off the terrace; cliff scans within 170 m hidden. Page v5.
