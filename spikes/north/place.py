@@ -59,12 +59,16 @@ def bake(objs):
     print(f'PLACE baked {n}, dropped {len(cut)} cutters', flush=True)
     return [o for o in objs if o not in cut]
 
-def put(name, objs, loc, rot=0.0):
-    """Parent the objects' roots to one empty at loc, turned rot about z: the building moves as one."""
+def put(name, make, loc, rot=0.0):
+    """Build (make() returns its objects) and parent every new root to one empty at loc, turned rot about z: the
+    building moves as one. New roots include what the build linked itself and never returned (the portal's pivots:
+    left out, its door assembled at the world's origin)."""
+    before = set(sc.objects)
+    objs = make(); objs = objs[0] if isinstance(objs, tuple) else objs
     e = bpy.data.objects.new(f'site.{name}', None); e.location = loc; e.rotation_euler.z = rot; sc.collection.objects.link(e)
-    ak.link(sc, objs); objs = bake(objs)
+    ak.link(sc, objs); objs = bake(list(set(objs) | (set(sc.collection.objects) - before - {e})))   # only the scene's own members: the masonry's prototype stones live in their own collections (moved, every instanced copy would move)
     for o in objs:
-        if o.parent is None: o.parent = e
+        if o.parent is None and o != e: o.parent = e
     print(f'PLACE {name}: {len(objs)} objects at {tuple(round(v, 1) for v in loc)}', flush=True)
     return e
 
@@ -156,14 +160,16 @@ else:                                                                      # the
     for k_ in ('DECK', 'SPRING', 'CORN'): setattr(bridge, k_, getattr(bridge, k_) + dz)
     for k_ in ('FLOOR', 'PLINTH'): setattr(tower, k_, getattr(tower, k_) + dz)
     t_z, b_z = TZ, 0.0
-put('bridge', bridge.build(SEED), (RX_, TY, b_z))
-put('tower', tower.build(SEED), (TX, TY, t_z))
+put('bridge', lambda: bridge.build(SEED), (RX_, TY, b_z))
+put('tower', lambda: tower.build(SEED), (TX, TY, t_z))
 
 # --- the house, the portal, the rune stones
-hide(('house', 'fire'), (HX, HY), 12); put('house', house.build(SEED), (HX, HY, HZ), HROT)
-hide(('portal',), (PX, PY), 15); put('portal', portal.build(SEED), (PX, PY, PZ))
+hide(('house', 'fire'), (HX, HY), 12); put('house', lambda: house.build(SEED), (HX, HY, HZ), HROT)
+hide(('portal',), (PX, PY), 15); PZ = ground_z(PX, PY); put('portal', lambda: portal.build(SEED), (PX, PY, PZ))   # on the real ground (the blockout's height buried the fallen planks)
 hide(('moss',), (SX, SY), 25)
-objs_, stones_ = runestones.build(SEED); put('stones', objs_, (SX, SY, ground_z(SX, SY)))
+SX = float(river_x(SY)) + 21.0                 # the row (+-11 m along x) off the water's edge: it stood in the river
+print(f'PLACE stones row at x {SX:.1f} (river {float(river_x(SY)):.1f})', flush=True)
+put('stones', lambda: runestones.build(SEED), (SX, SY, ground_z(SX, SY)))
 
 # --- the flight through the tower and over the bridge (blockout's INTRO keys there): how close it passes the real walls
 ROUTE = [(TX + 27.4, TY + 55.3, TZ + 24), (TX + 11.4, TY + 23.3, TZ + 22), (TX + 3.4, TY + 7.3, TZ + 21),   # over the rim to the breach (the blockout's window)
@@ -195,6 +201,7 @@ shots.update(gorge=shot((RX_ + 2, TY - 62, 46), (RX_ + 10, TY, 6)),          # h
              portal=shot((PX - 3, PY - 26, PZ + 6), (PX, PY, PZ + 4)))
 for k_, (a_, b_) in enumerate(zip(ROUTE[1:], ROUTE[2:])): shots[f'r{k_ + 1}'] = shot(a_, b_)          # the flight's own views, looking on to the next key
 sc['shots'] = shots
+sc.frame_set(portal.END)                                                   # the stills show the portal awake: its door rebuilt and lit (frame 1 has it fallen)
 print('PLACE done, shots', list(shots), flush=True)
 if os.environ.get('SAVE5'):                                               # the placed scene, so a light round needn't rebuild five buildings (~3.5 min)
     f_ = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 's5', f'stage5_{GORGE}.blend'); os.makedirs(os.path.dirname(f_), exist_ok=True)
