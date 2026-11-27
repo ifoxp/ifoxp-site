@@ -8,7 +8,7 @@ import bpy, math, os
 from mathutils import Vector
 
 SUN_COLOR = (1.0, .62, .35)          # ~3200 K: gold on the snow
-SKY_TINT = (.8, .92, 1.15)           # the sky's fill pushed cool: blue shadows
+SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue, the sky not cyan)
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
 
 def sock(node, name, kind=None):
@@ -43,14 +43,18 @@ def sky(sc, name, az, strength=.55):
     out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(next(f for f in (os.path.join(root, 'hdri', f'{name}{x}') for x in ('.hdr', '.exr')) if os.path.exists(f)))
     W_, H_ = env.image.size; px = np.array(env.image.pixels[:], np.float32).reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
     a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; a = math.radians(az); phi = math.atan2(math.cos(a), -math.sin(a))   # Blender's equirect angle of the key's direction
-    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, a_img - phi)
-    L(tc.outputs['Generated'], mp.inputs['Vector']); L(mp.outputs['Vector'], env.inputs['Vector']); L(env.outputs['Color'], bg.inputs['Color']); L(bg.outputs[0], out.inputs[0])
+    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, a_img - phi + math.radians(float(os.environ.get('SKY_TURN', 0))))   # SKY_TURN: bring its clouds to the sun
+    L(tc.outputs['Generated'], mp.inputs['Vector']); L(mp.outputs['Vector'], env.inputs['Vector'])
+    cl = N('ShaderNodeMix'); cl.data_type = 'RGBA'; cl.blend_type = 'MIX'; cl.clamp_result = True   # the photographed sun clamped away: only our sun shines
+    [i for i in cl.inputs if i.name == 'Factor'][0].default_value = 0.0; L(env.outputs['Color'], [i for i in cl.inputs if i.name == 'A' and i.type == 'RGBA'][0])
+    vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
+    L(vm.outputs[0], bg.inputs['Color']); L(bg.outputs[0], out.inputs[0])
     bg.inputs['Strength'].default_value = strength
     for o in sc.objects:                                                   # a painted cloud deck would hide the photographed sky
         if o.type == 'MESH' and any(m and 'cloud' in m.name.lower() for m in o.data.materials): o.hide_render = True
     print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {math.degrees(((vy + .5) / H_ - .5) * math.pi):.0f}', flush=True)
 
-def sun_disc(sc, az, el, size=.22, power=6000.0, glow=4.0, aureole=.12):
+def sun_disc(sc, az, el, size=.2, power=12000.0, glow=5.0, aureole=.3):
     """The sun seen in frame: a disc (and a tight glow round it) added to the world, for camera rays only, so it lights
     nothing twice (the Sun lamp is the light); the haze, the clouds' edges and the bloom do the rest."""
     wn = sc.world.node_tree; bg = next(n for n in wn.nodes if n.type == 'BACKGROUND')
@@ -98,7 +102,7 @@ def cycles(sc):
     c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6.0
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
-def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.92, 1.0, 1.03), gain=(1.08, 1.0, .88), sat=1.0, vignette=.3):
+def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.95, 1.0, 1.05), gain=(1.1, 1.0, .85), sat=1.0, vignette=.3):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
     a little less saturation, a soft vignette and a trace of dispersion."""
@@ -135,12 +139,19 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.92, 1.0, 1.03), gain=(1
     try: sock(cb, 'Type').default_value = 'Lift/Gamma/Gain'
     except Exception as e: print('atmos balance', e)
     sock(cb, 'Lift', 'RGBA').default_value = (*lift, 1); sock(cb, 'Gain', 'RGBA').default_value = (*gain, 1)
-    bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb.outputs[0], bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
-    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .2), ('Size', .4)):
+    sb = N('CompositorNodeGlare'); sb.label = 'sunbloom'; L(cb.outputs[0], sb.inputs['Image'])   # the sun alone: a wide warm veiling glare, unclamped
+    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 30.0), ('Clamp', False), ('Strength', .7), ('Size', .9), ('Tint', (1.0, .85, .6, 1.0))):
+        try: sock(sb, n_).default_value = v_
+        except Exception as e: print('atmos sunbloom', n_, e)
+    sbo = N('ShaderNodeMix'); sbo.data_type = 'RGBA'; sbo.blend_type = 'ADD'; [i for i in sbo.inputs if i.name == 'Factor'][0].default_value = 1.0
+    L(cb.outputs[0], [i for i in sbo.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(sb.outputs['Glare'] if 'Glare' in sb.outputs else sb.outputs[0], [i for i in sbo.inputs if i.name == 'B' and i.type == 'RGBA'][0])
+    cb_out = [o for o in sbo.outputs if o.type == 'RGBA'][0]
+    bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb_out, bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
+    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .45), ('Size', .55)):
         try: sock(bm, n_).default_value = v_
         except Exception as e: print('atmos beams', n_, e)
     add_ = N('ShaderNodeMix'); add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
-    L(cb.outputs[0], [i for i in add_.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(bm.outputs['Glare'] if 'Glare' in bm.outputs else bm.outputs[0], [i for i in add_.inputs if i.name == 'B' and i.type == 'RGBA'][0])   # the rays alone, added
+    L(cb_out, [i for i in add_.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(bm.outputs['Glare'] if 'Glare' in bm.outputs else bm.outputs[0], [i for i in add_.inputs if i.name == 'B' and i.type == 'RGBA'][0])   # the rays alone, added
     hs = N('CompositorNodeHueSat'); L([o for o in add_.outputs if o.type == 'RGBA'][0], hs.inputs['Image']); hs.inputs['Saturation'].default_value = sat
     em = N('CompositorNodeEllipseMask'); sock(em, 'Size').default_value = (1.3, 1.3)
     bl = N('CompositorNodeBlur'); L(em.outputs[0], bl.inputs['Image'])
@@ -153,7 +164,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.4, lift=(.92, 1.0, 1.03), gain=(1
     L(ld.outputs[0], go.inputs[0])
     return ng
 
-def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.45, .7, 1.0)):   # blue air: the refs' cyan depth
+def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey air: each farther range lighter and bluer
     """Aerial perspective in the render: the world haze falls off with height, d0 * exp(-(z - z0) / H) (about 15 km
     visibility on the valley floor, thin overhead so the sky stays clear). Uses the scene's big haze cube, or makes one."""
     cube = next((o for o in sc.objects if o.type == 'MESH' and o.active_material and o.active_material.node_tree and max(o.dimensions) > 10000
@@ -170,7 +181,7 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.45, .7, 1.0)):   # blue air: th
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0)
     L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
 
-def shafts(sc, centres, r=90.0, top=28.0, dens=2.5e-3):
+def shafts(sc, centres, r=90.0, top=28.0, dens=4e-3):
     """Thin forward-scattering haze in the wood round the given points: the sun's shafts between the trunks. Its
     density fades out over the last third towards every side, so no box edge shows."""
     out = []
@@ -222,7 +233,7 @@ def lakes(sc, r_in=2600.0, z0=-70.0, top=45.0, dens=4e-3):
     mu2 = N('ShaderNodeMath'); mu2.operation = 'MULTIPLY'; L(mu.outputs[0], mu2.inputs[0]); L(nr.outputs['Result'], mu2.inputs[1]); L(mu2.outputs[0], vs.inputs['Density'])
     L(vs.outputs[0], out.inputs['Volume']); o.data.materials.append(m)
 
-def mist(sc, k=.5):
+def mist(sc, k=1.0):
     """The gorge's mist sleeves thinner (k), so the rock reads through them."""
     for m in bpy.data.materials:
         if m.name.startswith(('fog_low', 'fog_mid', 'river_mist')) and m.node_tree:
@@ -278,8 +289,9 @@ def focus(sc, cam, fstop=11.0, near=15.0):
     cam.data.dof.focus_distance = max((loc - cam.matrix_world.translation).length, near) if hit else 1000.0
 
 def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
-    """The whole rig. sun_az / sun_el default to SUN_AZ / SUN_EL in the environment, else 60 / 22."""
-    az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', 60)); el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 22))   # 22: the valley walls hide anything lower
+    """The whole rig. sun_az / sun_el default to SUN_AZ / SUN_EL in the environment, else -28 / 11."""
+    az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', -28))   # over the house and the summit view
+    el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 11))    # low: long blue shadows (the stations sit high)
     s = sun(sc, az, el)
     if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
     sky_tint(sc); sun_disc(sc, az, el)

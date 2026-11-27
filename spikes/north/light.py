@@ -85,7 +85,7 @@ def measure(path, name, dt):
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
 BAD = []; RIG = {}
-FOG = {'summit': .25, 'house': .5, 'f120': 1.0, 'f430': 1.0, 'f600': 1.0}   # per shot; in the film this becomes a curve keyed along the scroll
+FOG = {'summit': .5, 'house': .25, 'f120': 1.3, 'f430': 1.0, 'f600': 1.6}   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
     RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
