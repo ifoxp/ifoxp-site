@@ -94,13 +94,15 @@ HAZEK = {}                                                          # the world 
 DFOG = {'f120': .15}                                                # warm air between the trunks (the back rows read as depth, not navy)
 PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESET == 'film' else 0))}                                              # degrees the camera tilts up: the sun off the top edge, the hero cloud whole
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
-SKYK = {'house': 1.7}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
+SKYK = {'house': 1.3}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
     RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
     wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
     atmos.shafts(sc, wood); atmos.snow(sc)
+    import backdrop; RIG['clip'] = cam.data.clip_end; RIG['ridges'] = bool(backdrop.ridges(sc, (RIG['az'], RIG['el'])))
+    atmos.rim(sc, RIG['az'], RIG['el']); atmos.conifers(sc)                    # gold on the backlit crests; teal-green, not black, in the spruces   # the ranges behind the ranges, lighter and bluer
 
 FILM_ENV = {'SKY': 'kloppenheim_06_puresky', 'SKY_SUN': '1', 'SKY_EL': '12', 'SKY_STRENGTH': '.385', 'SUMMIT_PITCH': '3'}   # the owner's sky (2026-11-27): its own sun behind a cloud, rays
 if PRESET == 'film':
@@ -129,6 +131,7 @@ for name, (p_, q_) in sc['shots'].items():
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure) + float(os.environ.get('EXPO_SHIFT', 0))
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0)
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
+    if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only
     if RIG: import cumulus; cumulus.show(sc, name not in SUN)            # clouds only at the vistas (the passes see no sky)
     if RIG: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame

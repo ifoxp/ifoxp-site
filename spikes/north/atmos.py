@@ -7,10 +7,11 @@
 import bpy, math, os
 from mathutils import Vector
 
-SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.55,.28').split(','))   # ~3000 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep)
+SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.57,.3').split(','))   # ~3200 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep); the shade's blue comes from FILL_TINT
 SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue, the sky not cyan)
-SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.72,.9,1.12').split(','))     # multiplied into the shade (luminance under ~.45)
-HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.08,.94,.76').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
+SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.88,.96,1.04').split(','))     # multiplied into the shade (luminance under ~.45)
+HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.1,.95,.74').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
+FILL_TINT = tuple(float(x) for x in os.environ.get('FILL_RGB', '.62,.88,1.25').split(','))   # the sky's light on the land (times SKY_FILL): bluer = bluer shade
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
 
 def sock(node, name, kind=None):
@@ -58,7 +59,7 @@ def sky(sc, name, az, strength=.55):
     vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
     if os.environ.get('SKY_SUN'):                                          # keep the photo's own sun for the eye: its clouds were lit by it (silver linings in the right place)
         lp = N('ShaderNodeLightPath'); cm = N('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.clamp_factor = False   # ...while the land is lit by the lamp alone (no second sun)
-        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .4)); fill.inputs[1].default_value = (k_ * .72, k_ * .96, k_ * 1.12)   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
+        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .4)); fill.inputs[1].default_value = tuple(k_ * c for c in FILL_TINT)   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
         L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(fill.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
         L([o for o in cm.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
     else: L(vm.outputs[0], bg.inputs['Color'])
@@ -130,7 +131,7 @@ def cycles(sc):
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
 def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in os.environ.get('LIFT', '.95,.99,1.03').split(',')), gain=(1.13, 1.03, .81)   # red never above green in the shadows (violet), gold not salmon in the lights
-    , sat=float(os.environ.get('GRADE_SAT', 1.12)), vignette=.36):
+    , sat=float(os.environ.get('GRADE_SAT', 1.18)), vignette=.36):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
     a little less saturation, a soft vignette and a trace of dispersion."""
@@ -286,17 +287,23 @@ def snow(sc, near=None, r_near=120.0):
                 except Exception as e: print('atmos snow sss', m.name, e)
     print('ATMOS snow: clamped', n_clamp, 'whites', flush=True)
 
-def lakes(sc, r_in=2600.0, z0=-70.0, top=45.0, dens=4e-3):
-    """Fog lakes in the far valleys (the refs from height): one flat slab under the peaks, beyond the bowl, thick at
-    the bottom and fading out over its top half, so only the valley floors fill with white."""
+def lakes(sc, r_in=None, z0=-70.0, top=None, dens=None, amp=None):
+    """Fog lakes in the valleys (the refs from height, gow 10): a sea of fog under the peaks, beyond the bowl, its top
+    heaped into banks by noise (amp metres up and down) and fading out over the top half, so the valley floors fill
+    with white and the trees there sink into it."""
     if bpy.data.objects.get('fog_lakes'): return
-    bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.active_object; o.name = 'fog_lakes'; o.scale = (40000, 40000, top - z0); o.location = (0, 250, (top + z0) / 2)
+    r_in = float(os.environ.get('LAKE_RIN', 1500)) if r_in is None else r_in; top = float(os.environ.get('LAKE_TOP', 35)) if top is None else top
+    dens = float(os.environ.get('LAKE_D', 6e-3)) if dens is None else dens; amp = float(os.environ.get('LAKE_AMP', 25)) if amp is None else amp
+    bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.active_object; o.name = 'fog_lakes'; o.scale = (40000, 40000, top + amp - z0); o.location = (0, 250, (top + amp + z0) / 2)
     m = bpy.data.materials.new('fog_lakes'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
     out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.92, .95, 1.0, 1); vs.inputs['Anisotropy'].default_value = .5
     gm = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], sp.inputs[0])
-    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = z0 + .4 * (top - z0); hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(sp.outputs['Z'], hz.inputs['Value']); fog_track(hz.inputs['To Min'], dens)
+    bk = N('ShaderNodeTexNoise'); bk.inputs['Scale'].default_value = 1 / 350; bk.inputs['Detail'].default_value = 4.0; bk.inputs['Roughness'].default_value = .55; L(gm.outputs['Position'], bk.inputs['Vector'])   # the banks' tops, ~350 m
+    zb = N('ShaderNodeMath'); zb.operation = 'MULTIPLY_ADD'; L(bk.outputs['Fac'], zb.inputs[0]); zb.inputs[1].default_value = -2 * amp; L(sp.outputs['Z'], zb.inputs[2])   # z less the bank's rise
+    zc = N('ShaderNodeMath'); zc.operation = 'ADD'; L(zb.outputs[0], zc.inputs[0]); zc.inputs[1].default_value = amp
+    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = top - 30; hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(zc.outputs[0], hz.inputs['Value']); fog_track(hz.inputs['To Min'], dens)   # a soft but real top, 30 m deep
     rr = N('ShaderNodeVectorMath'); rr.operation = 'LENGTH'; cxy = N('ShaderNodeCombineXYZ'); L(sp.outputs['X'], cxy.inputs['X']); sub = N('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L(sp.outputs['Y'], sub.inputs[0]); sub.inputs[1].default_value = 250; L(sub.outputs[0], cxy.inputs['Y']); L(cxy.outputs[0], rr.inputs[0])
-    ring = N('ShaderNodeMapRange'); ring.interpolation_type = 'SMOOTHSTEP'; ring.inputs['From Min'].default_value = r_in; ring.inputs['From Max'].default_value = r_in + 1200; L(rr.outputs['Value'], ring.inputs['Value'])   # none in the bowl itself
+    ring = N('ShaderNodeMapRange'); ring.interpolation_type = 'SMOOTHSTEP'; ring.inputs['From Min'].default_value = r_in; ring.inputs['From Max'].default_value = r_in + 900; L(rr.outputs['Value'], ring.inputs['Value'])   # none in the bowl itself
     mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(hz.outputs['Result'], mu.inputs[0]); L(ring.outputs['Result'], mu.inputs[1])
     nz = N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = .0012; nz.inputs['Detail'].default_value = 3.0; L(gm.outputs['Position'], nz.inputs['Vector'])   # broken into banks, ~800 m
     nr = N('ShaderNodeMapRange'); nr.inputs['From Min'].default_value = .35; nr.inputs['From Max'].default_value = .65; nr.inputs['To Min'].default_value = .3; L(nz.outputs['Fac'], nr.inputs['Value'])
@@ -324,6 +331,48 @@ def fog_mul(k, haze_k=1.0):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista); haze_k
     thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too)."""
     for s_, base in FOG_SCALED: s_.default_value = base * k * (haze_k if s_ in HAZE_SCALED else 1.0)
+
+def no_light(m):
+    """A glow seen, never sampled as a lamp: 1.6 M emitting triangles made every frame twice as slow."""
+    for o_ in (getattr(m, 'cycles', None), m):
+        if o_ is not None and hasattr(o_, 'emission_sampling'): o_.emission_sampling = 'NONE'; return
+
+def rim(sc, az, el, names=('ranges', 'ridge'), color=(1.0, .6, .28)):
+    """A thin gold line along the backlit crests (the refs' low sun behind the peaks): where a surface turns edge-on to
+    the camera and its normal leans towards the sun, it glows; the slopes that face us stay dark. RIM = strength."""
+    k = float(os.environ.get('RIM', 6.0))
+    if k <= 0: return
+    a, e = math.radians(az), math.radians(el); to_sun = (math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))
+    for m in [m for m in bpy.data.materials if m.name.startswith(names) and m.node_tree]:
+        nt = m.node_tree; N = nt.nodes.new; L = nt.links.new; out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); src = out.inputs['Surface'].links[0].from_socket
+        geo = N('ShaderNodeNewGeometry'); lw = N('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = .5
+        pw = N('ShaderNodeMath'); pw.operation = 'POWER'; L(lw.outputs['Facing'], pw.inputs[0]); pw.inputs[1].default_value = 10.0   # edge-on only: a line, not a wash
+        dt = N('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; L(geo.outputs['Normal'], dt.inputs[0]); dt.inputs[1].default_value = to_sun
+        sd = N('ShaderNodeMapRange'); sd.interpolation_type = 'SMOOTHSTEP'; sd.inputs['From Min'].default_value = .3; sd.inputs['From Max'].default_value = .7; L(dt.outputs['Value'], sd.inputs['Value'])
+        mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(pw.outputs[0], mu.inputs[0]); L(sd.outputs['Result'], mu.inputs[1])
+        mk = N('ShaderNodeMath'); mk.operation = 'MULTIPLY'; L(mu.outputs[0], mk.inputs[0]); mk.inputs[1].default_value = k
+        em = N('ShaderNodeEmission'); em.inputs['Color'].default_value = (*color, 1); L(mk.outputs[0], em.inputs['Strength'])
+        ad = N('ShaderNodeAddShader'); L(src, ad.inputs[0]); L(em.outputs[0], ad.inputs[1]); L(ad.outputs[0], out.inputs['Surface'])
+        no_light(m)
+
+def conifers(sc):
+    """The spruces' shade deep teal-green, not black: their needles' light through the leaf (translucency) greener and
+    stronger, the needle colour a touch more saturated. CONIFER = strength (0 off)."""
+    k = float(os.environ.get('CONIFER', 1.5))
+    if k <= 0: return
+    tr_gain = (1 - .45 * k, 1 + .5 * k, 1 + .25 * k)
+    for m in [m for m in bpy.data.materials if m.name.startswith('fir_tree_01_twig') and m.node_tree]:
+        nt = m.node_tree
+        for n in [n for n in nt.nodes if n.type == 'BSDF_TRANSLUCENT']:
+            ci = n.inputs['Color']
+            if ci.links:
+                mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+                cs = [i for i in mx.inputs if i.type == 'RGBA']; nt.links.new(ci.links[0].from_socket, cs[0]); cs[1].default_value = (*tr_gain, 1)
+                nt.links.new([o for o in mx.outputs if o.type == 'RGBA'][0], ci)
+            else: ci.default_value = tuple(c * g for c, g in zip(ci.default_value[:3], tr_gain)) + (1,)
+        for n in [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED' and n.inputs['Base Color'].links]:
+            hs = nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = 1 + .3 * k; hs.inputs['Hue'].default_value = .5 + .02 * k   # a touch towards teal
+            nt.links.new(n.inputs['Base Color'].links[0].from_socket, hs.inputs['Color']); nt.links.new(hs.outputs['Color'], n.inputs['Base Color'])
 
 def clouds(sc, az, el):
     """Hero cumulus round the sun (cumulus.py), seen from the middle of the vistas that face it (summit, house)."""

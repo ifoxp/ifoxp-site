@@ -413,3 +413,20 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   (3-7 min/frame). Now GPU only (use_gpu aborts without the RTX 5070). OptiX full res 32 spp: summit 15.8 s, house 16.7 s,
   f120 30.9 s (the 'clean' depth-fog layer doubles it); whole 3-shot run 72 s incl. loading the 1.2 GB file. PROFILE=1
   prints each render phase. Page v7 = these frames.
+
+## Stage 7 autonomous run (2026-11-27, night; owner's rule: critic after each change, research every 3 fails,
+## park at >=6 after 7 tries, come back at the end)
+- Light split in the light itself: SUN_RGB 1,.57,.3; FILL_RGB (sky fill tint, new knob) .62,.88,1.25; SHADOW_TINT
+  .88,.96,1.04 (the grade's teal now light, the light carries it); HIGHLIGHT_TINT 1.1,.95,.74; GRADE_SAT 1.18; SKYK house 1.3.
+- backdrop.py (new): 3 matte ridge layers at 6.95 / 8.4 / 10 km DEPTH along the summit camera's axis (Blender's clip is
+  planar depth, not distance: a radial cut sank the hero horn), mixed with a blue-grey air emission (.4/.58/.75); the
+  vistas' clip goes to 11.5 km (light.py, summit+house only). The DEM is duplicated: the camera sees a copy sunk past
+  6 km depth, the whole one (visible_camera off) still casts its shadows (without them the near ranges' feet went
+  white); the haze cube stays whole (the sun's long path through it browns the far feet). The first build's cloud
+  sheet ('Plane', material 'clouds', 420 m up) is hidden: the 6 km clip used to hide it.
+- Fog lakes: top heaped by noise (LAKE_TOP 35, LAKE_AMP 25, LAKE_RIN 1500, LAKE_D 6e-3); 70 m tops hazed the massif.
+- atmos.rim(): gold emission where facing^10 * smoothstep(.3,.7, N.sun) on 'ranges'/'ridge*' (RIM 6); atmos.no_light():
+  emission_sampling NONE, else 1.6 M emitting triangles become a lamp and every frame took 2x.
+- atmos.conifers(): fir twig translucency x(1-.45k, 1+.5k, 1+.25k), needle colour sat 1+.3k (CONIFER 1.5).
+- Times after all this (OptiX, full res 32 spp): summit 16.1 s, f120 29.1 s, house 15.0 s.
+- Critic attempts on stage 7 items (this run): c1 pending.
