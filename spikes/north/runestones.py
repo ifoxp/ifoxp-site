@@ -115,16 +115,18 @@ def sign_light(hot=False):
     oi = N(nt, 'ShaderNodeObjectInfo'); sp = N(nt, 'ShaderNodeSeparateColor'); L(oi.outputs['Color'], sp.inputs[0]); prog = sp.outputs[0]
     behind = M('SUBTRACT', prog, at.outputs['Fac']); drawn = M('GREATER_THAN', behind, 0.0)
     tip = M('MULTIPLY', drawn, M('SUBTRACT', 1.0, M('MINIMUM', M('DIVIDE', behind, .05), 1.0)))
-    mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; i[0].default_value = (.7, .85, 1.0, 1) if hot else (.028, .205, 1.0, 1); i[1].default_value = (.75, .88, 1.0, 1)
+    mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']; i[0].default_value = (.7, .85, 1.0, 1) if hot else (.1, .3, 1.0, 1)   # research: (.2,.6,2) keeps its blue through AgX, the core whitens by itself; i[1].default_value = (.75, .88, 1.0, 1)
     L(tip, mx.inputs['Factor']); L([k for k in mx.outputs if k.type == 'RGBA'][0], em.inputs['Color'])   # #2f7dff, white only at the pen and in the thread
     mt = N(nt, 'ShaderNodeAttribute', attribute_type='GEOMETRY', attribute_name='metres')   # brighter at each blow's centre (blows every 22 cm), dimmer where two meet
     blow = M('POWER', M('ADD', .5, M('MULTIPLY', .5, M('COSINE', M('MULTIPLY', mt.outputs['Fac'], 2 * math.pi / .22)))), 2.0)
-    L(M('MULTIPLY', M('ADD', M('MULTIPLY', drawn, 2.2 if hot else 1.8), M('MULTIPLY', tip, 8.0)), M('ADD', .55, M('MULTIPLY', blow, .9))), em.inputs['Strength']); L(em.outputs[0], out.inputs['Surface'])
+    nz = N(nt, 'ShaderNodeTexNoise', noise_dimensions='1D', Scale=2.5, Detail=2.0); L(mt.outputs['Fac'], nz.inputs['W'])   # and unevenly along each stroke (.6-1)
+    var = M('MULTIPLY', M('ADD', .55, M('MULTIPLY', blow, .9)), M('MULTIPLY_ADD', nz.outputs['Fac'], .8, .2))
+    L(M('MULTIPLY', M('ADD', M('MULTIPLY', drawn, 12.0 if hot else 2.0), M('MULTIPLY', tip, 8.0)), var), em.inputs['Strength'])   # the thread ~6x the groove's light (research); L(em.outputs[0], out.inputs['Surface'])
     return m
 
 def core_material():
     """The stone under the crust: the same granite, darker and fresher (no lichen, no snow), crevices black."""
-    m = masonry.granite_material('runecore', dark=(.075, .08, .09), light=(.16, .165, .178), speckle=.25).copy(); m.name = 'runecore'
+    m = masonry.granite_material('runecore', dark=(.09, .095, .105), light=(.2, .205, .22), speckle=.25).copy(); m.name = 'runecore'
     nt = m.node_tree; L = nt.links.new; N = ak.node; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
     base = p.inputs['Base Color'].links[0].from_socket
     ao = N(nt, 'ShaderNodeAmbientOcclusion', Distance=.25); L(base, ao.inputs['Color'])
@@ -323,7 +325,7 @@ def crust_material(gran, o, row, rng, style):
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; stones = []
     cm = core_material(); glyphm = sign_light(); HOT[0] = sign_light(hot=True)
-    gran = masonry.granite_material('runegranite', dark=(.06, .065, .075), light=(.15, .155, .165), speckle=.25)
+    gran = masonry.granite_material('runegranite', dark=(.11, .115, .125), light=(.24, .245, .26), speckle=.25)   # stage 7: albedo ~.2
     for row in BIG:
         o, extras = core(row, rng, cm, glyphm); crm = crust_material(gran, o, row, rng, ('band', 'rows', 'single', 'rows')[len(stones)]); chunks, inner = crust(o, row, rng, crm)
         objs += [o] + extras + chunks + [inner]

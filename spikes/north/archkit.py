@@ -1064,10 +1064,16 @@ def rig(sc, az, el):
     for k_, v_ in (('SKY', 'kloppenheim_06_puresky'), ('SKY_SUN', '1'), ('SKY_STRENGTH', '.385')): os.environ.setdefault(k_, v_)
     os.environ['SKY_EL'] = str(el)                                        # the photo's sun stands where this stage's lamp is
     atmos.sun(sc, az, el); atmos.sky(sc, os.environ['SKY'], az, float(os.environ['SKY_STRENGTH'])); atmos.move_sun(sc, az, el); atmos.sky_tint(sc)
-    bpy.data.objects['sun'].data.color = tuple(float(x) for x in os.environ.get('STAGE_SUN', '1,.83,.64').split(','))   # gold, but lit snow white-gold, not cream (critic)
+    bpy.data.objects['sun'].data.color = tuple(float(x) for x in os.environ.get('STAGE_SUN', '1,.88,.6').split(','))   # gold, but lit snow white-gold, not cream (critic)
+    atmos.set_fill(tuple(float(x) for x in os.environ.get('STAGE_FILL', '.85,.95,1.1').split(',')))   # research: the blue fill mixed with the gold sun made lit snow pink; ~8000 K, not saturated blue
     atmos.cycles(sc); sc.cycles.diffuse_bounces = 4                        # the interiors live on bounce light
-    atmos.HIGHLIGHT_TINT = (1.07, 1.0, .8); atmos.SHADOW_TINT = (.84, .95, 1.1)   # grade() reads them when it builds: the split carries the gold and the blue (sat stays low)
-    ng = atmos.grade(sc, lift=(.99, 1.0, 1.04), sat=1.1)                  # darks ~15-20 sRGB, cool; the ochre paint not plastic
+    atmos.HIGHLIGHT_TINT = (1.0, .99, .9); atmos.SHADOW_TINT = (.84, .95, 1.1)   # grade() reads them when it builds: the split carries the gold and the blue (sat stays low)
+    ng = atmos.grade(sc, lift=(1.005, 1.015, 1.05), sat=1.1)              # a floor under the darks (~15-18 sRGB), cool; the ochre paint not plastic
+    wn = sc.world.node_tree                                                # the photo sky as the eye sees it: less saturated (cyan on the stages)
+    cm = next((n for n in wn.nodes if n.type == 'MIX' and n.inputs['Factor'].links and n.inputs['Factor'].links[0].from_node.type == 'LIGHT_PATH'), None)
+    if cm:
+        b_ = [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0]; src = b_.links[0].from_socket
+        hs = wn.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = float(os.environ.get('STAGE_SKYSAT', .7)); hs.inputs['Hue'].default_value = .536; wn.links.new(src, hs.inputs['Color']); wn.links.new(hs.outputs['Color'], b_)
     fm = bpy.data.materials.get('fog')                                     # the stage's valley fog: thinner and cool (a warm low sun through it milked every frame beige)
     if fm:
         v_ = next(n for n in fm.node_tree.nodes if n.type == 'VOLUME_SCATTER'); v_.inputs['Density'].default_value *= float(os.environ.get('STAGE_FOG', .7))
@@ -1111,7 +1117,13 @@ def view_sun(sc, loc, tgt):
     the camera; at 110 the faces towards the camera only grazed and read as shade), STAGE_EL high (12), from the side that lights the face the view is aimed at."""
     if not sc.get('rig'): return
     import atmos; f_ = Vector(tgt) - Vector(loc); h = math.degrees(math.atan2(f_.x, f_.y)); side = float(os.environ.get('STAGE_SIDE', 130)); el = float(os.environ.get('STAGE_EL', 12))
-    hit, _, nrm, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector(loc), f_.normalized())
+    dg = bpy.context.evaluated_depsgraph_get(); fw = f_.normalized(); rt = fw.cross(Vector((0, 0, 1))).normalized(); up = rt.cross(fw)
+    nrm = Vector(); hit = False                                            # the faces across the middle of the frame, weighted by how squarely they face the camera
+    for a in (-.3, -.15, 0, .15, .3):
+        for b in (-.12, 0, .12):
+            h_, _, n_, *_ = sc.ray_cast(dg, Vector(loc), (fw + rt * a + up * b).normalized())
+            if h_ and abs(n_.z) < .7: nrm += n_ * max(0.0, -n_.dot(fw)); hit = True   # walls only: the ground's normal says nothing about the side
+    if hit: nrm.normalize()
     def to_sun(a): a, e = math.radians(a), math.radians(el); return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
     sgn = 1 if not hit or nrm.dot(to_sun(h + side)) >= nrm.dot(to_sun(h - side)) else -1
     os.environ['SKY_EL'] = str(el); atmos.sun(sc, h + sgn * side, el)

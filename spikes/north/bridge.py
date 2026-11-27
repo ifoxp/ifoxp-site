@@ -45,7 +45,7 @@ def ground(x, y):
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; ph = rng.uniform(0, 100)
-    gran = (masonry.granite_material('bridgegranite', dark=(.07, .072, .078), light=(.17, .17, .175), speckle=.25), masonry.granite_material('granitefresh', dark=(.18, .18, .19), light=(.32, .32, .33), fresh=True, speckle=.3))   # paler and warmer than the tower's: the refs' bridge stone
+    gran = (masonry.granite_material('bridgegranite', dark=(.12, .122, .13), light=(.26, .26, .27), speckle=.25), masonry.granite_material('granitefresh', dark=(.24, .24, .25), light=(.4, .4, .41), fresh=True, speckle=.3))   # stage 7: albedo ~.2   # paler and warmer than the tower's: the refs' bridge stone
     col, info = masonry.library(np.random.default_rng(seed + 101), gran, dressed=True)   # ashlar: chamfered 2-4 cm, true faces
     ak.INST = masonry.Placer(info, np.random.default_rng(seed + 202)); ak.WEAR = .35   # dressed ashlar, sound away from the break
     B = ak.Build()
@@ -166,11 +166,11 @@ def build(seed):
     Lf = bpy.data.lights.new('forgeglow', 'POINT'); Lf.energy = 2200; Lf.color = (1, .48, .2); Lf.shadow_soft_size = 1.2   # the forge beyond the door
     lf = bpy.data.objects.new('forgeglow', Lf); lf.location = (XT + 7.0, -1.0, DECK + 2.0); objs.append(lf)
     mats = dict(stone=gran[0], stoneb=gran[1], proxy=gran[0], quoin=gran[0], quoinb=gran[1],
-                core=masonry.granite_material('granitecore', dark=(.025, .028, .034), light=(.07, .075, .085)),
+                core=masonry.granite_material('granitecore', dark=(.05, .055, .065), light=(.13, .14, .15)),
                 flags=ak.photo_material('bridgeflags', 'monastery_stone_floor', tint=(.62, .64, .68), sat=.3, val=.7, normal=1.0, frost=.35, soot=.1),
                 timber=[ak.photo_material('bridgetimber', 'rough_wood', tint=(.5, .48, .45), sat=.3, val=.75, frost=.35, soot=.2, checks=.6), ak.endgrain_material()],
                 paint=ochre_timber(), iron=viking.iron_material(),
-                lintel=masonry.granite_material('bridgelintel', dark=(.085, .085, .09), light=(.2, .2, .2), speckle=.25), ochre=ochre_stone())   # corbels and lintels a shade paler: the deliberate stones
+                lintel=masonry.granite_material('bridgelintel', dark=(.14, .14, .15), light=(.3, .3, .3), speckle=.25), ochre=ochre_stone())   # corbels and lintels a shade paler: the deliberate stones
     mats['coreb'] = mats['rubwall'] = mats['core']
     built = B.build(f'bridge{seed}', mats); objs += built
     objs.append(ak.INST.build(f'bridgestones{seed}', col)); ak.INST = None
@@ -341,6 +341,7 @@ if MODE in ('sheet', 'one'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     seed = int(ARGS[2] if MODE == 'one' and len(ARGS) > 2 else ARGS[1] if MODE == 'sheet' and len(ARGS) > 1 else 1)
+    os.environ.setdefault('STAGE_EL', '24'); os.environ.setdefault('SAMPLES', '64')   # stage 7: down in the gorge a 12 deg sun never reaches the piers; 32 spp smeared the stone
     gr, cam = ak.stage(sc, flat=0, sun_el=18.0, sun_energy=6.0, fog=.004)
     el, az = math.radians(18), math.radians(-60)                          # the sun low in the south-east (+x east, -y downstream): it rakes the downstream face
     sp = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))

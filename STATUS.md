@@ -466,3 +466,19 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
 - NEXT (stage 7 task 3): apply the rig (atmos.apply + backdrop + rim/conifers + per-shot dicts) to the architecture test
   stages: house, tower, bridge, portal, rune stones, each with its own critic loop and open items (rune stones: raven
   sign, rubble, uneven glow; tower critic v7 list; bridge: fractures, icicles, drifts). Then stage 5.
+
+## Stage 7 task 3: the rig on the building stages (2026-11-27, late)
+- archkit.stage() -> rig(): photo sky (kloppenheim_06, its own sun for the eye), gold lamp, fill ~8000 K (STAGE_FILL
+  .85,.95,1.1), grade (highlights 1,.99,.9; shadows .84,.95,1.1; lift 1.005,1.015,1.05; sat 1.1), camera sky hue +13 deg
+  sat .7, stage fog x.7 cool, exposure STAGE_EXPO -.5, 4 diffuse bounces. RIG=0 = old stage light.
+- view_sun(): per view the sun stands STAGE_SIDE 130 deg off the view axis, STAGE_EL 12 up, on the side that lights the
+  walls the camera aims at (15 rays). Used by ak.shoot and by portal/runestones' own sheets. atmos.sky_rot(az) sets the
+  sky mapping afresh (a tilted photo's sun can't be turned by adding to Z; it showed in front while the lamp was behind).
+- Research (agent, AgX tested in OCIO, GoW refs sampled): pink snow = saturated blue fill + gold sun, not AgX; keep
+  G-B >= .65(R-B) in highlights; GoW lit snow ~sRGB 212,198,186, shade stone ~75,78,85, sky sat .25-.37; granite albedo
+  ~.2 (ours .07-.1 read black) -> tower/bridge/runes granites raised; rune glow edge (.2,.6,2), core ~6x, uneven.
+- Rune stones: breaks keep off the signs, rubble tips flat clear of the foot, glow per blow (RUNES OK). Portal sigil
+  hand-cut (wobble, chips, widths). Bridge ochre half chroma; bridge STAGE_EL 24 + 64 spp (gorge).
+- Critic (whole set): r1 5.5, r2 6, r3 6.5 (house 7, portal 7 PASS; tower 5.5, bridge 5.5, runes 6) -> research -> r4 pending.
+- Open material items: house roof snow a smooth slab; tower bricks too even, inside snow 'toothpaste'; runes glyph
+  style 'neon', small stones dark; portal big sigil still clean at distance.

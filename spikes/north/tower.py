@@ -31,7 +31,8 @@ WALLS = {'north': ((C, C), (-C, C)), 'west': ((-C, C), (-C, -C)), 'south': ((-C,
 
 def build(seed):
     rng = np.random.default_rng(seed); objs = []; ph = rng.uniform(0, 100); recs = []; L = 2 * C
-    gran = (masonry.granite_material('granite'), masonry.granite_material('granitefresh', dark=(.16, .165, .18), light=(.3, .31, .33), fresh=True))
+    gran = (masonry.granite_material('granite', dark=(.12, .125, .135), light=(.26, .27, .29)),   # stage 7 research: granite albedo ~.2 (PBR charts .35-.4), the dark from AO, not the colour (~.1 read black)
+            masonry.granite_material('granitefresh', dark=(.22, .225, .24), light=(.38, .39, .41), fresh=True))
     col, info = masonry.library(np.random.default_rng(seed + 101), gran)   # ~80 prototype stones; every wall block becomes one of them
     ak.INST = masonry.Placer(info, np.random.default_rng(seed + 202))
     B = ak.Build(inside=lambda V: ((np.abs(V[:, 0]) < RI + .2) & (np.abs(V[:, 1]) < RI + .2)).astype(float))
@@ -271,7 +272,7 @@ def build(seed):
                 leather=ak.photo_material('leather', 'brown_leather', tint=(.45, .36, .28), sat=.6, val=.6, frost=0, wet=0),
                 water=water_material())
     mats['stone'], mats['stoneb'] = gran                                   # lintels, slabs, kerbs: the same granite as the stones
-    rubg = masonry.granite_material('granitecore', dark=(.025, .028, .034), light=(.07, .075, .085))   # the rubble core and inner faces: the same rock, darker, sooty
+    rubg = masonry.granite_material('granitecore', dark=(.05, .055, .065), light=(.13, .14, .15))   # the rubble core and inner faces: the same rock, darker, sooty
     mats['core'] = mats['coreb'] = mats['rubwall'] = rubg
     mats['proxy'] = mats['stone']
     mats['boards'] = ak.photo_material('towerboards2', 'rough_wood', tint=(.5, .48, .45), sat=.3, val=.75, frost=.35, soot=.4)
