@@ -42,17 +42,30 @@ def sky(sc, name, az, strength=.55):
     w = sc.world or bpy.data.worlds.new('world'); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
     out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(next(f for f in (os.path.join(root, 'hdri', f'{name}{x}') for x in ('.hdr', '.exr')) if os.path.exists(f)))
     W_, H_ = env.image.size; px = np.array(env.image.pixels[:], np.float32).reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
-    a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; a = math.radians(az); phi = math.atan2(math.cos(a), -math.sin(a))   # Blender's equirect angle of the key's direction
-    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, a_img - phi + math.radians(float(os.environ.get('SKY_TURN', 0))))   # SKY_TURN: bring its clouds to the sun
+    a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; a = math.radians(az); phi = math.atan2(math.cos(a), math.sin(a))   # Blender's equirect angle of the key's direction, atan2(y, x) (a sign slip here put a kept photo sun ~56 deg off the lamp)
+    e_img = ((vy + .5) / H_ - .5) * math.pi; rot = (0, 0, a_img - phi + math.radians(float(os.environ.get('SKY_TURN', 0))))   # SKY_TURN: bring its clouds to the sun
+    if os.environ.get('SKY_EL'):                                           # tilt the photo so its sun stands at SKY_EL (its horizon hides behind the ranges)
+        from mathutils import Matrix, Euler
+        def u(az_, el_): return Vector((math.cos(el_) * math.cos(az_), math.cos(el_) * math.sin(az_), math.sin(el_)))
+        e_t = math.radians(float(os.environ['SKY_EL'])); ax = u(a_img, e_t).cross(u(a_img, e_img)).normalized()
+        rot = tuple((Matrix.Rotation(e_t - e_img, 3, ax) @ Euler(rot, 'XYZ').to_matrix()).to_euler('XYZ')); e_img = e_t
+    tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = rot
     L(tc.outputs['Generated'], mp.inputs['Vector']); L(mp.outputs['Vector'], env.inputs['Vector'])
     cl = N('ShaderNodeMix'); cl.data_type = 'RGBA'; cl.blend_type = 'MIX'; cl.clamp_result = True   # the photographed sun clamped away: only our sun shines
     [i for i in cl.inputs if i.name == 'Factor'][0].default_value = 0.0; L(env.outputs['Color'], [i for i in cl.inputs if i.name == 'A' and i.type == 'RGBA'][0])
     vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
-    L(vm.outputs[0], bg.inputs['Color']); L(bg.outputs[0], out.inputs[0])
+    if os.environ.get('SKY_SUN'):                                          # keep the photo's own sun for the eye: its clouds were lit by it (silver linings in the right place)
+        lp = N('ShaderNodeLightPath'); cm = N('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.clamp_factor = False   # ...while the land is lit by the lamp alone (no second sun)
+        L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(vm.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
+        L([o for o in cm.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
+    else: L(vm.outputs[0], bg.inputs['Color'])
+    L(bg.outputs[0], out.inputs[0])
     bg.inputs['Strength'].default_value = strength
     for o in sc.objects:                                                   # a painted cloud deck would hide the photographed sky
         if o.type == 'MESH' and any(m and 'cloud' in m.name.lower() for m in o.data.materials): o.hide_render = True
-    print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {math.degrees(((vy + .5) / H_ - .5) * math.pi):.0f}', flush=True)
+    e_img = math.degrees(e_img)
+    print(f'ATMOS sky {name}: its sun at {math.degrees(a_img):.0f}, elevation {e_img:.1f}', flush=True)
+    return e_img
 
 def sun_disc(sc, az, el, size=.3, power=15000.0, glow=5.0, aureole=.3):
     """The sun seen in frame: a disc (and a tight glow round it) added to the world, for camera rays only, so it lights
@@ -113,7 +126,7 @@ def cycles(sc):
     c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6.0
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .25
 
-def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1.1, 1.03, .85)   # red never above green in the shadows (violet), gold not salmon in the lights
+def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1.13, 1.03, .81)   # red never above green in the shadows (violet), gold not salmon in the lights
     , sat=1.0, vignette=.36):
     """The compositor (a node group in Blender 5): aerial perspective first, in scene light (1 - exp(-sigma z) from the
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
@@ -319,9 +332,12 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', -28))   # over the house and the summit view
     el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 11))    # low: long blue shadows (the stations sit high)
     s = sun(sc, az, el)
-    if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
-    sky_tint(sc); sun_disc(sc, az, el)
-    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    if os.environ.get('SKY'):
+        e_img = sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
+        if os.environ.get('SKY_SUN'): el = e_img; move_sun(sc, az, el)   # the lamp stands where the photo's sun is (SKY_TURN must stay 0)
+    sky_tint(sc)
+    if not os.environ.get('SKY_SUN'): sun_disc(sc, az, el)                # with the photo's own sun kept, no second disc
+    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 260))); lakes(sc); mist(sc); ng = grade(sc)
     depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1)))
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'

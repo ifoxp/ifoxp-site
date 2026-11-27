@@ -90,6 +90,7 @@ EXPO = {'summit': .4, 'house': .7, 'f120': .85, 'f430': .7, 'f600': .7}   # +1 s
 SUNK = {'f120': 1.4}                                               # the forest's sun stronger: gold pools, not grey
 HAZEK = {}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
 DFOG = {'f120': .15}                                                # warm air between the trunks (the back rows read as depth, not navy)
+PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 0))}                                              # degrees the camera tilts up: the sun off the top edge, the hero cloud whole
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
 SKYK = {'house': 1.7}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
@@ -106,7 +107,7 @@ sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising 
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
-    cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
+    cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
         saz, sel = SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays

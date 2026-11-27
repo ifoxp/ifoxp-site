@@ -127,7 +127,7 @@ def cumulus(sc, centre, size, seed, dens):
     for ax, k in zip('XYZ', range(3)): md[ids[f'Res {ax}']] = int((hi[k] - lo[k]) / vox)
     return o
 
-SPOTS = [(-2.2, 10.0, 4300, 900, 3, 20), (7, 11.0, 5000, 1300, 2, -35)]
+SPOTS = [(-2.2, 9.5, 4300, 1300, 3, 20), (8, 10.5, 5200, 1800, 2, -35)]
 # (azimuth off the sun, elevation of the base, distance, width, Cloud Pack number, turn in degrees). The owner's choice
 # (2026-11-27): the photographed sky keeps the many clouds; only these two heroes are volumes: one rising across the
 # sun (its rim lit, the rays through it), one beside it. Inside the film camera's 6 km clip, so the far ranges stay as
@@ -135,7 +135,7 @@ SPOTS = [(-2.2, 10.0, 4300, 900, 3, 20), (7, 11.0, 5000, 1300, 2, -35)]
 # ff/clouds_vdb; our budding-puff clouds (cumulus()) read as smooth blobs beside the photographed ones.
 
 def vdb_material(dens):
-    """Mie scattering on the pack's 'density' grid, a hair under white (the deep bounces would flatten the body), with a
+    """Dense (the body facing the camera, backlit, goes blue-grey; the thin rims blaze), Mie scattering on the pack's 'density' grid, a hair under white (the deep bounces would flatten the body), with a
     touch of blue for the air in front."""
     m = bpy.data.materials.get('cumulus_vdb')
     if m: return m
@@ -145,7 +145,7 @@ def vdb_material(dens):
     sc_ = N('ShaderNodeVolumeScatter'); sc_.phase = 'MIE'; sc_.inputs['Diameter'].default_value = float(os.environ.get('CLOUD_MIE', 14.0))
     sc_.inputs['Color'].default_value = (*(float(os.environ.get('CLOUD_ALBEDO', .93)),) * 3, 1); L(dd.outputs[0], sc_.inputs['Density'])
     air = N('ShaderNodeEmission'); air.inputs['Color'].default_value = (.5, .66, .92, 1)
-    ae = N('ShaderNodeMath'); ae.operation = 'MULTIPLY'; L(at.outputs['Fac'], ae.inputs[0]); ae.inputs[1].default_value = float(os.environ.get('CLOUD_AIR', .0015)) * dens / .04; L(ae.outputs[0], air.inputs['Strength'])
+    ae = N('ShaderNodeMath'); ae.operation = 'MULTIPLY'; L(at.outputs['Fac'], ae.inputs[0]); ae.inputs[1].default_value = float(os.environ.get('CLOUD_AIR', .0015)) * dens / .04   # the same air/scatter ratio as the procedural clouds; L(ae.outputs[0], air.inputs['Strength'])
     ad = N('ShaderNodeAddShader'); L(sc_.outputs[0], ad.inputs[0]); L(air.outputs[0], ad.inputs[1]); L(ad.outputs[0], o_.inputs['Volume'])
     return m
 
@@ -158,7 +158,7 @@ def vdb_cloud(sc, base, width, number, turn, dens):
     bb = [o.matrix_world @ Vector(c) for c in o.bound_box]; lo = Vector([min(p[i] for p in bb) for i in range(3)]); hi = Vector([max(p[i] for p in bb) for i in range(3)])
     k = width / max(hi.x - lo.x, hi.y - lo.y); o.scale = (k, k, k)
     o.location = base - Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)) * k
-    print(f'CLOUDS vdb {number}: native {hi - lo}, scale {k:.1f}', flush=True)
+    print(f'CLOUDS vdb {number}: native {hi - lo}, scale {k:.1f}, density x{dens}', flush=True)
     return o
 
 def field(sc, az, el, origin, spots=SPOTS, dens=None):
@@ -169,7 +169,7 @@ def field(sc, az, el, origin, spots=SPOTS, dens=None):
     for k, (da, de, dist, size, number, turn) in enumerate(spots[:int(os.environ.get('CLOUD_N', len(spots)))]):
         a, e = math.radians(az + da), math.radians(de)
         c = Vector(origin) + Vector((math.sin(a), math.cos(a), math.tan(e))) * dist       # the base
-        o = vdb_cloud(sc, c, size, number, turn, dens) if number else cumulus(sc, c, size, 11 + k, dens)
+        o = vdb_cloud(sc, c, size, number, turn, float(os.environ.get('CLOUD_VD', 10.0))) if number else cumulus(sc, c, size, 11 + k, dens)   # the pack's density is thin: x10 per metre (x5 still glowed white through) makes the backlit body opaque, its rims silver
         for col in list(o.users_collection): col.objects.unlink(o)
         keep.objects.link(o); out.append(o)
     if os.environ.get('CAM_CLIP'): sc.camera.data.clip_end = float(os.environ['CAM_CLIP'])
