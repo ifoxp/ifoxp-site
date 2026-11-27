@@ -457,4 +457,12 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
 - c5 6.9 (fog 5.8, forest 6.9 clean). The visible summit plain is 240-1200 m away (20 mm, pitch 3: horizon ~y 488);
   the fog started past it. -> LAKE_RIN 400, LAKE_D 7e-3, LAKE_TOP 50, lake colour .84,.9,1 with LAKE_G .75; banks g .8;
   SUN_RGB 1,.66,.38, SKY_FILL .5; passes FILLRGB .66,.8,1.12, DFOG f120 .2. Times c6: summit 22.5 s, f120 31.9 s, house 19.3 s.
-- c6 pending (attempt 6 of 7 for stage 7's light items; research again if it fails, park at >=6 after c7).
+- c6 7.0 PASS (sky 8.2, light 7.1, grade 7.0, mountains 6.8, fog 6.0, sun 7.2, forest 7.1). Page v8 published
+  (Version 29), owner notified in Telegram. Frames: scratchpad s7t/c6.
+- POLISH LIST for the end of stage 7 (owner's rule: come back to what is weakest): fog top edge still straight at y~455
+  (noise on the slab top, +-15-30 m at 300-600 m); ridge planes stepping >=0.5 stop lighter/bluer each; vista black point
+  (darks ~.03-.05 linear, gentle S-curve, haze sat -10 %); house plain/fog a stop down and cooler, rim on the spire;
+  f120 top-left khaki haze (shafts colour neutral-cool), lit snow whiter (R-B < 8 %).
+- NEXT (stage 7 task 3): apply the rig (atmos.apply + backdrop + rim/conifers + per-shot dicts) to the architecture test
+  stages: house, tower, bridge, portal, rune stones, each with its own critic loop and open items (rune stones: raven
+  sign, rubble, uneven glow; tower critic v7 list; bridge: fractures, icicles, drifts). Then stage 5.
