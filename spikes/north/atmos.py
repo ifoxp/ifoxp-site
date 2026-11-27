@@ -191,12 +191,12 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey a
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0)
     L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = .4; return cube
 
-def shafts(sc, centres, r=90.0, top=28.0, dens=4e-3):
+def shafts(sc, centres, r=90.0, top=25.0, dens=4e-3):
     """Thin forward-scattering haze in the wood round the given points: the sun's shafts between the trunks. Its
     density fades out over the last third towards every side, so no box edge shows."""
     out = []
     for k, c in enumerate(centres):
-        bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.name = f'shafts{k}'; o.location = (c[0], c[1], c[2] + top / 2 - 4); o.scale = (r, r, top / 2)
+        bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.name = f'shafts{k}'; o.location = (c[0], c[1], c[2] - 25 + (top + 8) / 2); o.scale = (r, r, (top + 8) / 2)   # from the forest floor (25 m under the camera) to 8 m over it: the trunks stand in it
         m = bpy.data.materials.new(f'shafts{k}'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
         out_ = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Anisotropy'].default_value = .5; vs.inputs['Color'].default_value = (1.0, .95, .88, 1)   # warm where the sun lights it
         tc = N('ShaderNodeTexCoord'); ab = N('ShaderNodeVectorMath'); ab.operation = 'ABSOLUTE'; L(tc.outputs['Object'], ab.inputs[0])

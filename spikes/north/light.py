@@ -85,8 +85,8 @@ def measure(path, name, dt):
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
 BAD = []; RIG = {}
-FOG = {'summit': 1.0, 'house': .25, 'f120': 3.6, 'f430': 1.0, 'f600': 1.0}
-EXPO = {'summit': -.6, 'house': -.45, 'f120': -.3, 'f430': -.3, 'f600': -.3}   # per shot: vistas darker (gold kept), passes brighter (sunny)
+FOG = {'summit': 1.4, 'house': .25, 'f120': 3.6, 'f430': 1.0, 'f600': 1.0}
+EXPO = {'summit': -.6, 'house': -.45, 'f120': -.15, 'f430': -.3, 'f600': -.3}   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
