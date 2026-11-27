@@ -505,3 +505,15 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   straight frame band; emission inside the groove only.
 - Open material items: house roof snow a smooth slab; tower bricks too even, inside snow 'toothpaste'; runes glyph
   style 'neon', small stones dark; portal big sigil still clean at distance.
+
+## Stage 5: the whole location (started 2026-11-27, night, autonomous)
+Plan (my decisions, owner's rule: critic after each change, research every 3 fails, park >=6 after 7):
+1. place.py: the real buildings at their stations in the art pass, blockout boxes hidden: house at (HX, HY, HROT);
+   tower + bridge at (TX, TY) over the river (RX_; bridge local x along the span, river centre x=0); portal at (PX, PY);
+   rune stones at the 'stones' station. The route passes THROUGH the tower and out over the broken bridge: re-check
+   blockout.collisions() and adjust route keys if the square 20 m tower differs from the round 8 m blockout one.
+   Then station stills with the stage-7 rig (light.py film + station shots), critic per station.
+2. Waterfall (owner: needs a lot of work): own test stage first (waterfall.py), then into the zone (FALL_Y).
+3. Dress every zone along the route (dress.py does only the wood frames now): per-zone rules.
+4. Scattered large/medium structures in the refs' style along the route.
+5. Page + Telegram at milestones; then back to the parked stage 7 items.
