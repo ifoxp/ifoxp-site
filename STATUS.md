@@ -392,5 +392,6 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
 - Bugs fixed: sky() equirect angle sign (a kept photo sun stood ~56 deg off the lamp); a muted Sun Beams Glare passed the
   whole image to the add, doubling every frame with the sun out of view (+1 stop now in EXPO); stale camera matrix aimed
   the beams at the previous shot; Total bounces 8 capped volume bounces.
-- NEXT: land grade (warm lights/teal shadows, less bleach), mountains aerial layering, f120 warmth + fog shafts; owner to
-  say whether the sun may stay behind the cloud (rays) or must show its disc.
+- OWNER 2026-11-27: the sky is great; the sun behind the cloud with rays is cool -> keep. These are now light.py film
+  defaults (FILM_ENV). NEXT: land grade (warm lights/teal shadows, less bleach), mountains aerial layering, f120 warmth +
+  fog shafts.

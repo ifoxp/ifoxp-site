@@ -7,7 +7,7 @@
 import bpy, math, os
 from mathutils import Vector
 
-SUN_COLOR = (1.0, .62, .35)          # ~3200 K: gold on the snow
+SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.55,.28').split(','))   # ~3000 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep)
 SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue, the sky not cyan)
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
 
@@ -56,7 +56,7 @@ def sky(sc, name, az, strength=.55):
     vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
     if os.environ.get('SKY_SUN'):                                          # keep the photo's own sun for the eye: its clouds were lit by it (silver linings in the right place)
         lp = N('ShaderNodeLightPath'); cm = N('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.clamp_factor = False   # ...while the land is lit by the lamp alone (no second sun)
-        fill = N('ShaderNodeVectorMath'); fill.operation = 'SCALE'; L(vm.outputs[0], fill.inputs[0]); fill.inputs['Scale'].default_value = float(os.environ.get('SKY_FILL', .6))   # its light on the land, apart from how bright it looks: a bright photo flattened the snow
+        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .4)); fill.inputs[1].default_value = (k_ * .72, k_ * .96, k_ * 1.12)   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
         L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(fill.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
         L([o for o in cm.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
     else: L(vm.outputs[0], bg.inputs['Color'])
@@ -342,7 +342,7 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1)))
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
-    for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk
+    for look in (os.environ.get('LOOK', 'AgX - High Contrast'), 'AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk
         try: sc.view_settings.look = look; break
         except TypeError: pass
     sc.view_settings.exposure = exposure if exposure is not None else float(os.environ.get('EXPOSURE', .4))   # lit snow below white, so AgX keeps its gold
