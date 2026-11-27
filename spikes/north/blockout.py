@@ -708,7 +708,7 @@ elif MODE == 'art':
         peaks = (ridged(wx, wy, 9, 11) ** 1.5) * float(os.environ.get('PEAKS', 1800)) * smooth(2500, 7000, r_)   # far off, rising towards the back
         rc_[:, 2] = rc_[:, 2] * .4 + peaks - 60 * (1 - smooth(1400, 1700, r_))
     rme_.vertices.foreach_set('co', rc_.ravel()); rme_.update(); rme_.polygons.foreach_set('use_smooth', np.ones(len(rme_.polygons), dtype=bool))
-    rme_.materials.append(mountain_material('ranges', 60, .78, .07) if FULL else snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006, spread=.22))   # a soft snow line on the far slopes   # rock shows wherever the real slopes steepen
+    rme_.materials.append(mountain_material('ranges', 250, .83) if FULL else snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006, spread=.22))   # a soft snow line on the far slopes   # rock shows wherever the real slopes steepen
     # 7. clouds: a high sheet, broken by noise into wisps and heavier banks over the hills
     bpy.ops.mesh.primitive_plane_add(size=1); cl = bpy.context.active_object; cl.scale = (8000, 8000, 1); cl.location = (0, 2500, 420)
     cm = bpy.data.materials.new('clouds'); cm.use_nodes = True; ct = cm.node_tree; ct.nodes.clear(); L = ct.links.new

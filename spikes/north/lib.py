@@ -154,15 +154,15 @@ def snowy_material(name, tex, scale, snow_line, fog_color, fog_density, tint=(1,
     L(fog_mix(nt, surf.outputs[0], fog_color, fog_density) if fog_density else surf.outputs[0], out.inputs['Surface'])
     return m
 
-def mountain_material(name, scale=60.0, snow_line=.76, spread=.07, strata=32.0):
+def mountain_material(name, scale=60.0, snow_line=.88, spread=.07, strata=32.0):
     """Far mountains like the first hero: grey rock wherever the slope is steep, cut by strata (wavy horizontal bands,
     darker, with relief) and broken at two scales; snow only where it can lie, with a crisp, noisy edge."""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, scale)
-    rock = textured_bsdf(nt, co, 'cliff_side', (.95, .97, 1.0), .15, .72, 1.4)
+    rock = textured_bsdf(nt, co, 'cliff_side', (.95, .97, 1.0), .12, .42, 1.6)   # dark grey rock (~0.10)
     geo = node(nt, 'ShaderNodeNewGeometry')
-    wv = node(nt, 'ShaderNodeTexWave', wave_type='BANDS', bands_direction='Z'); wv.inputs['Scale'].default_value = 1.0 / strata
-    wv.inputs['Distortion'].default_value = 12.0; wv.inputs['Detail'].default_value = 4.0; wv.inputs['Detail Scale'].default_value = .6; L(geo.outputs['Position'], wv.inputs['Vector'])
+    sq = node(nt, 'ShaderNodeMapping'); sq.inputs['Scale'].default_value = (1 / (strata * 8), 1 / (strata * 8), 1 / strata); L(geo.outputs['Position'], sq.inputs['Vector'])
+    wv = node(nt, 'ShaderNodeTexNoise', Detail=5.0, Roughness=.6); L(sq.outputs['Vector'], wv.inputs['Vector'])   # strata: noise squashed flat, long uneven ledges (a regular wave aliased into stripes)
     big = node(nt, 'ShaderNodeTexNoise', Scale=.0025, Detail=4.0); L(geo.outputs['Position'], big.inputs['Vector'])   # whole faces lighter or darker, ~400 m
     band = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); band.inputs['From Min'].default_value = .55; band.inputs['From Max'].default_value = .8; L(wv.outputs['Fac'], band.inputs['Value'])
     shade = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(big.outputs['Fac'], shade.inputs[0]); shade.inputs[1].default_value = .7; shade.inputs[2].default_value = .65
