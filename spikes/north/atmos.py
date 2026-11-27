@@ -12,6 +12,7 @@ SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue
 SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.88,.96,1.04').split(','))     # multiplied into the shade (luminance under ~.45)
 HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.06,1.0,.72').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
 FILL_TINT = tuple(float(x) for x in os.environ.get('FILL_RGB', '.62,.88,1.25').split(','))   # the sky's light on the land (times SKY_FILL): bluer = bluer shade
+SKY_BLUR = []                        # the sky-grain blur's size socket: off where the sky shows only between needles (it smeared them)
 FILL = []                            # (the sky-fill node, its strength): set_fill() retints it per shot
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
 
@@ -166,7 +167,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
         img = mix(math_('MULTIPLY', air, math_('LESS_THAN', z, 1e5)), rl.outputs['Image'], fog)
     else: img = rl.outputs['Image']
     sb = N('CompositorNodeBlur'); L(img, sb.inputs['Image'])                     # the 8k photo sky's own sensor grain (1:1 at 20 mm, AgX lifts it): softened on the sky alone
-    try: sock(sb, 'Size').default_value = (float(os.environ.get('SKY_SOFT', 2.5)),) * 2
+    try: sock(sb, 'Size').default_value = (float(os.environ.get('SKY_SOFT', 5.0)),) * 2; SKY_BLUR.append(sock(sb, 'Size'))
     except Exception as e: print('sky blur', e)
     img = mix(math_('GREATER_THAN', z, 1e5), img, [o for o in sb.outputs if o.type == 'RGBA'][0])
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
@@ -216,12 +217,12 @@ def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   
     vl0 = sc.view_layers[0]; vl = sc.view_layers.get('clean') or sc.view_layers.new('clean')
     for lc0, lc in zip(vl0.layer_collection.children, vl.layer_collection.children):   # the same collections as the film's layer
         lc.exclude = lc0.exclude
-    vl.use_volumes = False; vl.use_pass_mist = True; vl.samples = 16; vl.use = False
+    vl.use_volumes = False; vl.use_pass_mist = True; vl.use_pass_z = True; vl.samples = 16; vl.use = False
     try: vl.cycles.use_denoising = False
     except Exception as e: print('atmos clean denoise', e)
     ms = sc.world.mist_settings; ms.start = near; ms.depth = far - near; ms.falloff = 'LINEAR'
     N = ng.nodes.new; L = ng.links.new
-    rl0 = next(n for n in ng.nodes if n.type == 'R_LAYERS'); gl = next(l.to_node for l in rl0.outputs['Image'].links)
+    rl0 = next(n for n in ng.nodes if n.type == 'R_LAYERS'); users = [l.to_socket for l in rl0.outputs['Image'].links]   # every node fed the raw frame (the sky blur, its mask mix, bloom)
     rl = N('CompositorNodeRLayers'); rl.layer = 'clean'
     amt = N('ShaderNodeValue'); amt.label = 'dfog'; amt.outputs[0].default_value = 0.0
     def math_(op, a, b):
@@ -234,14 +235,16 @@ def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   
     try: sock(bl, 'Size').default_value = (4, 4)
     except Exception as e: print('atmos dfog blur', e)
     inv = math_('SUBTRACT', 1.0, bl.outputs[0]); fac = math_('MULTIPLY', amt.outputs[0], math_('SUBTRACT', 1.0, math_('MULTIPLY', inv, inv)))
+    fac = math_('MULTIPLY', fac, math_('LESS_THAN', rl.outputs['Depth'], 1e5))      # never on the photo sky (its Mist is 1)
     m = N('ShaderNodeMix'); m.data_type = 'RGBA'; L(fac, [i for i in m.inputs if i.name == 'Factor'][0])
     L(rl0.outputs['Image'], [i for i in m.inputs if i.name == 'A' and i.type == 'RGBA'][0])
     [i for i in m.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (*(c * level for c in color), 1)
-    L([o for o in m.outputs if o.type == 'RGBA'][0], gl.inputs['Image'])
+    for u in users: L([o for o in m.outputs if o.type == 'RGBA'][0], u)
 
-def dfog(sc, amount):
-    """The depth fog's amount for this shot; the clean layer renders only when it is used."""
-    sc.view_layers['clean'].use = amount > 0
+def dfog(sc, amount, near=40.0, far=200.0):
+    """The depth fog's amount and range for this shot (the wood: 40-200 m; the vistas: hundreds of metres to the
+    ranges, their aerial perspective); the clean layer renders only when it is used."""
+    sc.view_layers['clean'].use = amount > 0; ms = sc.world.mist_settings; ms.start = near; ms.depth = far - near
     next(n for n in sc.compositing_node_group.nodes if n.label == 'dfog').outputs[0].default_value = amount
 
 def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey air: each farther range lighter and bluer
@@ -252,6 +255,7 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey a
     if cube is None:
         bpy.ops.mesh.primitive_cube_add(size=1); cube = bpy.context.active_object; cube.name = 'haze'; cube.scale = (24000, 24000, 6000); cube.location = (0, 0, 2900)
         cube.data.materials.append(bpy.data.materials.new('haze'))
+    cube.scale.x *= 30000 / cube.dimensions.x; cube.scale.y *= 30000 / cube.dimensions.y; cube.scale.z *= 7000 / cube.dimensions.z; cube.location = (0, 250, 3400)   # no face of it in any view (the blockout's cube showed its side once the haze thickened)
     m = cube.active_material; m.use_nodes = True; nt = m.node_tree; L = nt.links.new; N = nt.nodes.new
     nt.nodes.clear()                                                       # the old world-wide low layer goes: its flat top cut a line across the far slopes (the gorge keeps its own sleeves)
     out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); L(vs.outputs[0], out.inputs['Volume'])
@@ -259,7 +263,11 @@ def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey a
     a = N('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; L(sp.outputs['Z'], a.inputs[0]); a.inputs[1].default_value = -1.0 / H; a.inputs[2].default_value = z0 / H
     e = N('ShaderNodeMath'); e.operation = 'EXPONENT'; L(a.outputs[0], e.inputs[0])
     d = N('ShaderNodeMath'); d.operation = 'MULTIPLY'; d.use_clamp = False; L(e.outputs[0], d.inputs[0]); d.inputs[1].default_value = d0; fog_track(d.inputs[1], d0); HAZE_SCALED.append(d.inputs[1])
-    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = float(os.environ.get('HAZE_G', .1)); return cube   # .4 threw a warm veil over the backlit ranges (we look into the sun)
+    L(d.outputs[0], vs.inputs['Density']); vs.inputs['Color'].default_value = (*color, 1); vs.inputs['Anisotropy'].default_value = float(os.environ.get('HAZE_G', .1))
+    ry = N('ShaderNodeVolumeScatter'); ry.inputs['Color'].default_value = (.175, .41, 1.0, 1); ry.inputs['Density'].default_value = float(os.environ.get('RAYLEIGH', 3.3e-5))   # the air itself (Rayleigh, sea level): blue in-scatter, warm what it lets through
+    try: ry.phase = 'RAYLEIGH'
+    except Exception as e: print('atmos rayleigh phase', e)
+    ad = N('ShaderNodeAddShader'); L(vs.outputs[0], ad.inputs[0]); L(ry.outputs[0], ad.inputs[1]); L(ad.outputs[0], out.inputs['Volume']); return cube   # .4 threw a warm veil over the backlit ranges (we look into the sun)
 
 def shafts(sc, centres, r=90.0, top=25.0, dens=4e-3):
     """Thin forward-scattering haze in the wood round the given points: the sun's shafts between the trunks. Its
@@ -325,7 +333,7 @@ def banks(sc, n=None, y_edge=1650.0, x_span=(-1350.0, 1350.0), seed=7):
     side glows gold and the far side and their own undersides stay blue-grey. BANKS = count, BANK_D = density."""
     n = int(os.environ.get('BANKS', 16)) if n is None else n
     if n <= 0 or bpy.data.objects.get('bank0'): return []
-    dens = float(os.environ.get('BANK_D', .016)); rng = __import__('random').Random(seed); obs = []
+    dens = float(os.environ.get('BANK_D', .006)); rng = __import__('random').Random(seed); obs = []
     m = bpy.data.materials.new('fog_banks'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
     out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (1.0, .97, .94, 1); vs.inputs['Anisotropy'].default_value = .65
     tc = N('ShaderNodeTexCoord'); ln = N('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L(tc.outputs['Object'], ln.inputs[0])
@@ -363,7 +371,7 @@ HAZE_SCALED = []                   # the world haze alone, which haze_mul() scal
 def fog_mul(k, haze_k=1.0):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista); haze_k
     thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too)."""
-    for s_, base in FOG_SCALED: s_.default_value = base * k * (haze_k if s_ in HAZE_SCALED else 1.0)
+    for s_, base in FOG_SCALED: s_.default_value = base * (haze_k if s_ in HAZE_SCALED else k)   # the world haze by haze_k alone: a shot's thin mist must not empty the air
 
 def no_light(m):
     """A glow seen, never sampled as a lamp: 1.6 M emitting triangles made every frame twice as slow."""
@@ -429,7 +437,7 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
         if os.environ.get('SKY_SUN'): el = e_img; move_sun(sc, az, el)   # the lamp stands where the photo's sun is (SKY_TURN must stay 0)
     sky_tint(sc)
     if not os.environ.get('SKY_SUN'): sun_disc(sc, az, el)                # with the photo's own sun kept, no second disc
-    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 260))); lakes(sc); banks(sc); mist(sc); ng = grade(sc)
+    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1e-4)), float(os.environ.get('HAZE_H', 800))); lakes(sc); banks(sc); mist(sc); ng = grade(sc)   # research: thick enough at the ranges' height (scale height 800 m; 2.5e-4 x 1.2 km milked everything)
     depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1)))
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'

@@ -439,3 +439,14 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   the 8k photo's own noise (not samples: NOVOL and 96 spp kept it) -> compositor blur on sky only (Depth > 1e5,
   SKY_SOFT 2.5 px); rim off the ridges (they glowed white); HIGHLIGHT_TINT 1.06,1,.72; CONIFER 1.0; f120 FOG 1.4,
   DFOG .1. The teal box right of the summit frame is the waterfall placeholder (geometry, stage 5).
+- c3 6.6 (fog 5.3). 3 fails -> RESEARCH (agent, web + GoW refs): fog blobs at .016/m are optical depth 3-5, with
+  volume_bounces 0 they light as glowing rims -> thinner (.006) + 2 bounces on the vistas (VOLB in light.py; passes 0);
+  aerial perspective must be in the render, thick at the ranges' height: haze 1e-4/m, scale height 800 m (2.5e-4 x
+  1.2 km milked all), + Rayleigh scatter 3.3e-5 (.175,.41,1, phase RAYLEIGH); haze cube forced to 30x30x7 km at (0,250)
+  (the blockout's own cube showed its side face). Refs: GoW lifts every far form into blue-grey air.
+- Bugs found: depth_fog() hooked the first node after the frame, which became the sky blur -> its fog went to the sky
+  only (f120 lost its depth haze, needles smeared). Now relinks every user of the raw frame; masked off the sky. Compositor
+  depth fog for vistas tried (VISTA_AIR, DRANGE per shot) -> flat pale mass, off (0). Sky blur off for the passes.
+- fog_mul: the world haze is scaled by HAZEK alone now (HOUSE_HAZE .5), the shot's FOG no longer empties it.
+- Times c4 (full res): summit 19.6 s (2 volume bounces, +20 %), f120 31.4 s, house 17.2 s.
+- c4 pending.

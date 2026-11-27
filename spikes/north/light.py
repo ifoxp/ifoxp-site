@@ -90,8 +90,10 @@ BAD = []; RIG = {}
 FOG = {'summit': 1.0, 'house': float(os.environ.get('HOUSE_FOG', .1)), 'f120': 1.4, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
 EXPO = {'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
 SUNK = {'f120': 1.15}                                               # the forest's sun stronger: gold pools, not grey
-HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .25))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
-DFOG = {'f120': .1}                                                # warm air between the trunks (the back rows read as depth, not navy)
+HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .5))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
+DFOG = {'f120': .1, 'summit': float(os.environ.get('VISTA_AIR', 0)), 'house': float(os.environ.get('VISTA_AIR', 0))}   # the vistas too: aerial perspective, blue-grey past the near ground (the refs: all far forms lift into the air)
+VOLB = {k: int(os.environ.get('VISTA_VB', 2)) for k in ('summit', 'house')}   # volume bounces: the vistas' fog banks soft (single scatter lit them as glowing rims); the passes none (they warmed the wood's shade)
+DRANGE = {'summit': (350.0, 6000.0), 'house': (150.0, 4000.0)}                                                # warm air between the trunks (the back rows read as depth, not navy)
 PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESET == 'film' else 0))}                                              # degrees the camera tilts up: the sun off the top edge, the hero cloud whole
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
 SKYK = {'house': float(os.environ.get('HOUSE_SKY', .8))}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
@@ -132,10 +134,12 @@ for name, (p_, q_) in sc['shots'].items():
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure) + float(os.environ.get('EXPO_SHIFT', 0))
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
+        for b_ in atmos.SKY_BLUR: b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only
-    if RIG: import cumulus; cumulus.show(sc, name not in SUN)            # clouds only at the vistas (the passes see no sky)
-    if RIG: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))))                      # thick in the passes, light on the vistas
+    if RIG: import cumulus; cumulus.show(sc, name not in SUN)
+    if RIG: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
+    if RIG: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
         cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away
