@@ -157,7 +157,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     L(cb.outputs[0], [i for i in sbo.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(sb.outputs['Glare'] if 'Glare' in sb.outputs else sb.outputs[0], [i for i in sbo.inputs if i.name == 'B' and i.type == 'RGBA'][0])
     cb_out = [o for o in sbo.outputs if o.type == 'RGBA'][0]
     bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb_out, bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
-    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .2), ('Size', .25)):
+    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .1), ('Size', .35)):
         try: sock(bm, n_).default_value = v_
         except Exception as e: print('atmos beams', n_, e)
     add_ = N('ShaderNodeMix'); add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
@@ -174,7 +174,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     L(ld.outputs[0], go.inputs[0])
     return ng
 
-def depth_fog(sc, ng, color=(.8, .8, .78), level=.5, near=25.0, far=160.0):
+def depth_fog(sc, ng, color=(.95, .86, .7), level=.5, near=25.0, far=160.0):   # backlit air: pale gold
     """Air in the wood, after the render: a second view layer 'clean' renders without volumes (16 spp, no denoise, the mist blurred 4 px) for a
     Mist pass free of volume speckle; the frame mixes toward a warm grey by amount * (1 - (1 - mist)^2), mist 0 at `near`
     and 1 at `far`. The amount lives in a Value node labelled 'dfog' (dfog() sets it per shot; 0 skips the layer)."""
@@ -317,8 +317,8 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     s = sun(sc, az, el)
     if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
     sky_tint(sc); sun_disc(sc, az, el)
-    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 7e-5)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
-    depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', .5)))
+    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1)))
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk

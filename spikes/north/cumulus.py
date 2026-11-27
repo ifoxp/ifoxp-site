@@ -5,7 +5,8 @@
 # (the edge soft over ~35 m) at positions warped by noise at ~260 m and ~75 m (the billows); the base is cut flat. The
 # shader erodes the thin edge with finer noise, scatters with the Mie phase (cloud droplets: a strong forward lobe, so
 # the rims toward the sun glow silver) and adds a faint height-graded glow for the light the cut bounces would carry.
-# 12 volume bounces light the bodies best; 2 plus a warmer glow come close, and cost the rest of the scene nothing. Grid SDF nodes read 0 outside their narrow band (= on the surface),
+# 12 volume bounces light the bodies (no glow then: any glow turned big far clouds into flat white cut-outs); only the
+# frames with sky get them (show()), so the wood's haze stays cool and the gorge fast. Grid SDF nodes read 0 outside their narrow band (= on the surface),
 # which filled the whole box: hence the fog grid and the blur.
 #
 # field() places them round the sun on a view layer of their own ('sky'), the land held out there, and lays that layer
@@ -21,9 +22,9 @@ def puffs(size, rng):
     on its upper side, and those smaller again (the cauliflower)."""
     out = []
     for _ in range(int(rng.integers(12, 18))):
-        x, y = rng.normal(0, size * .24), rng.normal(0, size * .14)
-        mid = max(0.0, 1 - math.hypot(x / size, y / (size * .6)) * 1.6)
-        z = rng.uniform(0, 1) * mid * size * .6
+        x, y = rng.normal(0, size * .2), rng.normal(0, size * .12)
+        mid = max(0.0, 1 - math.hypot(x / size, y / (size * .6)) * 1.8)
+        z = rng.uniform(0, 1) ** .7 * mid * size * 1.0                   # towers: the middle rises about as high as the cloud is wide
         r = size * rng.uniform(.11, .2) * (1 - .3 * z / size)
         out.append(((x, y, z + r * .55), r))
     for gen in range(2):
@@ -98,13 +99,16 @@ def cloud_material(dens):
     k2 = N('ShaderNodeMath'); k2.operation = 'ADD'; L(k.outputs['Result'], k2.inputs[0]); k2.inputs[1].default_value = .35
     er = N('ShaderNodeMapRange'); er.interpolation_type = 'SMOOTHSTEP'; L(at.outputs['Fac'], er.inputs['Value']); L(k.outputs['Result'], er.inputs['From Min']); L(k2.outputs[0], er.inputs['From Max'])   # thin edge eaten, the core kept
     dd = N('ShaderNodeMath'); dd.operation = 'MULTIPLY'; L(er.outputs['Result'], dd.inputs[0]); dd.inputs[1].default_value = dens
-    sc_ = N('ShaderNodeVolumeScatter'); sc_.phase = 'MIE'; sc_.inputs['Diameter'].default_value = 20.0; sc_.inputs['Color'].default_value = (1, 1, 1, 1); L(dd.outputs[0], sc_.inputs['Density'])
+    sc_ = N('ShaderNodeVolumeScatter'); sc_.phase = 'MIE'; sc_.inputs['Diameter'].default_value = float(os.environ.get('CLOUD_MIE', 25.0)); sc_.inputs['Color'].default_value = (1, 1, 1, 1); L(dd.outputs[0], sc_.inputs['Density'])
     em = N('ShaderNodeEmission'); em.inputs['Color'].default_value = (.86, .82, .8, 1)   # the light bounced many times inside (the paths we cut): the body grey, not navy
     zs = N('ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], zs.inputs[0])
-    zr = N('ShaderNodeMapRange'); L(zs.outputs['Z'], zr.inputs['Value']); zr.inputs['From Min'].default_value = 0.0; zr.inputs['From Max'].default_value = 900.0; zr.inputs['To Min'].default_value = .3   # dim under the base, bright up top (the sky above feeds it)
+    zr = N('ShaderNodeMapRange'); L(zs.outputs['Z'], zr.inputs['Value']); zr.inputs['From Min'].default_value = 0.0; zr.inputs['From Max'].default_value = 900.0; zr.inputs['To Min'].default_value = .12   # dim under the base, bright up top (the sky above feeds it)
     es0 = N('ShaderNodeMath'); es0.operation = 'MULTIPLY'; L(er.outputs['Result'], es0.inputs[0]); L(zr.outputs['Result'], es0.inputs[1])
-    es = N('ShaderNodeMath'); es.operation = 'MULTIPLY'; L(es0.outputs[0], es.inputs[0]); es.inputs[1].default_value = float(os.environ.get('CLOUD_AMB', .0022)); L(es.outputs[0], em.inputs['Strength'])
-    ad = N('ShaderNodeAddShader'); L(sc_.outputs[0], ad.inputs[0]); L(em.outputs[0], ad.inputs[1])
+    es = N('ShaderNodeMath'); es.operation = 'MULTIPLY'; L(es0.outputs[0], es.inputs[0]); es.inputs[1].default_value = float(os.environ.get('CLOUD_AMB', 0.0)); L(es.outputs[0], em.inputs['Strength'])
+    air = N('ShaderNodeEmission'); air.inputs['Color'].default_value = (.5, .66, .92, 1)   # the 15 km of air in front (their layer has no haze): bluer, flatter, far
+    ae = N('ShaderNodeMath'); ae.operation = 'MULTIPLY'; L(er.outputs['Result'], ae.inputs[0]); ae.inputs[1].default_value = float(os.environ.get('CLOUD_AIR', .0008)); L(ae.outputs[0], air.inputs['Strength'])
+    ad0 = N('ShaderNodeAddShader'); L(em.outputs[0], ad0.inputs[0]); L(air.outputs[0], ad0.inputs[1])
+    ad = N('ShaderNodeAddShader'); L(sc_.outputs[0], ad.inputs[0]); L(ad0.outputs[0], ad.inputs[1])
     L(ad.outputs[0], o_.inputs['Volume'])
     return m
 
@@ -123,10 +127,10 @@ def cumulus(sc, centre, size, seed, dens):
     for ax, k in zip('XYZ', range(3)): md[ids[f'Res {ax}']] = int((hi[k] - lo[k]) / vox)
     return o
 
-SPOTS = [(-2.6, -1.6, 8000, 1300), (-13, 4, 9000, 2400), (11, 1, 8500, 2200), (-25, 7, 11000, 3200), (22, 6, 10000, 3000),
-         (-38, 3, 12000, 3000), (35, 2, 12000, 2800), (6, 13, 10000, 2400), (-6, 19, 9000, 2000)]
-# (azimuth and elevation off the sun, distance, size): the first clips the disc. They stand behind the near ranges, so
-# the film camera sees to 25 km (field() sets it).
+SPOTS = [(-2.5, 9, 16000, 3000), (-15, 5, 17000, 5000), (12, 5, 16000, 4500), (-30, 4, 18000, 5500), (28, 4, 18000, 5000),
+         (-45, 3, 19000, 5000), (42, 3, 19000, 5000), (5, 16, 15000, 2500), (-58, 4, 18000, 4000)]
+# (azimuth off the sun, elevation of the base, distance, size): a bank far back across the frame, the bases tucked
+# behind the ridges, the tops towering; the first rises across the sun (its rim lit). The film camera sees to 25 km.
 
 def field(sc, az, el, origin, spots=SPOTS, dens=None):
     """The clouds round the sun at (az, el) seen from `origin`, on their own view layer (layer())."""
@@ -134,8 +138,8 @@ def field(sc, az, el, origin, spots=SPOTS, dens=None):
     keep = bpy.data.collections.new('clouds'); sc.collection.children.link(keep)
     out = []
     for k, (da, de, dist, size) in enumerate(spots[:int(os.environ.get('CLOUD_N', len(spots)))]):
-        a, e = math.radians(az + da), math.radians(el + de)
-        c = Vector(origin) + Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * dist - Vector((0, 0, size * .25))
+        a, e = math.radians(az + da), math.radians(de)
+        c = Vector(origin) + Vector((math.sin(a), math.cos(a), math.tan(e))) * dist       # the base
         o = cumulus(sc, c, size, 11 + k, dens)
         for col in list(o.users_collection): col.objects.unlink(o)
         keep.objects.link(o); out.append(o)
@@ -145,8 +149,9 @@ def field(sc, az, el, origin, spots=SPOTS, dens=None):
     return out
 
 def layer(sc, clouds):
-    """The clouds on their own view layer 'sky' (the land held out, the air volumes left out), laid over the film's layer
-    in the compositor; the film's layer leaves them out and takes its sky from the Environment pass (film transparent)."""
+    """The clouds on their own view layer 'sky' (the land held out, the air volumes left out): it renders the sky and the
+    clouds against it, transparent where the land stands, and lies over the film's layer, which leaves the clouds out.
+    (The film's layer made transparent, with its sky from the Environment pass, hazed the sky twice: a grey wash.)"""
     land = bpy.data.collections.new('land'); sc.collection.children.link(land)
     for o in list(sc.collection.objects):                              # a view layer holds out collections, not the scene root
         if o.type not in ('LIGHT', 'CAMERA'): sc.collection.objects.unlink(o); land.objects.link(o)
@@ -164,23 +169,14 @@ def layer(sc, clouds):
         else: lc.exclude = lc0.exclude if lc0 else False; lc.holdout = True
     for vl in sc.view_layers:
         if vl != sky: next(x for x in vl.layer_collection.children if x.name == clouds.name).exclude = True
-    vl0.use_pass_environment = True; sc.render.film_transparent = True
     ng = sc.compositing_node_group; N = ng.nodes.new; L = ng.links.new
     rl0 = next(n for n in ng.nodes if n.type == 'R_LAYERS' and n.layer == vl0.name); rls = N('CompositorNodeRLayers'); rls.layer = 'sky'
     uses = [l.to_socket for l in rl0.outputs['Image'].links]
-    env = next(o for o in rl0.outputs if o.name in ('Env', 'Environment'))
-    a1 = N('CompositorNodeAlphaOver'); L(env, a1.inputs['Background']); L(rl0.outputs['Image'], a1.inputs['Foreground'])   # the sky under the land (and its haze)
-    hz = N('ShaderNodeMix'); hz.data_type = 'RGBA'; hz.blend_type = 'MIX'; [i for i in hz.inputs if i.name == 'Factor'][0].default_value = float(os.environ.get('CLOUD_HAZE', .3))   # the air in front of them (the air volumes are left out of their layer)
-    L(rls.outputs['Image'], [i for i in hz.inputs if i.name == 'A' and i.type == 'RGBA'][0])
-    pm = N('ShaderNodeMix'); pm.data_type = 'RGBA'; pm.blend_type = 'MULTIPLY'; [i for i in pm.inputs if i.name == 'Factor'][0].default_value = 1.0   # premultiplied: the haze colour times the clouds' alpha
-    [i for i in pm.inputs if i.name == 'A' and i.type == 'RGBA'][0].default_value = (.62, .7, .82, 1); L(rls.outputs['Alpha'], [i for i in pm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
-    L([o for o in pm.outputs if o.type == 'RGBA'][0], [i for i in hz.inputs if i.name == 'B' and i.type == 'RGBA'][0])
-    sa = N('CompositorNodeSetAlpha'); L([o for o in hz.outputs if o.type == 'RGBA'][0], sa.inputs['Image']); L(rls.outputs['Alpha'], sa.inputs['Alpha'])
-    a2 = N('CompositorNodeAlphaOver'); L(a1.outputs['Image'], a2.inputs['Background']); L(sa.outputs['Image'], a2.inputs['Foreground'])   # the clouds over both
-    for s_ in uses: L(a2.outputs['Image'], s_)
+    ao = N('CompositorNodeAlphaOver'); L(rl0.outputs['Image'], ao.inputs['Background']); L(rls.outputs['Image'], ao.inputs['Foreground'])   # the sky and its clouds over the land, held out where the land stands
+    for s_ in uses: L(ao.outputs['Image'], s_)
 
 def show(sc, on):
     """The cloud layer renders only where the sky is in view, and only then do volumes bounce: the bounces are the whole
-    scene's, and they warmed the wood's shadows and doubled the gorge's time."""
+    scene's, and in the passes they warmed the wood's shadows and doubled the gorge's time."""
     if 'sky' not in sc.view_layers: return
-    sc.view_layers['sky'].use = on; sc.cycles.volume_bounces = int(os.environ.get('VOL_BOUNCES', 2)) if on else 0
+    sc.view_layers['sky'].use = on; sc.cycles.volume_bounces = int(os.environ.get('VOL_BOUNCES', 12)) if on else 0

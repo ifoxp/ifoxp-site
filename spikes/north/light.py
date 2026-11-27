@@ -85,10 +85,11 @@ def measure(path, name, dt):
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
 BAD = []; RIG = {}
-FOG = {'summit': 1.0, 'house': .25, 'f120': 2.0, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
+FOG = {'summit': .6, 'house': .25, 'f120': 2.0, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
 EXPO = {'summit': -.6, 'house': -.3, 'f120': -.15, 'f430': -.3, 'f600': -.3}
 SUNK = {'f120': 1.4}                                               # the forest's sun stronger: gold pools, not grey
-DFOG = {'f120': .3}                                                # warm air between the trunks (the back rows read as depth, not navy)
+DFOG = {'f120': .2}                                                # warm air between the trunks (the back rows read as depth, not navy)
+VSUN = {'house': (-28, 10)}                                         # the vistas' sun, per frame: over the house a little lower (not against the top edge)
 SKYK = {'house': 1.7}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
@@ -104,9 +105,9 @@ sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising 
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
-    cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_)
+    cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
-        saz, sel = SUN.get(name, (RIG['az'], RIG['el'])); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
+        saz, sel = SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
         if name in SUN: atmos.beams(sc, cam, saz, -90)                  # the passes: no sun in frame, no rays
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure)
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0)
