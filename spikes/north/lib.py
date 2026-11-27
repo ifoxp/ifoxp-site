@@ -154,6 +154,30 @@ def snowy_material(name, tex, scale, snow_line, fog_color, fog_density, tint=(1,
     L(fog_mix(nt, surf.outputs[0], fog_color, fog_density) if fog_density else surf.outputs[0], out.inputs['Surface'])
     return m
 
+def mountain_material(name, scale=60.0, snow_line=.76, spread=.07, strata=32.0):
+    """Far mountains like the first hero: grey rock wherever the slope is steep, cut by strata (wavy horizontal bands,
+    darker, with relief) and broken at two scales; snow only where it can lie, with a crisp, noisy edge."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+    out = node(nt, 'ShaderNodeOutputMaterial'); co = coords(nt, scale)
+    rock = textured_bsdf(nt, co, 'cliff_side', (.95, .97, 1.0), .15, .72, 1.4)
+    geo = node(nt, 'ShaderNodeNewGeometry')
+    wv = node(nt, 'ShaderNodeTexWave', wave_type='BANDS', bands_direction='Z'); wv.inputs['Scale'].default_value = 1.0 / strata
+    wv.inputs['Distortion'].default_value = 12.0; wv.inputs['Detail'].default_value = 4.0; wv.inputs['Detail Scale'].default_value = .6; L(geo.outputs['Position'], wv.inputs['Vector'])
+    big = node(nt, 'ShaderNodeTexNoise', Scale=.0025, Detail=4.0); L(geo.outputs['Position'], big.inputs['Vector'])   # whole faces lighter or darker, ~400 m
+    band = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); band.inputs['From Min'].default_value = .55; band.inputs['From Max'].default_value = .8; L(wv.outputs['Fac'], band.inputs['Value'])
+    shade = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(big.outputs['Fac'], shade.inputs[0]); shade.inputs[1].default_value = .7; shade.inputs[2].default_value = .65
+    dk = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(band.outputs['Result'], dk.inputs[0]); dk.inputs[1].default_value = -.1; L(shade.outputs[0], dk.inputs[2])
+    base = rock.inputs['Base Color'].links[0].from_socket
+    mul = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mul.inputs['Factor'].default_value = 1.0; cin = [s for s in mul.inputs if s.type == 'RGBA']
+    L(base, cin[0]); cmb = node(nt, 'ShaderNodeCombineColor'); [L(dk.outputs[0], cmb.inputs[i]) for i in range(3)]; L(cmb.outputs[0], cin[1])
+    L([s for s in mul.outputs if s.type == 'RGBA'][0], rock.inputs['Base Color'])
+    bp = node(nt, 'ShaderNodeBump', Strength=.15, Distance=2.0); L(wv.outputs['Fac'], bp.inputs['Height'])   # the strata stand out as ledges
+    if rock.inputs['Normal'].links: L(rock.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])
+    L(bp.outputs['Normal'], rock.inputs['Normal'])
+    snow = snow_bsdf(nt, co)
+    surf = node(nt, 'ShaderNodeMixShader'); L(snow_cover(nt, co, snow_line, spread), surf.inputs[0]); L(rock.outputs[0], surf.inputs[1]); L(snow.outputs[0], surf.inputs[2])
+    L(surf.outputs[0], out.inputs['Surface']); return m
+
 def simple_material(name, color, rough=0.5, emit=None, strength=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     p = m.node_tree.nodes['Principled BSDF']

@@ -477,7 +477,7 @@ elif MODE in ('look_cycles', 'look_eevee'):
 elif MODE == 'art':
     # art pass, step 2 with the light fixes: detailed ground, patchy snow, water, a waterfall, sun, valley fog, clouds
     import time
-    from lib import land_material, water_material, snowy_material, simple_material, snow_on_materials, node, ridged
+    from lib import land_material, water_material, snowy_material, simple_material, snow_on_materials, node, ridged, mountain_material
     FOGC = (.70, .75, .82)
     # 1. the coarse ground drops 0.6 m and a fine one (0.8 m cells) covers everywhere the camera goes
     grid_o = next(o for o in sc.objects if o.get('kind') == 'ground')   # same height as the fine ground: no step at the seam
@@ -691,8 +691,10 @@ elif MODE == 'art':
             a_ = np.array(im_.pixels[:], dtype=np.float32).reshape(256, 256, 4)[::-1]            # rows top-down
             tiles[(tx_, ty_)] = (a_[..., 0] * 255 * 256 + a_[..., 1] * 255 + a_[..., 2] * 255 / 256) - 32768
     dem = np.vstack([np.hstack([tiles[(tx_, ty_)] for tx_ in range(2134, 2139)]) for ty_ in range(1128, 1133)])   # 1280 x 1280, north up
-    dem = dem[::2, ::2]; dem -= np.percentile(dem, 5)                                         # 640 x 640 at about 70 m
-    PIX = 70.0; NDEM = dem.shape[0]; half = NDEM * PIX / 2
+    FULL = not os.environ.get('RANGES_LOW')                                                    # stage 7: the full 35 m tiles, crags on the steep (the owner: mountains like the first hero)
+    if not FULL: dem = dem[::2, ::2]
+    dem -= np.percentile(dem, 5)
+    PIX = 35.0 if FULL else 70.0; NDEM = dem.shape[0]; half = NDEM * PIX / 2
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=NDEM, y_subdivisions=NDEM, size=1)
     rg = bpy.context.active_object; rme_ = rg.data
     rc_ = np.empty(len(rme_.vertices) * 3); rme_.vertices.foreach_get('co', rc_); rc_ = rc_.reshape(-1, 3)
@@ -700,8 +702,13 @@ elif MODE == 'art':
     rc_[:, 0] = rc_[:, 0] * 2 * half; rc_[:, 1] = rc_[:, 1] * 2 * half + 250
     r_ = np.hypot(rc_[:, 0], rc_[:, 1] - 250)
     rc_[:, 2] = dem[gy, gx] * float(os.environ.get('DEM_SCALE', 1.35)) * smooth(1600, 3600, r_) - 60 * (1 - smooth(1400, 1700, r_))
+    if FULL:                                                                                 # the first hero's peaks (scene.py far_raw): warped ridged noise, sharp crests, over 40% of the real valley
+        X_, Y_ = rc_[:, 0], rc_[:, 1] - 250
+        wx = X_ / 2600 + fbm(X_ / 3000, Y_ / 3000, 4, 7) * 1.4; wy = Y_ / 2600 + fbm(X_ / 3000 + 9, Y_ / 3000, 4, 8) * 1.4
+        peaks = (ridged(wx, wy, 9, 11) ** 1.5) * float(os.environ.get('PEAKS', 1800)) * smooth(2500, 7000, r_)   # far off, rising towards the back
+        rc_[:, 2] = rc_[:, 2] * .4 + peaks - 60 * (1 - smooth(1400, 1700, r_))
     rme_.vertices.foreach_set('co', rc_.ravel()); rme_.update(); rme_.polygons.foreach_set('use_smooth', np.ones(len(rme_.polygons), dtype=bool))
-    rme_.materials.append(snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006, spread=.22))   # a soft snow line on the far slopes   # rock shows wherever the real slopes steepen
+    rme_.materials.append(mountain_material('ranges', 60, .78, .07) if FULL else snowy_material('ranges', 'cliff_side', 160, .82, FOGC, .00006, spread=.22))   # a soft snow line on the far slopes   # rock shows wherever the real slopes steepen
     # 7. clouds: a high sheet, broken by noise into wisps and heavier banks over the hills
     bpy.ops.mesh.primitive_plane_add(size=1); cl = bpy.context.active_object; cl.scale = (8000, 8000, 1); cl.location = (0, 2500, 420)
     cm = bpy.data.materials.new('clouds'); cm.use_nodes = True; ct = cm.node_tree; ct.nodes.clear(); L = ct.links.new
