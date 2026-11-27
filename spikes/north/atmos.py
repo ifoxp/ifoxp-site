@@ -174,6 +174,41 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     L(ld.outputs[0], go.inputs[0])
     return ng
 
+def depth_fog(sc, ng, color=(.8, .8, .78), level=.5, near=25.0, far=160.0):
+    """Air in the wood, after the render: a second view layer 'clean' renders without volumes (16 spp, no denoise, the mist blurred 4 px) for a
+    Mist pass free of volume speckle; the frame mixes toward a warm grey by amount * (1 - (1 - mist)^2), mist 0 at `near`
+    and 1 at `far`. The amount lives in a Value node labelled 'dfog' (dfog() sets it per shot; 0 skips the layer)."""
+    vl0 = sc.view_layers[0]; vl = sc.view_layers.get('clean') or sc.view_layers.new('clean')
+    for lc0, lc in zip(vl0.layer_collection.children, vl.layer_collection.children):   # the same collections as the film's layer
+        lc.exclude = lc0.exclude
+    vl.use_volumes = False; vl.use_pass_mist = True; vl.samples = 16; vl.use = False
+    try: vl.cycles.use_denoising = False
+    except Exception as e: print('atmos clean denoise', e)
+    ms = sc.world.mist_settings; ms.start = near; ms.depth = far - near; ms.falloff = 'LINEAR'
+    N = ng.nodes.new; L = ng.links.new
+    rl0 = next(n for n in ng.nodes if n.type == 'R_LAYERS'); gl = next(l.to_node for l in rl0.outputs['Image'].links)
+    rl = N('CompositorNodeRLayers'); rl.layer = 'clean'
+    amt = N('ShaderNodeValue'); amt.label = 'dfog'; amt.outputs[0].default_value = 0.0
+    def math_(op, a, b):
+        n = N('ShaderNodeMath'); n.operation = op
+        for k, v in enumerate((a, b)):
+            if isinstance(v, (int, float)): n.inputs[k].default_value = v
+            else: L(v, n.inputs[k])
+        return n.outputs[0]
+    bl = N('CompositorNodeBlur'); L(rl.outputs['Mist'], bl.inputs['Image'])   # the depth of focus scatters the mist samples: smooth them
+    try: sock(bl, 'Size').default_value = (4, 4)
+    except Exception as e: print('atmos dfog blur', e)
+    inv = math_('SUBTRACT', 1.0, bl.outputs[0]); fac = math_('MULTIPLY', amt.outputs[0], math_('SUBTRACT', 1.0, math_('MULTIPLY', inv, inv)))
+    m = N('ShaderNodeMix'); m.data_type = 'RGBA'; L(fac, [i for i in m.inputs if i.name == 'Factor'][0])
+    L(rl0.outputs['Image'], [i for i in m.inputs if i.name == 'A' and i.type == 'RGBA'][0])
+    [i for i in m.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (*(c * level for c in color), 1)
+    L([o for o in m.outputs if o.type == 'RGBA'][0], gl.inputs['Image'])
+
+def dfog(sc, amount):
+    """The depth fog's amount for this shot; the clean layer renders only when it is used."""
+    sc.view_layers['clean'].use = amount > 0
+    next(n for n in sc.compositing_node_group.nodes if n.label == 'dfog').outputs[0].default_value = amount
+
 def haze(sc, d0=1.2e-4, H=400.0, z0=0.0, color=(.62, .76, .95)):   # blue-grey air: each farther range lighter and bluer
     """Aerial perspective in the render: the world haze falls off with height, d0 * exp(-(z - z0) / H) (about 15 km
     visibility on the valley floor, thin overhead so the sky stays clear). Uses the scene's big haze cube, or makes one."""
@@ -263,39 +298,11 @@ def fog_mul(k):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista)."""
     for s_, base in FOG_SCALED: s_.default_value = base * k
 
-def clouds(sc, az, el, n=9, seed=3, origin=(0.0, 250.0, 0.0)):
-    """Hero cumulus round the sun (the owner: more, bigger clouds; some over the sun, some lit by it): each a cluster of
-    spheres turned into a volume (Mesh to Volume), billowed by a displacement and eroded at the edges by noise in the
-    shader, so the thin rims catch the sun from behind (the silver lining). Placed 5-9 km out, within ~15 degrees of the
-    sun, bases ~1.2-1.8 km up."""
-    import numpy as np
-    rng = np.random.default_rng(seed); out = []
-    m = bpy.data.materials.new('cloud'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
-    o_ = N('ShaderNodeOutputMaterial'); pv = N('ShaderNodeVolumePrincipled'); pv.inputs['Color'].default_value = (1, 1, 1, 1); pv.inputs['Anisotropy'].default_value = .75
-    at = N('ShaderNodeAttribute'); at.attribute_name = 'density'
-    tc = N('ShaderNodeTexCoord'); nz = N('ShaderNodeTexNoise'); nz.noise_dimensions = '3D'; nz.inputs['Scale'].default_value = .004; nz.inputs['Detail'].default_value = 8.0; nz.inputs['Roughness'].default_value = .6   # ~250 m billows (object space is metres)
-    L(tc.outputs['Object'], nz.inputs['Vector'])
-    er = N('ShaderNodeMapRange'); er.interpolation_type = 'SMOOTHSTEP'; er.inputs['From Min'].default_value = .42; er.inputs['From Max'].default_value = .6; L(nz.outputs['Fac'], er.inputs['Value'])
-    md = N('ShaderNodeMath'); md.operation = 'MULTIPLY'; L(at.outputs['Fac'], md.inputs[0]); L(er.outputs['Result'], md.inputs[1])
-    dd = N('ShaderNodeMath'); dd.operation = 'MULTIPLY'; L(md.outputs[0], dd.inputs[0]); dd.inputs[1].default_value = float(os.environ.get('CLOUD_D', .02))
-    L(dd.outputs[0], pv.inputs['Density']); L(pv.outputs[0], o_.inputs['Volume'])
-    spots = [(-26, -3), (-17, 2), (-10, -5), (-7, 4), (8, -4), (12, 3), (20, -2), (30, 1), (1, 7.5)][:n]   # framing the sun, low over the peaks (their shadows miss the stations); the last above it, its edge over the disc
-    for k, (da, de) in enumerate(spots):
-        a = math.radians(az + da + rng.uniform(-2, 2)); e = math.radians(max(4.0, el + de)); dist = rng.uniform(5500, 8500)
-        c = Vector(origin) + Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * dist
-        size = rng.uniform(1000, 2200)
-        bm_ = bpy.data.meshes.new(f'cloudsrc{k}'); import bmesh; bm = bmesh.new()
-        for j in range(int(rng.integers(9, 16))):                          # puffs: big low ones, smaller towers on top
-            r = size * rng.uniform(.18, .34); off = Vector((rng.normal(0, size * .3), rng.normal(0, size * .2), abs(rng.normal(0, size * .18)) + r * .4))
-            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r, matrix=__import__('mathutils').Matrix.Translation(off))
-        bm.to_mesh(bm_); bm.free(); src = bpy.data.objects.new(f'cloudsrc{k}', bm_); src.location = c; src.hide_render = True; sc.collection.objects.link(src)
-        vd = bpy.data.volumes.new(f'cloud{k}'); vo = bpy.data.objects.new(f'cloud{k}', vd); vo.location = c; sc.collection.objects.link(vo); vo.data.materials.append(m)
-        mv = vo.modifiers.new('m2v', 'MESH_TO_VOLUME'); mv.object = src; mv.resolution_mode = 'VOXEL_SIZE'; mv.voxel_size = size / 60; mv.density = 1.0
-        try: mv.use_fill_volume = True
-        except AttributeError: pass                                           # Blender 5: the interior is always filled
-        out.append(vo)
-    sc.cycles.volume_bounces = int(os.environ.get('VOL_BOUNCES', 8))
-    return out
+def clouds(sc, az, el):
+    """Hero cumulus round the sun (cumulus.py), seen from the middle of the vistas that face it (summit, house)."""
+    import cumulus
+    shots = sc.get('shots', {}); ps = [Vector(shots[k][0]) for k in ('summit', 'house') if k in shots]
+    return cumulus.field(sc, az, el, sum(ps, Vector()) / len(ps) if ps else Vector((0.0, 250.0, 0.0)))
 
 def focus(sc, cam, fstop=11.0, near=15.0):
     """Depth of field focused on what the frame's centre sees, never nearer than `near` (vistas: deep, no miniature)."""
@@ -310,7 +317,8 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     s = sun(sc, az, el)
     if os.environ.get('SKY'): sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
     sky_tint(sc); sun_disc(sc, az, el)
-    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 7e-5)), float(os.environ.get('HAZE_H', 400))); lakes(sc); mist(sc); ng = grade(sc)
+    depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', .5)))
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk

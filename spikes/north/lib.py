@@ -175,7 +175,17 @@ def mountain_material(name, scale=60.0, snow_line=.88, spread=.07, strata=32.0):
     if rock.inputs['Normal'].links: L(rock.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])
     L(bp.outputs['Normal'], rock.inputs['Normal'])
     snow = snow_bsdf(nt, co)
-    surf = node(nt, 'ShaderNodeMixShader'); L(snow_cover(nt, co, snow_line, spread), surf.inputs[0]); L(rock.outputs[0], surf.inputs[1]); L(snow.outputs[0], surf.inputs[2])
+    nrm = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], nrm.inputs['Vector'])   # snow on the ledges: thin broken lines along the strata on the steep faces (the hero's look)
+    edge = node(nt, 'ShaderNodeMath', operation='ABSOLUTE'); off = node(nt, 'ShaderNodeMath', operation='SUBTRACT'); L(wv.outputs['Fac'], off.inputs[0]); off.inputs[1].default_value = .55; L(off.outputs[0], edge.inputs[0])
+    win = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); win.inputs['From Min'].default_value = .012; win.inputs['From Max'].default_value = .03
+    win.inputs['To Min'].default_value = 1.0; win.inputs['To Max'].default_value = 0.0; L(edge.outputs[0], win.inputs['Value'])
+    lean = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); lean.inputs['From Min'].default_value = .3; lean.inputs['From Max'].default_value = .6; L(nrm.outputs['Z'], lean.inputs['Value'])
+    brk = node(nt, 'ShaderNodeTexNoise', Scale=.02, Detail=3.0); L(geo.outputs['Position'], brk.inputs['Vector'])   # ~50 m gaps
+    br = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); br.inputs['From Min'].default_value = .42; br.inputs['From Max'].default_value = .55; L(brk.outputs['Fac'], br.inputs['Value'])
+    led = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(win.outputs['Result'], led.inputs[0]); L(lean.outputs['Result'], led.inputs[1])
+    led2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(led.outputs[0], led2.inputs[0]); L(br.outputs['Result'], led2.inputs[1])
+    cov = node(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(snow_cover(nt, co, snow_line, spread), cov.inputs[0]); L(led2.outputs[0], cov.inputs[1])
+    surf = node(nt, 'ShaderNodeMixShader'); L(cov.outputs[0], surf.inputs[0]); L(rock.outputs[0], surf.inputs[1]); L(snow.outputs[0], surf.inputs[2])
     L(surf.outputs[0], out.inputs['Surface']); return m
 
 def simple_material(name, color, rough=0.5, emit=None, strength=0.0):

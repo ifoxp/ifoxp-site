@@ -379,5 +379,5 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   goes navy (canopy shade scatters the blue fill).
 - NEXT in stage 7: (1) forest depth via a compositor depth fog from a SECOND view layer without volumes (clean Mist/Z),
   warm grey (.85,.82,.75), 10 -> 80 m; (2) snow on the mountain ledges + range value steps; (3) volumetric hero clouds on
-  their own test stage (SDF falloff, low density, rims, one clipping the sun); (4) perf: full-res frames 4.5 min;
+  their own test stage (SDF falloff, low density, rims, one clipping the sun); (4) perf: full-res frames 4.5 min (owner 2026-11-27: earlier frames took ~18 s; TALK TO HIM before tuning perf);
   (5) then Task 3: the rig on the architecture stages (+ rune-stone, tower, bridge open items).
