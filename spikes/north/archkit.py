@@ -1077,12 +1077,6 @@ def rig(sc, az, el):
     if cm:
         b_ = [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0]; src = b_.links[0].from_socket
         hs = wn.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = float(os.environ.get('STAGE_SKYSAT', .7)); hs.inputs['Hue'].default_value = .472; wn.links.new(src, hs.inputs['Color']); wn.links.new(hs.outputs['Color'], b_)   # hue -10 deg: toward teal (+13 went lilac)
-    go = next(n for n in ng.nodes if n.type == 'GROUP_OUTPUT'); last = go.inputs[0].links[0].from_socket   # a light unsharp: the 32 spp denoise softened every stone edge
-    sh_ = ng.nodes.new('CompositorNodeFilter'); ng.links.new(last, sh_.inputs['Image']); ng.links.new(sh_.outputs[0], go.inputs[0])
-    for t_ in ('Box Sharpen', 'Sharpen', 'Sharpen Box', 'Diamond Sharpen'):
-        try: atmos.sock(sh_, 'Type').default_value = t_; break
-        except Exception: pass
-    print('stage sharpen', atmos.sock(sh_, 'Type').default_value, flush=True); atmos.sock(sh_, 'Factor').default_value = float(os.environ.get('STAGE_SHARP', .3))
     fm = bpy.data.materials.get('fog')                                     # the stage's valley fog: thinner and cool (a warm low sun through it milked every frame beige)
     if fm:
         v_ = next(n for n in fm.node_tree.nodes if n.type == 'VOLUME_SCATTER'); v_.inputs['Density'].default_value *= float(os.environ.get('STAGE_FOG', .7))

@@ -479,6 +479,22 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   ~.2 (ours .07-.1 read black) -> tower/bridge/runes granites raised; rune glow edge (.2,.6,2), core ~6x, uneven.
 - Rune stones: breaks keep off the signs, rubble tips flat clear of the foot, glow per blow (RUNES OK). Portal sigil
   hand-cut (wobble, chips, widths). Bridge ochre half chroma; bridge STAGE_EL 24 + 64 spp (gorge).
-- Critic (whole set): r1 5.5, r2 6, r3 6.5 (house 7, portal 7 PASS; tower 5.5, bridge 5.5, runes 6) -> research -> r4 pending.
+- Critic (whole set): r1 5.5, r2 6, r3 6.5 (house 7, portal 7 PASS; tower 5.5, bridge 5.5, runes 6) -> research ->
+  r4 6 (warm drift, rune glow disconnected by a mid-line comment) -> r5 6.5 (rig itself ~7; materials hold it) -> r6 5.5
+  (Box Sharpen banded skies, haloed edges: removed) -> r7 pending (sharpen off, rune crust grey: portal stone_material got
+  lichen/rust/moss_top params).
+- PITFALL hit 3x this run: a comment appended mid-line swallows the rest of the statements (sign emission unlinked, sky
+  desat unlinked, crust nt undefined). Put comments ONLY at the very end of a line; grep '#[^']*; L(' after edits.
+- Research 2 (materials; for the return to the parked items): granite ashlar length .6-1.8x, courses 1-2 heights, corner
+  blocks 1.5x, blocks +-1-3 cm proud/recessed and +-1-2 deg, joints recessed 2-4 cm with 40-60% AO dirt within 3 cm,
+  chipped edges .5-3 cm on 15-30% of edge length (not even bevels), albedo cool sat<=.05 +-12% value/+-4 deg hue per block,
+  speckle 2-6 mm, streaks under ledges (noise 1:8), lichen/moss only on tops (n.z>.6) or north faces, 10-20%.
+  Snow: plane-clip SDF tops (2-5 deg), leeward cornice lip 10-25% past the edge tapering to ~1 cm (subtract a cylinder),
+  wind erosion d += k max(0, n.-wind) k 2-4 cm, hard contact with walls (smooth-min k<=2 cm), voxels <=2 cm, droop 3-8 cm,
+  sastrugi ridged noise 1:6, 1-3 cm; shader albedo .85, rough .35-.5, bumps 5 cm + 3 mm, sparkle top .3-.5% Voronoi.
+  Runes as rune-staves: only vertical staves + diagonals 35-55 deg, no horizontals, no curves; branches start on a stave
+  .3-.5 H; grid = two staves with an X-lattice; pylon = a stave with 2-3 tiers of downward chevrons; books = 3 stacked
+  diagonals tied to a stave; width .08-.12 H; chisel-cut ends; jitter 1.5% H / 2 deg; ~10% strokes chipped; a two-line
+  straight frame band; emission inside the groove only.
 - Open material items: house roof snow a smooth slab; tower bricks too even, inside snow 'toothpaste'; runes glyph
   style 'neon', small stones dark; portal big sigil still clean at distance.

@@ -303,7 +303,7 @@ def band_image(o, row, rng, style, res=(512, 1024)):
 def crust_material(gran, o, row, rng, style):
     """The crust's skin: the portal's ten-thousand-winters granite (lichen, moss, streaks, snow), with this stone's rune
     band cut shallow and worn (dark, bumped) and 'crawl' running a blue light up it, foot to head."""
-    m = pt.stone_material(gran); m.name = f'runecrust{row[0]}'; nt = m.node_tree; L = nt.links.new; N = ak.node; M = pt._math(nt)
+    m = pt.stone_material(gran, lichen=.4, lichen_rgb=(.2, .22, .21), rust=.3, moss_top=.5); m.name = f'runecrust{row[0]}'; nt = m.node_tree; L = nt.links.new; N = ak.node; M = pt._math(nt)   # stage 7: grey granite, not tan (the portal's lichen and moss to 2.4 m covered the stones)
     p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); im, (X0, X1, Z0, Z1) = band_image(o, row, rng, style)
     tc = N(nt, 'ShaderNodeTexCoord'); sp = N(nt, 'ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], sp.inputs[0])
     cb = N(nt, 'ShaderNodeCombineXYZ'); L(M('DIVIDE', M('SUBTRACT', sp.outputs['X'], X0), X1 - X0), cb.inputs['X']); L(M('DIVIDE', M('SUBTRACT', sp.outputs['Z'], Z0), Z1 - Z0), cb.inputs['Y'])
@@ -312,7 +312,7 @@ def crust_material(gran, o, row, rng, style):
     ns = N(nt, 'ShaderNodeSeparateXYZ'); L(nv.outputs[0], ns.inputs[0]); front = M('LESS_THAN', ns.outputs['Y'], -.55)
     mask = M('MULTIPLY', tx.outputs['Color'], front)
     base = p.inputs['Base Color'].links[0].from_socket; mx = N(nt, 'ShaderNodeMix', data_type='RGBA'); i = [k for k in mx.inputs if k.type == 'RGBA']
-    L(M('MULTIPLY', mask, .6), mx.inputs['Factor']); L(base, i[0]); i[1].default_value = (.04, .045, .055, 1);   # the worn band a shade down, not soot: the small stones are mostly band and read pitch black
+    L(M('MULTIPLY', mask, .35), mx.inputs['Factor']); L(base, i[0]); i[1].default_value = (.04, .045, .055, 1);   # the worn band a shade down, not soot: the small stones are mostly band and read pitch black
     L([k for k in mx.outputs if k.type == 'RGBA'][0], p.inputs['Base Color'])
     bp = N(nt, 'ShaderNodeBump', Strength=.7, Distance=.012, invert=True); L(mask, bp.inputs['Height'])
     if p.inputs['Normal'].links: L(p.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])

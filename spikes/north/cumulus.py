@@ -145,7 +145,7 @@ def vdb_material(dens):
     sc_ = N('ShaderNodeVolumeScatter'); sc_.phase = 'MIE'; sc_.inputs['Diameter'].default_value = float(os.environ.get('CLOUD_MIE', 14.0))
     sc_.inputs['Color'].default_value = (*(float(os.environ.get('CLOUD_ALBEDO', .93)),) * 3, 1); L(dd.outputs[0], sc_.inputs['Density'])
     air = N('ShaderNodeEmission'); air.inputs['Color'].default_value = (.5, .66, .92, 1)
-    ae = N('ShaderNodeMath'); ae.operation = 'MULTIPLY'; L(at.outputs['Fac'], ae.inputs[0]); ae.inputs[1].default_value = float(os.environ.get('CLOUD_AIR', .0015)) * dens / .04   # the same air/scatter ratio as the procedural clouds; L(ae.outputs[0], air.inputs['Strength'])
+    ae = N('ShaderNodeMath'); ae.operation = 'MULTIPLY'; L(at.outputs['Fac'], ae.inputs[0]); ae.inputs[1].default_value = float(os.environ.get('CLOUD_AIR', .0015)) * dens / .04; L(ae.outputs[0], air.inputs['Strength'])   # the same air/scatter ratio as the procedural clouds
     ad = N('ShaderNodeAddShader'); L(sc_.outputs[0], ad.inputs[0]); L(air.outputs[0], ad.inputs[1]); L(ad.outputs[0], o_.inputs['Volume'])
     return m
 

@@ -142,7 +142,7 @@ def door_material():
     L(M('MULTIPLY', lit, front), p.inputs['Emission Strength'])
     return m
 
-def stone_material(gran):
+def stone_material(gran, lichen=.75, lichen_rgb=(.24, .26, .2), rust=.9, moss_top=None):
     """The frame's granite after ten thousand winters: crevices dark (AO), hairline cracks, grey-green and the odd rust
     lichen, rain streaks down the faces, moss low down, worn pale arrises, snow lying on every up-face."""
     m = gran.copy(); m.name = 'portalslab'; nt = m.node_tree; L = nt.links.new; N = ak.node; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); M = _math(nt)
@@ -166,11 +166,11 @@ def stone_material(gran):
     crack = M('MULTIPLY', M('LESS_THAN', vo.outputs['Distance'], .008), M('GREATER_THAN', cm_.outputs['Fac'], .56))   # a few cracks, broken off, not a paving
     c = mix(M('MULTIPLY', crack, .9), c, (.008, .008, .009))
     lnz = N(nt, 'ShaderNodeTexNoise', Scale=5.0, Detail=8.0, Roughness=.75); L(gm.outputs['Position'], lnz.inputs['Vector'])
-    lich = ramp(lnz.outputs['Fac'], .55, .62); c = mix(M('MULTIPLY', lich, .75), c, (.24, .26, .2))   # grey-green crust lichen
+    lich = ramp(lnz.outputs['Fac'], .55, .62); c = mix(M('MULTIPLY', lich, lichen), c, lichen_rgb)   # grey-green crust lichen
     rnz = N(nt, 'ShaderNodeTexNoise', Scale=11.0, Detail=4.0); L(gm.outputs['Position'], rnz.inputs['Vector'])
-    c = mix(M('MULTIPLY', ramp(rnz.outputs['Fac'], .7, .72), .9), c, (.42, .22, .07))     # the odd rust-orange lichen
+    c = mix(M('MULTIPLY', ramp(rnz.outputs['Fac'], .7, .72), rust), c, (.42, .22, .07))     # the odd rust-orange lichen
     zs = N(nt, 'ShaderNodeSeparateXYZ'); L(gm.outputs['Position'], zs.inputs[0]); mz = N(nt, 'ShaderNodeTexNoise', Scale=1.6, Detail=5.0); L(gm.outputs['Position'], mz.inputs['Vector'])
-    moss = M('MULTIPLY', ramp(M('SUBTRACT', DAIS + 2.4, zs.outputs['Z']), 0, 1.4), ramp(mz.outputs['Fac'], .46, .6)); c = mix(M('MULTIPLY', moss, .9), c, (.07, .1, .045))   # moss low down
+    moss = M('MULTIPLY', ramp(M('SUBTRACT', DAIS + 2.4 if moss_top is None else moss_top, zs.outputs['Z']), 0, 1.4), ramp(mz.outputs['Fac'], .46, .6)); c = mix(M('MULTIPLY', moss, .9), c, (.07, .1, .045))   # moss low down
     pit = N(nt, 'ShaderNodeTexVoronoi', Scale=28.0); L(tc.outputs['Object'], pit.inputs['Vector'])   # weathering pits
     pb = N(nt, 'ShaderNodeBump', Strength=.35, Distance=.006); L(pit.outputs['Distance'], pb.inputs['Height'])
     if p.inputs['Normal'].links: L(p.inputs['Normal'].links[0].from_socket, pb.inputs['Normal'])
