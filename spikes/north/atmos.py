@@ -83,7 +83,9 @@ def beams(sc, cam, az, el):
     if b is None: return
     a, e = math.radians(az), math.radians(el); p = cam.matrix_world.translation + Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * 5000
     v = world_to_camera_view(sc, cam, p); inside = v.z > 0 and -.1 < v.x < 1.1 and -.1 < v.y < 1.1
-    b.mute = not inside
+    b.mute = not inside                                                  # a muted Glare passes the whole image on as its 'Glare': the add must drop to 0 too
+    a_ = next((n for n in ng.nodes if n.label == 'beams_add'), None)      # (it doubled every frame with the sun out of view: +1 stop, now in the exposures)
+    if a_: [i for i in a_.inputs if i.name == 'Factor'][0].default_value = 1.0 if inside else 0.0
     if inside: sock(b, 'Sun Position').default_value = (v.x, v.y)
 
 def move_sun(sc, az, el):
@@ -157,10 +159,10 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     L(cb.outputs[0], [i for i in sbo.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(sb.outputs['Glare'] if 'Glare' in sb.outputs else sb.outputs[0], [i for i in sbo.inputs if i.name == 'B' and i.type == 'RGBA'][0])
     cb_out = [o for o in sbo.outputs if o.type == 'RGBA'][0]
     bm = N('CompositorNodeGlare'); bm.label = 'beams'; L(cb_out, bm.inputs['Image'])   # only the sun's disc is bright enough (threshold): never a fire   # rays from the sun when it is in frame (beams() aims them)
-    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .1), ('Size', .35)):
+    for n_, v_ in (('Type', 'Sun Beams'), ('Threshold', 100.0), ('Strength', .05), ('Size', .2)):   # faint: stronger drew a plaid round the sun
         try: sock(bm, n_).default_value = v_
         except Exception as e: print('atmos beams', n_, e)
-    add_ = N('ShaderNodeMix'); add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
+    add_ = N('ShaderNodeMix'); add_.label = 'beams_add'; add_.data_type = 'RGBA'; add_.blend_type = 'ADD'; [i for i in add_.inputs if i.name == 'Factor'][0].default_value = 1.0
     L(cb_out, [i for i in add_.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(bm.outputs['Glare'] if 'Glare' in bm.outputs else bm.outputs[0], [i for i in add_.inputs if i.name == 'B' and i.type == 'RGBA'][0])   # the rays alone, added
     hs = N('CompositorNodeHueSat'); L([o for o in add_.outputs if o.type == 'RGBA'][0], hs.inputs['Image']); hs.inputs['Saturation'].default_value = sat
     em = N('CompositorNodeEllipseMask'); sock(em, 'Size').default_value = (1.3, 1.3)
@@ -174,7 +176,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=(.9, .97, 1.03), gain=(1
     L(ld.outputs[0], go.inputs[0])
     return ng
 
-def depth_fog(sc, ng, color=(.95, .86, .7), level=.5, near=40.0, far=200.0):   # backlit air: pale gold
+def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   # the air in the shade: pale blue (warm turned the whole wood sepia)
     """Air in the wood, after the render: a second view layer 'clean' renders without volumes (16 spp, no denoise, the mist blurred 4 px) for a
     Mist pass free of volume speckle; the frame mixes toward a warm grey by amount * (1 - (1 - mist)^2), mist 0 at `near`
     and 1 at `far`. The amount lives in a Value node labelled 'dfog' (dfog() sets it per shot; 0 skips the layer)."""
@@ -326,5 +328,5 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     for look in ('AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk
         try: sc.view_settings.look = look; break
         except TypeError: pass
-    sc.view_settings.exposure = exposure if exposure is not None else float(os.environ.get('EXPOSURE', -.6))   # lit snow below white, so AgX keeps its gold
+    sc.view_settings.exposure = exposure if exposure is not None else float(os.environ.get('EXPOSURE', .4))   # lit snow below white, so AgX keeps its gold
     return dict(sun=s, grade=ng, az=az, el=el)

@@ -86,12 +86,12 @@ def measure(path, name, dt):
 
 BAD = []; RIG = {}
 FOG = {'summit': 1.0, 'house': .25, 'f120': 2.0, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
-EXPO = {'summit': -.6, 'house': -.3, 'f120': -.15, 'f430': -.3, 'f600': -.3}
+EXPO = {'summit': .4, 'house': .7, 'f120': .85, 'f430': .7, 'f600': .7}   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
 SUNK = {'f120': 1.4}                                               # the forest's sun stronger: gold pools, not grey
-HAZEK = {'summit': .6}                                              # the world haze alone, thinner where the camera sees 25 km
-DFOG = {'f120': .12}                                                # warm air between the trunks (the back rows read as depth, not navy)
-VSUN = {'house': (-28, 10)}                                         # the vistas' sun, per frame: over the house a little lower (not against the top edge)
-SKYK = {'house': 1.7, 'summit': 1.25}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
+HAZEK = {}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
+DFOG = {'f120': .15}                                                # warm air between the trunks (the back rows read as depth, not navy)
+VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
+SKYK = {'house': 1.7}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
@@ -109,7 +109,7 @@ for name, (p_, q_) in sc['shots'].items():
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
         saz, sel = SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
-        if name in SUN: atmos.beams(sc, cam, saz, -90)                  # the passes: no sun in frame, no rays
+        if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure)
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0)
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)

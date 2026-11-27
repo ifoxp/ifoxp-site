@@ -39,7 +39,7 @@ def lab():
     sc.view_settings.view_transform = 'AgX'
     try: sc.view_settings.look = 'AgX - Medium High Contrast'
     except TypeError: sc.view_settings.look = 'Medium High Contrast'
-    sc.view_settings.exposure = float(os.environ.get('EXPOSURE', -.6))
+    sc.view_settings.exposure = float(os.environ.get('EXPOSURE', .4))
     sc.render.resolution_x, sc.render.resolution_y = 1920, 864; sc.render.resolution_percentage = 50 if os.environ.get('HALF') else 100
     sc.cycles.samples = int(os.environ.get('SAMPLES', 64)); sc.cycles.use_denoising = True
     dg = bpy.context.evaluated_depsgraph_get()
