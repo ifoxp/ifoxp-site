@@ -99,6 +99,9 @@ hide(('tower', 'bridge', 'vine'), (TX, TY), 60); hide(('ruin', 'fire'), (TX, TY)
 bridge.tower_stub = lambda *a, **k: None                                  # the real tower stands there now
 if GORGE == 'bridge':
     reshape((RX_ - 40, RX_ + 70, TY - 30, TY + 30), lambda x, y: bridge.ground(x - RX_, y - TY))
+    cl = [o for o in sc.objects if ('cliff' in o.name.lower() or o.data and 'cliff' in o.data.name.lower() or o.instance_collection and 'cliff' in o.instance_collection.name.lower()) and RX_ - 70 < o.location.x < RX_ + 100 and TY - 60 < o.location.y < TY + 60]
+    for o in cl: o.hide_render = True; o.hide_viewport = True          # the gorge's photoscanned cliffs stood on the old V: over the lowered ground they hung in the air
+    print(f'PLACE hid {len(cl)} cliffs', flush=True)
     t_z, b_z = TZ, 0.0
 else:                                                                      # the zone's gorge: everything up to its east rim
     dz = RIM - 5.0
@@ -114,6 +117,27 @@ hide(('portal',), (PX, PY), 15); put('portal', portal.build(SEED), (PX, PY, PZ))
 hide(('moss',), (SX, SY), 25)
 objs_, stones_ = runestones.build(SEED); put('stones', objs_, (SX, SY, ground_z(SX, SY)))
 
+# --- the flight through the tower and over the bridge (blockout's INTRO keys there): how close it passes the real walls
+ROUTE = [(TX + 27.4, TY + 55.3, TZ + 24), (TX + 11.4, TY + 23.3, TZ + 22), (TX + 3.4, TY + 7.3, TZ + 21),   # over the rim to the breach (the blockout's window)
+         (TX, TY, TZ + 15), (TX - 9, TY, TZ + 9), (TX - 16, TY + 2, TZ + 6),                                # through the tower, out of its west door onto the broken span
+         (RX_ + 10, TY + 5, 8), (RX_ + 2, TY + 7, 3), (RX_ - 7, TY - 7, 3)]                                   # down to the water, round a pier
+def route_check(objs, step=.25, near=1.0):
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get(); trees_ = []
+    for o in objs:
+        if o.type != 'MESH' or o.hide_render: continue
+        oe = o.evaluated_get(dg); me = oe.to_mesh()
+        if len(me.polygons): trees_.append(BVHTree.FromPolygons([o.matrix_world @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons]))
+        oe.to_mesh_clear()
+    pts = [Vector(p) for p in ROUTE]; worst = []
+    for a_, b_ in zip(pts, pts[1:]):
+        n = max(1, int((b_ - a_).length / step))
+        for k in range(n):
+            q = a_.lerp(b_, k / n); d = min((t.find_nearest(q)[3] for t in trees_ if t.find_nearest(q)[0] is not None), default=99.0)
+            if d < near: worst.append((round(d, 2), tuple(round(c, 1) for c in q)))
+    print(f'ROUTE {"OK" if not worst else "TOO CLOSE"}: {len(worst)} samples under {near} m', sorted(worst)[:8], flush=True)
+route_check([o for o in sc.objects if o.parent and o.parent.name in ('site.tower', 'site.bridge')])
+
 # --- station shots for light.py (position, quaternion)
 def shot(p, t): return (tuple(p), tuple((Vector(t) - Vector(p)).to_track_quat('-Z', 'Y')))
 shots = sc['shots'].to_dict() if 'shots' in sc else {}
@@ -121,6 +145,7 @@ shots.update(gorge=shot((RX_ + 2, TY - 62, 46), (RX_ + 10, TY, 6)),          # h
              tower=shot((TX - 6, TY - 42, TZ + 16), (TX + 4, TY, TZ + 12)),
              stones=shot((SX + 6, SY - 14, ground_z(SX + 6, SY - 14) + 3.5), (SX, SY, ground_z(SX, SY) + 2.0)),
              portal=shot((PX - 3, PY - 26, PZ + 6), (PX, PY, PZ + 4)))
+for k_, (a_, b_) in enumerate(zip(ROUTE[1:], ROUTE[2:])): shots[f'r{k_ + 1}'] = shot(a_, b_)          # the flight's own views, looking on to the next key
 sc['shots'] = shots
 print('PLACE done, shots', list(shots), flush=True)
 if os.environ.get('SAVE5'):                                               # the placed scene, so a light round needn't rebuild five buildings (~3.5 min)

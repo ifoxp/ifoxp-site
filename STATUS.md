@@ -533,3 +533,10 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   gorge/tower/stones/portal (own SUN, LENS, EXPO). Full res 32 spp: portal 19 s, tower 34 s, stones 56 s, gorge 69 s.
   reshape(): only fine meshes (>=1000 verts in the region) - the ranges' DEM (Grid.002, ~20 m cells) lifted a sheet
   over the river. Waiting: the owner's pick A/B for the gorge.
+- OWNER (stage 5): "we have the flight (proliot) and the path: build to them; the gorge may change a little to look
+  logical; the low-poly flight renders exist" -> variant A (deck 11 = the route's height), B dropped. place.py
+  ROUTE = blockout INTRO keys from the rim to the pier; route_check() (BVH, <1 m = too close) -> tower DOOR now
+  (2.4, FLOOR, FLOOR+6.4) (the route passed 0.6 m under the old lintel); ROUTE OK. Cliff scans in the reshaped area
+  hidden. reshot.py adds 'wide' and 'side'; place.py adds r1..r7 (the flight's own views). Page v2 published.
+  Low-poly flight clips: ~/ff/out/film/intro (WSL home on the PC), labels out/blockout/intro_keys.json.
+  NEXT: station framing/light per station, then the waterfall (own stage), then dressing all zones.
