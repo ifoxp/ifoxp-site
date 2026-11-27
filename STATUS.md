@@ -517,3 +517,13 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
 3. Dress every zone along the route (dress.py does only the wood frames now): per-zone rules.
 4. Scattered large/medium structures in the refs' style along the route.
 5. Page + Telegram at milestones; then back to the parked stage 7 items.
+- OWNER 2026-11-27 (night, at the terminal): may ask him while he is here (not fully autonomous then); stage 5 gets
+  its OWN review page (new artifact, not the architecture history page). Order: buildings into the zone first.
+  Gorge at the bridge: he wants BOTH variants shown as stills from the tower station: (A) zone terrain blended to the
+  bridge stage's gorge (ledge west at 11 m, flat bluff east at 5 m) within ~60 m; (B) zone gorge kept (24 m V both
+  sides): tower + hall on the east rim, bridge raised to it.
+- Probe: the bridge script's frame IS the zone's: bridge local origin = (RX_, TY, 0) = (-42.1, 167.4, 0), river level
+  0 both; tower centre = bridge x 22.2 = TX -19.9, floor 6 over tz 5.03 = deck 11. Zone west bank ~matches the
+  stage (10.7 at -26, 23.6 at -38); the east differs: the zone rises to 24 m by x+34 (the hall would be buried).
+  House (-119.2, 317.2, 35.0) rot -140 deg = house.py's frame (station view (8,22,5)->(0,0,2.5) same in both);
+  portal (85.5, 135.0, 24.8); stones station cam (-16.75, 99.9, 7) -> (-16.75, 117.9, 2.5).
