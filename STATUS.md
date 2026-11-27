@@ -554,3 +554,11 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   sheets, foam, spray volume, wet rock, ice), then into the zone at FALL_Y (the teal placeholder box); 3. dressing
   every zone along the route; 4. scattered structures. Run: SAVE5=1 GORGE=bridge blw -b out/blockout/art_scene.blend
   -P place.py -P reshot.py -P light.py -- film <shots> (~4-5 min); light-only rounds on out/s5/stage5_bridge.blend.
+- Stage 5 v7 (owner: "part of it just hangs in the air; check your own work honestly"): groundcheck.py (run after
+  place.py EVERY time, before any render is shown): per building 400 base samples -> gap to the ground; every free
+  object within 220 m -> its bbox bottom vs the ground. Fixes: ground_z() rays hit the ground meshes only (BVH; the
+  old step-through ray fell to the ranges' DEM at -84 m and threw trees 100 m up); pad() levels the ground under the
+  tower+hall, house, portal dais, rune row; settle() drops floating small pieces (and the blockout's big rocks);
+  blockout ruin boxes hidden within 170 m; the east bank slopes (no shelf) past 30-60 m from the tower. Result: max
+  hang 0.37 m (the dais' lower step edge); 9 natural ones (stump splinters, snag ice). Page v7.
+  Run: SAVE5=1 GORGE=bridge blw -b out/blockout/art_scene.blend -P place.py -P groundcheck.py [-P reshot.py -P light.py -- film ...]

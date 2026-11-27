@@ -25,18 +25,22 @@ PX, PY, PZ = 85.5, 135.0, 24.82
 SX, SY = -16.75, 117.9                         # the rune stones' row (the stones station looks at it from 18 m south)
 RIM = 24.6                                     # the zone gorge's east rim at the bridge (GORGE=zone)
 
-GROUND = [o for o in sc.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith('Grid') and len(o.data.vertices) > 100000)]   # the coarse and the fine ground only (a small 'Grid' was the river's water: reshaped, it sank the river)
+GROUND = [o for o in sc.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch')) and len(o.data.vertices) > 100000)]   # the coarse and the fine ground and the house's snowpatch (a small 'Grid' was the river's water)
 print('PLACE ground', [(o.name, len(o.data.vertices)) for o in GROUND], flush=True)
+_BVH = []
 
 def ground_z(x, y):
-    """The zone's ground under (x, y): a ray down that skips everything but the ground meshes."""
-    dg = bpy.context.evaluated_depsgraph_get(); p = Vector((x, y, 2000.0))
-    for _ in range(40):
-        hit, loc, _, _, ob, _ = sc.ray_cast(dg, p, Vector((0, 0, -1)))
-        if not hit: return 0.0
-        if ob in GROUND: return loc.z
-        p = loc - Vector((0, 0, .01))
-    return 0.0
+    """The ground's height under (x, y): rays against the ground meshes alone (stepping a scene ray past other hits
+    slipped under sunk bases onto the ranges' DEM at -84 m, and threw trees 100 m into the sky)."""
+    from mathutils.bvhtree import BVHTree
+    if not _BVH:
+        dg = bpy.context.evaluated_depsgraph_get()
+        _BVH.extend((BVHTree.FromObject(o, dg), o.matrix_world.copy(), o.matrix_world.inverted()) for o in GROUND)
+    best = None
+    for t, mw, mi in _BVH:
+        h = t.ray_cast(mi @ Vector((x, y, 3000.0)), (mi.to_3x3() @ Vector((0, 0, -1))).normalized())
+        if h[0] is not None: z = (mw @ h[0]).z; best = z if best is None else max(best, z)
+    return 0.0 if best is None else best
 
 def hide(kinds, near=None, r=0.0):
     n = 0
@@ -89,6 +93,7 @@ def reshape(region, target, fall=25.0):
         wc[sel, 2] = wc[sel, 2] * (1 - w[sel]) + target(wc[sel, 0], wc[sel, 1], wc[sel, 2]) * w[sel]
         co = (wc - w_[:3, 3]) @ np.linalg.inv(w_[:3, :3]).T; me.vertices.foreach_set('co', co.ravel()); me.update()
         print(f'PLACE reshaped {g.name}: {int(sel.sum())} vertices', flush=True)
+    _BVH.clear()                                                           # the ground changed: rays must see the new one
     gone = 0
     for o, z0 in movers:
         z1 = ground_z(o.location.x, o.location.y)
@@ -99,7 +104,7 @@ def reshape(region, target, fall=25.0):
     print(f'PLACE moved {len(movers) - gone} pieces, removed {gone}', flush=True)
 
 # --- the bridge and the tower over the gorge
-hide(('tower', 'bridge', 'vine'), (TX, TY), 60); hide(('ruin', 'fire'), (TX, TY), 30)
+hide(('tower', 'bridge', 'vine'), (TX, TY), 60); hide(('ruin', 'fire'), (TX + 20, TY), 170)   # the blockout's rubble boxes: a tilted slab lay on the new valley's east slope
 bridge.tower_stub = lambda *a, **k: None                                  # the real tower stands there now
 ROAD = (-30.0, -55.0, -125.0, bridge.DECK, 24.0)   # bridge-local x: the west end, the ledge's end, the ramp's top; the road's height there and on the plateau
 
@@ -137,6 +142,8 @@ def valley(x, y):
     """The new valley's ground: the profile above across the river's line, a gentle wander, no walls."""
     lr = x - river_x(y); ly = y - TY
     z = np.interp(lr, VX, VZ)
+    z2 = np.interp(lr, VX, np.where(VX > 13, np.interp(VX, [13, 45, 110, 165], [5, 13, 22, 24]), VZ))   # away from the tower: the east bank just slopes up (the shelf ran on along the river and ended as a slab)
+    t_ = kit.smoothstep(30.0, 60.0, np.abs(ly)); z = z * (1 - t_) + z2 * t_
     calm = (1 - kit.smoothstep(60.0, 76.0, lr)) * kit.smoothstep(10.0, 14.0, lr) * (1 - kit.smoothstep(26.0, 34.0, np.abs(ly)))   # the terrace stays level
     wob = 1.4 * np.sin(x * .061 + y * .023) + .9 * np.sin(x * .17 - y * .11 + 2.0) + .5 * np.sin(y * .29 + x * .07)
     slope = kit.smoothstep(14.0, 30.0, np.abs(lr + 8))                     # none in the river's bed
@@ -160,16 +167,27 @@ else:                                                                      # the
     for k_ in ('DECK', 'SPRING', 'CORN'): setattr(bridge, k_, getattr(bridge, k_) + dz)
     for k_ in ('FLOOR', 'PLINTH'): setattr(tower, k_, getattr(tower, k_) + dz)
     t_z, b_z = TZ, 0.0
+def pad(name, cx, cy, hx, hy, rot, z, fall=5.0):
+    """Level the ground under a building's footprint (half sizes hx, hy round (cx, cy), turned rot) to z, cut and
+    fill, easing out over `fall` metres: on a slope a building's edge hung in the air (the portal's dais by 2.2 m)."""
+    c, s_ = math.cos(rot), math.sin(rot); r_ = math.hypot(hx, hy) + fall
+    def target(x, y, zc):
+        u = (x - cx) * c + (y - cy) * s_; v = -(x - cx) * s_ + (y - cy) * c
+        d = np.hypot(np.maximum(np.abs(u) - hx, 0), np.maximum(np.abs(v) - hy, 0))
+        m = 1 - kit.smoothstep(0.0, fall, d); return zc * (1 - m) + z * m
+    reshape((cx - r_, cx + r_, cy - r_, cy + r_), target, fall=.5); print(f'PLACE pad {name} at {z:.2f}', flush=True)
+
+pad('tower', RX_ + 41.0, TY + 4.0, 30.0, 19.0, 0.0, TZ, fall=7.0)               # the tower and its hall: their whole footprint on the terrace (its west corner hung 6.6 m over the bank)
 put('bridge', lambda: bridge.build(SEED), (RX_, TY, b_z))
 put('tower', lambda: tower.build(SEED), (TX, TY, t_z))
 
 # --- the house, the portal, the rune stones
-hide(('house', 'fire'), (HX, HY), 12); put('house', lambda: house.build(SEED), (HX, HY, HZ), HROT)
-hide(('portal',), (PX, PY), 15); PZ = ground_z(PX, PY); put('portal', lambda: portal.build(SEED), (PX, PY, PZ))   # on the real ground (the blockout's height buried the fallen planks)
+hide(('house', 'fire'), (HX, HY), 12); pad('house', HX, HY, 6.5, 5.0, HROT, HZ - .1); put('house', lambda: house.build(SEED), (HX, HY, HZ), HROT)
+hide(('portal',), (PX, PY), 15); PZ = ground_z(PX, PY); pad('portal', PX, PY, 6.5, 4.0, 0.0, PZ); put('portal', lambda: portal.build(SEED), (PX, PY, PZ))   # on the real ground (the blockout's height buried the fallen planks)
 hide(('moss',), (SX, SY), 25)
 SX = float(river_x(SY)) + 21.0                 # the row (+-11 m along x) off the water's edge: it stood in the river
 print(f'PLACE stones row at x {SX:.1f} (river {float(river_x(SY)):.1f})', flush=True)
-put('stones', lambda: runestones.build(SEED), (SX, SY, ground_z(SX, SY)))
+SZ = ground_z(SX, SY); pad('stones', SX, SY + .5, 13.0, 3.5, 0.0, SZ); put('stones', lambda: runestones.build(SEED), (SX, SY, SZ))
 
 # --- the flight through the tower and over the bridge (blockout's INTRO keys there): how close it passes the real walls
 ROUTE = [(TX + 27.4, TY + 55.3, TZ + 24), (TX + 11.4, TY + 23.3, TZ + 22), (TX + 3.4, TY + 7.3, TZ + 21),   # over the rim to the breach (the blockout's window)
@@ -201,6 +219,22 @@ shots.update(gorge=shot((RX_ + 2, TY - 62, 46), (RX_ + 10, TY, 6)),          # h
              portal=shot((PX - 3, PY - 26, PZ + 6), (PX, PY, PZ + 4)))
 for k_, (a_, b_) in enumerate(zip(ROUTE[1:], ROUTE[2:])): shots[f'r{k_ + 1}'] = shot(a_, b_)          # the flight's own views, looking on to the next key
 sc['shots'] = shots
+def settle(r=230.0, foot=()):
+    """The last pass: every small free piece near the crossing and the stations whose bottom is clear of the ground
+    drops onto it; one standing where a building now stands goes. (The snow caps of dressed branches are their own
+    objects: the branches went with the tower's footprint, their caps stayed 12 m up.)"""
+    dropped = gone = 0
+    for o in list(sc.objects):
+        if o.type != 'MESH' or o.hide_render or o.parent is not None or o in GROUND or o.name.startswith('site.') or max(o.dimensions) > (40 if o.get('kind') == 'rock' else 12): continue   # the blockout's big rocks too (one hung 12 m over the lowered slope)
+        if any(n.type == 'OUTPUT_MATERIAL' and n.inputs['Volume'].links for m in o.data.materials if m and m.node_tree for n in m.node_tree.nodes): continue
+        bb = [o.matrix_world @ Vector(c) for c in o.bound_box]; lo = min(b.z for b in bb); cx = sum(b.x for b in bb) / 8; cy = sum(b.y for b in bb) / 8
+        if min(math.hypot(cx - a_, cy - b_) for a_, b_ in ((CROSS[0], CROSS[1]), (PX, PY), (HX, HY))) > r: continue
+        g = ground_z(cx, cy)
+        if lo - g < .3: continue
+        if any(x0 < cx < x1 and y0 < cy < y1 for x0, x1, y0, y1 in foot): bpy.data.objects.remove(o); gone += 1; continue
+        o.location.z -= lo - g + .05; dropped += 1
+    print(f'PLACE settled {dropped} floating pieces, removed {gone} inside footprints', flush=True)
+settle(foot=[(RX_ + 10, RX_ + 72, TY - 15, TY + 23)])
 sc.frame_set(portal.END)                                                   # the stills show the portal awake: its door rebuilt and lit (frame 1 has it fallen)
 print('PLACE done, shots', list(shots), flush=True)
 if os.environ.get('SAVE5'):                                               # the placed scene, so a light round needn't rebuild five buildings (~3.5 min)
