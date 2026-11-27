@@ -429,4 +429,13 @@ the next stage; after 3 runs under 7 research (web + agents). Show results only 
   emission_sampling NONE, else 1.6 M emitting triangles become a lamp and every frame took 2x.
 - atmos.conifers(): fir twig translucency x(1-.45k, 1+.5k, 1+.25k), needle colour sat 1+.3k (CONIFER 1.5).
 - Times after all this (OptiX, full res 32 spp): summit 16.1 s, f120 29.1 s, house 15.0 s.
-- Critic attempts on stage 7 items (this run): c1 pending.
+- Critic attempts (this run): c1 6.4 (fog 5, f120 sand, ridges cutouts, house range lit); c2 6.5 (f120 6.8 done; fog 5,
+  house range still tan); c3 pending.
+- c1->c2: per-shot sun colour (passes SUNRGB 1,.88,.7 + FILLRGB .5,.78,1.4; atmos.set_fill), sun 1,.6,.3, ridges a flat
+  air-mixed blue-grey mass (ridge_material), lakes from 700 m, top 60 (the 'straight edge' is the land Grid's flat
+  plateau at z 25 ending at y 1650, seen edge-on from z 61, not fog). House HOUSE_HAZE .25, HOUSE_SKY .8.
+- c2->c3: atmos.banks(): 16 noisy forward-scattering fog blobs on the plateau edge (BANK_D .016) - the line breaks; the
+  house range's warm wash was the gorge mist sleeves lit from behind -> HOUSE_FOG .1 (dark silhouette); house sky grain =
+  the 8k photo's own noise (not samples: NOVOL and 96 spp kept it) -> compositor blur on sky only (Depth > 1e5,
+  SKY_SOFT 2.5 px); rim off the ridges (they glowed white); HIGHLIGHT_TINT 1.06,1,.72; CONIFER 1.0; f120 FOG 1.4,
+  DFOG .1. The teal box right of the summit frame is the waterfall placeholder (geometry, stage 5).

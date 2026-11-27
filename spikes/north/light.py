@@ -87,15 +87,17 @@ def measure(path, name, dt):
     print('MEASURE', name, f'clip {clip:.2%} spread {p90 - p10:.2f} time {dt:.0f}s', flush=True); return bad
 
 BAD = []; RIG = {}
-FOG = {'summit': 1.0, 'house': .25, 'f120': 2.0, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
+FOG = {'summit': 1.0, 'house': float(os.environ.get('HOUSE_FOG', .1)), 'f120': 1.4, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
 EXPO = {'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
-SUNK = {'f120': 1.4}                                               # the forest's sun stronger: gold pools, not grey
-HAZEK = {}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
-DFOG = {'f120': .15}                                                # warm air between the trunks (the back rows read as depth, not navy)
+SUNK = {'f120': 1.15}                                               # the forest's sun stronger: gold pools, not grey
+HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .25))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
+DFOG = {'f120': .1}                                                # warm air between the trunks (the back rows read as depth, not navy)
 PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESET == 'film' else 0))}                                              # degrees the camera tilts up: the sun off the top edge, the hero cloud whole
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
-SKYK = {'house': 1.3}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
-SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
+SKYK = {'house': float(os.environ.get('HOUSE_SKY', .8))}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
+SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}
+SUNRGB = {k: (1.0, .88, .7) for k in ('f120', 'f430', 'f600')}       # the passes' high sun ~5000 K (the vistas' 3200 K amber turned the wood's snow to sand)
+FILLRGB = {k: (.5, .78, 1.4) for k in ('f120', 'f430', 'f600')}      # and a clearly blue sky in their shade       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
     RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
@@ -129,7 +131,7 @@ for name, (p_, q_) in sc['shots'].items():
         saz, sel = SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure) + float(os.environ.get('EXPO_SHIFT', 0))
-        so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0)
+        so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only
     if RIG: import cumulus; cumulus.show(sc, name not in SUN)            # clouds only at the vistas (the passes see no sky)

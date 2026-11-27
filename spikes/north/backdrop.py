@@ -7,7 +7,6 @@
 import bpy, os, math
 import numpy as np
 from mathutils import Vector, Quaternion
-from lib import mountain_material
 from atmos import no_light
 
 NEAR = 6000.0                          # the real ranges end at this depth, the old clip (the rest of the DEM sinks)
@@ -35,6 +34,18 @@ def air_mix(m, k, strength):
     em = nt.nodes.new('ShaderNodeEmission'); em.inputs['Color'].default_value = (*AIR, 1); em.inputs['Strength'].default_value = strength
     mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = k
     nt.links.new(src, mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs['Surface'])
+
+def ridge_material(name, k, strength, rock=(.22, .25, .31)):
+    """A far range as the air shows it: one dull blue-grey mass (no strata: at 7-10 km they read as stripes), k of it
+    the air's own light, and more of the air towards its foot (the haze band it stands in)."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
+    out = N('ShaderNodeOutputMaterial'); bs = N('ShaderNodeBsdfDiffuse'); bs.inputs['Color'].default_value = (*rock, 1)
+    em = N('ShaderNodeEmission'); em.inputs['Color'].default_value = (*AIR, 1); em.inputs['Strength'].default_value = strength
+    geo = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], sp.inputs[0])
+    ft = N('ShaderNodeMapRange'); ft.interpolation_type = 'SMOOTHSTEP'; ft.inputs['From Min'].default_value = 0; ft.inputs['From Max'].default_value = 600
+    ft.inputs['To Min'].default_value = min(1.0, k + .35); ft.inputs['To Max'].default_value = k; L(sp.outputs['Z'], ft.inputs['Value'])
+    mx = N('ShaderNodeMixShader'); L(ft.outputs['Result'], mx.inputs[0]); L(bs.outputs[0], mx.inputs[1]); L(em.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs['Surface'])
+    return m
 
 def ridges(sc, sun=None, n=1200, half=75.0):
     """The rings, as arcs round the summit's view (the house looks the same way). Distances are depths along the summit
@@ -75,6 +86,6 @@ def ridges(sc, sun=None, n=1200, half=75.0):
         faces = [(a * n + i, a * n + i + 1, (a + 1) * n + i + 1, (a + 1) * n + i) for a in range(len(rows) - 1) for i in range(n - 1)]
         me = bpy.data.meshes.new(f'ridge{j}'); me.from_pydata(co.tolist(), [], faces); me.update()
         me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
-        m = mountain_material(f'ridge{j}', 250, .8); air_mix(m, k, strength); no_light(m); me.materials.append(m)
+        m = ridge_material(f'ridge{j}', k, strength); no_light(m); me.materials.append(m)
         o = bpy.data.objects.new(f'ridge{j}', me); sc.collection.objects.link(o); obs.append(o)
     print('RIDGES', [o.name for o in obs], flush=True); return obs

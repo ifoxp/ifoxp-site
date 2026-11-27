@@ -7,11 +7,12 @@
 import bpy, math, os
 from mathutils import Vector
 
-SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.57,.3').split(','))   # ~3200 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep); the shade's blue comes from FILL_TINT
+SUN_COLOR = tuple(float(x) for x in os.environ.get('SUN_RGB', '1,.6,.3').split(','))   # ~3200 K: lit snow cream to amber (AgX bleaches near-white, so the key is deep); the shade's blue comes from FILL_TINT
 SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue, the sky not cyan)
 SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.88,.96,1.04').split(','))     # multiplied into the shade (luminance under ~.45)
-HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.1,.95,.74').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
+HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.06,1.0,.72').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
 FILL_TINT = tuple(float(x) for x in os.environ.get('FILL_RGB', '.62,.88,1.25').split(','))   # the sky's light on the land (times SKY_FILL): bluer = bluer shade
+FILL = []                            # (the sky-fill node, its strength): set_fill() retints it per shot
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
 
 def sock(node, name, kind=None):
@@ -59,7 +60,7 @@ def sky(sc, name, az, strength=.55):
     vm = N('ShaderNodeVectorMath'); vm.operation = 'MINIMUM'; L(env.outputs['Color'], vm.inputs[0]); vm.inputs[1].default_value = (4.0, 4.0, 4.0)
     if os.environ.get('SKY_SUN'):                                          # keep the photo's own sun for the eye: its clouds were lit by it (silver linings in the right place)
         lp = N('ShaderNodeLightPath'); cm = N('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.clamp_factor = False   # ...while the land is lit by the lamp alone (no second sun)
-        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .4)); fill.inputs[1].default_value = tuple(k_ * c for c in FILL_TINT)   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
+        fill = N('ShaderNodeVectorMath'); fill.operation = 'MULTIPLY'; L(vm.outputs[0], fill.inputs[0]); k_ = float(os.environ.get('SKY_FILL', .4)); fill.inputs[1].default_value = tuple(k_ * c for c in FILL_TINT); FILL.append((fill, k_))   # its light on the land, apart from how it looks: a bright photo flattened the snow, and its sunset warmth took the teal from the shadows
         L(lp.outputs['Is Camera Ray'], [i for i in cm.inputs if i.name == 'Factor'][0]); L(fill.outputs[0], [i for i in cm.inputs if i.name == 'A' and i.type == 'RGBA'][0]); L(env.outputs['Color'], [i for i in cm.inputs if i.name == 'B' and i.type == 'RGBA'][0])
         L([o for o in cm.outputs if o.type == 'RGBA'][0], bg.inputs['Color'])
     else: L(vm.outputs[0], bg.inputs['Color'])
@@ -104,6 +105,10 @@ def beams(sc, cam, az, el):
     a_ = next((n for n in ng.nodes if n.label == 'beams_add'), None)      # (it doubled every frame with the sun out of view: +1 stop, now in the exposures)
     if a_: [i for i in a_.inputs if i.name == 'Factor'][0].default_value = 1.0 if inside else 0.0
     if inside: sock(b, 'Sun Position').default_value = (v.x, v.y)
+
+def set_fill(rgb):
+    """The sky's light on the land retinted for this shot (a high sun's passes want a bluer fill than the vistas)."""
+    for n, k in FILL: n.inputs[1].default_value = tuple(k * c for c in rgb)
 
 def move_sun(sc, az, el):
     """The sun for this part of the film (it may travel between chapters): the lamp and the seen disc."""
@@ -160,6 +165,10 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
         air = math_('SUBTRACT', 1.0, math_('EXPONENT', math_('MULTIPLY', math_('MINIMUM', z, 60000.0), -sigma)))
         img = mix(math_('MULTIPLY', air, math_('LESS_THAN', z, 1e5)), rl.outputs['Image'], fog)
     else: img = rl.outputs['Image']
+    sb = N('CompositorNodeBlur'); L(img, sb.inputs['Image'])                     # the 8k photo sky's own sensor grain (1:1 at 20 mm, AgX lifts it): softened on the sky alone
+    try: sock(sb, 'Size').default_value = (float(os.environ.get('SKY_SOFT', 2.5)),) * 2
+    except Exception as e: print('sky blur', e)
+    img = mix(math_('GREATER_THAN', z, 1e5), img, [o for o in sb.outputs if o.type == 'RGBA'][0])
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
     for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not
         try: sock(gl, n_).default_value = v_
@@ -292,8 +301,8 @@ def lakes(sc, r_in=None, z0=-70.0, top=None, dens=None, amp=None):
     heaped into banks by noise (amp metres up and down) and fading out over the top half, so the valley floors fill
     with white and the trees there sink into it."""
     if bpy.data.objects.get('fog_lakes'): return
-    r_in = float(os.environ.get('LAKE_RIN', 1500)) if r_in is None else r_in; top = float(os.environ.get('LAKE_TOP', 35)) if top is None else top
-    dens = float(os.environ.get('LAKE_D', 6e-3)) if dens is None else dens; amp = float(os.environ.get('LAKE_AMP', 25)) if amp is None else amp
+    r_in = float(os.environ.get('LAKE_RIN', 700)) if r_in is None else r_in; top = float(os.environ.get('LAKE_TOP', 60)) if top is None else top
+    dens = float(os.environ.get('LAKE_D', 3e-3)) if dens is None else dens; amp = float(os.environ.get('LAKE_AMP', 25)) if amp is None else amp
     bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.active_object; o.name = 'fog_lakes'; o.scale = (40000, 40000, top + amp - z0); o.location = (0, 250, (top + amp + z0) / 2)
     m = bpy.data.materials.new('fog_lakes'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
     out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (.92, .95, 1.0, 1); vs.inputs['Anisotropy'].default_value = .5
@@ -309,6 +318,30 @@ def lakes(sc, r_in=None, z0=-70.0, top=None, dens=None, amp=None):
     nr = N('ShaderNodeMapRange'); nr.inputs['From Min'].default_value = .35; nr.inputs['From Max'].default_value = .65; nr.inputs['To Min'].default_value = .3; L(nz.outputs['Fac'], nr.inputs['Value'])
     mu2 = N('ShaderNodeMath'); mu2.operation = 'MULTIPLY'; L(mu.outputs[0], mu2.inputs[0]); L(nr.outputs['Result'], mu2.inputs[1]); L(mu2.outputs[0], vs.inputs['Density'])
     L(vs.outputs[0], out.inputs['Volume']); o.data.materials.append(m)
+
+def banks(sc, n=None, y_edge=1650.0, x_span=(-1350.0, 1350.0), seed=7):
+    """Heaped fog banks along the far edge of the snow plateau (its straight rim sat on the horizon like a ruler):
+    flattened noisy blobs, 250-500 m across and 40-90 m high, some rising over the rim, forward-scattering so the sun
+    side glows gold and the far side and their own undersides stay blue-grey. BANKS = count, BANK_D = density."""
+    n = int(os.environ.get('BANKS', 16)) if n is None else n
+    if n <= 0 or bpy.data.objects.get('bank0'): return []
+    dens = float(os.environ.get('BANK_D', .016)); rng = __import__('random').Random(seed); obs = []
+    m = bpy.data.materials.new('fog_banks'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new; N = nt.nodes.new
+    out = N('ShaderNodeOutputMaterial'); vs = N('ShaderNodeVolumeScatter'); vs.inputs['Color'].default_value = (1.0, .97, .94, 1); vs.inputs['Anisotropy'].default_value = .65
+    tc = N('ShaderNodeTexCoord'); ln = N('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L(tc.outputs['Object'], ln.inputs[0])
+    sh = N('ShaderNodeMapRange'); sh.interpolation_type = 'SMOOTHSTEP'; sh.inputs['From Min'].default_value = 1.0; sh.inputs['From Max'].default_value = .35; L(ln.outputs['Value'], sh.inputs['Value'])   # soft all round
+    nz = N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.2; nz.inputs['Detail'].default_value = 6.0; nz.inputs['Roughness'].default_value = .6; L(tc.outputs['Object'], nz.inputs['Vector'])
+    nr = N('ShaderNodeMapRange'); nr.interpolation_type = 'SMOOTHSTEP'; nr.inputs['From Min'].default_value = .38; nr.inputs['From Max'].default_value = .62; L(nz.outputs['Fac'], nr.inputs['Value'])   # billows, not a ball
+    sub = N('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L(sh.outputs['Result'], sub.inputs[0]); mi = N('ShaderNodeMath'); mi.operation = 'SUBTRACT'; mi.inputs[0].default_value = 1.0; L(nr.outputs['Result'], mi.inputs[1]); L(mi.outputs[0], sub.inputs[1])
+    cl = N('ShaderNodeMath'); cl.operation = 'MAXIMUM'; L(sub.outputs[0], cl.inputs[0]); cl.inputs[1].default_value = 0.0
+    dm = N('ShaderNodeMath'); dm.operation = 'MULTIPLY'; L(cl.outputs[0], dm.inputs[0]); dm.inputs[1].default_value = dens; fog_track(dm.inputs[1], dens)
+    L(dm.outputs[0], vs.inputs['Density']); L(vs.outputs[0], out.inputs['Volume']); m.cycles.volume_step_rate = 2.0
+    for i in range(n):
+        x = x_span[0] + (x_span[1] - x_span[0]) * (i + rng.uniform(.1, .9)) / n
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0); o = bpy.context.active_object; o.name = f'bank{i}'
+        o.location = (x, y_edge + rng.uniform(-220, 120), 25 + rng.uniform(5, 30)); o.scale = (rng.uniform(250, 480), rng.uniform(160, 300), rng.uniform(40, 90))
+        o.rotation_euler = (0, 0, rng.uniform(-.4, .4)); o.data.materials.append(m); obs.append(o)
+    return obs
 
 def mist(sc, k=1.0):
     """The gorge's mist sleeves thinner (k), so the rock reads through them."""
@@ -337,10 +370,10 @@ def no_light(m):
     for o_ in (getattr(m, 'cycles', None), m):
         if o_ is not None and hasattr(o_, 'emission_sampling'): o_.emission_sampling = 'NONE'; return
 
-def rim(sc, az, el, names=('ranges', 'ridge'), color=(1.0, .6, .28)):
+def rim(sc, az, el, names=('ranges',), color=(1.0, .6, .28)):
     """A thin gold line along the backlit crests (the refs' low sun behind the peaks): where a surface turns edge-on to
     the camera and its normal leans towards the sun, it glows; the slopes that face us stay dark. RIM = strength."""
-    k = float(os.environ.get('RIM', 6.0))
+    k = float(os.environ.get('RIM', 12.0))
     if k <= 0: return
     a, e = math.radians(az), math.radians(el); to_sun = (math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))
     for m in [m for m in bpy.data.materials if m.name.startswith(names) and m.node_tree]:
@@ -358,7 +391,7 @@ def rim(sc, az, el, names=('ranges', 'ridge'), color=(1.0, .6, .28)):
 def conifers(sc):
     """The spruces' shade deep teal-green, not black: their needles' light through the leaf (translucency) greener and
     stronger, the needle colour a touch more saturated. CONIFER = strength (0 off)."""
-    k = float(os.environ.get('CONIFER', 1.5))
+    k = float(os.environ.get('CONIFER', 1.0))
     if k <= 0: return
     tr_gain = (1 - .45 * k, 1 + .5 * k, 1 + .25 * k)
     for m in [m for m in bpy.data.materials if m.name.startswith('fir_tree_01_twig') and m.node_tree]:
@@ -396,7 +429,7 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
         if os.environ.get('SKY_SUN'): el = e_img; move_sun(sc, az, el)   # the lamp stands where the photo's sun is (SKY_TURN must stay 0)
     sky_tint(sc)
     if not os.environ.get('SKY_SUN'): sun_disc(sc, az, el)                # with the photo's own sun kept, no second disc
-    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 260))); lakes(sc); mist(sc); ng = grade(sc)
+    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1.2e-4)), float(os.environ.get('HAZE_H', 260))); lakes(sc); banks(sc); mist(sc); ng = grade(sc)
     depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1)))
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
