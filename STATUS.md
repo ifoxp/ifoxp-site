@@ -677,3 +677,9 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   mist, smoke, spindrift: periodic drift; tree sway: sin with periods dividing LOOP, only on near trees). Deliver as
   video, not GIF: WebM + MP4, autoplay muted loop playsinline, poster = the still; 1080p 4-8 s ~1-4 MB. Render as a
   cinemagraph: the static plate once + only the moving layers per frame (no denoiser shimmer on still parts).
+- RIVER (2026-11-28, in progress): spikes/north/riverflow.py on stage5_zones -> stage5_flow.blend (PC: rflow.sh vN
+  rebuilds + renders frame 900 + k573/613/675/723 into out/rf). 336 m from the falls' pool to past the tunnel; centre
+  recentred between the real banks; 145 rocks in the water (90 added in boulder gardens); static standing waves
+  + 'foam'/'speed'/'ss'/'tt' attributes; material 'rapids' = two-phase flow (PERIOD = LOOP/3, time = a driver on
+  #frame), thin/thick foam. Rounds: v1 staircase of ruled rollers + zebra foam; v2 all white (a snowfield); v3
+  turquoise + flat paint-like foam; v4 more white + lumpier. Critic round pending.
