@@ -710,3 +710,6 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   frame 900 at 2560x1440/48 spp: ~60 s load + scene prep with the GPU idle, 28 s sync/BVH, 179 s sampling = ~4 min.
   For the flight: one Blender session renders all frames (load once). To cut: LOD2 fir meshes far off, camera
   culling for small scatter (the owner's note), fewer volume bounces.
+- OWNER (2026-11-28): frame 900 (menu) renders at 2560x1440 / 48 spp like v7 (sharper); the flight (cutscene) may be
+  Full HD. Next v8: mountains closer still (RANGE_PULL .45, RANGE_LOW .28 keeps their height on screen), the sky
+  photo's sun with its clouds and rays brought into frame (SUN_AZ=8: the rig turns the photo so its sun stands there).
