@@ -702,3 +702,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
 - OWNER RULE (2026-11-28): light and atmosphere may differ per shot - the flight's frames and the menu/station
   stills are rendered separately, so an effect can be on in the flight and off in the menu (first use: the wood's
   sun shafts 'shafts*' hidden for 'summit' in light.py). «такий фокус можна по всюду юзати».
+- FRAME 900 v7 (2026-11-28): ranges.py RANGE_PULL=.6 RANGE_LOW=.38 (closer: 1.7x, lower: 2.6x) + backdrop RIDGE_K=.6
+  (the rings bow with them; at 1.0 they stood as pale cardboard triangles) -> the sky shows, the plain closes, the
+  house is seen through the clearing. Render 2560x1440 SAMPLES=48 (sharper on hi-dpi screens).
+  GPU CHECK: OptiX on the RTX 5070, 99 % busy while sampling (2.7 GHz, but only ~70 W of 250 W: memory-bound -
+  volumes and a heavy scene), VRAM 11.2 of 12.2 GB (near full: the 300-480 s outliers likely spills). Times for
+  frame 900 at 2560x1440/48 spp: ~60 s load + scene prep with the GPU idle, 28 s sync/BVH, 179 s sampling = ~4 min.
+  For the flight: one Blender session renders all frames (load once). To cut: LOD2 fir meshes far off, camera
+  culling for small scatter (the owner's note), fewer volume bounces.

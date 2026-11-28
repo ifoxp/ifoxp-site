@@ -70,7 +70,7 @@ def ridges(sc, sun=None, n=1200, half=75.0):
     dt = np.radians(np.linspace(-half, half, n)); th = tc + dt; sec = 1 / np.cos(dt)
     for j, (r, e0, e1, k) in enumerate(RINGS):
         if j == len(RINGS) - 1: k = ap
-        el = e0 + e1 * ridged(n, 31 + j)
+        el = (e0 + e1 * ridged(n, 31 + j)) * float(os.environ.get('RIDGE_K', 1.0))   # RIDGE_K: the rings bow with the near ranges when ranges.py lowers them
         if sun:                                                                             # under the sun's disc: the crests bow 5 degrees below it
             near_sun = np.exp(-((np.degrees(th) - sun[0] + 180) % 360 - 180) ** 2 / (2 * 7.0 ** 2)); el = np.minimum(el, el * (1 - near_sun) + (sun[1] - 5) * near_sun)
         el = np.radians(el)
