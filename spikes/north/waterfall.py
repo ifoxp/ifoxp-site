@@ -316,7 +316,7 @@ def ice_material():
     """Frozen spray: white where it is full of bubbles, blue only where thick (subsurface reaching deep in blue)."""
     def make():
         m = bpy.data.materials.new('fallice'); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
-        p.inputs['Base Color'].default_value = (.75, .88, .97, 1); p.inputs['Roughness'].default_value = .2; p.inputs['IOR'].default_value = 1.31
+        p.inputs['Base Color'].default_value = (.7, .85, .97, 1); p.inputs['Roughness'].default_value = .1; p.inputs['IOR'].default_value = 1.31
         p.inputs['Subsurface Weight'].default_value = .6; p.inputs['Subsurface Radius'].default_value = (.4, 1.0, 2.0); p.inputs['Subsurface Scale'].default_value = .08   # deep blue subsurface read as ghosts
         return m
     return trees.mat('fallice', make)
@@ -328,7 +328,7 @@ def sheet(name, seed, T, wf=1.0, back=0.0, x0=None, w0=None, front=True, rows=20
     w0 = T['lip'] if w0 is None else w0; x0 = T['cx'] if x0 is None else x0
     z_top = T['top'] - .6 - start; z_bot = T['water'] - .5; Tt = math.sqrt(2 * (z_top - z_bot) / G)
     v = np.linspace(0, 1, rows); u = np.linspace(-1, 1, cols); Vv, Uu = np.meshgrid(v, u, indexing='ij')
-    t = Vv * Tt; yc = T['lip_y'] + .3 - V0 * t + back * (.2 + Vv) - .7 * (fbm(Uu * 1.6 + 3.1, 0 * Uu + 2.2, 2, seed + 5) - .5) * 2 * (1 - Vv) ** 2; zc = z_top - .5 * G * t * t - .6 * np.clip(fbm(Uu * 2.2 + 7.7, 0 * Uu + 1.3, 2, seed + 6) - .45, 0, 1) * 2 * (1 - Vv) ** 3   # notches where the flow thickens: the lip is not a ruled bar
+    t = Vv * Tt; yc = T['lip_y'] + .3 - V0 * t + back * (.2 + Vv) - 1.5 * (fbm(Uu * 1.2 + 3.1, 0 * Uu + 2.2, 2, seed + 5) - .5) * 2 * (1 - Vv) ** 2; zc = z_top - .5 * G * t * t - 1.0 * np.clip(fbm(Uu * 1.3 + 7.7, 0 * Uu + 1.3, 2, seed + 6) - .42, 0, 1) * 3 * (1 - Vv) ** 3   # notches where the flow thickens: the lip is not a ruled bar
     ty, tz = -V0 * np.ones_like(t), -G * t; tl = np.hypot(ty, tz); ny, nz = tz / tl, -ty / tl   # the sheet's normal: up at the lip, towards -y below
     wid = w0 * wf * (1 + 2 * T['fan'] * Vv) * (1 + .25 * (fbm(Vv * 3, 1.7, 3, seed) - .5))
     lobe = .2 * np.sin(Uu * math.pi * 2.5 + seed) * Vv
@@ -424,8 +424,10 @@ def mists(T, k=1.0, plume=True, seed=0):
     for j in range(10):                                                    # the burst: low, wide, densest at the foot
         parts.append((f'burst{j}', (rng.normal(0, 6 * k), -6 * k + rng.normal(0, 4 * k), (3 + rng.uniform(0, 5)) * k), tuple(rng.uniform(7, 14, 3) * k * np.array([1.2, 1.0, .8])), rng.uniform(.03, .07)))
     if plume:
-        for j in range(18):                                                # the plume: up off the landing, drifting downstream as it rises, ragged, one body (alone, a high piece glowed as a lens ghost)
-            t_ = j / 17; parts.append((f'plume{j}', (rng.normal(0, 4), -3 - 12 * t_ + rng.normal(0, 2), 6 + 26 * t_ + rng.normal(0, 1.5)), tuple(rng.uniform(7, 12, 3) * np.array([1.0, .8, 1.1])), .045 - .02 * t_))
+        for j in range(14):                                                # the plume: a cone over the foot, widening upwards, ~20 m, thin enough to see the water through (beside the fall it read as a smudge)
+            t_ = j / 13; parts.append((f'plume{j}', (rng.normal(0, 2 + 5 * t_), -2 - 6 * t_ + rng.normal(0, 1.5), 4 + 16 * t_), tuple(rng.uniform(4, 6, 3) * (1 + t_) * np.array([1.0, .8, 1.0])), .035 - .015 * t_))
+    else: parts += [(f'puff{j}', (rng.normal(0, 2), -1 + rng.normal(0, 1), 3 + 2 * j), (5, 4, 4), .05) for j in range(2)]   # a small puff over the upper basin
+    if plume:
         for j in range(4): parts.append((f'skirt{j}', (rng.uniform(-T['lip'], T['lip']), -1 + rng.normal(0, 1.5), rng.uniform(3, 8)), (rng.uniform(6, 10), rng.uniform(3, 5), rng.uniform(5, 8)), .05))
     for name, c, r, d in parts:
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1, location=(cx + c[0], yl + c[1], z0 + c[2])); o = bpy.context.active_object
@@ -449,16 +451,16 @@ def ice(seed, T, wl):
             for i in (wide_ if hz is None else cols_)[::3]:
                 r_ = int(np.argmin(np.abs(Z[:, i] - ((zt[i] - 2.7) if hz is None else hz)))); edge.append(Vector(Pw[r_, i]) + Vector((n[i, 0], n[i, 1], 0)) * .15)
             for j, (a, b) in enumerate(zip(edge[:-1], edge[1:])):
-                ic = ak.icicles(f'icicles.{T["name"]}.{side}.{lv}.{j}', a, b, rng, every=.45, lmax=3.2 if hz is None else 4.5, gaps=.45 if hz is None else .55)
+                ic = ak.icicles(f'icicles.{T["name"]}.{side}.{lv}.{j}', a, b, rng, every=.3, lmax=4.0 if hz is None else 4.5, gaps=.45 if hz is None else .55)
                 if ic: out.append(ic)
         for j in range(2 if T is LO else 0):                              # frozen spray: pale ice columns against the face beside the water
-            x = T['cx'] + side * (lp + rng.uniform(2.5, 6)); i = cols_[int(np.argmin([abs(P2[c_, 0] - x) for c_ in cols_]))]
+            x = T['cx'] + side * (lp * 1.7 + rng.uniform(1, 4)); i = wide_[int(np.argmin([abs(P2[c_, 0] - x) for c_ in wide_]))]   # on the dry rock beside the fanned sheet, not on its edge
             h = rng.uniform(.4, .8) * (top_ - T['water']); z0 = T['water'] - .5
             r_ = int(np.argmin(np.abs(Z[:, i] - (z0 + h / 2)))); base = Vector(Pw[r_, i]) - Vector((n[i, 0], n[i, 1], 0)) * .6
             bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=1, depth=1, location=(base.x, base.y, z0 + h / 2)); o = bpy.context.active_object; o.name = f'icecol.{T["name"]}.{side}.{j}'
-            o.scale = (rng.uniform(1.5, 3.5), rng.uniform(1.0, 1.8), h); o.rotation_euler.z = math.atan2(n[i, 1], n[i, 0]); bpy.ops.object.transform_apply(scale=True, rotation=True)
+            o.scale = (rng.uniform(1.0, 2.0), rng.uniform(1.0, 1.6), h); o.rotation_euler.z = math.atan2(n[i, 1], n[i, 0]); bpy.ops.object.transform_apply(scale=True, rotation=True)
             me = o.data; co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
-            tz = (co[:, 2] + h / 2) / h; co[:, :2] *= (1 - .55 * tz ** 1.5)[:, None] * (1 + .35 * (fbm(np.arctan2(co[:, 1], co[:, 0]) * 2 + j, co[:, 2] / 3, 3, seed + 80 + j)[:, None] - .5) * 2)   # thick at the foot, thinning upwards, fluted
+            tz = (co[:, 2] + h / 2) / h; co[:, :2] *= (1 - .55 * tz ** 1.5)[:, None] * (1 + .25 * np.sin(co[:, 2] * 1.3 + j)[:, None]) * (1 + .35 * (fbm(np.arctan2(co[:, 1], co[:, 0]) * 2 + j, co[:, 2] / 3, 3, seed + 80 + j)[:, None] - .5) * 2)   # thick at the foot, thinning upwards, fluted
             me.vertices.foreach_set('co', co.ravel()); me.update()
             sub = o.modifiers.new('s', 'SUBSURF'); sub.levels = 2; sub.render_levels = 2
             me.materials.append(ice_material()); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))

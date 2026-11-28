@@ -592,3 +592,11 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   light.py: SUN_OVR='az,el' (try a sun); summit's cut ranges copy and rings only in the vistas (from elsewhere their cut
   face stood as a slab). PITFALL hit a 5th time (a comment pasted mid-line ate move_sun/beams for EVERY shot):
   lintcomments.py now - run it before every render round.
+  Zone rounds r3-r7 (critic): summit 5 -> 6 -> 6 -> 6 -> 6.5; station 4 -> 5 -> 6 -> 6 -> 7. What moved it: the summit's
+  line of sight cleared of firs, cold self-light in the aerated water and the spray, SOFT spray = many overlapping
+  ellipsoids with a QUADRATIC_SPHERE gradient density (procedural density works in Cycles 5 here; constant ones showed
+  hard spheres/seams; volume_step_rate 4: falls 187 -> ~110 s, summit ~85 s), the falls shot's sun 205/30, camera 33 deg
+  off-axis and lower. Page v8 published (stage 5 page). Remaining (owner's review list): summit fall cold, not tied to
+  the gold light; both lips read as straight bars from afar; the ice columns beside the sheet don't read; a cardboard
+  ice-spire mountain at the station's top-left.
+  Run: SAVE5=1 blw -b out/s5/stage5_bridge.blend -P fallsite.py -P groundcheck.py -P light.py -- film summit,falls (~6 min)
