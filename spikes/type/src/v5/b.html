@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="uk" data-base="./" data-wheel>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<link rel="stylesheet" href="lib/fx.css">
+<style>
+/* Variant B «Глибина»: the render becomes a place you can lean into. Its depth map lets the frame move in true
+   parallax with the cursor (near trees slide, far ridges hold), snow falls through that depth and parts around
+   the cursor. On the summit the chapters are a rune rail: pointing at one pushes the view toward its real place
+   in the world and lights it. At the other stops the text is cut into stone tablets that turn toward you. */
+:root {
+  color-scheme: dark;
+  --night: #07080a;
+  --bone: #efe8dc;
+  --bone-dim: rgb(239 232 220 / .74);
+  --stone: rgb(18 19 22 / .72);
+  --gold: #e7b763;
+  --f-cap: 'Forum', Georgia, serif;
+  --f: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+html, body { background: var(--night); }
+body { color: var(--bone); font: 400 17px/1.45 var(--f); -webkit-font-smoothing: antialiased; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s; background: linear-gradient(to right, rgb(7 8 10 / .55), transparent 42%); }
+.bar { font: 400 13px/1 var(--f-cap); letter-spacing: .22em; text-transform: uppercase; }
+.mark { display: flex; gap: 10px; text-decoration: none; text-shadow: 0 1px 6px #000; }
+.mark span { font-family: 'Noto Sans Runic', serif; color: var(--gold); }
+.chip, .skip { border: 0; background: none; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none; font: 400 13px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 6px #000; }
+.chip:hover { border-color: var(--gold); }
+.dots { display: none; }
+.gate .door h1 { font: 400 clamp(40px, 6.4vw, 100px)/1 var(--f-cap); letter-spacing: .08em; text-transform: uppercase; }
+.gate .door p { font: 400 19px/1.4 var(--f); }
+.gate .door small { font: 400 12px/1 var(--f-cap); letter-spacing: .24em; text-transform: uppercase; color: rgb(239 232 220 / .5); }
+.gate .enter { padding: 14px 22px; background: rgb(231 183 99 / .16); border: 1px solid var(--gold); color: var(--bone); font: 400 13px/1 var(--f-cap); letter-spacing: .24em; text-transform: uppercase; }
+.gate .enter.alt { background: none; border-color: rgb(239 232 220 / .3); }
+
+/* summit: name, line, and the rune rail of chapters */
+.hero { position: absolute; left: max(clamp(24px, 6vw, 100px), env(safe-area-inset-left, 0px)); top: 50%; translate: 0 -46%; display: grid; gap: 16px; max-width: 520px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 2px 22px rgb(0 0 0 / .55); }
+.role { font: 400 13px/1.3 var(--f-cap); letter-spacing: .28em; text-transform: uppercase; color: var(--gold); }
+.hero h1 { margin: 0; font: 400 clamp(46px, 5.6vw, 92px)/.95 var(--f-cap); letter-spacing: .04em; text-transform: uppercase; }
+.hero p { margin: 0; font-size: 19px; line-height: 1.45; max-width: 40ch; }
+.rail { display: grid; gap: 2px; margin-top: 8px; }
+.rail a { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: baseline; padding: 9px 12px 9px 8px; text-decoration: none; transition: background .35s, padding .35s var(--ease); }
+.rail a i { font: normal 400 18px/1 'Noto Sans Runic', serif; color: var(--gold); text-align: center; }
+.rail a b { font: 400 18px/1.2 var(--f-cap); letter-spacing: .14em; text-transform: uppercase; }
+.rail a span { font: 500 15px/1 var(--f); color: var(--gold); }
+.rail a:hover, .rail a:focus-visible { background: radial-gradient(100% 120% at 0% 50%, rgb(231 183 99 / .28), transparent 70%); padding-left: 16px; outline: none; }
+.halo { position: fixed; z-index: 2; left: var(--x); top: var(--y); width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
+.halo.on { opacity: 1; }
+.halo::before { content: ''; position: absolute; left: -80px; top: -28px; width: 160px; height: 56px; border-radius: 50%; border: 2.5px solid rgb(255 224 170); box-shadow: 0 0 30px rgb(255 190 110 / .9), inset 0 0 20px rgb(255 190 110 / .5); animation: ring 2.2s var(--ease) infinite; }
+.halo::after { content: ''; position: absolute; left: -1.5px; bottom: 0; width: 3px; height: 26vh; background: linear-gradient(to top, #ffe6bd, rgb(255 210 150 / .4) 60%, transparent); box-shadow: 0 0 18px 4px rgb(255 180 100 / .55); }
+@keyframes ring { from { scale: .5; opacity: 1; } to { scale: 1.4; opacity: 0; } }
+.halo span { position: absolute; left: 14px; bottom: calc(26vh - 10px); white-space: nowrap; display: grid; gap: 4px; font: 400 15px/1 var(--f-cap); letter-spacing: .24em; text-transform: uppercase; color: #ffe2b4; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
+.halo span b { font: 400 28px/1 var(--f-cap); letter-spacing: .02em; color: #fff; }
+
+/* stone tablets */
+.st { position: absolute; inset: 0; display: grid; align-items: center; padding: 84px max(28px, env(safe-area-inset-right, 0px)) 40px max(clamp(24px, 6vw, 100px), env(safe-area-inset-left, 0px)); perspective: 1200px; }
+.tablet { width: min(620px, 100%); padding: 26px 30px 28px; display: grid; gap: 12px; backdrop-filter: blur(10px) saturate(1.1);
+  /* stone: a fine fractal grain over a dark slate, a lit top edge, a chiselled inner border */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .78 0 0 0 0 .74 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(170deg, rgb(44 44 46 / .82), rgb(16 17 19 / .86) 55%, rgb(10 10 12 / .9));
+  box-shadow: inset 0 1px 0 rgb(255 240 210 / .3), inset 0 0 0 1px rgb(239 232 220 / .14), inset 0 0 0 6px rgb(0 0 0 / .25), inset 0 0 0 7px rgb(239 232 220 / .1), 4px 4px 0 #0b0b0d, 8px 8px 0 #08080a, 0 40px 60px -30px #000;
+  transform: rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg)); transition: transform .8s var(--ease); }
+.tablet .k { font: 400 13px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+.tablet h2 { margin: 0; font: 400 clamp(34px, 3.4vw, 54px)/1 var(--f-cap); letter-spacing: .05em; text-transform: uppercase; }
+.tablet p { margin: 0; color: var(--bone-dim); }
+.rows { display: grid; margin-top: 4px; border-top: 1px solid rgb(239 232 220 / .16); }
+.row { display: grid; grid-template-columns: 7.6em 1fr; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid rgb(239 232 220 / .1); }
+.row strong { font: 400 21px/1.1 var(--f-cap); color: var(--gold); white-space: nowrap; }
+.row b { font: 700 16px/1.25 var(--f); }
+.row span { grid-column: 2; font-size: 14.5px; line-height: 1.4; color: var(--bone-dim); }
+.row:hover b { color: #fff; }
+.copy { cursor: pointer; border: 0; background: none; padding: 0; justify-self: start; font: 400 13px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+
+@media (max-width: 760px) {
+  .hero { left: 16px; right: 16px; top: auto; bottom: 20px; translate: none; } .hero h1 { font-size: 40px; } .hero p { font-size: 16px; }
+  .rail a { padding-block: 6px; } .rail a b { font-size: 15px; }
+  .st { align-items: end; padding: 70px 16px 18px; } .tablet { padding: 18px; } .row { grid-template-columns: 6.4em 1fr; } .row span { display: none; }
+  .veil { background: linear-gradient(to top, rgb(7 8 10 / .8), transparent 60%); }
+}
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<div aria-hidden="true">
+  <div class="halo" data-place="stones"><span><b data-i18n="p.n1.v"></b><i data-i18n="st.stones"></i></span></div><div class="halo" data-place="tower"><span><b data-i18n="proj.nfs.n"></b><i data-i18n="st.tower"></i></span></div>
+  <div class="halo" data-place="falls"><span><b data-i18n="proj.leyfall.n"></b><i data-i18n="st.falls"></i></span></div><div class="halo" data-place="portal"><span><b>ᛟ</b><i data-i18n="st.portal"></i></span></div>
+  <div class="halo" data-place="house"><span><b data-i18n="c.mail"></b><i data-i18n="st.house"></i></span></div>
+</div>
+<script>
+window.FX_OPTS = { torch: .55, snow: 1, parallax: 1.8 };
+window.RENDER = (id, el, t, data) => {
+  const { h } = window.FILM;
+  const RUNE = { stones: 'ᚲ', tower: 'ᛏ', falls: 'ᛈ', portal: 'ᛟ', house: 'ᚺ' };
+  if (data.kind === 'hero') {
+    el.append(h('div.hero', h('div.role', { 'data-rv': '' }, t('p.role')), h('h1', { 'data-decode': '' }, t('meta.title')), h('p', { 'data-rv': '' }, t('p.intro')),
+      h('nav.rail', ['stones', 'tower', 'falls', 'portal', 'house'].map((s) => h('a', { href: `#${s}`, 'data-go': s, 'data-rv': '', 'data-chime': '1' },
+        h('i', RUNE[s]), h('b', t(`st.${s}`)), h('span', ({ stones: t('p.n1.v'), tower: t('proj.nfs.n'), falls: t('proj.leyfall.n') })[s] || ''))))));
+    return;
+  }
+  const c = data.ch, tab = h('div.tablet', { 'data-tilt': '' });
+  tab.append(h('div.k', { 'data-rv': '' }, t(`ch.${c}.k`)), h('h2', { 'data-decode': '' }, t(`ch.${c}.t`)));
+  if (data.kind === 'about') tab.append(h('p', { 'data-rv': '' }, t('ch.4.d2')), h('div.rows', h('div.row', { 'data-rv': 'wipe' }, h('strong', t('lbl.since')), h('b', t('ch.4.d'))),
+    h('div.row', { 'data-rv': 'wipe' }, h('strong', 'Blender'), h('b', t('ch.4.site'))), h('div.row', { 'data-rv': 'wipe' }, h('strong', t('lbl.stack')), h('b', t('about.stack')))));
+  else if (data.kind === 'contact') tab.append(h('p', { 'data-rv': '' }, t('ch.5.d')), h('div.rows', [['c.mail.l', 'c.mail'], ['c.phone.l', 'c.phone'], ['c.github.l', 'c.github'], ['c.cv.l', 'c.cv']].map(([l, v]) =>
+    h('div.row', { 'data-rv': 'wipe', 'data-chime': '1' }, h('strong', t(l)), h('b', t(v))))), h('button.copy', { type: 'button', 'data-copy': t('c.mail') }, `${t('ui.copy')} ${t('c.mail')}`));
+  else tab.append(h('p', { 'data-rv': '' }, t(`ch.${c}.d`)), h('div.rows', data.items.map((p) => h('div.row', { 'data-rv': 'wipe', 'data-chime': '1' }, h('strong', t(`proj.${p}.n`)), h('b', t(`proj.${p}.t`)), h('span', t(`proj.${p}.d`))))));
+  el.append(h('div.st', tab));
+};
+</script>
+<!--include:_tail.html-->
+<script>
+(() => {
+  // the rail on the summit: pointing at a chapter pushes the view toward its place and lights it
+  const aim = (id) => {
+    if (document.documentElement.dataset.station !== 'summit') return;
+    window.WORLD.focus(id);
+    if (!id) return window.FX.focusPlace(null);
+    const p = window.WORLD.toScreen(window.WORLD.PLACES[id]);
+    window.FX.focusPlace([p.x / innerWidth, p.y / innerHeight]);
+  };
+  document.addEventListener('pointerover', (e) => { const a = e.target.closest('.rail a'); if (a) aim(a.dataset.go); });
+  document.addEventListener('pointerout', (e) => { const a = e.target.closest('.rail a'); if (a && !a.contains(e.relatedTarget)) aim(null); });
+  document.addEventListener('click', (e) => { const a = e.target.closest('.rail a'); if (a) { e.preventDefault(); aim(null); window.FILM.go(a.dataset.go); } });
+  // tablets turn a little toward the cursor
+  window.KT.onFrame((now, tr) => document.querySelectorAll('.station.here [data-tilt]').forEach((p) => {
+    const r = p.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    p.style.setProperty('--ry', `${((tr.x - cx) / innerWidth * 18).toFixed(2)}deg`); p.style.setProperty('--rx', `${(-(tr.y - cy) / innerHeight * 10).toFixed(2)}deg`);
+  }));
+  window.FILM.arrive.push(() => { window.FX.focusPlace(null); window.WORLD.focus(null); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<div class="film" aria-hidden="true">
+  <video id="v0" class="on" muted playsinline preload="auto" src="intro.mp4"></video>
+  <video id="v1" muted playsinline preload="auto"></video>
+  <img class="still" src="f900.jpg" alt="" decoding="async">
+</div>
+<div class="veil" aria-hidden="true"></div>
+<div class="gate" id="gate">
+  <div class="carve" aria-hidden="true">ᛞᛗᛁᛏᚱᛟ ᚲᚺᛖᚲᚨᛚᛁᚢᚲ ᛁᚠᛟᚲᛊᛈ ᚨᛁ ᛖᚾᚷᛁᚾᛖᛖᚱ ᚠᛟᚱᚷᛖ ᛊᚾᛟᚹ ᛗᛁᛞᚷᚨᚱᛞ ᛞᛗᛁᛏᚱᛟ ᚲᚺᛖᚲᚨᛚᛁᚢᚲ ᛁᚠᛟᚲᛊᛈ ᚨᛁ ᛖᚾᚷᛁᚾᛖᛖᚱ ᚠᛟᚱᚷᛖ ᛊᚾᛟᚹ ᛞᛗᛁᛏᚱᛟ ᚲᚺᛖᚲᚨᛚᛁᚢᚲ ᛁᚠᛟᚲᛊᛈ ᚨᛁ ᛖᚾᚷᛁᚾᛖᛖᚱ ᚠᛟᚱᚷᛖ</div>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="door">
+    <h1 data-i18n="meta.title"></h1>
+    <p data-i18n="gate.sub"></p>
+    <div class="go"><button type="button" class="enter" data-enter="sound" data-i18n="gate.sound"></button><button type="button" class="enter alt" data-enter="mute" data-i18n="gate.mute"></button></div>
+    <small data-i18n="gate.hint"></small>
+  </div>
+</div>
+<button class="skip" id="skip" type="button" data-i18n="ui.skip"></button>
+<header class="bar">
+  <a class="mark" href="#summit"><span aria-hidden="true">ᛁᚠᛟᚲᛊᛈ</span>ifoxp</a>
+  <span class="gap"></span>
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" id="snd" data-i18n="ui.sound"></button>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</header>
+<nav class="dots" id="dots" aria-label="Розділи"></nav>
+<main>
+  <section class="station" id="summit"></section>
+  <section class="station" id="stones"></section>
+  <section class="station" id="tower"></section>
+  <section class="station" id="falls"></section>
+  <section class="station" id="portal"></section>
+  <section class="station" id="house"></section>
+</main>
+<script src="lib/kinetic.js"></script>

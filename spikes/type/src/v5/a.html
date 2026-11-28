@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="uk" data-base="./" data-wheel>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tenor+Sans&family=Cormorant+Garamond:ital,wght@1,400;1,500;1,600&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<link rel="stylesheet" href="lib/fx.css">
+<style>
+/* Variant A «Смолоскип»: the title-card language of round 4 (the owner's best), now alive. The cursor is a torch:
+   it warms and lights the snow in the frame itself (a WebGL pass over the render, brighter on near things by the
+   frame's depth map), and the frame leans with it in depth. Titles decode out of runes when the camera stops;
+   credits wipe in behind a glowing caret. The wheel flies stop to stop; the wind muffles in flight. */
+:root {
+  color-scheme: dark;
+  --night: #07090c;
+  --pale: #f4efe6;
+  --pale-dim: rgb(244 239 230 / .78);
+  --gold: #f2c27e;
+  --caret: #ffd49a;
+  --f-cap: 'Tenor Sans', 'Gill Sans', system-ui, sans-serif;
+  --f-it: 'Cormorant Garamond', Georgia, serif;
+}
+html, body { background: var(--night); }
+body { color: var(--pale); font: 400 16px/1.5 var(--f-cap); -webkit-font-smoothing: antialiased; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s;
+  background: radial-gradient(70% 70% at 50% 54%, rgb(7 9 12 / .5), rgb(7 9 12 / .2) 65%, transparent); }
+.bar { font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; }
+.mark { display: flex; gap: 10px; text-decoration: none; letter-spacing: .3em; }
+.mark span { font-family: 'Noto Sans Runic', serif; letter-spacing: .25em; color: var(--gold); }
+.chip, .skip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none; font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: var(--pale); text-shadow: 0 1px 6px #000; }
+.chip:hover, .skip:hover { border-color: var(--gold); }
+.dots { color: var(--pale); font: 400 11px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 1px 6px #000; }
+.dots a[aria-current="true"] i { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 10px var(--gold); }
+.gate .door h1 { font: 400 clamp(40px, 7vw, 110px)/1 var(--f-cap); letter-spacing: .14em; text-transform: uppercase; }
+.gate .door p { font: italic 500 22px/1.3 var(--f-it); }
+.gate .door small { font: 400 11px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: rgb(244 239 230 / .5); }
+.gate .enter { padding: 14px 22px; background: none; border: 1px solid var(--gold); color: var(--pale); font: 400 12.5px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; }
+.gate .enter:hover { background: rgb(242 194 126 / .18); }
+.gate .enter.alt { border-color: rgb(244 239 230 / .3); }
+
+.card { position: absolute; inset: 0; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center;
+  padding: 96px max(24px, env(safe-area-inset-right, 0px)) 60px max(24px, env(safe-area-inset-left, 0px)); text-shadow: 0 1px 2px rgb(0 0 0 / .55), 0 2px 26px rgb(0 0 0 / .4); }
+.kicker { font: italic 600 clamp(19px, 1.6vw, 24px)/1 var(--f-it); color: #ffd79c; }
+.title { margin: 0; font: 400 clamp(44px, 8vw, 140px)/.95 var(--f-cap); text-transform: uppercase; letter-spacing: .12em; text-wrap: balance; }
+.title.s { font-size: clamp(34px, 5vw, 86px); }
+.rule { width: min(260px, 40vw); height: 1px; background: linear-gradient(to right, transparent, var(--gold), transparent); }
+.sub { max-width: 52ch; margin: 0; font: italic 500 clamp(19px, 1.6vw, 24px)/1.4 var(--f-it); }
+.credits { display: grid; gap: 10px; width: min(860px, 100%); margin-top: 4px; }
+.cr { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: baseline; }
+.cr .n { text-align: right; font: 400 clamp(18px, 1.6vw, 24px)/1 var(--f-cap); letter-spacing: .12em; color: var(--gold); white-space: nowrap; }
+.cr .w { text-align: left; display: grid; gap: 3px; }
+.cr b { font: 400 13px/1.2 var(--f-cap); letter-spacing: .26em; text-transform: uppercase; }
+.cr span { font: italic 500 17px/1.3 var(--f-it); max-width: 44ch; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 12px rgb(0 0 0 / .5); }
+.cr:hover b { color: var(--gold); }
+.more { margin: 0; font: italic 500 17px/1.4 var(--f-it); }
+.btns { display: flex; gap: 28px; margin-top: 8px; }
+.btns a { text-decoration: none; font: 400 12.5px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; padding-bottom: 6px; border-bottom: 1px solid var(--gold); }
+.copy { cursor: pointer; border: 0; background: none; font: italic 500 16px/1 var(--f-it); color: var(--gold); }
+.hint { position: fixed; z-index: 3; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; font: 400 11px/1 var(--f-cap); letter-spacing: .34em; text-transform: uppercase; color: var(--pale-dim); text-shadow: 0 1px 6px #000; transition: opacity .5s; }
+html.flying .hint, html.intro-on .hint, html.clean .hint { opacity: 0; }
+
+@media (max-width: 700px) {
+  .title { letter-spacing: .04em; font-size: 40px; } .title.s { font-size: 30px; }
+  .cr { grid-template-columns: 1fr; gap: 2px; } .cr .n, .cr .w { text-align: center; } .cr span { display: none; }
+}
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<div class="hint" aria-hidden="true" data-i18n="hud.next"></div>
+<script>
+window.FX_OPTS = { torch: 1.9, snow: .5, parallax: 1 };
+window.RENDER = (id, el, t, data) => {
+  const { h } = window.FILM;
+  const card = h('div.card');
+  const title = (tag, text) => h(tag, { 'data-decode': '' }, text);
+  const cr = (n, b, span) => h('div.cr', { 'data-rv': 'wipe', 'data-chime': '1' }, h('div.n', n), h('div.w', b ? h('b', b) : null, span ? h('span', span) : null));
+  if (data.kind === 'hero') {
+    card.append(h('div.kicker', { 'data-rv': '' }, t('p.role')), title('h1.title', t('meta.title')), h('div.rule', { 'data-rv': '' }),
+      h('div.credits', [1, 2, 3].map((n) => cr(t(`p.n${n}.v`), null, t(`p.n${n}.l`)))),
+      h('div.btns', { 'data-rv': '' }, h('a', { href: '#stones', 'data-chime': '1.2' }, t('p.cta.work')), h('a', { href: '#house', 'data-chime': '1.2' }, t('p.cta.cv'))));
+  } else if (data.kind === 'about') {
+    card.append(h('div.kicker', { 'data-rv': '' }, t('ch.4.k')), title('h2.title.s', t('ch.4.t')), h('div.rule', { 'data-rv': '' }), h('p.sub', { 'data-rv': '' }, t('ch.4.d2')),
+      h('div.credits', cr(t('lbl.since'), null, t('ch.4.d')), cr('Blender', null, t('ch.4.site')), cr(t('lbl.stack'), null, t('about.stack'))));
+  } else if (data.kind === 'contact') {
+    card.append(h('div.kicker', { 'data-rv': '' }, t('ch.5.k')), title('h2.title.s', t('ch.5.t')), h('div.rule', { 'data-rv': '' }), h('p.sub', { 'data-rv': '' }, t('ch.5.d')),
+      h('div.credits', cr(t('c.mail.l'), t('c.mail')), cr(t('c.phone.l'), t('c.phone')), cr(t('c.github.l'), t('c.github')), cr(t('c.cv.l'), t('c.cv'))),
+      h('button.copy', { type: 'button', 'data-copy': t('c.mail'), 'data-rv': '' }, `${t('ui.copy')} ${t('c.mail')}`));
+  } else {
+    const c = data.ch;
+    card.append(h('div.kicker', { 'data-rv': '' }, t(`ch.${c}.k`)), title('h2.title.s', t(`ch.${c}.t`)), h('div.rule', { 'data-rv': '' }), h('p.sub', { 'data-rv': '' }, t(`ch.${c}.d`)),
+      h('div.credits', data.items.map((p) => cr(t(`proj.${p}.n`), t(`proj.${p}.t`), t(`proj.${p}.d`)))),
+      data.more ? h('p.more', { 'data-rv': '' }, t('ch.1.more')) : null);
+  }
+  el.append(card);
+};
+</script>
+<!--include:_tail.html-->
+</body>
+</html>

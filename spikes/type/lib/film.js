@@ -44,7 +44,7 @@
   const FILM = (window.FILM = { ORDER, DATA, PROJ, t, h, current: 0, arrive: [] });
   // Element.append prints null as text; patch it once so the variants can pass optional children
   const ap = Element.prototype.append;
-  Element.prototype.append = function (...k) { return ap.apply(this, k.filter((x) => x != null && x !== false)); };
+  Element.prototype.append = function (...k) { return ap.apply(this, k.flat(Infinity).filter((x) => x != null && x !== false)); };
 
   // ---------- drawing the text ----------
   const dots = document.getElementById('dots');
@@ -76,6 +76,7 @@
     sections.forEach((s, i) => s.classList.toggle('here', i === FILM.current)); mark();
     root.classList.toggle('at-summit', FILM.current === 0 && !root.classList.contains('intro-on'));
     root.dataset.station = ORDER[FILM.current];
+    if (!shot) history.replaceState(null, '', `#${ORDER[FILM.current]}`);
     FILM.arrive.forEach((fn) => fn(ORDER[FILM.current]));
   };
   const hide = () => { sections.forEach((s) => s.classList.remove('here')); root.classList.remove('at-summit'); };
@@ -112,7 +113,7 @@
     await sleep(460); film.classList.remove('dissolve');
   }
   async function run() {
-    if (busy) return; busy = true; hide();
+    if (busy) return; busy = true; hide(); root.classList.add('flying');
     while (FILM.current !== target) {
       if (Math.abs(target - FILM.current) >= 3) { await dissolve(target); FILM.current = target; mark(); break; }
       const next = FILM.current + Math.sign(target - FILM.current);
@@ -120,7 +121,25 @@
       FILM.current = next; mark();
     }
     busy = false;
-    if (FILM.current !== target) run(); else show();
+    if (FILM.current !== target) run(); else { root.classList.remove('flying'); lockUntil = performance.now() + 220; show(); }
+  }
+  // the wheel as in a game: one notch is one flight to the next stop; trackpad inertia is swallowed while flying
+  let acc = 0, lockUntil = 0;
+  const go = (i) => { i = Math.max(0, Math.min(ORDER.length - 1, i)); scrollTo({ top: sections[i].offsetTop, behavior: 'instant' }); };
+  FILM.go = (id) => go(typeof id === 'number' ? id : ORDER.indexOf(id));
+  if ('wheel' in root.dataset) {
+    addEventListener('wheel', (e) => {
+      if (root.classList.contains('intro-on') || e.ctrlKey) return;
+      e.preventDefault();
+      if (busy || performance.now() < lockUntil) { acc = 0; return; }
+      acc += e.deltaY;
+      if (Math.abs(acc) > 25) { go(target + Math.sign(acc)); acc = 0; lockUntil = performance.now() + 400; }
+    }, { passive: false });
+    addEventListener('keydown', (e) => {
+      if (root.classList.contains('intro-on') || e.target.closest('input, textarea')) return;
+      const k = { ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1 }[e.key];
+      if (k) { e.preventDefault(); if (!busy) go(target + k); }
+    });
   }
 
   function start() {
@@ -132,7 +151,9 @@
       root.classList.remove('intro-on'); show(); return;
     }
     intro.addEventListener('ended', arrive); intro.addEventListener('error', arrive);
-    intro.play().catch(() => setTimeout(arrive, 300));
+    const play = () => intro.play().catch(() => setTimeout(arrive, 300));
+    // a gate in front of the film (it unlocks sound) holds the intro until the visitor enters
+    if (document.getElementById('gate') && !root.classList.contains('gate-open')) addEventListener('gate:open', play, { once: true }); else play();
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting || root.classList.contains('intro-on')) return;
       target = sections.indexOf(e.target); run();

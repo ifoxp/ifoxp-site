@@ -53,8 +53,9 @@ def main():
         (out / f.name).write_text(bake(src, d))
         print('baked', out / f.name)
     # each round freezes its own copy of the code, texts and frame, so older rounds keep working as they were
-    for sub in ('lib', 'i18n'):
-        shutil.copytree(HERE / sub, out / sub, dirs_exist_ok=True)
+    for sub in ('lib', 'i18n', 'depth'):
+        if (HERE / sub).exists():
+            shutil.copytree(HERE / sub, out / sub, dirs_exist_ok=True)
     shutil.copy2(FRAME, out / 'f900.jpg')
 
 

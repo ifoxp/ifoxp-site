@@ -106,3 +106,20 @@ The design chat's own log. The world session's log is `STATUS.md`; don't edit it
 - For our film page: wheel → snap flight (we have clips; an image sequence on canvas would scrub), text only at rest,
   speed-driven grain/aberration over the video, cursor parallax on the video layer, menu hover ↔ frame reaction,
   lowpass sound during flights, gate flashlight, hash route per station.
+
+## 2026-11-28 — round 5: a living layer over the film (s1spa-level interaction)
+
+- Owner: research everything, google new ideas, 3 new designs with s1spa's ideas, quality equal or better, in his theme;
+  rework the site if the pre-rendered 3D gets in the way.
+- Answer: keep the renders as the beauty layer; add `lib/fx.js` — one WebGL2 pass over the film (the playing clip or the
+  station still as a texture): depth parallax from `depth/<station>.png` (Depth Anything V2 Small, CPU, made in the
+  scratchpad; white = near), a cursor torch that relights by depth, 3 depths of procedural snow parted by the cursor,
+  a push-in toward a place (`FX.focusPlace`) with the rest dimmed, radial smear + chromatic split + grain by flight speed.
+- `lib/film.js`: `data-wheel` → one flight per wheel notch (threshold 25, lock while flying + 220 ms), arrows/PgDn;
+  `flying` class; `FILM.go(id)`; hash per station; waits for the gate. `lib/fxui.js`: gate flashlight + enter (unlocks
+  sound), WebAudio wind (brown noise, gusting band-pass) muffled by a low-pass while flying, hover chimes, text at rest
+  (`data-rv` blur-in / wipe with a caret, `data-decode` titles decoding out of runes).
+- Designs: B «Глибина» 8.5 (rune rail on the summit → push-in + beam + number on the real place; stone tablets with
+  grain and edges tilting to the cursor), A «Смолоскип» 8 (round 4's title cards alive, strong torch), C «Компас» 7
+  (compass bar of rune markers that turns with the flight, objective + codex).
+- Depth maps for the station posters are temporary (cube blockout); real renders need their own (or a Z pass).

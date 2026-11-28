@@ -214,5 +214,14 @@
   "inv.tree.fw": "Tools",
   "inv.tree.ai": "AI",
   "lbl.stack": "Stack",
-  "lbl.since": "Since 2022"
+  "lbl.since": "Since 2022",
+  "gate.sub": "Portfolio · AI agents and engineering tools",
+  "gate.sound": "Enter with sound",
+  "gate.mute": "Without sound",
+  "gate.hint": "Move the cursor to light the stone",
+  "ui.sound": "Sound",
+  "hud.goal": "Objective",
+  "hud.goal.v": "Get to know my work",
+  "hud.next": "Wheel — onward",
+  "hud.codex": "Entries"
 }

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="uk" data-base="./" data-wheel>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oranienbaum&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<link rel="stylesheet" href="lib/fx.css">
+<style>
+/* Variant C «Компас»: the page wears a quiet game HUD. A compass bar across the top carries a rune marker for
+   every stop; it turns as the camera flies and a marker click flies there. The current objective sits low left
+   and types itself in; the chapter's entries come in on the right like a codex. The frame is graded colder, the
+   flight smears and grains with speed, and the view leans with the cursor through the depth map. */
+:root {
+  color-scheme: dark;
+  --night: #06080b;
+  --frost: #eef3f6;
+  --frost-dim: rgb(238 243 246 / .72);
+  --gold: #e9bd6c;
+  --line: rgb(238 243 246 / .3);
+  --f-cap: 'Oranienbaum', Georgia, serif;
+  --f: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+html, body { background: var(--night); }
+body { color: var(--frost); font: 400 17px/1.45 var(--f); -webkit-font-smoothing: antialiased; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s;
+  background: linear-gradient(to top, rgb(6 8 11 / .6), transparent 38%), linear-gradient(to bottom, rgb(6 8 11 / .45), transparent 22%), linear-gradient(to left, rgb(6 8 11 / .45), transparent 40%); }
+.bar { font: 500 13px/1 var(--f); }
+.mark { display: flex; gap: 10px; text-decoration: none; letter-spacing: .1em; text-shadow: 0 1px 6px #000; }
+.mark span { font-family: 'Noto Sans Runic', serif; color: var(--gold); }
+.chip, .skip { border: 0; background: none; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none; font: 500 13px/1 var(--f); letter-spacing: .08em; color: var(--frost); text-shadow: 0 1px 6px #000; }
+.chip:hover { border-color: var(--gold); }
+.dots { display: none; }
+.gate .door h1 { font: 400 clamp(44px, 7vw, 112px)/1 var(--f-cap); }
+.gate .door p { font: 400 19px/1.4 var(--f); }
+.gate .door small { font: 500 12px/1 var(--f); letter-spacing: .12em; color: rgb(238 243 246 / .5); }
+.gate .enter { padding: 13px 22px; border: 1px solid var(--gold); background: rgb(233 189 108 / .14); color: var(--frost); font: 500 15px/1 var(--f); letter-spacing: .06em; }
+.gate .enter.alt { background: none; border-color: rgb(238 243 246 / .3); }
+
+/* the compass */
+.compass { position: fixed; z-index: 15; left: 50%; top: calc(18px + env(safe-area-inset-top, 0px)); translate: -50% 0; width: min(640px, 60vw); height: 54px; overflow: hidden;
+  -webkit-mask: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent); transition: opacity .6s; }
+.compass .line { position: absolute; left: 0; right: 0; top: 14px; height: 1px; background: var(--line); }
+.compass .ticks { position: absolute; left: 0; right: 0; top: 10px; height: 9px; background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 22px); }
+.compass .track { position: absolute; top: 0; left: 50%; height: 100%; translate: calc(var(--ci, 0) * -120px) 0; transition: translate 1.6s cubic-bezier(.65, 0, .35, 1); }
+.compass button { position: absolute; top: 2px; left: calc(var(--i) * 120px); translate: -50% 0; display: grid; justify-items: center; gap: 5px; border: 0; background: none; cursor: pointer; color: var(--frost); padding: 0; }
+.compass button i { width: 22px; height: 22px; display: grid; place-items: center; rotate: 45deg; border: 1px solid var(--frost-dim); background: rgb(6 8 11 / .5); font: normal 400 13px/1 'Noto Sans Runic', serif; }
+.compass button i span { rotate: -45deg; }
+.compass button small { font: 500 11px/1 var(--f); letter-spacing: .1em; white-space: nowrap; opacity: .0; transition: opacity .4s; text-shadow: 0 1px 4px #000; }
+.compass button.on i { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgb(233 189 108 / .6); }
+.compass button.on small, .compass button:hover small { opacity: 1; }
+.compass .needle { position: absolute; left: 50%; top: 0; width: 1px; height: 30px; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+html.intro-on .compass, html:not(.gate-open) .compass, html.clean .compass { opacity: 0; pointer-events: none; }
+
+/* objective low left, codex right */
+.hud { position: absolute; inset: 0; padding: 90px max(28px, env(safe-area-inset-right, 0px)) 34px max(28px, env(safe-area-inset-left, 0px)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 28px; align-items: end; }
+.obj { display: grid; gap: 10px; max-width: 560px; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 2px 20px rgb(0 0 0 / .5); }
+.obj .lab { display: flex; gap: 10px; align-items: center; font: 500 12px/1 var(--f); letter-spacing: .24em; text-transform: uppercase; color: var(--gold); }
+.obj .lab::before { content: ''; width: 9px; height: 9px; rotate: 45deg; border: 1px solid var(--gold); }
+.obj h1, .obj h2 { margin: 0; font: 400 clamp(44px, 5.6vw, 96px)/.95 var(--f-cap); letter-spacing: .06em; text-transform: uppercase; }
+.obj h2 { font-size: clamp(36px, 4.2vw, 70px); }
+.obj p { margin: 0; font-size: 19px; line-height: 1.45; max-width: 44ch; }
+.obj .btns { display: flex; gap: 12px; margin-top: 6px; }
+.obj .btns a { padding: 11px 16px; text-decoration: none; border: 1px solid var(--gold); background: rgb(233 189 108 / .14); font: 500 15px/1 var(--f); }
+.codex { display: grid; gap: 8px; align-self: end; }
+.codex .lab { font: 500 12px/1 var(--f); letter-spacing: .24em; text-transform: uppercase; color: var(--frost-dim); text-align: right; text-shadow: 0 1px 6px #000; }
+.entry { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; padding: 12px 16px; background: linear-gradient(to left, rgb(6 8 11 / .55), rgb(6 8 11 / .15)); border-right: 2px solid var(--gold); text-shadow: 0 1px 3px #000; }
+.entry strong { grid-row: span 2; font: 400 28px/1 var(--f-cap); color: var(--gold); white-space: nowrap; align-self: center; }
+.entry b { font: 700 17.5px/1.2 var(--f); }
+.entry span { font-size: 15px; line-height: 1.35; color: var(--frost); }
+.entry:hover { background: linear-gradient(to left, rgb(40 30 16 / .8), rgb(6 8 11 / .45)); }
+.copy { cursor: pointer; border: 0; background: none; padding: 0; justify-self: end; font: 500 14px/1 var(--f); color: var(--gold); }
+
+@media (max-width: 860px) {
+  .hud { grid-template-columns: 1fr; padding: 80px 16px 18px; gap: 14px; }
+  .entry span { display: none; } .entry { padding: 8px 10px; } .entry strong { font-size: 19px; }
+  .obj h1 { font-size: 36px; } .obj h2 { font-size: 30px; } .obj p { font-size: 15.5px; } .obj { gap: 8px; }
+  .compass { width: 92vw; top: calc(52px + env(safe-area-inset-top, 0px)); }
+}
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<nav class="compass" id="compass" aria-label="Компас"><div class="line"></div><div class="ticks"></div><div class="track" id="track"></div><div class="needle"></div></nav>
+<script>
+window.FX_OPTS = { torch: .7, snow: .6, parallax: 1.3, grade: .12 };
+window.RENDER = (id, el, t, data) => {
+  const { h } = window.FILM;
+  const hud = h('div.hud'), obj = h('div.obj'), codex = h('div.codex');
+  if (data.kind === 'hero') {
+    obj.append(h('div.lab', { 'data-rv': '' }, t('p.role')), h('h1', { 'data-decode': '' }, t('meta.title')), h('p', { 'data-rv': '' }, t('p.intro')),
+      h('div.btns', { 'data-rv': '' }, h('a', { href: '#stones', 'data-chime': '1' }, t('p.cta.work')), h('a', { href: '#house', 'data-chime': '1' }, t('p.cta.cv'))));
+    codex.append(h('div.lab', { 'data-rv': '' }, t('hud.codex')), [1, 2, 3].map((n) => h('div.entry', { 'data-rv': 'wipe', 'data-chime': '1' }, h('strong', t(`p.n${n}.v`)), h('b', t(`p.n${n}.l`)))));
+  } else {
+    const c = data.ch;
+    obj.append(h('div.lab', { 'data-rv': '' }, `${t('hud.goal')} · ${t(`ch.${c}.k`)}`), h('h2', { 'data-decode': '' }, t(`ch.${c}.t`)), h('p', { 'data-rv': '' }, t(c === 4 ? 'ch.4.d2' : c === 5 ? 'ch.5.d' : `ch.${c}.d`)));
+    codex.append(h('div.lab', { 'data-rv': '' }, t('hud.codex')));
+    if (data.items) codex.append(data.items.map((p) => h('div.entry', { 'data-rv': 'wipe', 'data-chime': '1' }, h('strong', t(`proj.${p}.n`)), h('b', t(`proj.${p}.t`)), h('span', t(`proj.${p}.d`)))));
+    else if (data.kind === 'about') codex.append(h('div.entry', { 'data-rv': 'wipe' }, h('strong', t('lbl.since')), h('b', t('ch.4.d'))), h('div.entry', { 'data-rv': 'wipe' }, h('strong', 'Blender'), h('b', t('ch.4.site'))), h('div.entry', { 'data-rv': 'wipe' }, h('strong', t('lbl.stack')), h('b', t('about.stack'))));
+    else codex.append([['c.mail.l', 'c.mail'], ['c.phone.l', 'c.phone'], ['c.github.l', 'c.github'], ['c.cv.l', 'c.cv']].map(([l, v]) => h('div.entry', { 'data-rv': 'wipe', 'data-chime': '1' }, h('strong', t(l)), h('b', t(v)))), h('button.copy', { type: 'button', 'data-copy': t('c.mail') }, `${t('ui.copy')} ${t('c.mail')}`));
+  }
+  hud.append(obj, codex); el.append(hud);
+};
+</script>
+<!--include:_tail.html-->
+<script>
+(() => {
+  const { ORDER, t } = window.FILM;
+  const RUNE = { summit: 'ᛞ', stones: 'ᚲ', tower: 'ᛏ', falls: 'ᛈ', portal: 'ᛟ', house: 'ᚺ' };
+  const track = document.getElementById('track'), compass = document.getElementById('compass');
+  const draw = () => {
+    track.textContent = '';
+    ORDER.forEach((id, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--i', i); b.dataset.id = id; b.dataset.chime = '1.3';
+      const di = document.createElement('i'), sp = document.createElement('span'); sp.textContent = RUNE[id]; di.append(sp);
+      const s = document.createElement('small'); s.textContent = t(`st.${id}`); b.append(di, s);
+      b.addEventListener('click', () => window.FILM.go(id)); track.append(b);
+    });
+  };
+  // the compass turns toward where the camera is going, the moment the flight starts
+  const point = (id) => { const i = ORDER.indexOf(id); compass.style.setProperty('--ci', i); track.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.id === id)); };
+  window.FILM.arrive.push(point);
+  addEventListener('scroll', () => { const i = Math.round(scrollY / innerHeight); if (ORDER[i]) point(ORDER[i]); }, { passive: true });
+  const ready = window.KT.hooks.ready, swap = window.KT.hooks.swap;
+  window.KT.hooks.ready = () => { ready(); draw(); point(document.documentElement.dataset.station || 'summit'); };
+  window.KT.hooks.swap = (apply) => swap(apply).then(() => { draw(); point(document.documentElement.dataset.station); });
+})();
+</script>
+</body>
+</html>
