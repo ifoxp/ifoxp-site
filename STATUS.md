@@ -699,3 +699,6 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   Render time varies 106-480 s for frame 900 (PC load?) - watch it. Open: far skyline still a picket line, crown
   snow barely reads, river pale from afar, house smoke, portal base. Shown on the site:
   https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 v7 (f900.jpg over the blockout at the summit + «Сховати текст»).
+- OWNER RULE (2026-11-28): light and atmosphere may differ per shot - the flight's frames and the menu/station
+  stills are rendered separately, so an effect can be on in the flight and off in the menu (first use: the wood's
+  sun shafts 'shafts*' hidden for 'summit' in light.py). «такий фокус можна по всюду юзати».
