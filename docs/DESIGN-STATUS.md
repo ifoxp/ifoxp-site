@@ -88,3 +88,21 @@ The design chat's own log. The world session's log is `STATUS.md`; don't edit it
   outlined pull figure) 7.5; B «У просторі» (planes in depth, signs with thickness, set turns with the cursor) 7;
   E «Інвентар» (character sheet, tiered item cards, achievement toast, skill tree, quest) 7.
 - Published as round 4 (clips copied server side from the reference artifact; rounds 1–3 kept below).
+
+## 2026-11-28 — study: s1spa.dev (the owner's reference for interaction)
+
+- One three.js scene (0.160, no framework); motion mostly in vertex shaders, one loop sets uniforms.
+- Wheel hijacked into stop-to-stop "flights": deltaY sums to 25 → one step; 220 ms lock after a flight eats trackpad
+  inertia; cosine ease, duration clamp(1000 + dist·5, 1300, 2400) ms; camera path = centripetal Catmull-Rom for
+  position and look-at, look-at lags (damp rate 6). `damp(a,b,r,dt)=a+(b-a)(1-e^(-r·dt))` everywhere.
+- Text panels only at rest (within 0.36 of a stop): opacity + blur(8px)→0 + translateX(-24px), cubic-bezier(.16,1,.3,1);
+  clip-path wipe with a glowing caret; typing with the untyped tail `visibility:hidden`; scramble 45 ms per glyph.
+- Mouse: camera parallax ±1.6/±0.9 smoothed (rate 3), off after 2.5 s idle; ground ripple and wall bulge at the cursor
+  ray; hover on 3D objects turns the camera toward them and wakes them; HTML link hover drives the same 3D reaction.
+- Post: bloom + one pass (band glitch, radial chromatic aberration, scanlines, grain, vignette); glitch strength =
+  camera speed. Sound: ambient through a lowpass that drops to ~800 Hz while passing the wall; synth blips on hover.
+- Gate: fake progress to 92% while compiling; cursor flashlight via CSS vars + mask; the enter click unlocks audio.
+- Perf: DPR cap 1.5, adaptive DPR/effects by fps every 3 s, reduced-motion runs time at 0.35x.
+- For our film page: wheel → snap flight (we have clips; an image sequence on canvas would scrub), text only at rest,
+  speed-driven grain/aberration over the video, cursor parallax on the video layer, menu hover ↔ frame reaction,
+  lowpass sound during flights, gate flashlight, hash route per station.
