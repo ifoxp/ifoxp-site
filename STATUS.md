@@ -631,3 +631,22 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   (grass clumps too small from 3 m over the water) -> next: bigger elements on the slopes (fir groups, rock outcrops,
   snags), the snow hill at k573 (old profile near the bridge's bend), the passes' gold haze is heavy, the tunnel spur
   reads as a smooth dome from the side (craggier top). Then: the climb/summit, the stations' surroundings.
+
+## OWNER'S PLAN for the rest of stage 5 (2026-11-28, replaces "step 3 zone by zone")
+1. Frame 900 (the summit vista = the site's main-menu background): show its framing, owner OKs the angle.
+2. The river: a FAST, rough river, not a calm ribbon. Refs (private, never commit):
+   AllInfoProjects/Реф/{D4050C42-...}.png - a churning turquoise torrent between steep dark banks, white water over
+   the whole width, standing waves; and at moments {E06E19DA-...}.png - a shallow mountain stream over a boulder bed,
+   white water broken around many wet rocks, rocky shores.
+3. Fill the world seen in frame 900 so it looks good from the height. Show it on the site artifact
+   https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 : add the pre-rendered frame (Full HD 1920x1080) as the main
+   menu's background WITHOUT changing anything else, plus a toggle that hides the hero card (name, text, buttons) so
+   the owner can look at the whole frame.
+4. When frame 900 is approved: render every 30th frame from frame 1 (30 stills of the 30 s flight), the owner reviews;
+   every still must be full of detail (use the kits we already built). Grass etc. only where the camera passes close,
+   not where it never comes near.
+5. Then the full flight render. Later: the fly-off frames when the mouse turns the view (more than 900 frames).
+RENDER NOTE (owner): render only what the camera sees, keep the shadows of things behind it. Cycles: Simplify >
+Culling > Camera Culling (+ Distance Culling) with a margin, enabled per object (cycles culling flags) ONLY on small
+scatter (grass, shrubs, small rocks, debris) whose shadows don't matter off-frame; big casters (trees, cliffs,
+buildings) stay unculled so their shadows still fall into the frame. Measure the gain on a few k-frames.
