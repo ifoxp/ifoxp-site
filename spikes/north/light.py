@@ -129,6 +129,7 @@ if os.environ.get('NOVOL'):                                         # profiling:
 if os.environ.get('NOCOMP'): sc.render.use_compositing = False
 if os.environ.get('NOCLEAN') and 'clean' in sc.view_layers: atmos.dfog = lambda sc_, k: None; sc.view_layers['clean'].use = False
 sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
+if os.environ.get('RES'): sc.render.resolution_x, sc.render.resolution_y = map(int, os.environ['RES'].split('x'))   # RES=1920x1080: the site's Full HD frame
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
