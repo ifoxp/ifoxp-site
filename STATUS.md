@@ -717,3 +717,12 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   frame, upper left over the card) - G:/Claude/кадри/кадр900_v8_сонце_гори_ближче.jpg, on the site v9. 737 s to render
   (v7 240 s): check the VRAM before the flight. Left to fix: a pale diagonal streak in the top-left corner, a dark
   wisp at the left edge, a dark puff right of the tower.
+- FRAME 900 v9 (2026-11-28): CLEAN_SKY=.85 SKY_SOFT=0 - atmos.grade lays the environment pass (the sky as the camera
+  sees it, no air in front) over the sky, masked by that pass itself (bright on sky, 0 on surfaces), eroded 3 px and
+  softened 2 px (a Depth mask salted the ranges seen through fog; the raw edge drew a dark line round them). Crisp
+  clouds, the valley fog untouched. Full command (2560x1440):
+  CLEAN_SKY=.85 SKY_SOFT=0 RANGE_PULL=.45 RANGE_LOW=.28 RIDGE_K=.6 SUN_AZ=8 SAMPLES=24|48 VISTA=-150.1,34.0,70,24,-9
+  SUMMIT_LENS=20 SUMMIT_PITCH=0 RES=2560x1440 CLEAR_TO=-118.5,316.5,39.5 blw -b out/s5/stage5_fill.blend
+  -P ranges.py -P vista.py -P clearline.py -P lenshide.py -P light.py -- film summit
+  Still to fix: a pale wedge in the top-left corner, a dark wisp at the left edge (~y 200), a dark puff right of
+  the tower; render time 135-430 s at 24 spp (unstable: VRAM).

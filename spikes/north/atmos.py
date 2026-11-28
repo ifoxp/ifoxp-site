@@ -151,6 +151,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
     Depth pass; the sky itself untouched), then Fog Glow bloom, teal shadows and gold lights (lift / gain, mids neutral),
     a little less saturation, a soft vignette and a trace of dispersion."""
     vl = sc.view_layers[0]; vl.use_pass_z = True                          # depth to the first surface (the Mist pass counts volume scatter: noise)
+    if os.environ.get('CLEAN_SKY'): vl.use_pass_environment = True        # the sky as the camera sees it, for CLEAN_SKY below
     ng = bpy.data.node_groups.new('grade', 'CompositorNodeTree'); sc.compositing_node_group = ng; sc.render.use_compositing = True
     ng.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N = ng.nodes.new; L = ng.links.new
     def math_(op, a, b=None):
@@ -182,6 +183,21 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
     try: sock(skm, 'Size').default_value = (3, 3)
     except Exception as e: print('sky mask blur', e)
     img = mix([o for o in skm.outputs if o.type in ('RGBA', 'VALUE')][0], img, [o for o in sb.outputs if o.type == 'RGBA'][0])
+    if os.environ.get('CLEAN_SKY'):                                         # the owner: crisp clouds over the fog - the sky put in front of the air (the
+        env_ = next((o for o in rl.outputs if o.name in ('Env', 'Environment')), None)   # environment pass, no volume between), CLEAN_SKY of it on the sky's pixels
+        if env_:                                                            # the mask from the sky pass itself: bright where the camera sees sky, 0 on any surface, its edges
+            bw_ = N('CompositorNodeRGBToBW'); L(env_, bw_.inputs[0])            # antialiased (the Depth mask salted the ranges seen through the fog)
+            de_ = N('CompositorNodeDilateErode'); L(math_('MINIMUM', math_('MULTIPLY', bw_.outputs[0], 30.0), 1.0), de_.inputs[0])   # pulled 3 px off every silhouette: the edge
+            for k_, v_ in (('Size', -3), ('distance', -3)):                     # pixels (sky x coverage) drew a dark line round the ranges
+                try: sock(de_, k_).default_value = v_
+                except Exception:
+                    try: setattr(de_, k_, v_)
+                    except Exception as e: print('atmos erode', k_, e)
+            sm_ = N('CompositorNodeBlur'); L(de_.outputs[0], sm_.inputs['Image'])
+            try: sock(sm_, 'Size').default_value = (2, 2)
+            except Exception as e: print('atmos erode blur', e)
+            img = mix(math_('MULTIPLY', [o for o in sm_.outputs if o.type in ('RGBA', 'VALUE')][0], float(os.environ['CLEAN_SKY'])), img, env_)
+        else: print('atmos: no environment pass', [o.name for o in rl.outputs], flush=True)
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
     for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not
         try: sock(gl, n_).default_value = v_
