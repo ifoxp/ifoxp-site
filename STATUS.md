@@ -726,3 +726,6 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   -P ranges.py -P vista.py -P clearline.py -P lenshide.py -P light.py -- film summit
   Still to fix: a pale wedge in the top-left corner, a dark wisp at the left edge (~y 200), a dark puff right of
   the tower; render time 135-430 s at 24 spp (unstable: VRAM).
+- OWNER 2026-11-28: frame 900 v9 accepted («Гарно, мені подобається»). Next (plan step 4): fix the corner wedge and
+  the left wisp, end the route on the В3 camera, cut VRAM/time (LOD2 far firs, culling of small scatter), then render
+  every 30th frame of the flight at Full HD for review.
