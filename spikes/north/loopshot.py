@@ -14,8 +14,9 @@ if os.environ.get('LOOP_BORDER'):                                         # pixe
     sc.render.use_border = True; sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x = x0 / W_, x1 / W_; sc.render.border_min_y, sc.render.border_max_y = 1 - y1 / H_, 1 - y0 / H_
 sc.frame_start, sc.frame_end = 0, n - 1
-sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'
-sc.render.ffmpeg.constant_rate_factor = 'HIGH'; sc.render.fps = 30
+sc.render.image_settings.media_type = 'VIDEO'                             # Blender 5: video is a media type before it is a format
+sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.audio_codec = 'NONE'
+sc.render.ffmpeg.constant_rate_factor = 'HIGH'; sc.render.ffmpeg.gopsize = 10; sc.render.fps = 30
 out = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 'loop', os.environ.get('LOOP_NAME', 'loop') + '_')
 os.makedirs(os.path.dirname(out), exist_ok=True); sc.render.filepath = out
 print(f'LOOPSHOT froze {frozen} actions; {n} frames to {out}', flush=True)
