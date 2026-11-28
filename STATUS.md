@@ -11,11 +11,22 @@ Read this first in every new session. Keep it short and current; update it befor
 - Snowy boulders (critic 7/10 after 5 rounds, shown to owner 2026-11-25, owner: «ок, давай далі»): https://claude.ai/artifact/XARVvmhqWosgeYJkjSiE4c
 - GoW reference photos: `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/gow/` (private, never commit/publish). Downscaled PNGs were made on the PC in `~/gow/out`.
 
-## The PC (all rendering)
-- ssh `pc-render`; work dir `~/ff` (copy scripts there with scp); assets `~/ff/models/<asset>/` (Poly Haven .blend via `~/ff/models/get.py <asset...>`; `RES=2k` → `<asset>_2k/`, used for near-camera props), textures `~/ff/tex`, HDRIs `~/ff/hdri`, real elevation tiles `~/ff/dem`.
-- Run Blender via `~/ff/bl` (wrapper: OpenGL through D3D12 → RTX 5070). Cycles uses CUDA (`use_gpu()` in lib.py; OptiX fails). nvidia-smi: `/usr/lib/wsl/lib/nvidia-smi`.
-- Contact sheets: `kit.sheet` (no PIL on the PC or here; it tiles with numpy inside Blender). Renders land in `~/ff/out/kit/`; a 12-variant sheet takes ~10 s.
-- Pitfalls met: comments pasted into code lines broke links (black fog, black frames); procedural-density volumes black out Cycles 5 — use constant densities; settings blocks must come after the code that would overwrite them; never `pkill -f` a pattern that matches your own ssh command.
+## The PC (all rendering) — GPU ONLY, check every run
+- ssh `pc-render`. Blender = NATIVE WINDOWS Blender 5.0.1 through the wrapper `~/ff/blw` (runs
+  G:/Claude/blender/.../blender.exe from G:/Claude/ff; passes env vars via WSLENV — a NEW env var a script reads must be
+  added to the `for n in ...` list in ~/ff/blw or Blender never sees it). Cycles = OptiX on the RTX 5070 (`lib.use_gpu()`
+  aborts without the card). The old WSL wrapper `~/ff/bl` (CUDA) is obsolete.
+- Scripts live in G:/Claude/ff = /mnt/g/Claude/ff: copy with `scp -q file pc-render:/mnt/g/Claude/ff/`; outputs in
+  /mnt/g/Claude/ff/out/<light|arch|s5|...>, fetch with scp. Assets: models/, tex/, hdri/ (kloppenheim_06_puresky), dem/.
+- Every run: (1) no stray Blender first: `/mnt/c/Windows/System32/tasklist.exe | grep -i blender` (kill with
+  taskkill.exe /IM blender.exe /F; a stopped ssh does NOT stop Windows Blender); (2) the log must show
+  `RENDER ON NVIDIA GeForce RTX 5070`; (3) times: zone vistas 16-22 s, forest pass ~31 s, stage-5 stations 20-70 s,
+  building sheets 25-110 s; 2x that = something wrong -> PROFILE=1 (light.py) shows where; GPU idle at ~5 % = CPU work
+  (unbaked modifiers re-evaluated per frame -> bake them). nvidia-smi: /usr/lib/wsl/lib/nvidia-smi.
+- Images: `blw -b -P tojpg.py -- <outdir> <png...>` (no PIL anywhere); contact sheets via kit.sheet (numpy in Blender).
+- Pitfalls met: a comment pasted MID-LINE swallows the rest of the statements (hit 4x: unlinked emission/desat, NameError)
+  — comments only at the very end of a line; procedural-density volumes black out Cycles 5; never `pkill -f` a pattern
+  matching your own ssh command.
 
 ## Decisions (owner)
 - Site = scroll-driven film in our own God-of-War-like Midgard (never copy the game). Intro + 6 stations: summit/hero → rune stones (Kness) → tower forge (Systems) → falls ruins (Games) → portal (About) → house (CV/contacts). 3D islands shelved.
