@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@400;500;600&family=Spectral:ital,wght@0,300;0,400;1,300&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<style>
+/* Variant B «Мапа світу»: the frame is a map you can read. Each chapter is a marker standing on its real place
+   (the stones, the tower, the falls, the portal planks, the hut). Markers wake as the cursor comes near:
+   the rune glows, the label opens into a short card. The world drifts a little with the cursor. */
+:root {
+  color-scheme: dark;
+  --night: #080a0d;
+  --snow: #f2efe9;
+  --snow-dim: #b3ada4;
+  --ink-glass: rgb(8 10 13 / .62);
+  --amber: #f2b35c;
+  --f-cap: 'Cormorant SC', 'Cormorant', Georgia, serif;
+  --f-text: 'Spectral', Georgia, serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--night); color: var(--snow); font: 400 16px/1.55 var(--f-text); -webkit-font-smoothing: antialiased; }
+a, button { color: inherit; font: inherit; }
+:focus-visible { outline: 1px solid var(--amber); outline-offset: 4px; }
+
+/* the world and its markers move together (parallax) */
+.world { position: fixed; inset: -2%; translate: calc((var(--vx, 50vw) - 50vw) * -.02) calc((var(--vy, 50vh) - 50vh) * -.02); transition: translate 1.4s var(--ease); }
+.world img { position: absolute; inset: 2%; width: 96.15%; height: 96.15%; object-fit: cover; object-position: 50% 30%; }
+.world .lamp { position: absolute; inset: 0; mix-blend-mode: soft-light; pointer-events: none;
+  background: radial-gradient(circle 22vmax at calc(var(--vx, -50%) + 2%) calc(var(--vy, -50%) + 2%), rgb(255 215 160 / calc(.45 * var(--torch))), transparent 70%); }
+.world .shade { position: absolute; inset: 0; pointer-events: none; transition: opacity .6s;
+  background: linear-gradient(to bottom, rgb(8 10 13 / .55), transparent 26%), linear-gradient(to top, rgb(8 10 13 / .5), transparent 22%); }
+html[data-focus] .world .dim { opacity: .5; }
+.world .dim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; background: rgb(8 10 13 / .3); }
+.markers { position: absolute; inset: 2%; }
+
+/* a marker: a stem standing on the place, a rune diamond on top, a label beside it */
+.mk { --k: 0; --stem: 90px; position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; }
+.mk .foot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--snow);
+  box-shadow: 0 0 0 calc(3px + 6px * var(--k)) rgb(242 179 92 / calc(.15 + .25 * var(--k))), 0 0 calc(10px + 20px * var(--k)) rgb(242 179 92 / calc(.6 * var(--k))); }
+.mk .stem { position: absolute; left: -.5px; bottom: 0; width: 1px; height: var(--stem); background: linear-gradient(to top, rgb(242 239 233 / .9), rgb(242 239 233 / .35)); }
+.mk .pin {
+  position: absolute; left: 0; bottom: var(--stem); translate: -50% 50%; display: grid; place-items: center;
+  width: calc(30px + 10px * var(--k)); height: calc(30px + 10px * var(--k)); cursor: pointer; background: none; border: 0; padding: 0;
+}
+.mk .pin::before { content: ''; position: absolute; inset: 15%; rotate: 45deg; border: 1px solid rgb(242 239 233 / calc(.6 + .4 * var(--k)));
+  background: rgb(8 10 13 / calc(.55 + .2 * var(--k))); box-shadow: 0 0 calc(24px * var(--k)) rgb(242 179 92 / calc(.8 * var(--k))); }
+.mk .pin span { position: relative; font: 400 calc(14px + 4px * var(--k))/1 var(--f-rune);
+  color: color-mix(in oklab, var(--amber) calc(100% * var(--k)), var(--snow)); text-shadow: 0 0 calc(12px * var(--k)) rgb(255 170 80 / var(--k)); }
+.mk .label {
+  position: absolute; bottom: var(--stem); translate: 0 50%; left: 26px; width: max-content; max-width: min(320px, 60vw);
+  display: grid; gap: 3px; padding: 8px 14px; pointer-events: none;
+  background: linear-gradient(to right, rgb(8 10 13 / calc(.55 * var(--open))), rgb(8 10 13 / calc(.25 * var(--open))) 75%, transparent);
+  border-top: 1px solid rgb(242 179 92 / calc(.8 * var(--open)));
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 0 4px rgb(0 0 0 / .8), 0 0 14px rgb(0 0 0 / .8), 0 2px 24px rgb(0 0 0 / .7);
+}
+.mk.left .label { left: auto; right: 26px; text-align: right; background: linear-gradient(to left, rgb(8 10 13 / calc(.55 * var(--open))), rgb(8 10 13 / calc(.25 * var(--open))) 75%, transparent); }
+.mk .place { font: 600 14px/1.2 var(--f-cap); letter-spacing: .16em; color: #ffe2b8; }
+.mk .title { font: 600 calc(20px + 6px * var(--k))/1.1 var(--f-cap); letter-spacing: .05em; color: var(--snow); }
+.mk .more { display: grid; gap: 4px; max-height: calc(160px * var(--open)); overflow: hidden; opacity: var(--open); }
+.mk .more strong { font: 600 26px/1 var(--f-cap); color: var(--amber); }
+.mk .more p { margin: 0; font: 300 14.5px/1.45 var(--f-text); color: var(--snow); max-width: 30ch; }
+.mk { --open: clamp(0, calc((var(--k) - .45) * 3), 1); }
+.mk, .mk * { transition: none; }
+html[data-focus] .mk:not(.on) { opacity: .55; }
+.mk { transition: opacity .5s; }
+
+/* the header and the corner instruments */
+.head { position: fixed; top: calc(26px + env(safe-area-inset-top, 0px)); left: max(28px, env(safe-area-inset-left, 0px)); display: grid; gap: 6px; max-width: min(520px, calc(100% - 56px)); }
+.head h1 { margin: 0; font: 500 clamp(30px, 3vw, 44px)/1 var(--f-cap); letter-spacing: .1em; text-shadow: 0 2px 14px rgb(0 0 0 / .5); }
+.head .role { font: italic 300 17px/1.35 var(--f-text); color: var(--snow); text-shadow: 0 1px 8px rgb(0 0 0 / .7); }
+.head .hint { margin-top: 8px; display: flex; gap: 10px; align-items: center; font: 500 12px/1 var(--f-cap); letter-spacing: .24em; color: var(--snow-dim); }
+.head .hint::before { content: ''; width: 9px; height: 9px; rotate: 45deg; border: 1px solid var(--amber); }
+.legend { position: fixed; left: max(28px, env(safe-area-inset-left, 0px)); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 16px; align-items: center;
+  font: 500 12px/1.3 var(--f-cap); letter-spacing: .2em; color: var(--snow-dim); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
+.legend svg { width: 54px; height: 54px; color: var(--snow); }
+.legend text { font: 400 9px var(--f-rune); fill: currentColor; }
+.top { position: fixed; top: calc(22px + env(safe-area-inset-top, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); display: flex; gap: 18px; }
+.chip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none;
+  font: 500 13px/1 var(--f-cap); letter-spacing: .22em; color: var(--snow); text-shadow: 0 1px 6px rgb(0 0 0 / .7); }
+.chip:hover { border-color: var(--amber); }
+
+.swap .mk .label, .swap .head { opacity: 0; transition: opacity .3s; }
+html.clean .markers, html.clean .head, html.clean .legend, html.clean .world .shade, html.clean .top > :not([data-hide]) { opacity: 0; pointer-events: none; }
+.markers, .head, .legend, .top > * { transition: opacity .6s; }
+
+/* phones: the world is wider than the screen; a compass of runes pans it to each place */
+.compass { display: none; }
+@media (max-width: 760px) {
+  .world { inset: 0 auto 0 0; width: calc(100lvh * 2560 / 1440); translate: var(--panx, 0px) 0; transition: translate .9s var(--ease); }
+  .world img, .markers { inset: 0; width: 100%; height: 100%; }
+  .compass { position: fixed; left: 50%; translate: -50% 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; padding: 6px;
+    background: rgb(8 10 13 / .5); backdrop-filter: blur(8px); border-top: 1px solid rgb(242 179 92 / .5); }
+  .compass button { width: 48px; height: 44px; background: none; border: 0; font: 400 20px/1 var(--f-rune); color: var(--snow); cursor: pointer; }
+  .compass button.on { color: var(--amber); text-shadow: 0 0 12px rgb(255 170 80 / .8); }
+  .head { top: calc(64px + env(safe-area-inset-top, 0px)); }
+  .head .hint { display: none; }
+  .mk .label { max-width: 52vw; padding: 6px 9px; }
+  .mk .title { font-size: calc(15px + 3px * var(--k)); }
+  .mk .place { display: none; }
+  .mk .more p { font-size: 13px; }
+  .legend { display: none; }
+  .top .back { display: none; }
+  .head h1 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { .world { translate: none; transition: none; } }
+@media (max-aspect-ratio: 4/5) { [data-frame] { object-position: 64% 30% !important; } }
+</style>
+</head>
+<body>
+<div class="world" aria-hidden="false">
+  <img data-frame src="f900.jpg" alt="" decoding="async">
+  <div class="lamp"></div><div class="dim"></div><div class="shade"></div>
+  <div class="markers">
+    <div class="mk" data-place="stones" style="--stem: 70px">
+      <span class="foot"></span><span class="stem"></span>
+      <button class="pin" type="button" data-i18n-attr="aria-label:nav.stones.t"><span aria-hidden="true">ᚲ</span></button>
+      <div class="label"><span class="place" data-i18n="nav.stones.p"></span><span class="title" data-i18n="nav.stones.t"></span>
+        <div class="more"><strong data-i18n="nav.stones.n"></strong><p data-i18n="nav.stones.d"></p></div></div>
+    </div>
+    <div class="mk left" data-place="tower" style="--stem: 56px">
+      <span class="foot"></span><span class="stem"></span>
+      <button class="pin" type="button" data-i18n-attr="aria-label:nav.tower.t"><span aria-hidden="true">ᛏ</span></button>
+      <div class="label"><span class="place" data-i18n="nav.tower.p"></span><span class="title" data-i18n="nav.tower.t"></span>
+        <div class="more"><strong data-i18n="nav.tower.n"></strong><p data-i18n="nav.tower.d"></p></div></div>
+    </div>
+    <div class="mk" data-place="falls" style="--stem: 150px">
+      <span class="foot"></span><span class="stem"></span>
+      <button class="pin" type="button" data-i18n-attr="aria-label:nav.falls.t"><span aria-hidden="true">ᛈ</span></button>
+      <div class="label"><span class="place" data-i18n="nav.falls.p"></span><span class="title" data-i18n="nav.falls.t"></span>
+        <div class="more"><strong data-i18n="nav.falls.n"></strong><p data-i18n="nav.falls.d"></p></div></div>
+    </div>
+    <div class="mk left" data-place="portal" style="--stem: 110px">
+      <span class="foot"></span><span class="stem"></span>
+      <button class="pin" type="button" data-i18n-attr="aria-label:nav.portal.t"><span aria-hidden="true">ᛟ</span></button>
+      <div class="label"><span class="place" data-i18n="nav.portal.p"></span><span class="title" data-i18n="nav.portal.t"></span>
+        <div class="more"><p data-i18n="nav.portal.d"></p></div></div>
+    </div>
+    <div class="mk" data-place="house" style="--stem: 90px">
+      <span class="foot"></span><span class="stem"></span>
+      <button class="pin" type="button" data-i18n-attr="aria-label:nav.house.t"><span aria-hidden="true">ᚺ</span></button>
+      <div class="label"><span class="place" data-i18n="nav.house.p"></span><span class="title" data-i18n="nav.house.t"></span>
+        <div class="more"><p data-i18n="nav.house.d"></p></div></div>
+    </div>
+  </div>
+</div>
+
+<header class="head">
+  <h1 data-i18n="meta.title"></h1>
+  <div class="role" data-i18n="menu.role"></div>
+  <div class="hint" data-i18n="map.hint"></div>
+</header>
+<div class="legend" aria-hidden="true">
+  <svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="25" fill="none" stroke="currentColor" stroke-width=".7" opacity=".6"></circle>
+    <path d="M27 6 L31 27 L27 48 L23 27 Z" fill="none" stroke="currentColor" stroke-width=".9"></path><path d="M27 6 L31 27 L23 27 Z" fill="currentColor"></path>
+    <text x="24" y="5.5">ᚾ</text></svg>
+  <span><span data-i18n="map.title"></span> · 900</span>
+</div>
+<nav class="compass" aria-label="Місця">
+  <button type="button" data-go="stones" data-i18n-attr="aria-label:nav.stones.t">ᚲ</button><button type="button" data-go="tower" data-i18n-attr="aria-label:nav.tower.t">ᛏ</button>
+  <button type="button" data-go="falls" data-i18n-attr="aria-label:nav.falls.t">ᛈ</button><button type="button" data-go="portal" data-i18n-attr="aria-label:nav.portal.t">ᛟ</button>
+  <button type="button" data-go="house" data-i18n-attr="aria-label:nav.house.t">ᚺ</button>
+</nav>
+<div class="top">
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</div>
+
+<script src="lib/kinetic.js"></script>
+<script src="lib/world.js"></script>
+<script>
+// Each marker's --k comes from the cursor's distance to its rune (screen px), like the torch on letters.
+(() => {
+  const KT = window.KT, W = window.WORLD, root = document.documentElement;
+  const mks = [...document.querySelectorAll('.mk')];
+  let pinned = null;
+  mks.forEach((m) => m.querySelector('.pin').addEventListener('click', () => { pinned = pinned === m ? null : m; }));
+  KT.onFrame((now, t) => {
+    let best = null, bk = 0;
+    for (const m of mks) {
+      const r = m.querySelector('.pin').getBoundingClientRect();
+      const d = Math.hypot(t.x - (r.left + r.width / 2), t.y - (r.top + r.height / 2));
+      let k = Math.exp(-(d * d) / (150 * 150)) * (t.idle ? .9 : 1);
+      if (pinned) k = pinned === m ? 1 : Math.min(k, .3);  // one card open at a time
+      m.style.setProperty('--k', k.toFixed(3));
+      if (k > bk) { bk = k; best = m; }
+    }
+    const id = bk > .45 ? best.dataset.place : null;
+    if (id !== root.dataset.focus) W.focus(id);
+  });
+  // phones: pan the world so the chosen place sits in the middle, without showing past the frame's edges
+  const world = document.querySelector('.world');
+  function panTo(id) {
+    const p = W.toScreen(W.PLACES[id]);
+    let pan = innerWidth / 2 - p.x;
+    pan = Math.min(0, Math.max(innerWidth - world.clientWidth, pan));
+    root.style.setProperty('--panx', `${pan.toFixed(1)}px`);
+    pinned = mks.find((m) => m.dataset.place === id) || null;
+    document.querySelectorAll('.compass button').forEach((b) => b.classList.toggle('on', b.dataset.go === id));
+  }
+  document.querySelectorAll('.compass button').forEach((b) => b.addEventListener('click', () => panTo(b.dataset.go)));
+  if (matchMedia('(max-width: 760px)').matches) KT.hooks.ready = () => panTo('tower');
+  KT.hooks.swap = (apply) => new Promise((res) => { root.classList.add('swap'); setTimeout(() => { apply(); root.classList.remove('swap'); res(); }, 300); });
+  // idle: the torch drifts; send it from marker to marker so the map shows itself
+  const order = ['stones', 'tower', 'falls', 'portal', 'house'];
+  let i = 0;
+  setInterval(() => {
+    if (!KT.torch.idle || root.classList.contains('rm')) return;
+    const r = document.querySelector(`.mk[data-place="${order[i++ % order.length]}"] .pin`).getBoundingClientRect();
+    KT.torch.goal = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, 3600);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Alegreya+Sans:wght@400;500&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<style>
+/* Variant C «Пролог»: the first screen is a cutscene that waits for you. The camera holds; the story is told in
+   game subtitles, one line per scroll step. Each line looks at its place in the world, and words marked in
+   amber open a small card and light their place when the cursor touches them. */
+:root {
+  color-scheme: dark;
+  --night: #06080a;
+  --white: #f6f3ee;
+  --white-dim: #aaa59d;
+  --amber: #f0b25e;
+  --f-say: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --f-name: 'Forum', Georgia, serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html { background: var(--night); scroll-snap-type: y mandatory; }
+body { margin: 0; background: var(--night); color: var(--white); font: 400 16px/1.5 var(--f-say); -webkit-font-smoothing: antialiased; }
+a, button { color: inherit; font: inherit; }
+:focus-visible { outline: 1px solid var(--amber); outline-offset: 4px; }
+
+.frame { position: fixed; inset: 0; overflow: hidden; }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.frame .look { position: absolute; inset: 0; pointer-events: none; transition: background 1.2s var(--ease);
+  background: radial-gradient(circle 60vmax at var(--fx, 50%) var(--fy, 50%), transparent 35%, rgb(6 8 10 / var(--dark, 0)) 100%); }
+.frame .lamp { position: absolute; inset: 0; mix-blend-mode: soft-light; pointer-events: none;
+  background: radial-gradient(circle 18vmax at var(--vx, -50%) var(--vy, -50%), rgb(255 215 160 / calc(.4 * var(--torch))), transparent 70%); }
+.frame .low { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgb(6 8 10 / .72) 0%, rgb(6 8 10 / .3) 24%, transparent 42%); }
+/* the place the line looks at: a slow halo on the ground */
+.halo { position: fixed; left: var(--x); top: var(--y); width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .9s var(--ease); }
+.halo.on { opacity: 1; }
+.halo::before { content: ''; position: absolute; left: -90px; top: -36px; width: 180px; height: 72px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 205 140 / .55), rgb(255 170 80 / .18) 60%, transparent); mix-blend-mode: screen; filter: blur(2px);
+  animation: breathe 3.2s ease-in-out infinite; }
+.halo::after { content: ''; position: absolute; left: -1px; bottom: 0; width: 2px; height: 22vh; background: linear-gradient(to top, rgb(255 220 170 / .9), transparent); box-shadow: 0 0 14px 2px rgb(255 190 110 / .5); }
+@keyframes breathe { 50% { scale: 1.15; opacity: .75; } }
+
+.mark { position: fixed; top: calc(24px + env(safe-area-inset-top, 0px)); left: max(28px, env(safe-area-inset-left, 0px)); display: flex; gap: 12px; align-items: baseline;
+  font: 400 19px/1 var(--f-name); letter-spacing: .26em; text-transform: uppercase; text-decoration: none; text-shadow: 0 1px 8px rgb(0 0 0 / .7); }
+.mark span { font-family: var(--f-rune); color: var(--amber); letter-spacing: .2em; }
+.mark b { font-weight: 400; }
+@media (max-width: 760px) { .mark span { display: none; } .mark { letter-spacing: .2em; font-size: 13px; } }
+.top { position: fixed; top: calc(20px + env(safe-area-inset-top, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); display: flex; gap: 18px; z-index: 5; }
+.chip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none;
+  font: 400 13px/1 var(--f-name); letter-spacing: .22em; text-transform: uppercase; color: var(--white); text-shadow: 0 1px 6px rgb(0 0 0 / .7); }
+.chip:hover { border-color: var(--amber); }
+
+/* scroll steps: one screen per line, the subtitle stays at the bottom */
+.steps > section { height: 100svh; scroll-snap-align: start; }
+.sub {
+  position: fixed; left: 50%; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 3;
+  width: min(880px, calc(100% - 40px)); display: grid; justify-items: center; gap: 12px; text-align: center;
+}
+.progress { display: flex; gap: 10px; }
+.progress i { width: 7px; height: 7px; rotate: 45deg; border: 1px solid rgb(246 243 238 / .6); transition: background .4s, border-color .4s; }
+.progress i.on { background: var(--amber); border-color: var(--amber); }
+.who { font: 400 14px/1 var(--f-name); letter-spacing: .34em; text-transform: uppercase; color: var(--amber); text-shadow: 0 1px 8px rgb(0 0 0 / .8); }
+.line { margin: 0; min-height: 2.9em; font: 500 clamp(21px, 1.9vw, 28px)/1.4 var(--f-say); letter-spacing: .005em; text-wrap: balance;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 0 6px rgb(0 0 0 / .6), 0 2px 22px rgb(0 0 0 / .7); }
+.line .wd { display: inline; opacity: 0; filter: blur(4px); animation: say .5s var(--ease) forwards; animation-delay: calc(var(--i) * 70ms); }
+@keyframes say { to { opacity: 1; filter: blur(0); } }
+.kw { position: relative; color: var(--amber); cursor: pointer; outline: none; }
+.kw::before { content: '◆'; display: inline-block; margin-right: .3em; font-size: .45em; vertical-align: .35em; opacity: .8; }
+.kw.on, .kw:hover, .kw:focus-visible { color: #ffdcaa; text-shadow: 0 0 18px rgb(255 170 80 / .8), 0 1px 2px #000; }
+.card {
+  position: fixed; z-index: 4; left: var(--cx, 50%); top: var(--cy, 50%); translate: 16px calc(-100% + 6px); width: min(310px, calc(100vw - 32px));
+  display: grid; gap: 6px; padding: 12px 16px 14px; text-align: left; pointer-events: none; opacity: 0; transition: opacity .4s, translate .5s var(--ease);
+  background: linear-gradient(to right, rgb(6 8 10 / .82), rgb(6 8 10 / .6) 70%, rgb(6 8 10 / .1)); border-top: 1px solid rgb(240 178 94 / .8);
+  text-shadow: 0 1px 6px rgb(0 0 0 / .8);
+}
+.card.left { translate: calc(-100% - 16px) calc(-100% + 6px); background: linear-gradient(to left, rgb(6 8 10 / .82), rgb(6 8 10 / .6) 70%, rgb(6 8 10 / .1)); text-align: right; }
+.card.show { opacity: 1; }
+.card .t { font: 400 15px/1 var(--f-name); letter-spacing: .22em; text-transform: uppercase; }
+.card strong { font: 400 30px/1 var(--f-name); color: var(--amber); }
+.card p { margin: 0; font: 500 16px/1.45 var(--f-say); color: var(--white); }
+.skip { position: fixed; z-index: 5; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex; gap: 10px; align-items: center; font: 400 13px/1 var(--f-name); letter-spacing: .24em; text-transform: uppercase; color: var(--white-dim); text-decoration: none; }
+.skip::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgb(246 243 238 / .5); background: radial-gradient(circle, var(--white) 0 3px, transparent 3.5px); }
+.skip:hover { color: var(--white); }
+
+.swap .sub { opacity: 0; transition: opacity .3s; }
+html.clean .sub, html.clean .mark, html.clean .skip, html.clean .card, html.clean .frame .low, html.clean .top > :not([data-hide]) { opacity: 0; pointer-events: none; }
+.sub, .mark, .skip, .frame .low, .top > * { transition: opacity .6s; }
+
+@media (max-width: 760px) {
+  .sub { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .top .back { display: none; }
+  .halo::after { height: 12vh; }
+}
+@media (prefers-reduced-motion: reduce) { .line .wd { animation: none; opacity: 1; filter: none; } .halo::before { animation: none; } }
+@media (max-aspect-ratio: 4/5) { [data-frame] { object-position: 64% 30% !important; } }
+</style>
+</head>
+<body>
+<div class="frame" aria-hidden="true"><img data-frame src="f900.jpg" alt="" decoding="async"><div class="lamp"></div><div class="look"></div><div class="low"></div></div>
+<div aria-hidden="true">
+  <div class="halo" data-place="stones"></div><div class="halo" data-place="tower"></div><div class="halo" data-place="falls"></div>
+  <div class="halo" data-place="portal"></div><div class="halo" data-place="house"></div>
+</div>
+<a class="mark" href="#s1"><span aria-hidden="true">ᛁᚠᛟᚲᛊᛈ</span><b data-i18n="meta.title"></b></a>
+<div class="top">
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</div>
+
+<main class="steps">
+  <section id="s1" data-look=""></section>
+  <section id="s2" data-look="stones"></section>
+  <section id="s3" data-look="stones"></section>
+  <section id="s4" data-look="tower"></section>
+  <section id="s5" data-look="stones"></section>
+</main>
+<div class="sub" aria-live="polite">
+  <div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="who" data-i18n="pro.who"></div>
+  <p class="line" id="line"></p>
+</div>
+<div hidden>
+  <span data-i18n="pro.l1" data-rich id="l1"></span><span data-i18n="pro.l2" data-rich id="l2"></span><span data-i18n="pro.l3" data-rich id="l3"></span>
+  <span data-i18n="pro.l4" data-rich id="l4"></span><span data-i18n="pro.l5" data-rich id="l5"></span>
+</div>
+<div class="card" id="card" aria-hidden="true"><span class="t" id="cT"></span><strong id="cN"></strong><p id="cD"></p></div>
+<a class="skip" href="#s5" data-i18n="pro.next"></a>
+
+<script src="lib/kinetic.js"></script>
+<script src="lib/world.js"></script>
+<script>
+(() => {
+  const KT = window.KT, W = window.WORLD, root = document.documentElement;
+  const steps = [...document.querySelectorAll('.steps > section')];
+  const line = document.getElementById('line'), dots = [...document.querySelectorAll('.progress i')];
+  const card = document.getElementById('card');
+  let cur = -1, hoverRef = null;
+
+  // the subtitle: copy the hidden line (with its keyword spans), wrap words so they can be "spoken" in turn
+  function speak(i) {
+    const src = document.getElementById(`l${i + 1}`);
+    line.textContent = '';
+    let n = 0;
+    src.childNodes.forEach((node) => {
+      if (node.nodeType === 3) {
+        node.textContent.split(/(\s+)/).forEach((w) => {
+          if (!w) return;
+          if (/^\s+$/.test(w)) { line.append(w); return; }
+          const s = document.createElement('span'); s.className = 'wd'; s.style.setProperty('--i', n++); s.textContent = w; line.append(s);
+        });
+      } else {
+        const k = node.cloneNode(true); k.classList.add('wd'); k.style.setProperty('--i', n++); line.append(k);
+      }
+    });
+    line.querySelectorAll('.kw').forEach((k) => {
+      const on = () => openCard(k), off = () => closeCard();
+      k.addEventListener('pointerenter', on); k.addEventListener('focus', on);
+      k.addEventListener('pointerleave', off); k.addEventListener('blur', off);
+      k.addEventListener('click', on);
+    });
+  }
+  function look(id) {
+    if (id) {
+      const p = W.toScreen(W.PLACES[id]);
+      root.style.setProperty('--fx', `${p.x}px`); root.style.setProperty('--fy', `${p.y}px`); root.style.setProperty('--dark', '.42');
+    } else root.style.setProperty('--dark', '0');
+    W.focus(id || null);
+  }
+  function go(i, force) {
+    if (i === cur && !force) return;
+    cur = i; speak(i); dots.forEach((d, j) => d.classList.toggle('on', j <= i));
+    look(steps[i].dataset.look);
+  }
+  function openCard(k) {
+    const id = k.dataset.ref, d = KT.dict || {}, r = k.getClientRects()[0];
+    document.getElementById('cT').textContent = d[`nav.${id}.t`] || '';
+    document.getElementById('cN').textContent = d[`nav.${id}.n`] || '';
+    document.getElementById('cD').textContent = d[`nav.${id}.d`] || '';
+    // hang it from the top of the place's beam
+    const p = W.toScreen(W.PLACES[id]), beam = innerHeight * (innerWidth < 760 ? .12 : .22);
+    card.style.setProperty('--cx', `${p.x}px`); card.style.setProperty('--cy', `${p.y - beam}px`);
+    card.classList.toggle('left', p.x > innerWidth * .6);
+    card.classList.add('show'); hoverRef = id; look(id);
+  }
+  function closeCard() { card.classList.remove('show'); hoverRef = null; look(steps[cur].dataset.look); }
+
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) go(steps.indexOf(e.target)); }), { threshold: .6 });
+  steps.forEach((s) => io.observe(s));
+  addEventListener('resize', () => { W.place(); look(hoverRef || steps[Math.max(0, cur)].dataset.look); });
+  KT.hooks.ready = () => go(0, true);
+  KT.hooks.swap = (apply) => new Promise((res) => { root.classList.add('swap'); setTimeout(() => { apply(); go(cur, true); root.classList.remove('swap'); res(); }, 300); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Spectral:ital,wght@0,300;0,400;1,300&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<style>
+/* Variant A «Головне меню»: the summit frame is the game's main menu. A quiet menu on the left; the item in
+   focus lights its place in the world (a waypoint beam, a ring, the place's name) and the rest of the world
+   dims a little. Keyboard works like a game: ↑ ↓ and Enter. */
+:root {
+  color-scheme: dark;
+  --night: #07090c;
+  --bone: #ece4d6;
+  --bone-dim: #a59c8f;
+  --gold: #e8c27a;
+  --beam: #ffd9a0;
+  --f-carve: 'Forum', 'Cormorant SC', Georgia, serif;
+  --f-text: 'Spectral', Georgia, serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--night); color: var(--bone); font: 400 16px/1.55 var(--f-text); -webkit-font-smoothing: antialiased; }
+a, button { color: inherit; font: inherit; }
+:focus-visible { outline: 1px solid var(--gold); outline-offset: 4px; }
+
+/* ---------- the world ---------- */
+.frame { position: fixed; inset: 0; overflow: hidden; }
+.frame .img { position: absolute; inset: 0; transform-origin: var(--fx, 50%) var(--fy, 50%); transition: transform 1.4s var(--ease); }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+html.fly .frame .img { transform: scale(1.12); }
+/* the left third is quiet so the menu reads; the focused place keeps its light */
+.frame .veil {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle 22vmax at var(--fx, -50%) var(--fy, -50%), transparent 0, rgb(7 9 12 / .28) 100%),
+    linear-gradient(to right, rgb(7 9 12 / .62) 0%, rgb(7 9 12 / .3) 24%, transparent 44%),
+    linear-gradient(to top, rgb(7 9 12 / .45), transparent 26%);
+  transition: background .8s;
+}
+.frame .lamp { position: absolute; inset: 0; mix-blend-mode: soft-light; pointer-events: none;
+  background: radial-gradient(circle 20vmax at var(--vx, -50%) var(--vy, -50%), rgb(255 210 150 / calc(.4 * var(--torch))), transparent 70%); }
+canvas.snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* waypoints: a beam of light from the place, a ring on the ground, the place's name */
+.wp { position: fixed; left: var(--x); top: var(--y); width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .6s var(--ease); }
+.wp.on { opacity: 1; }
+.wp .beam { position: absolute; left: -1px; bottom: 0; width: 2px; height: var(--bh, 22vh); transform-origin: bottom; scale: 1 0;
+  background: linear-gradient(to top, var(--beam), rgb(255 217 160 / .55) 60%, rgb(255 217 160 / .25)); filter: blur(.6px);
+  box-shadow: 0 0 18px 3px rgb(255 200 120 / .45); transition: scale .9s var(--ease); }
+.wp.on .beam { scale: 1 1; }
+.wp .ring { position: absolute; left: -34px; top: -12px; width: 68px; height: 24px; border-radius: 50%;
+  border: 1.5px solid rgb(255 217 160 / .9); box-shadow: 0 0 16px rgb(255 190 110 / .7), inset 0 0 10px rgb(255 190 110 / .5);
+  animation: ring 2.4s var(--ease) infinite; }
+@keyframes ring { from { scale: .6; opacity: 1; } to { scale: 1.5; opacity: 0; } }
+.wp .core { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #fff3dc; box-shadow: 0 0 14px 4px rgb(255 200 120 / .9); }
+.wp .name { position: absolute; left: 12px; bottom: calc(var(--bh, 22vh) - 6px); white-space: nowrap; font: 400 13px/1 var(--f-carve);
+  letter-spacing: .32em; text-transform: uppercase; color: var(--beam); text-shadow: 0 1px 8px rgb(0 0 0 / .8);
+  opacity: 0; translate: -6px 0; transition: opacity .6s .35s, translate .6s .35s var(--ease); }
+.wp.on .name { opacity: 1; translate: 0 0; }
+.wp .name::before { content: ''; position: absolute; left: -15px; top: 50%; width: 7px; height: 7px; rotate: 45deg; translate: 0 -50%; background: var(--beam); box-shadow: 0 0 10px var(--beam); }
+
+/* ---------- the menu ---------- */
+.menu {
+  position: fixed; inset: 0; display: grid; grid-template-rows: 1fr auto auto; gap: 26px; pointer-events: none;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(clamp(24px, 6vw, 96px), env(safe-area-inset-left, 0px));
+}
+.menu > * { pointer-events: auto; }
+.mark { align-self: end; display: grid; gap: 12px; justify-items: start; }
+.emblem { width: 84px; height: 84px; color: var(--gold); filter: drop-shadow(0 0 8px rgb(255 190 110 / .35)); }
+.emblem text { font: 400 10.5px var(--f-rune); letter-spacing: 2.2px; fill: currentColor; }
+.who { margin: 0; font: 400 clamp(26px, 2.4vw, 36px)/1 var(--f-carve); letter-spacing: .22em; text-transform: uppercase; }
+.role { font: italic 300 16px/1.3 var(--f-text); color: var(--bone-dim); letter-spacing: .02em; }
+.rule { width: min(380px, 70vw); height: 1px; background: linear-gradient(to right, var(--gold), transparent); opacity: .7; }
+
+.items { position: relative; list-style: none; margin: 0; padding: 0; display: grid; width: min(460px, 100%); }
+.items button {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 16px; width: 100%; padding: 11px 0 11px 22px;
+  background: none; border: 0; cursor: pointer; text-align: left;
+  font: 400 clamp(19px, 1.6vw, 24px)/1 var(--f-carve); letter-spacing: .16em; text-transform: uppercase; color: rgb(236 228 214 / .6); text-shadow: 0 1px 6px rgb(0 0 0 / .8);
+  transition: color .4s, letter-spacing .6s var(--ease);
+}
+.items button::before { content: attr(data-rune); width: 1em; font: 400 .8em/1 var(--f-rune); color: var(--gold); opacity: .35; transition: opacity .4s; }
+.items button.on { color: #fffaf0; letter-spacing: .2em; text-shadow: 0 0 24px rgb(255 200 120 / .35); }
+.items button.on::before { opacity: 1; }
+/* the selector: a band of light that glides to the item in focus */
+.sel { position: absolute; z-index: 0; left: -24px; right: -10%; top: var(--sy, 0); height: var(--sh, 46px);
+  background: radial-gradient(120% 100% at 0% 50%, rgb(232 194 122 / .42), rgb(232 194 122 / .15) 45%, transparent 78%); box-shadow: inset 3px 0 0 -1px rgb(255 220 160 / .8);
+  transition: top .45s var(--ease), height .45s var(--ease); }
+
+.about-item { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: baseline; width: min(520px, 100%); min-height: 64px; }
+.about-item strong { font: 400 clamp(30px, 2.6vw, 40px)/1 var(--f-carve); color: var(--gold); white-space: nowrap; }
+.about-item p { margin: 0; font: 300 16px/1.5 var(--f-text); color: var(--bone); max-width: 40ch; }
+.about-item .fade { animation: fade .6s var(--ease) both; }
+@keyframes fade { from { opacity: 0; translate: 0 6px; } }
+
+/* corner: hints and controls, like a game's button prompts */
+.prompts { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: end; font: 400 15px/1 var(--f-carve); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
+.prompts kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; margin-right: 8px; border: 1px solid rgb(236 228 214 / .45); border-radius: 50%; font: 400 12px/1 var(--f-text); color: var(--bone); }
+.top { position: fixed; top: calc(20px + env(safe-area-inset-top, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); display: flex; gap: 18px; }
+.chip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none;
+  font: 400 13px/1 var(--f-carve); letter-spacing: .22em; text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 8px rgb(0 0 0 / .8); }
+.chip:hover { color: var(--bone); border-color: var(--gold); }
+.toast { position: fixed; left: 50%; top: 22%; translate: -50% 0; padding: 12px 18px; font: italic 300 17px/1.4 var(--f-text); color: var(--bone);
+  background: rgb(7 9 12 / .55); border-top: 1px solid rgb(232 194 122 / .5); border-bottom: 1px solid rgb(232 194 122 / .5); opacity: 0; transition: opacity .5s; pointer-events: none; text-align: center; max-width: calc(100% - 32px); }
+html.fly .toast { opacity: 1; }
+
+/* swap: the menu fades out and back */
+.swap .menu .items button, .swap .who, .swap .about-item { opacity: 0; transition: opacity .3s; }
+
+html.clean .menu, html.clean .prompts, html.clean .frame .veil, html.clean .top > :not([data-hide]) { opacity: 0; pointer-events: none; }
+.menu, .prompts, .frame .veil, .top > * { transition: opacity .6s; }
+
+@media (max-width: 760px) {
+  .menu { grid-template-rows: 1fr auto auto; gap: 16px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .frame .veil { background: linear-gradient(to top, rgb(7 9 12 / .9) 0%, rgb(7 9 12 / .7) 45%, transparent 75%); }
+  .items button { padding-block: 9px; font-size: 17px; }
+  .about-item { min-height: 0; }
+  .prompts { display: none; }
+  .top .back { display: none; }
+  .wp { --bh: 12vh; }
+  .wp .name { display: none; }
+  .about-item p { font-size: 15px; color: var(--bone); }
+  .about-item .fade { animation-duration: .3s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp .ring, .about-item .fade { animation: none; }
+  .frame .img, .sel, .wp .beam { transition: none; }
+}
+@media (max-aspect-ratio: 4/5) { [data-frame] { object-position: 64% 30% !important; } }
+</style>
+</head>
+<body>
+<div class="frame" aria-hidden="true">
+  <div class="img"><img data-frame src="f900.jpg" alt="" decoding="async"></div>
+  <div class="lamp"></div><div class="veil"></div>
+</div>
+<canvas class="snow" aria-hidden="true"></canvas>
+<div aria-hidden="true">
+  <div class="wp" data-place="stones"><span class="beam"></span><span class="ring"></span><span class="core"></span><span class="name" data-i18n="nav.stones.p"></span></div>
+  <div class="wp" data-place="tower"><span class="beam"></span><span class="ring"></span><span class="core"></span><span class="name" data-i18n="nav.tower.p"></span></div>
+  <div class="wp" data-place="falls"><span class="beam"></span><span class="ring"></span><span class="core"></span><span class="name" data-i18n="nav.falls.p"></span></div>
+  <div class="wp" data-place="portal"><span class="beam"></span><span class="ring"></span><span class="core"></span><span class="name" data-i18n="nav.portal.p"></span></div>
+  <div class="wp" data-place="house"><span class="beam"></span><span class="ring"></span><span class="core"></span><span class="name" data-i18n="nav.house.p"></span></div>
+</div>
+
+<div class="top">
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</div>
+
+<main class="menu">
+  <div class="mark">
+    <svg class="emblem" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><path id="ring" d="M32 32 m-24 0 a24 24 0 1 1 48 0 a24 24 0 1 1 -48 0"></path></defs>
+      <circle cx="32" cy="32" r="30.5" fill="none" stroke="currentColor" stroke-width=".8" opacity=".6"></circle>
+      <circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width=".8" opacity=".6"></circle>
+      <text><textPath href="#ring">ᛞᛗᛁᛏᚱᛟ ᚲᚺᛖᚲᚨᛚᛁᚢᚲ ᛁᚠᛟᚲᛊᛈ ᛫</textPath></text>
+      <path d="M32 20 L32 44 M24 26 L32 32 L40 26" fill="none" stroke="currentColor" stroke-width="1.4"></path>
+    </svg>
+    <h1 class="who" data-i18n="meta.title"></h1>
+    <div class="role" data-i18n="menu.role"></div>
+    <div class="rule"></div>
+  </div>
+  <nav aria-label="Розділи">
+    <ul class="items" id="items">
+      <li><button type="button" data-go="stones" data-rune="ᚲ" data-i18n="nav.stones.t"></button></li>
+      <li><button type="button" data-go="tower" data-rune="ᛏ" data-i18n="nav.tower.t"></button></li>
+      <li><button type="button" data-go="falls" data-rune="ᛈ" data-i18n="nav.falls.t"></button></li>
+      <li><button type="button" data-go="portal" data-rune="ᛟ" data-i18n="nav.portal.t"></button></li>
+      <li><button type="button" data-go="house" data-rune="ᚺ" data-i18n="nav.house.t"></button></li>
+      <li class="sel" aria-hidden="true"></li>
+    </ul>
+  </nav>
+  <div class="about-item" aria-live="polite"><strong id="aNum"></strong><p id="aText"></p></div>
+</main>
+<div class="prompts" aria-hidden="true"><span><kbd>↑↓</kbd><span data-i18n="menu.hint"></span></span></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="lib/kinetic.js"></script>
+<script src="lib/world.js"></script>
+<script>
+(() => {
+  const KT = window.KT, W = window.WORLD, root = document.documentElement;
+  const btns = [...document.querySelectorAll('.items button')];
+  const sel = document.querySelector('.sel');
+  const num = document.getElementById('aNum'), txt = document.getElementById('aText'), toast = document.getElementById('toast');
+  let cur = 0, touched = false;
+
+  function show(i) {
+    cur = (i + btns.length) % btns.length;
+    const b = btns[cur], id = b.dataset.go, d = KT.dict || {};
+    W.focus(id);
+    sel.style.setProperty('--sy', `${b.offsetTop}px`); sel.style.setProperty('--sh', `${b.offsetHeight}px`);
+    const p = W.toScreen(W.PLACES[id]);
+    root.style.setProperty('--fx', `${p.x}px`); root.style.setProperty('--fy', `${p.y}px`);
+    num.textContent = d[`nav.${id}.n`] || ''; txt.textContent = d[`nav.${id}.d`] || '';
+    for (const el of [num, txt]) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+  }
+  function fly() {
+    const b = btns[cur], d = KT.dict || {};
+    toast.textContent = KT.lang === 'uk' ? `Політ до «${d[`nav.${b.dataset.go}.p`]}» з'явиться разом із кліпами польоту` : `The flight to ${d[`nav.${b.dataset.go}.p`]} arrives with the flight clips`;
+    root.classList.add('fly'); setTimeout(() => root.classList.remove('fly'), 2200);
+  }
+  btns.forEach((b, i) => {
+    b.addEventListener('pointerenter', () => { touched = true; show(i); });
+    b.addEventListener('focus', () => show(i));
+    b.addEventListener('click', () => { touched = true; if (cur === i) fly(); else show(i); });
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { touched = true; show(cur + 1); btns[cur].focus({ preventScroll: true }); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { touched = true; show(cur - 1); btns[cur].focus({ preventScroll: true }); e.preventDefault(); }
+  });
+  // nobody touching the menu: it walks through the places by itself
+  setInterval(() => { if (!touched && !root.classList.contains('rm') && KT.torch.idle) show(cur + 1); }, 4200);
+  addEventListener('resize', () => show(cur));
+  KT.hooks.ready = () => show(0);
+  KT.hooks.swap = (apply) => new Promise((res) => {
+    root.classList.add('swap');
+    setTimeout(() => { apply(); show(cur); root.classList.remove('swap'); res(); }, 320);
+  });
+
+  // light snow
+  const cv = document.querySelector('canvas.snow'), ctx = cv.getContext('2d');
+  const F = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: .3 + Math.random() * .7, p: Math.random() * 6 }));
+  const size = () => { const r = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * r; cv.height = innerHeight * r; ctx.setTransform(r, 0, 0, r, 0, 0); };
+  size(); addEventListener('resize', size);
+  if (root.classList.contains('rm')) return;
+  KT.onFrame((now) => {
+    const w = innerWidth, h = innerHeight; ctx.clearRect(0, 0, w, h);
+    for (const f of F) {
+      f.y += .0005 * f.z + .00015; f.x += Math.sin(now / 1700 + f.p) * .0002 * f.z;
+      if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+      ctx.fillStyle = `rgba(255,255,255,${.55 * f.z})`; ctx.beginPath(); ctx.arc(f.x * w, f.y * h, .5 + 1.4 * f.z, 0, 7); ctx.fill();
+    }
+  });
+})();
+</script>
+</body>
+</html>

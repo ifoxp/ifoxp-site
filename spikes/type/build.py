@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake a design round: src/<variant>.html + i18n/<lang>.json -> dist/<round>/<variant>.html.
+"""Bake a design round: src/<round>/<variant>.html + i18n/<lang>.json -> dist/<round>/<variant>.html.
 
 Every element with data-i18n="key" and no content gets the default language's text; {{key}} anywhere is
 replaced too. The other languages stay as JSON and are fetched by lib/kinetic.js when the visitor switches.
@@ -23,8 +23,14 @@ def bake(src: str, d: dict) -> str:
         return html.escape(d[key], quote=True)
 
     src = re.sub(r'\{\{([\w.]+)\}\}', lambda m: text(m[1]), src)
+    def fill(m):
+        t = text(m[3])
+        if 'data-rich' in m[1]:  # "[label|ref]" -> a keyword span, same as lib/kinetic.js does at runtime
+            t = re.sub(r'\[([^\]|]+)\|([\w-]+)\]', r'<span class="kw" data-ref="\2" tabindex="0">\1</span>', t)
+        return m[1] + t + m[4]
+
     leaf = re.compile(r'(<(\w+)\b[^>]*\bdata-i18n="([\w.]+)"[^>]*>)(</\2>)')
-    src = leaf.sub(lambda m: m[1] + text(m[3]) + m[4], src)
+    src = leaf.sub(fill, src)
     return src.replace('lang="uk"', f'lang="{d["meta.lang"]}"', 1)
 
 
@@ -39,7 +45,7 @@ def main():
             print(f'warning: {f.name} lacks {sorted(missing)}')
     out = HERE / 'dist' / rnd
     out.mkdir(parents=True, exist_ok=True)
-    for f in sorted((HERE / 'src').glob('*.html')):
+    for f in sorted((HERE / 'src' / rnd).glob('*.html')):
         (out / f.name).write_text(bake(f.read_text(), d))
         print('baked', out / f.name)
     # each round freezes its own copy of the code, texts and frame, so older rounds keep working as they were

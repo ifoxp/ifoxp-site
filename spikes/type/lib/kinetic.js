@@ -81,7 +81,8 @@
   function apply(d) {
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const v = d[el.dataset.i18n];
-      if (v != null) el.textContent = v;
+      if (v == null) return;
+      if ('rich' in el.dataset) rich(el, v); else el.textContent = v;
     });
     document.querySelectorAll('[data-i18n-attr]').forEach((el) => {
       el.dataset.i18nAttr.split(';').forEach((pair) => {
@@ -93,6 +94,17 @@
     document.title = d['meta.title'];
     KT.dict = d;
   }
+  // "[label|ref]" in a string becomes <span class="kw" data-ref="ref">label</span> (no HTML is parsed)
+  function rich(el, v) {
+    el.textContent = '';
+    v.split(/(\[[^\]|]+\|[\w-]+\])/).forEach((part) => {
+      const m = part.match(/^\[([^\]|]+)\|([\w-]+)\]$/);
+      if (!m) { if (part) el.append(part); return; }
+      const k = document.createElement('span'); k.className = 'kw'; k.dataset.ref = m[2]; k.tabIndex = 0; k.textContent = m[1];
+      el.append(k);
+    });
+  }
+  KT.rich = rich;
   async function setLang(lang, animate = true) {
     if (lang === KT.lang && KT.dict) return;
     const d = await dict(lang).catch(() => null);
@@ -123,9 +135,10 @@
     t.idle = idleFor > 2600;
     if (t.idle && !reduce) {
       // a slow wandering path over the hero's text block
+      // a page may set t.goal (a point to visit); otherwise a slow wandering path over the hero
       const s = (now - t0) / 1000;
-      const tx = innerWidth * (0.32 + 0.22 * Math.sin(s * 0.21) + 0.06 * Math.sin(s * 0.77));
-      const ty = innerHeight * (0.56 + 0.14 * Math.sin(s * 0.29 + 1.3));
+      const tx = t.goal ? t.goal.x : innerWidth * (0.32 + 0.22 * Math.sin(s * 0.21) + 0.06 * Math.sin(s * 0.77));
+      const ty = t.goal ? t.goal.y : innerHeight * (0.56 + 0.14 * Math.sin(s * 0.29 + 1.3));
       t.x += (tx - t.x) * 0.04; t.y += (ty - t.y) * 0.04;
     }
     t.speed *= 0.92;
@@ -168,7 +181,7 @@
   async function boot() {
     KT.splitAll();
     wire();
-    dict(KT.lang).then((d) => { KT.dict = d; }).catch(() => {});
+    KT.dict = await dict(KT.lang).catch(() => null);
     await document.fonts.ready;
     measure();
     root.classList.add('ready');

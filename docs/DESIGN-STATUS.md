@@ -40,3 +40,18 @@ The design chat's own log. The world session's log is `STATUS.md`; don't edit it
 - Screenshots: Playwright Chromium in the scratchpad (libgbm unpacked locally; the Chrome UA must be faked, or
   Google Fonts serves static cuts and the variable axes do nothing).
 - Published: https://claude.ai/artifact/HMZEtzypzHsqKoVimKbqgo «Жива типографіка» (rounds page; v1/ holds round 1).
+
+## 2026-11-28 — round 2: the world is the star
+
+- Owner on round 1: «не подобається нічого… стиль не гарний»; same idea (the world reacts), research and make 3 new ones.
+- Research: GoW 2018's UI is minimal and blends into the world (the Ragnarök UI lead admitted 2018's type was too small
+  to read from a couch). Lesson taken: big kinetic letters fought the frame; let the places in the frame react.
+- `lib/world.js`: station places as fractions of the 2560x1440 still (stones .575/.80, tower .715/.585,
+  falls .755/.48, portal .91/.707, house .32/.46), mapped through the image's own object-fit crop; `WORLD.focus(id)`.
+- `lib/kinetic.js`: `[label|ref]` keyword markup in strings (`data-rich`, also baked by build.py); the dictionary is
+  loaded before the ready hook; `torch.goal` steers the idle torch. Sources moved to `src/<round>/`.
+- Variants: A «Головне меню» (Forum caps, rune emblem, glow selector, waypoint beam + ring on the place, ↑↓/Enter,
+  idle walk); B «Мапа світу» (rune markers on stems at the real places, proximity opens cards, parallax; phones pan
+  the world with a rune compass); C «Пролог» (game subtitles one line per scroll step, Alegreya Sans, the line looks
+  at its place, amber ◆ keywords open a card hung from the place's beam).
+- Critic: A 7 → 7.5, B 6 → 7, C 8 → 8.5. Published as round 2 on the same artifact (round 1 kept below).
