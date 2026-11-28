@@ -219,6 +219,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
     ld = N('CompositorNodeLensdist'); L(vg, ld.inputs['Image'])
     try: sock(ld, 'Dispersion').default_value = .006
     except Exception as e: print('atmos lens', e)
+    ld.mute = not os.environ.get('GRADE_DISP'); gl.mute = bool(os.environ.get('GRADE_NOGLOW'))   # the dispersion node resampled the whole frame: the 'soap' the owner saw (2026-11-28 test: off = as sharp as no grade at all)
     L(ld.outputs[0], go.inputs[0])
     return ng
 

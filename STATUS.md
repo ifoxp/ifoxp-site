@@ -657,3 +657,7 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   falls behind it, the river bend with the stones. The route's last frames must end on this camera (now they don't).
   The house (-119, 317, 35..44) is NOT seen: 18 deg left of centre, ~6 deg down, 286 m - hidden by the forest band
   (ray blocked by tree.942 / tree.628 ~194 m out), and that spot (x ~620 px, y ~470 px) is under the hero card.
+- SOAP FIXED (2026-11-28): the owner asked why the Full HD frames look soapy. Tests on frame 900 (tower crop 1:1):
+  no grade = sharp; no volumes = still soft; no Fog Glow = still soft; no Lens Distortion (dispersion .006) = sharp.
+  The Lensdist node resampled the whole frame. atmos.grade now mutes it (GRADE_DISP=1 brings it back);
+  GRADE_NOGLOW=1 mutes the fog glow for tests. 24 vs 128 samples made no difference (not the denoiser).
