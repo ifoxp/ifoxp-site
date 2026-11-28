@@ -55,3 +55,19 @@ The design chat's own log. The world session's log is `STATUS.md`; don't edit it
   the world with a rune compass); C «Пролог» (game subtitles one line per scroll step, Alegreya Sans, the line looks
   at its place, amber ◆ keywords open a card hung from the place's beam).
 - Critic: A 7 → 7.5, B 6 → 7, C 8 → 8.5. Published as round 2 on the same artifact (round 1 kept below).
+
+## 2026-11-28 — round 3: a portfolio about me
+
+- Owner on round 2: search more; this is a portfolio — Midgard is only the visual theme and must stay out of the text
+  (the text is about him); 3 new concepts where text or something else reacts to the mouse; fresh ideas.
+- Research: 2025–26 trends — Apple's Liquid Glass on the web (SVG feDisplacementMap as backdrop, Chromium only),
+  physics typography (matter.js tiles you can throw), portfolios that answer questions about their author.
+- Text: new keys `p.*`, `proj.<id>.{t,n,d,tag}` (8 projects), `skills.list|key`, dialogue `q.N`, `q.N.kw`, `a.N`.
+  No world/place wording anywhere in these keys.
+- Variants: A «Рідке скло» (glass cards refract the frame at their rims, tilt + highlight toward the cursor, a glass
+  drop magnifies under the cursor; name and intro straight on the frame); B «Розмова» (RPG dialogue choices 1–6 +
+  typed questions routed by keyword stems to written answers, subtitle answers with ◆ projects opening cards, a quiet
+  project row top right, light shifts per topic); C «Стос» (matter.js 0.19.0 from cdnjs: 8 project cards + 8 skill
+  pills fall, drag/throw, cursor sweeps them, click opens a project).
+- Critic: B 8, C 7.5, A 7; fixes applied (B project row + softer card, C fewer/glassier tiles, A no big pane, magnifier).
+- Published as round 3 (rounds 1–2 kept below).

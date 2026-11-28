@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Alegreya+Sans:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<style>
+/* Variant B «Розмова»: instead of reading a page, the visitor talks to me, the way an RPG lets you talk to a
+   character. Questions are dialogue choices; the answer arrives as a subtitle, word by word; projects named in
+   it are amber and open a card. The visitor can also type a question: a small router matches it to what I
+   have written (no AI invents anything). Light in the frame shifts with the topic. */
+:root {
+  color-scheme: dark;
+  --night: #06080a;
+  --white: #f6f3ee;
+  --white-dim: rgb(246 243 238 / .62);
+  --amber: #f0b25e;
+  --f-say: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --f-cap: 'Forum', Georgia, serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--night); color: var(--white); font: 400 17px/1.5 var(--f-say); -webkit-font-smoothing: antialiased; }
+a, button, input { color: inherit; font: inherit; }
+:focus-visible { outline: 1px solid var(--amber); outline-offset: 4px; }
+
+.frame { position: fixed; inset: 0; }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.frame .lamp { position: absolute; inset: 0; mix-blend-mode: soft-light; pointer-events: none;
+  background: radial-gradient(circle 18vmax at var(--vx, -50%) var(--vy, -50%), rgb(255 215 160 / calc(.35 * var(--torch))), transparent 70%); }
+.frame .mood { position: absolute; inset: 0; pointer-events: none; transition: background 1.4s var(--ease);
+  background: radial-gradient(circle 55vmax at var(--fx, 60%) var(--fy, 55%), rgb(255 200 140 / var(--warm, 0)), transparent 60%); mix-blend-mode: soft-light; }
+.frame .low { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to top, rgb(6 8 10 / .82) 0%, rgb(6 8 10 / .45) 30%, transparent 55%), radial-gradient(60% 70% at 0% 85%, rgb(6 8 10 / .75), transparent 70%); }
+
+.head { position: fixed; top: calc(24px + env(safe-area-inset-top, 0px)); left: max(28px, env(safe-area-inset-left, 0px)); display: grid; gap: 6px; }
+.head h1 { margin: 0; font: 400 clamp(24px, 2.2vw, 32px)/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 1px 10px rgb(0 0 0 / .6); }
+.head .role { font: italic 400 17px/1.3 var(--f-say); color: var(--white); text-shadow: 0 1px 8px rgb(0 0 0 / .8); }
+.top { position: fixed; z-index: 5; top: calc(20px + env(safe-area-inset-top, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); display: flex; gap: 18px; }
+.chip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none;
+  font: 400 13px/1 var(--f-cap); letter-spacing: .22em; text-transform: uppercase; color: var(--white); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
+.chip:hover { border-color: var(--amber); }
+
+/* the stage: the answer centred low, the choices at the bottom left */
+.stage { position: fixed; inset: auto 0 0 0; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px 48px; align-items: end;
+  padding: 0 max(28px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(28px, env(safe-area-inset-left, 0px)); }
+.choices { display: grid; gap: 2px; }
+.choices .label { font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: var(--amber); margin-bottom: 8px; }
+.choice { display: flex; gap: 12px; align-items: baseline; text-align: left; padding: 9px 12px 9px 10px; border: 0; cursor: pointer; background: none;
+  font: 500 19px/1.25 var(--f-say); color: var(--white); text-shadow: 0 1px 6px rgb(0 0 0 / .9); transition: background .3s, color .3s, padding .3s var(--ease); }
+.choice::before { content: attr(data-n); flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid rgb(246 243 238 / .5); border-radius: 50%;
+  font: 500 12px/1 var(--f-say); }
+.choice:hover, .choice:focus-visible, .choice.hot { background: radial-gradient(90% 120% at 0% 50%, rgb(240 178 94 / .32), transparent 70%); padding-left: 16px; outline: none; color: #fff; }
+.choice:hover::before, .choice.hot::before { border-color: var(--amber); color: var(--amber); }
+.choice.asked { color: var(--white-dim); }
+.ask { display: flex; gap: 8px; margin-top: 10px; padding: 4px 4px 4px 14px; border-bottom: 1px solid rgb(246 243 238 / .4); }
+.ask input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: 400 17px/1 var(--f-say); padding: 8px 0; color: var(--white); text-shadow: 0 1px 6px #000; }
+.ask input::placeholder { color: var(--white-dim); font-style: italic; }
+.ask button { border: 0; background: none; cursor: pointer; font: 400 12px/1 var(--f-cap); letter-spacing: .24em; text-transform: uppercase; color: var(--amber); }
+.note { margin-top: 6px; font: italic 400 13.5px/1.3 var(--f-say); color: var(--white-dim); }
+
+.talk { display: grid; gap: 10px; justify-items: center; text-align: center; padding-bottom: 6px; }
+.you { min-height: 1.4em; font: italic 400 17px/1.35 var(--f-say); color: var(--white-dim); text-shadow: 0 1px 6px #000; }
+.you b { font: 400 12px/1 var(--f-cap); font-style: normal; letter-spacing: .3em; text-transform: uppercase; margin-right: 10px; color: var(--white-dim); }
+.who { font: 400 13px/1 var(--f-cap); letter-spacing: .34em; text-transform: uppercase; color: var(--amber); text-shadow: 0 1px 8px #000; }
+.line { margin: 0; min-height: 2.8em; max-width: 46ch; font: 500 clamp(20px, 1.8vw, 27px)/1.4 var(--f-say); text-wrap: balance;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 0 6px rgb(0 0 0 / .6), 0 2px 22px rgb(0 0 0 / .7); }
+.line .wd { opacity: 0; filter: blur(4px); animation: say .45s var(--ease) forwards; animation-delay: calc(var(--i) * 55ms); }
+@keyframes say { to { opacity: 1; filter: blur(0); } }
+.kw { color: var(--amber); cursor: pointer; outline: none; }
+.kw::before { content: '◆'; display: inline-block; margin-right: .3em; font-size: .45em; vertical-align: .35em; }
+.kw:hover, .kw:focus-visible, .kw.on { color: #ffdcaa; text-shadow: 0 0 18px rgb(255 170 80 / .8), 0 1px 2px #000; }
+
+/* a project card rises at the right when a project is named */
+.card { position: fixed; right: max(64px, env(safe-area-inset-right, 0px)); top: 46%; translate: 24px -60%; width: min(340px, calc(100vw - 56px)); display: grid; gap: 8px;
+  padding: 16px 20px 18px; opacity: 0; pointer-events: none; transition: opacity .45s, translate .6s var(--ease);
+  background: linear-gradient(to left, rgb(6 8 10 / .62), rgb(6 8 10 / .4) 65%, transparent); border-top: 1px solid rgb(240 178 94 / .85); text-align: right; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.card.show { opacity: 1; translate: 0 -60%; }
+.card .tag { font: 400 12px/1 var(--f-cap); letter-spacing: .26em; text-transform: uppercase; color: var(--white-dim); }
+.card strong { font: 400 34px/1 var(--f-cap); color: var(--amber); }
+.card b { font: 500 20px/1.2 var(--f-say); }
+.card p { margin: 0; font-size: 16px; line-height: 1.45; }
+
+.work { position: fixed; z-index: 4; right: max(28px, env(safe-area-inset-right, 0px)); top: calc(70px + env(safe-area-inset-top, 0px)); display: flex; flex-wrap: wrap; justify-content: end; gap: 6px 16px; max-width: min(560px, 60vw); }
+.work .label { width: 100%; text-align: right; font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: var(--amber); text-shadow: 0 1px 6px #000; }
+.work button { border: 0; background: none; cursor: pointer; padding: 3px 0; font: 500 15.5px/1.2 var(--f-say); color: var(--white); text-shadow: 0 1px 2px #000, 0 0 10px rgb(0 0 0 / .8); border-bottom: 1px solid transparent; }
+.work button::before { content: '◆'; margin-right: .4em; font-size: .5em; vertical-align: .3em; color: var(--amber); }
+.work button:hover, .work button:focus-visible { border-color: var(--amber); color: #ffdcaa; outline: none; }
+.swap .stage, .swap .head { opacity: 0; transition: opacity .25s; }
+.stage, .head { transition: opacity .4s; }
+html.clean .stage, html.clean .head, html.clean .card, html.clean .work, html.clean .frame .low, html.clean .top > :not([data-hide]) { opacity: 0 !important; pointer-events: none; }
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  .stage { position: relative; min-height: 100svh; grid-template-columns: 1fr; align-content: end; padding-top: 120px; }
+  .talk { order: -1; }
+  .frame .low { background: linear-gradient(to top, rgb(6 8 10 / .9) 0%, rgb(6 8 10 / .6) 50%, transparent 80%); }
+  .card { top: 96px; translate: 0 -10px; right: 16px; left: 16px; width: auto; }
+  .card.show { translate: 0 0; }
+  .top .back { display: none; }
+  .choice { font-size: 16.5px; padding-block: 7px; }
+  .head { top: calc(60px + env(safe-area-inset-top, 0px)); }
+  .work { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .line .wd { animation: none; opacity: 1; filter: none; } }
+</style>
+</head>
+<body>
+<div class="frame" aria-hidden="true"><img data-frame src="f900.jpg" alt="" decoding="async"><div class="lamp"></div><div class="mood"></div><div class="low"></div></div>
+<header class="head"><h1 data-i18n="meta.title"></h1><div class="role" data-i18n="p.role"></div></header>
+<div class="top">
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</div>
+
+<main class="stage">
+  <div class="choices" role="group" aria-labelledby="chooseL">
+    <div class="label" id="chooseL" data-i18n="q.choose"></div>
+    <button class="choice" type="button" data-q="1" data-n="1" data-i18n="q.1"></button>
+    <button class="choice" type="button" data-q="2" data-n="2" data-i18n="q.2"></button>
+    <button class="choice" type="button" data-q="3" data-n="3" data-i18n="q.3"></button>
+    <button class="choice" type="button" data-q="4" data-n="4" data-i18n="q.4"></button>
+    <button class="choice" type="button" data-q="5" data-n="5" data-i18n="q.5"></button>
+    <button class="choice" type="button" data-q="6" data-n="6" data-i18n="q.6"></button>
+    <form class="ask" id="ask"><input id="askIn" type="text" autocomplete="off" data-i18n-attr="placeholder:q.ask;aria-label:q.ask" placeholder="{{q.ask}}"><button type="submit" data-i18n="q.send"></button></form>
+    <div class="note" data-i18n="q.note"></div>
+  </div>
+  <div class="talk" aria-live="polite">
+    <div class="you" id="you"></div>
+    <div class="who" data-i18n="q.who"></div>
+    <p class="line" id="line"></p>
+  </div>
+</main>
+<nav class="work" aria-labelledby="workL"><span class="label" id="workL" data-i18n="q.work"></span>
+  <button type="button" data-p="agents" data-i18n="proj.agents.t"></button><button type="button" data-p="volumes" data-i18n="proj.volumes.t"></button>
+  <button type="button" data-p="planning" data-i18n="proj.planning.t"></button><button type="button" data-p="powerline" data-i18n="proj.powerline.t"></button>
+  <button type="button" data-p="nfs" data-i18n="proj.nfs.t"></button><button type="button" data-p="kermo" data-i18n="proj.kermo.t"></button>
+  <button type="button" data-p="leyfall" data-i18n="proj.leyfall.t"></button><button type="button" data-p="silica" data-i18n="proj.silica.t"></button>
+</nav>
+<div class="card" id="card" aria-hidden="true"><span class="tag" id="cTag"></span><strong id="cN"></strong><b id="cT"></b><p id="cD"></p></div>
+
+<script src="lib/kinetic.js"></script>
+<script>
+(() => {
+  const KT = window.KT, root = document.documentElement;
+  const line = document.getElementById('line'), you = document.getElementById('you'), card = document.getElementById('card');
+  // where the light leans for each topic (fractions of the screen) and how warm it gets
+  const MOOD = { 0: [.5, .5, .0], 1: [.6, .75, .35], 2: [.72, .55, .45], 3: [.6, .75, .3], 4: [.5, .45, .25], 5: [.75, .45, .4], 6: [.33, .45, .3] };
+  let cur = 0, timer = 0;
+
+  function mood(q) {
+    const [x, y, w] = MOOD[q] || MOOD[0];
+    root.style.setProperty('--fx', `${x * 100}%`); root.style.setProperty('--fy', `${y * 100}%`); root.style.setProperty('--warm', w);
+  }
+  function say(text) {
+    line.textContent = '';
+    const tmp = document.createElement('span'); KT.rich(tmp, text);
+    let n = 0;
+    tmp.childNodes.forEach((node) => {
+      if (node.nodeType === 3) node.textContent.split(/(\s+)/).forEach((w) => {
+        if (!w) return; if (/^\s+$/.test(w)) { line.append(w); return; }
+        const s = document.createElement('span'); s.className = 'wd'; s.style.setProperty('--i', n++); s.textContent = w; line.append(s);
+      });
+      else { const k = node.cloneNode(true); k.classList.add('wd'); k.style.setProperty('--i', n++); line.append(k); }
+    });
+    const kws = [...line.querySelectorAll('.kw')];
+    kws.forEach((k) => { for (const ev of ['pointerenter', 'focus', 'click']) k.addEventListener(ev, () => show(k.dataset.ref)); });
+    // the first project named opens by itself once the line has been said
+    clearTimeout(timer); card.classList.remove('show');
+    if (kws[0]) timer = setTimeout(() => show(kws[0].dataset.ref), n * 55 + 500);
+  }
+  function show(id) {
+    const d = KT.dict || {};
+    document.getElementById('cTag').textContent = d[`proj.${id}.tag`] || '';
+    document.getElementById('cN').textContent = d[`proj.${id}.n`] || '';
+    document.getElementById('cT').textContent = d[`proj.${id}.t`] || '';
+    document.getElementById('cD').textContent = d[`proj.${id}.d`] || '';
+    line.querySelectorAll('.kw').forEach((k) => k.classList.toggle('on', k.dataset.ref === id));
+    card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
+  }
+  function ask(q, asked) {
+    const d = KT.dict || {};
+    cur = q;
+    you.innerHTML = ''; const b = document.createElement('b'); b.textContent = d['q.you'] || ''; you.append(b, asked ?? d[`q.${q}`] ?? '');
+    say(q ? d[`a.${q}`] : d['q.miss']);
+    mood(q);
+    document.querySelector(`.choice[data-q="${q}"]`)?.classList.add('asked');
+  }
+  // typed questions: match the words to each question's keyword stems
+  function route(text) {
+    const d = KT.dict || {}, s = text.toLowerCase();
+    let best = 0, score = 0;
+    for (let q = 1; q <= 6; q++) {
+      const hits = (d[`q.${q}.kw`] || '').split('|').filter((k) => k && s.includes(k)).length;
+      if (hits > score) { score = hits; best = q; }
+    }
+    return best;
+  }
+  document.querySelectorAll('.choice').forEach((c) => {
+    c.addEventListener('click', () => ask(+c.dataset.q));
+    c.addEventListener('pointerenter', () => mood(+c.dataset.q));
+    c.addEventListener('pointerleave', () => mood(cur));
+  });
+  document.querySelectorAll('.work button').forEach((b) => { for (const ev of ['pointerenter', 'focus', 'click']) b.addEventListener(ev, () => show(b.dataset.p)); });
+  document.getElementById('ask').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('askIn'), text = inp.value.trim();
+    if (!text) return;
+    ask(route(text), text); inp.value = '';
+  });
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    const n = +e.key; if (n >= 1 && n <= 6) ask(n);
+  });
+  KT.hooks.ready = () => { you.textContent = ''; say(KT.dict['q.hello']); mood(0); };
+  KT.hooks.swap = (apply) => new Promise((res) => {
+    root.classList.add('swap');
+    setTimeout(() => { apply(); if (cur) ask(cur); else say(KT.dict['q.hello']); root.classList.remove('swap'); res(); }, 260);
+  });
+})();
+</script>
+</body>
+</html>
