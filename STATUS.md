@@ -650,3 +650,10 @@ RENDER NOTE (owner): render only what the camera sees, keep the shadows of thing
 Culling > Camera Culling (+ Distance Culling) with a margin, enabled per object (cycles culling flags) ONLY on small
 scatter (grass, shrubs, small rocks, debris) whose shadows don't matter off-frame; big casters (trees, cliffs,
 buildings) stay unculled so their shadows still fall into the frame. Measure the gain on a few k-frames.
+- FRAME 900 ANGLE CHOSEN by the owner (2026-11-28): variant В3 = camera (-150.1, 34.0, 70.0), look az 24 (from +y
+  towards +x), el -9, lens 20, 1920x1080, scene frame 0 (portal fallen, stones asleep):
+  VISTA=-150.1,34.0,70,24,-9 SUMMIT_PITCH=0 SUMMIT_LENS=20 RES=1920x1080 blw -b out/s5/stage5_zones.blend -P vista.py -P light.py -- film summit
+  (copies in G:/Claude/кадри/кадр900_в3.jpg). The tower in 3/4 on the right third, the bridge to its west door, the
+  falls behind it, the river bend with the stones. The route's last frames must end on this camera (now they don't).
+  The house (-119, 317, 35..44) is NOT seen: 18 deg left of centre, ~6 deg down, 286 m - hidden by the forest band
+  (ray blocked by tree.942 / tree.628 ~194 m out), and that spot (x ~620 px, y ~470 px) is under the hero card.
