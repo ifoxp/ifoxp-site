@@ -600,3 +600,13 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   the gold light; both lips read as straight bars from afar; the ice columns beside the sheet don't read; a cardboard
   ice-spire mountain at the station's top-left.
   Run: SAVE5=1 blw -b out/s5/stage5_bridge.blend -P fallsite.py -P groundcheck.py -P light.py -- film summit,falls (~6 min)
+- OWNER 2026-11-28 10:24 (Telegram): waterfall v8 accepted ('Добре, далі обставляти зони') -> NEXT: step 3, dress every zone along the route.
+- STEP 3 (dress every zone along the route) - starting notes: dress.dress(sc, route, land, frames, trees_xy, ...) is
+  built for the wood lane (blockout.py art mode, frames where the camera flies 2.4 m over the ground); `route` is NOT
+  saved in the blend - blockout.py computes it: route = timed(INTRO, INTRO_S, clearance, CLIMB) (line ~354), labels in
+  INTRO_LABELS / out/blockout/intro_keys.json. Plan: dresszones.py on out/s5/stage5_falls.blend: rebuild `route`
+  without the scene (factor the route maths out of blockout.py or recompute from INTRO), land = ground_z over the
+  reshaped GROUND (BVH), then per zone (gorge/valley over the crossing, the river run, the tunnel mouths, the climb, the
+  summit ridge; stations: stones, portal, tower terrace, falls valley) its own rules (river: shore ice, wet boulders,
+  driftwood; valley slopes: scree, snags; summit: rock outcrops, wind-blown snow) + rocks on the new valley banks
+  (the 7 m earthen banks). Each zone: critic per zone frame, groundcheck, page v9+.
