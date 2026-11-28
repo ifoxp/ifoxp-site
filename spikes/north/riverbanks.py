@@ -15,6 +15,7 @@ _argv = sys.argv; sys.argv = [_argv[0], '--', 'lib']
 import archkit as ak, kit, trees, boulder
 import vignettes as vg
 import waterfall as wf
+import dress, plants, props, trees as trees_
 sys.argv = _argv
 
 sc = bpy.context.scene; SEED = int(os.environ.get('PLACE_SEED', 1)); rng = np.random.default_rng(SEED + 400)
@@ -105,9 +106,60 @@ def boulders(P, NRs, side, n):
             o.matrix_world = Matrix.Translation((x, y, max(g, WATER - .8) - .3 * r.dimensions.z * f)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Scale(f, 4) @ o.matrix_world; out.append(o)
     return out
 
+def land(xs, ys):
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float); return np.array([gz(float(a), float(b)) for a, b in zip(xs.ravel(), ys.ravel())]).reshape(xs.shape)
+
+POOL = dress.Pool(rng); SPOTS = dress.Spots([], .5)
+def piece(kind, x, y, r, scale=1.0, sink=.05):
+    """One kit piece (a linked copy of a few built variants) seated on the ground at (x, y), unless the spot is taken."""
+    if not SPOTS.free(x, y, r): return []
+    if kind == 'boulder': objs, size = POOL.get(kind, 8, lambda sd: (lambda r_, ps, sz: ([r_, *ps], sz))(*boulder.boulder(vg._srcs[sd % len(vg._srcs)], sd)))
+    elif kind == 'snag': objs, size = POOL.get(kind, 4, lambda sd: (lambda tp, H: ([tp[0], *tp[1]], H))(*trees_.SPECIES['snag'](sd % 99 + 1)))
+    elif kind == 'stump': objs, size = POOL.get(kind, 3, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.stump(sd)))
+    elif kind == 'log': objs, size = POOL.get(kind, 3, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.log(LOGS[sd % len(LOGS)], sd)))
+    else: objs, size = POOL.get(kind, {'tuft': 8, 'matted': 5}.get(kind, 4), lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
+    for o in [o for o in objs if o.type == 'MESH' and any(k in o.name for k in ('drift', 'mound', 'bank', 'sheet', 'collar'))]: objs.remove(o); bpy.data.objects.remove(o)   # no skirts: on slopes they terrace
+    dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi), land, sink + .04 * scale, scale); SPOTS.take(x, y, r)
+    return objs
+
+def slopes(P, side, walled):
+    """The banks' tops and the valley's slopes beside the run, where the low flight looks: clumps of dead grass and
+    dwarf shrubs, boulder groups (one big, two or three small), a few logs, stumps and snags. Nothing on the water,
+    nothing on a rock face's crest."""
+    out = []
+    def spot(lo, hi):
+        for _ in range(30):
+            i = int(rng.integers(len(P))); d_ = rng.uniform(lo, hi); x, y = P[i] + side * NR[i] * d_
+            if gz(x, y) > WATER + 1.0 and not (walled[i] and d_ < 6.5): return x, y
+        return None
+    for _ in range(46):                                                    # grass clumps
+        c = spot(2, 40)
+        if c is None: continue
+        for _ in range(int(rng.integers(5, 12))):
+            x, y = c[0] + rng.normal(0, 1.3), c[1] + rng.normal(0, 1.3)
+            if gz(x, y) > WATER + 1.0: out += piece(str(rng.choice(['tuft', 'tuft', 'matted'])), x, y, .35, rng.uniform(.8, 1.3))
+    for _ in range(34):
+        c = spot(3, 38)
+        if c: out += piece(str(rng.choice(['dwarf', 'juniper', 'bush'])), c[0], c[1], .9, rng.uniform(.9, 1.5))
+    for _ in range(18):                                                    # boulder groups
+        c = spot(4, 40)
+        if not c: continue
+        out += piece('boulder', c[0], c[1], 2.0, rng.uniform(1.8, 3.0), .3)
+        for _ in range(int(rng.integers(2, 4))): out += piece('boulder', c[0] + rng.normal(0, 2.5), c[1] + rng.normal(0, 2.5), .8, rng.uniform(.6, 1.2), .15)
+    for kind, n, r, sc_ in (('log', 6, 2.5, 1.0), ('stump', 6, .8, 1.0), ('snag', 5, 1.0, rng.uniform(.8, 1.1))):
+        for _ in range(n):
+            c = spot(6, 40)
+            if c: out += piece(kind, c[0], c[1], r, sc_)
+    return out
+
+if vg._srcs is None: vg._srcs = boulder.sources()
+LOGS = props.scans(props.LOGS)
 for side in (1, -1):
     walls, P, foot = bank(side, SEED + (0 if side > 0 else 77))
-    NRs = NR; objs += walls + shore_ice(P, NRs, side) + boulders(P, NRs, side, 22)
+    NRs = NR; walled = np.zeros(len(P), bool)
+    for w in walls:
+        co_ = np.empty(len(w.data.vertices) * 3); w.data.vertices.foreach_get('co', co_); co_ = co_.reshape(-1, 3)[::50, :2]; dd = np.hypot(P[:, None, 0] - co_[None, :, 0], P[:, None, 1] - co_[None, :, 1]).min(1); walled |= dd < 6
+    objs += walls + shore_ice(P, NRs, side) + boulders(P, NRs, side, 22) + slopes(P, side, walled)
 ak.link(sc, objs)
 for o in objs:
     if o.parent is None: o.parent = root

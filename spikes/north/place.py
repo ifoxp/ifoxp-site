@@ -157,7 +157,7 @@ def river_off(x, y):
 
 def valley(x, y):
     """The new valley's ground: the profile above across the river's line, a gentle wander, no walls."""
-    lr = river_off(x, y); ly = y - TY
+    ly = y - TY; tb = kit.smoothstep(25.0, 45.0, np.abs(ly)); lr = (x - river_x(y)) * (1 - tb) + river_off(x, y) * tb   # the bridge's own frame at the crossing (the stage was drawn in it), the river's true line past its bends
     z = np.interp(lr, VX, VZ)
     z2 = np.interp(lr, VX, np.where(VX > 13, np.interp(VX, [13, 45, 110, 165], [5, 13, 22, 24]), VZ))   # away from the tower: the east bank just slopes up (the shelf ran on along the river and ended as a slab)
     t_ = kit.smoothstep(30.0, 60.0, np.abs(ly)); z = z * (1 - t_) + z2 * t_

@@ -622,3 +622,12 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   (exact boolean + voxel remesh .45 + strata displacement; shells need recalc_face_normals), icicles off both mouths.
   waterfall.wall's rock face is now waterfall.strata_face(P2, n, s, z0, zt, seed, k, lean).
   Judge the flight frames with SUN_OVR=160,30 (the k shots otherwise take the vista's sun in front: all backlit).
+- STEP 3 state (2026-11-28, later): chain (PC, chain.sh / chain2.sh in G:/Claude/ff): place.py (valley: the bridge's
+  frame within 25-45 m of TY, river_off() beyond) -> fallsite.py -> riverbanks.py (banks + ice + boulders + slope
+  dressing via dress.Pool/settle: grass clumps, shrubs, boulder groups, logs, stumps, snags; 950 objects) -> tunnel.py.
+  groundcheck: tower .37, portal dais .37 (as before), river/tunnel/falls none hanging. NOTE Blender exits 0 on a
+  Python error: check the logs for Traceback, `set -e` does not catch it.
+  Honest state of the river frames (k573-k723, SUN_OVR 160,30): rock banks read; the slopes are still big blank snow
+  (grass clumps too small from 3 m over the water) -> next: bigger elements on the slopes (fir groups, rock outcrops,
+  snags), the snow hill at k573 (old profile near the bridge's bend), the passes' gold haze is heavy, the tunnel spur
+  reads as a smooth dome from the side (craggier top). Then: the climb/summit, the stations' surroundings.
