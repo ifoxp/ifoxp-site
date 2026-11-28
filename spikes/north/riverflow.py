@@ -22,6 +22,7 @@ sys.argv = _argv
 sc = bpy.context.scene; SEED = int(os.environ.get('PLACE_SEED', 1)); rng = np.random.default_rng(SEED + 700)
 LOOP, FPS = int(os.environ.get('LOOP', 180)), float(os.environ.get('RIVER_FPS', 30))
 PERIOD = LOOP / 3                                    # frames: the flow's two-phase cycle, three to a loop
+BOIL = LOOP / 3                                      # frames: the boils swell and sink once in this, in place
 WATER = -.6
 K = .45
 RIVER = K * np.array([(420, 760), (330, 700), (300, 650), (150, 525), (-60, 425), (-120, 330), (-40, 230), (60, 150), (72, 80), (62, 25), (50, -60), (40, -160)], float)   # blockout.py
@@ -157,7 +158,7 @@ for (so, to, r) in OBST:
     d = np.hypot(ds, dt)
     FOAM += near * a * (1.3 * np.exp(-(d - r) ** 2 / .3) + 1.1 * (ds > 0) * np.exp(-dt ** 2 / (.6 * r + .3 + .25 * np.maximum(ds, 0)) ** 2) * np.exp(-ds / (2.0 * r + 3)))   # a white collar and a V of white behind it   # a white collar and a trail downstream
 H += .1 * np.clip(FOAM, 0, 1) * EDGE                                          # the white water stands a hand over the glassy
-SPEED = 1.2 + 3.5 * RAP[:, None] + 0 * T
+SPEED = 1.5 + 6.5 * RAP[:, None] + 0 * T                                     # up to 8 m/s in the rapids (the owner: more violent)
 X = C[:, None, 0] + NR[:, None, 0] * T; Y = C[:, None, 1] + NR[:, None, 1] * T; Z = WATER + H
 idx = np.arange(len(S) * NA).reshape(len(S), NA)
 faces = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], -1).reshape(-1, 4)
@@ -199,10 +200,15 @@ def rapids_material():
     rip = blend(tex(u0, 1.4, .7, 1.0, 5.0, 9.7), tex(u1, 1.4, .7, 1.0, 5.0, 9.7))
     fray = blend(tex(u0, .15, .1, 1.0, 3.0, 3.3), tex(u1, .15, .1, 1.0, 3.0, 3.3))   # 10 cm grain on every foam edge (v6: hard decals)
     n_ = M('ADD', M('ADD', M('MULTIPLY', M('SUBTRACT', streak, .5), .6), M('MULTIPLY', M('SUBTRACT', fleck, .5), .3)), M('MULTIPLY', M('SUBTRACT', fray, .5), .35))   # +-0.6: the rapids' layout leads, the noise only tears its edges (v5-v8: +-1.5 drowned it, foam fell at random)
-    fm = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); L(M('ADD', fo, n_), fm.inputs['Value']); fm.inputs['From Min'].default_value = .42; fm.inputs['From Max'].default_value = .62
+    ang = M('MULTIPLY', tm.outputs[0], 2 * math.pi / BOIL)                     # the boils: a 4D noise walked round a circle in (z, w) - back where it started every BOIL frames
+    cb = node(nt, 'ShaderNodeCombineXYZ'); L(M('DIVIDE', ss, 2.2), cb.inputs['X']); L(M('DIVIDE', tt, 1.6), cb.inputs['Y']); L(M('MULTIPLY', M('COSINE', ang), .9), cb.inputs['Z'])
+    bo = node(nt, 'ShaderNodeTexNoise', noise_dimensions='4D', Scale=1.0, Detail=3.0, Roughness=.6); L(cb.outputs[0], bo.inputs['Vector']); L(M('MULTIPLY', M('SINE', ang), .9), bo.inputs['W'])
+    boil = M('MULTIPLY', M('SUBTRACT', bo.outputs['Fac'], .5), M('MULTIPLY', fo, 1.6, True))   # white masses swell and sink where the water is white
+    nb = M('ADD', n_, boil)
+    fm = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); L(M('ADD', fo, nb), fm.inputs['Value']); fm.inputs['From Min'].default_value = .42; fm.inputs['From Max'].default_value = .62
     lace = blend(tex(u0, 1.6, .2, 1.0, 3.0, 7.7), tex(u1, 1.6, .2, 1.0, 3.0, 7.7))   # thin foam as lace: 20 cm threads drawn out 8x down the flow
     lm = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); L(lace, lm.inputs['Value']); lm.inputs['From Min'].default_value = .42; lm.inputs['From Max'].default_value = .58
-    thick = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); L(M('ADD', fo, n_), thick.inputs['Value']); thick.inputs['From Min'].default_value = .5; thick.inputs['From Max'].default_value = .9   # thin foam shows the water through it, thick foam is white
+    thick = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); L(M('ADD', fo, nb), thick.inputs['Value']); thick.inputs['From Min'].default_value = .5; thick.inputs['From Max'].default_value = .9   # thin foam shows the water through it, thick foam is white
     fcol = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(thick.outputs['Result'], fcol.inputs['Factor']); fcol.inputs['A'].default_value = (.45, .75, .78, 1); fcol.inputs['B'].default_value = (.9, .93, .95, 1)
     cover = M('MAXIMUM', thick.outputs['Result'], M('MULTIPLY', fm.outputs['Result'], lm.outputs['Result']))   # solid white, lace, clear water
     water = node(nt, 'ShaderNodeBsdfPrincipled'); wc = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(M('ADD', M('MULTIPLY', cr, 1.2), M('MULTIPLY', fo, .6), True), wc.inputs['Factor']); wc.inputs['A'].default_value = (.02, .14, .16, 1); wc.inputs['B'].default_value = (.04, .3, .34, 1)   # milky glacial turquoise round the white, dark only in the pools
@@ -211,7 +217,7 @@ def rapids_material():
     water.inputs['Subsurface Weight'].default_value = .15; water.inputs['Subsurface Radius'].default_value = (.1, .5, .45)   # turquoise light inside the water, not a black mirror
     foam = node(nt, 'ShaderNodeBsdfPrincipled'); L(fcol.outputs['Result'], foam.inputs['Base Color']); foam.inputs['Roughness'].default_value = .4; foam.inputs['Subsurface Weight'].default_value = .3; foam.inputs['Subsurface Radius'].default_value = (.15, .5, .5)
     foam.inputs['Emission Color'].default_value = (.86, .92, 1.0, 1); foam.inputs['Emission Strength'].default_value = float(os.environ.get('RIVER_GLOW', .35))   # a little light of its own in the valley's shade
-    bp = node(nt, 'ShaderNodeBump', Strength=.4, Distance=.08); L(M('ADD', rip, M('MULTIPLY', M('ADD', thick.outputs['Result'], M('MULTIPLY', fleck, .6)), .6)), bp.inputs['Height'])   # the foam stands up off the water, lumpy (v3: flat paint)
+    bp = node(nt, 'ShaderNodeBump', Strength=.4, Distance=.08); L(M('ADD', M('ADD', rip, M('MULTIPLY', boil, 1.2)), M('MULTIPLY', M('ADD', thick.outputs['Result'], M('MULTIPLY', fleck, .6)), .6)), bp.inputs['Height'])   # the foam stands up off the water, lumpy (v3: flat paint)
     L(bp.outputs['Normal'], water.inputs['Normal']); L(bp.outputs['Normal'], foam.inputs['Normal'])
     tl = node(nt, 'ShaderNodeBsdfTranslucent'); tl.inputs['Color'].default_value = (.55, .8, .8, 1); fmx = node(nt, 'ShaderNodeMixShader'); fmx.inputs[0].default_value = .3; L(foam.outputs[0], fmx.inputs[1]); L(tl.outputs[0], fmx.inputs[2])   # foam glows teal at its edges, lit through
     mx = node(nt, 'ShaderNodeMixShader'); L(cover, mx.inputs[0]); L(water.outputs[0], mx.inputs[1]); L(fmx.outputs[0], mx.inputs[2])
