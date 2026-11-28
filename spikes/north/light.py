@@ -102,6 +102,7 @@ SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}
 STATIONS5 = ('gorge', 'tower', 'stones', 'portal', 'wide', 'side', 'west', 'falls') + tuple(f'r{k}' for k in range(1, 8))   # r1..r7: the flight through the tower and over the bridge                   # stage 5's station stills (place.py adds them): they look north,
 SUN.update({f'r{k}': (160, 30) for k in range(1, 8)}); SUN.update({'falls': (205, 30), 'gorge': (160, 30), 'tower': (160, 30), 'wide': (160, 30), 'side': (150, 30), 'west': (160, 30), 'stones': (130, 20), 'portal': (130, 16)})   # behind the camera's right shoulder, raking; high enough to reach into the gorge (14 deg left it in night)
 LENS = {'falls': 24.0, 'wide': 30.0, 'side': 30.0, 'west': 30.0, 'gorge': 28.0, 'tower': 30.0, 'stones': 32.0, 'portal': 35.0}   # the film camera is 20 mm (the vistas): a 7 m door at 30 m came out a speck
+if os.environ.get('SUMMIT_LENS'): LENS['summit'] = float(os.environ['SUMMIT_LENS'])   # vista.py's variants of frame 900
 SUNRGB = {k: (1.0, .91, .78) for k in ('f120', 'f430', 'f600') + STATIONS5}       # the passes' high sun ~5000 K (the vistas' 3200 K amber turned the wood's snow to sand)
 FILLRGB = {k: (.66, .8, 1.12) for k in ('f120', 'f430', 'f600') + STATIONS5}      # and a clearly blue sky in their shade       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
