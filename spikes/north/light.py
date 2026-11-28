@@ -88,7 +88,7 @@ def measure(path, name, dt):
 
 BAD = []; RIG = {}
 FOG = {'summit': 1.0, 'house': float(os.environ.get('HOUSE_FOG', .1)), 'f120': 1.4, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
-EXPO = {'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2, 'gorge': .3, 'tower': .3, 'wide': .3, 'side': .3, 'west': .3, 'stones': .2, 'portal': .1}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
+EXPO = {'falls': .3, 'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2, 'gorge': .3, 'tower': .3, 'wide': .3, 'side': .3, 'west': .3, 'stones': .2, 'portal': .1}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
 SUNK = {'f120': 1.15}                                               # the forest's sun stronger: gold pools, not grey
 HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .5))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
 DFOG = {'f120': .2, 'summit': float(os.environ.get('VISTA_AIR', 0)), 'house': float(os.environ.get('VISTA_AIR', 0))}   # the vistas too: aerial perspective, blue-grey past the near ground (the refs: all far forms lift into the air)
@@ -98,9 +98,9 @@ PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESE
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
 SKYK = {'house': float(os.environ.get('HOUSE_SKY', .8))}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)
 SUN = {'f120': (60, 22), 'f430': (60, 22), 'f600': (60, 22)}
-STATIONS5 = ('gorge', 'tower', 'stones', 'portal', 'wide', 'side', 'west') + tuple(f'r{k}' for k in range(1, 8))   # r1..r7: the flight through the tower and over the bridge                   # stage 5's station stills (place.py adds them): they look north,
-SUN.update({f'r{k}': (160, 30) for k in range(1, 8)}); SUN.update({'gorge': (160, 30), 'tower': (160, 30), 'wide': (160, 30), 'side': (150, 30), 'west': (160, 30), 'stones': (130, 20), 'portal': (130, 16)})   # behind the camera's right shoulder, raking; high enough to reach into the gorge (14 deg left it in night)
-LENS = {'wide': 30.0, 'side': 30.0, 'west': 30.0, 'gorge': 28.0, 'tower': 30.0, 'stones': 32.0, 'portal': 35.0}   # the film camera is 20 mm (the vistas): a 7 m door at 30 m came out a speck
+STATIONS5 = ('gorge', 'tower', 'stones', 'portal', 'wide', 'side', 'west', 'falls') + tuple(f'r{k}' for k in range(1, 8))   # r1..r7: the flight through the tower and over the bridge                   # stage 5's station stills (place.py adds them): they look north,
+SUN.update({f'r{k}': (160, 30) for k in range(1, 8)}); SUN.update({'falls': (205, 30), 'gorge': (160, 30), 'tower': (160, 30), 'wide': (160, 30), 'side': (150, 30), 'west': (160, 30), 'stones': (130, 20), 'portal': (130, 16)})   # behind the camera's right shoulder, raking; high enough to reach into the gorge (14 deg left it in night)
+LENS = {'falls': 24.0, 'wide': 30.0, 'side': 30.0, 'west': 30.0, 'gorge': 28.0, 'tower': 30.0, 'stones': 32.0, 'portal': 35.0}   # the film camera is 20 mm (the vistas): a 7 m door at 30 m came out a speck
 SUNRGB = {k: (1.0, .91, .78) for k in ('f120', 'f430', 'f600') + STATIONS5}       # the passes' high sun ~5000 K (the vistas' 3200 K amber turned the wood's snow to sand)
 FILLRGB = {k: (.66, .8, 1.12) for k in ('f120', 'f430', 'f600') + STATIONS5}      # and a clearly blue sky in their shade       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
@@ -134,13 +134,19 @@ for name, (p_, q_) in sc['shots'].items():
     RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(name, RIG['lens'])
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
-        saz, sel = SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)
+        saz, sel = tuple(map(float, os.environ['SUN_OVR'].split(','))) if os.environ.get('SUN_OVR') else SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)   # SUN_OVR='az,el': try a sun on every shot
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
         sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure) + float(os.environ.get('EXPO_SHIFT', 0))
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
         for b_ in atmos.SKY_BLUR: b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only
+    if RIG.get('ridges'):                                          # the ranges' copy cut for the summit's eye shows its cut face from anywhere else (a dark slab over the falls)
+        for o_ in [o_ for o_ in sc.objects if o_.name.endswith('_cut')]:
+            vista_ = name in ('summit', 'house'); o_.visible_camera = vista_; src_ = sc.objects.get(o_.name[:-4])
+            if src_: src_.visible_camera = not vista_
+        for o_ in sc.objects:
+            if o_.name.startswith('ridge') and not o_.name.endswith('_cut'): o_.visible_camera = name in ('summit', 'house')   # the rings round the summit's eye: half cut by a pass's clip they stood as a slab in the sky
     if RIG: import cumulus; cumulus.show(sc, name not in SUN)
     if RIG: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
     if RIG: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas

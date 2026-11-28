@@ -573,3 +573,22 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   blockout ruin boxes hidden within 170 m; the east bank slopes (no shelf) past 30-60 m from the tower. Result: max
   hang 0.37 m (the dais' lower step edge); 9 natural ones (stump splinters, snag ice). Page v7.
   Run: SAVE5=1 GORGE=bridge blw -b out/blockout/art_scene.blend -P place.py -P groundcheck.py [-P reshot.py -P light.py -- film ...]
+- Stage 5 WATERFALL (2026-11-28, owner at the terminal; he asked: judge it from the SITE's far frame too, it must read and
+  look beautiful from afar, maybe a fall in two steps):
+  research (subagent): layered curved sheets (glassy lip -> aerated white, dark gaps, torn alpha edges), boil + foam
+  ring, nested constant-density mist ellipsoids (burst + plume), wet rock x.35 albedo + low roughness + coat glaze, ice
+  white where bubbly; fakes: uniform width, no churn/mist, glassy or white everywhere, unstretched noise.
+  waterfall.py (own stage; `-- sheet|one <view>|one summit|one map`, PICK="x,y;.." to name what is at a pixel):
+  two cliff bands (UP: 15 m chute off the plateau, LO: 30 m fanning drop, its lip 8 m to the side), strata/pillar
+  walls (a displaced sheet on each band's foot line), bench only round the fall (bench()), valley sides rising to the
+  plateau (SIDES) so the cliff stands only at the valley head, 4 sheets + strands per drop, boil mound, churn,
+  mists (plume behind the landing), wet halo, icicle curtains, rime, boulders, own dark-teal upper river.
+  Critic: stage r1 4, r2 station 5 / afar 4.
+  fallsite.py (on out/s5/stage5_bridge.blend -> SAVE5: stage5_falls.blend): the stage turned onto the zone river at
+  FALL_Y (ZOFF -.6), zone ground sunk under the patch inside R1 92 m and blended out to R2 165 m, the stage's rivers
+  follow the zone's line (river_lo/river_cx hooks), ribbon cut (upper reach -.6), fog sleeves cut near the fall and
+  tapered (their box ends stood as walls/slabs), stray 420 m Plane hidden, zone trees inside R1 removed, ring re-seated,
+  shot 'falls' (sun 205/30, lens 24). groundcheck: falls none hanging.
+  light.py: SUN_OVR='az,el' (try a sun); summit's cut ranges copy and rings only in the vistas (from elsewhere their cut
+  face stood as a slab). PITFALL hit a 5th time (a comment pasted mid-line ate move_sun/beams for EVERY shot):
+  lintcomments.py now - run it before every render round.

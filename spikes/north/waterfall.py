@@ -34,6 +34,7 @@ for T_ in (UP, LO):
     T_['t'] = math.sqrt(2 * (T_['top'] - .6 - (T_['water'] - .5)) / G)
     T_['pool'] = (T_['cx'], T_['lip_y'] + .3 - V0 * T_['t'] - .6)
 def sm(e0, e1, x): return kit.smoothstep(e0, e1, x)
+SIDES = (40.0, 95.0)               # the valley's floor rises to the plateau between these distances from the river (None: a cliff across the whole valley)
 def bench(x): return 1 - sm(40, 75, np.abs(np.asarray(x, float) - 4.0))   # the terrace only round the fall; beyond it pinches out and the two bands are one cliff
 
 def front(x, T):
@@ -99,6 +100,8 @@ def ground(x, y):
     xr = x - river_lo(y); ch = np.abs(xr) / (11 + 3 * (fbm(y / 20, 3.3, 3, 5) - .5))
     chan = np.where(y < p1[1] + 4, -2.6 + 3.0 * sm(.55, 1.05, ch), 99.0)
     floor = np.minimum(np.minimum(pool, chan), .6 + .1 * np.maximum(np.abs(xr) - 12, 0) + scree(x, sd1, 0) + .6 * (fbm(x / 6, y / 6, 3, 9) - .5) + 3 * (fbm(x / 40, y / 40, 3, 8) - .5) * sm(14, 30, np.abs(x)))
+    side = sm(SIDES[0], SIDES[1], np.abs(xr)) * sm(LO['lip_y'] + 30, LO['lip_y'] - 10, y) if SIDES else 0.0   # the valley's sides rise to the plateau: the cliff stands only at its head
+    floor = floor + (rim(x, LO) - 1.0 - floor) * side
     p2 = UP['pool']; rp2 = np.hypot((x - p2[0]) / 1.2, y - p2[1])
     basin = H1 - 3.6 + 4.2 * sm(2.5, 10, rp2)
     xt = np.abs(x - terrace_cx(y))
@@ -217,6 +220,7 @@ def _glassy(nt, colour=(.02, .05, .05)):
 def _aerated(nt, L, rough=.6):
     a = node(nt, 'ShaderNodeBsdfPrincipled'); a.inputs['Base Color'].default_value = (.86, .9, .93, 1); a.inputs['Roughness'].default_value = rough
     a.inputs['Subsurface Weight'].default_value = .3; a.inputs['Subsurface Radius'].default_value = (.08, .1, .13); a.inputs['Subsurface Scale'].default_value = 1.0
+    a.inputs['Emission Color'].default_value = (.9, .95, 1.0, 1); a.inputs['Emission Strength'].default_value = float(os.environ.get('WF_GLOW', .25))   # a little light of its own: in the cliff's shade the white water went grey and was lost from afar
     tr = node(nt, 'ShaderNodeBsdfTranslucent'); tr.inputs['Color'].default_value = (.8, .88, .92, 1)
     mx = node(nt, 'ShaderNodeMixShader'); mx.inputs[0].default_value = .25; L(a.outputs[0], mx.inputs[1]); L(tr.outputs[0], mx.inputs[2])   # backlit, the sheets glow
     return mx
@@ -406,7 +410,7 @@ def mists(T, k=1.0, plume=True):
     ellipsoids of constant density (Cycles 5 blacks out procedural densities)."""
     yl = landing(T); z0 = T['water']; h = T['top'] - T['water']; cx = T['cx']; out = []
     parts = [('burst2', (0, -6, 3 * k), (30 * k, 24 * k, 11 * k), .025), ('burst1', (0, -4, 2 * k), (20 * k, 15 * k, 7 * k), .05), ('burst0', (0, -2, k), (12 * k, 9 * k, 4 * k), .15)]
-    if plume: parts += [('plume0', (0, -3, .3 * h), (12, 8, .5 * h), .1), ('plume1', (0, -6, .5 * h), (20, 14, .8 * h), .03), ('plume2', (0, -10, .65 * h), (26, 18, 1.0 * h), .008),
+    if plume: parts += [('plume0', (0, 1, .3 * h), (12, 7, .5 * h), .14), ('plume1', (0, -2, .5 * h), (20, 12, .8 * h), .045), ('plume2', (0, -6, .65 * h), (26, 16, 1.0 * h), .008),   # round and behind the landing: in front it hid the water from afar
                         ('skirt', (0, 2, .35 * h), (16, 5, .35 * h), .05)]
     for name, c, r, d in parts:
         bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=(cx + c[0], yl + c[1], z0 + c[2])); o = bpy.context.active_object

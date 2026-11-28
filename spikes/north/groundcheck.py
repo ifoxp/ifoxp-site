@@ -31,7 +31,7 @@ for site in [o for o in sc.objects if o.name.startswith('site.')]:
     hang = sorted([x for x in gaps if x[0] > .25], reverse=True); sink = sorted([x for x in gaps if x[0] < -1.0])
     print(f'GROUND {site.name}: base z {zmin:.2f}, {len(gaps)} samples, hanging >25 cm: {len(hang)} (max {hang[0][0]:.2f} m {hang[0][1]} at {hang[0][2]})' if hang else f'GROUND {site.name}: base z {zmin:.2f}, {len(gaps)} samples, none hanging', f'; sunk >1 m: {len(sink)}', flush=True)
 # trees and pieces round the crossing and the portal
-for name, (cx, cy, r) in {'crossing': (-27.1, 167.4, 170), 'portal': (85.5, 135.0, 40), 'stones': (-8.4, 117.9, 30)}.items():
+for name, (cx, cy, r) in {'crossing': (-27.1, 167.4, 170), 'portal': (85.5, 135.0, 40), 'stones': (-8.4, 117.9, 30), 'falls': (139.9, 300.6, 170)}.items():
     bad = []
     for o in sc.objects:
         if o.parent is not None or o.hide_render or o.name.startswith('site.') or o in GROUND or o.type not in ('MESH', 'EMPTY'): continue
