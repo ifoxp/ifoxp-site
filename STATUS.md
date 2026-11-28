@@ -689,3 +689,6 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   flight line (route frames 500-790), no snow caps, wet copies of their materials; two forced white bands at the
   bend (RIVER_BANDS world points). Stills judge foam as snow; the motion is the point -> loopshot.py: a 60-frame
   (one flow period) region loop of frame 900 straight to MP4 (MEASURE_ONLY=1 light.py, every keyed action frozen).
+- RIVER ACCEPTED by the owner (2026-11-28, «чотко, давай наступний етап») at v10: up to 8 m/s, boils (4D noise on a
+  circle, BOIL = LOOP/3), loop test G:/Claude/кадри/тест_петлі_річки_вигин_2с_бурхливіше.mp4 (seam checked 59->0).
+  Chain: tunnel.py -> riverflow.py (SAVE5: stage5_flow.blend). NEXT: owner's plan step 3 - fill frame 900's world.
