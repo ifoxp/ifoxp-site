@@ -713,3 +713,7 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
 - OWNER (2026-11-28): frame 900 (menu) renders at 2560x1440 / 48 spp like v7 (sharper); the flight (cutscene) may be
   Full HD. Next v8: mountains closer still (RANGE_PULL .45, RANGE_LOW .28 keeps their height on screen), the sky
   photo's sun with its clouds and rays brought into frame (SUN_AZ=8: the rig turns the photo so its sun stands there).
+- FRAME 900 v8 (2026-11-28): RANGE_PULL=.45 RANGE_LOW=.28 RIDGE_K=.6 SUN_AZ=8 (the photo's sun, clouds and rays in
+  frame, upper left over the card) - G:/Claude/кадри/кадр900_v8_сонце_гори_ближче.jpg, on the site v9. 737 s to render
+  (v7 240 s): check the VRAM before the flight. Left to fix: a pale diagonal streak in the top-left corner, a dark
+  wisp at the left edge, a dark puff right of the tower.
