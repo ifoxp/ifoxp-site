@@ -610,3 +610,15 @@ Plan (my decisions, owner's rule: critic after each change, research every 3 fai
   summit ridge; stations: stones, portal, tower terrace, falls valley) its own rules (river: shore ice, wet boulders,
   driftwood; valley slopes: scree, snags; summit: rock outcrops, wind-blown snow) + rocks on the new valley banks
   (the 7 m earthen banks). Each zone: critic per zone frame, groundcheck, page v9+.
+- STEP 3 progress (2026-11-28): blockout.py keys mode now saves out/blockout/route.npy + route_q.npy (the flight per
+  frame; 900 frames, labels in intro_keys.json); routeshots.py adds k<frame> stills off the flight to a saved scene;
+  routecheck.py: camera height over the new ground per frame (the fog sleeves read as 'COVERED' at 19 m - ignore).
+  Found: the river run (f500-780) flew between bare 7 m snow banks; the tunnel was the blockout's box over a shallow
+  valley; a snow hill across the water below the bridge (place.py valley() used x - river_x(y): the river turns 45 deg
+  there) -> place.py river_off(): signed distance to the river polyline.
+  riverbanks.py (on stage5_falls -> stage5_river.blend): stratified granite banks (waterfall.strata_face, k .45) where
+  a bank stands > 2.5 m, wet at the waterline, thick shore-ice plates, 44 boulders.
+  tunnel.py (stage5_river -> stage5_zones.blend): a rock spur ~20 m over the water across the river, an arched bore
+  (exact boolean + voxel remesh .45 + strata displacement; shells need recalc_face_normals), icicles off both mouths.
+  waterfall.wall's rock face is now waterfall.strata_face(P2, n, s, z0, zt, seed, k, lean).
+  Judge the flight frames with SUN_OVR=160,30 (the k shots otherwise take the vista's sun in front: all backlit).

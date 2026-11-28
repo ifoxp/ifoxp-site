@@ -136,33 +136,39 @@ def terrain(name, x0=-90, x1=90, y0=-200, y1=110, res=.5):
     P = np.stack([xs, ys, ground(xs, ys)], -1)
     return grid_mesh(name, P, vg.ground_material())
 
+def strata_face(P2, n, s, z0, zt, seed, k=1.0, lean=None, dz=.4):
+    """A rock face standing on a foot line P2 (normals n into the low ground, arc length s) from z0 up to zt: pushed
+    out into the low ground by strata (each band out or back by its own amount: ledges where snow lies, overhangs in
+    shadow), offset from pillar to pillar, buttresses and bays, optionally leaning back (lean: metres per column);
+    tucked back into the ground above at the top. k scales it (1: the 45 m falls; ~.45: a river's 5-8 m banks).
+    Returns X, Y, Z (rows, N), d, the strata index and S."""
+    rows = int(math.ceil((zt.max() - z0.min()) / dz)) + 1; v = np.linspace(0, 1, rows)
+    Z = z0[None, :] + (zt - z0)[None, :] * v[:, None]                       # (rows, N)
+    S = np.broadcast_to(s[None, :], Z.shape)
+    kc = np.floor(S / (6.5 * k) + 1.6 * fbm(Z / (22 * k), S / 40 + 2.2, 2, seed + 7))
+    zz = Z / (4.2 * k) + 1.4 * fbm(S / 35, 0 * S + 3.1, 3, seed) + .55 * vnoise(kc * 2.3, 0 * S + 1.7, seed + 10)   # strata warped, and offset from pillar to pillar (faulted): no ruled lines of snow
+    kb = np.floor(zz); f = zz - kb
+    b0 = vnoise(kb * 3.1, S / 22, seed + 1); b1 = vnoise((kb + 1) * 3.1, S / 22, seed + 1)
+    band = b0 + (b1 - b0) * sm(.86, 1.0, f)                                 # each stratum out or back as a block; a short step to the next
+    joint = 1 - np.abs(2 * vnoise(S / (3.8 * k), Z / 30, seed + 2) - 1)
+    d = .2 + 3.4 * k * band + 1.3 * k * (fbm(S / (9 * k), Z / (9 * k), 4, seed + 3) - .5) + .45 * (fbm(S / 2.2, Z / 2.2, 3, seed + 4) - .5) - 1.1 * sm(.86, .97, joint)
+    d = d + 4.0 * k * (fbm(S / 28 + 1.9, Z / 70, 3, seed + 6) - .42)           # buttresses and bays, tens of metres apart
+    d = d + 2.6 * k * vnoise(kc * 5.7, Z / 26, seed + 8)                      # pillars split by the joints: blocks out and back with sharp sides
+    if lean is not None: d = d + lean[None, :] * (1 - (Z - z0[None, :]) / (zt - z0)[None, :])   # here and there the face leans back: a steep broken slope, not a wall
+    tp = sm(zt - 2.6 * min(k * 2, 1), zt, Z)
+    d = np.maximum(d, -.9) * (1 - tp) - 4.3 * min(k * 2, 1) * tp
+    return Z, S, d, kb
+
 def wall(T, seed, dz=.4):
-    """A cliff band round its pool and along the valley: a sheet standing on the foot line, pushed out into the low
-    ground by strata (each band out or back by its own amount: ledges where snow lies, overhangs in shadow), offset
-    from pillar to pillar, buttresses and bays; leaning back here and there; recessed behind the falling water; tucked
-    back into the ground above at the top."""
+    """A cliff band round its pool and along the valley (strata_face), recessed behind the falling water, wet round it."""
     P2, n, s = outline(T, .4); seed = seed + T['seed']; lip, top_, cx = T['lip'], T['top'], T['cx']
     if T is UP: keep = bench(P2[:, 0]) > .08; P2, n, s = P2[keep], n[keep], s[keep]   # where the bench pinches out the upper band has no height
     z0 = np.min([ground(P2[:, 0] + n[:, 0] * k_, P2[:, 1] + n[:, 1] * k_) for k_ in (2, 5, 9, 14)], 0) - 1.5   # down to the ground under a buttress, too
     zt = rim(P2[:, 0], T) + .3
     lipm = sm(lip + 3, lip + .5, np.abs(P2[:, 0] - cx)) * sm(T['lip_y'] - 7, T['lip_y'] - 2, P2[:, 1])
     zt = zt * (1 - lipm) + (top_ - 1.1) * lipm                              # under the river at the lip
-    rows = int(math.ceil((zt.max() - z0.min()) / dz)) + 1; v = np.linspace(0, 1, rows)
-    Z = z0[None, :] + (zt - z0)[None, :] * v[:, None]                       # (rows, N)
-    S = np.broadcast_to(s[None, :], Z.shape)
-    kc = np.floor(S / 6.5 + 1.6 * fbm(Z / 22, S / 40 + 2.2, 2, seed + 7))
-    zz = Z / 4.2 + 1.4 * fbm(S / 35, 0 * S + 3.1, 3, seed) + .55 * vnoise(kc * 2.3, 0 * S + 1.7, seed + 10)   # strata warped, and offset from pillar to pillar (faulted): no ruled lines of snow
-    k = np.floor(zz); f = zz - k
-    b0 = vnoise(k * 3.1, S / 22, seed + 1); b1 = vnoise((k + 1) * 3.1, S / 22, seed + 1)
-    band = b0 + (b1 - b0) * sm(.86, 1.0, f)                                 # each stratum out or back as a block; a short step to the next
-    joint = 1 - np.abs(2 * vnoise(S / 3.8, Z / 30, seed + 2) - 1)
-    d = .2 + 3.4 * band + 1.3 * (fbm(S / 9, Z / 9, 4, seed + 3) - .5) + .45 * (fbm(S / 2.2, Z / 2.2, 3, seed + 4) - .5) - 1.1 * sm(.86, .97, joint)
-    d = d + 4.0 * (fbm(S / 28 + 1.9, Z / 70, 3, seed + 6) - .42)               # buttresses and bays, tens of metres apart
-    d = d + 2.6 * vnoise(kc * 5.7, Z / 26, seed + 8)                          # pillars split by the joints: blocks out and back with sharp sides
-    lean = 30 * np.clip(fbm(S / 45 + 7.3, 1.1, 3, seed + 9) - .45, 0, 1) * sm(lip + 6, lip + 30, np.abs(P2[None, :, 0] - cx))
-    d = d + lean * (1 - (Z - z0[None, :]) / (zt - z0)[None, :])                # here and there the face leans back: a steep broken slope, not a wall
-    tp = sm(zt - 2.6, zt, Z)
-    d = np.maximum(d, -.9) * (1 - tp) - 4.3 * tp
+    s_ = np.asarray(s); lean = 30 * np.clip(fbm(s_ / 45 + 7.3, 1.1 + 0 * s_, 3, seed + 9) - .45, 0, 1) * sm(lip + 6, lip + 30, np.abs(P2[:, 0] - cx))
+    Z, S, d, k = strata_face(P2, n, s, z0, zt, seed, 1.0, lean, dz)
     rec = lipm[None, :] * sm(top_ - 1.0, top_ - 2.5, Z)                      # the water falls clear: the face behind it is cut back from just under the lip (a ledge 3 m under it stood in front of the water)
     d = d * (1 - rec) - 1.6 * rec
     X = P2[None, :, 0] + n[None, :, 0] * d; Y = P2[None, :, 1] + n[None, :, 1] * d

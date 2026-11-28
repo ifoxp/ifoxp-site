@@ -363,6 +363,7 @@ for o in [o for o in sc.objects if o.get('nudge')]:
         away = c - route[i, :2]; away = away / (np.linalg.norm(away) + 1e-6)
         o.location.x, o.location.y = route[i, :2] + away * (r + 1.5)
         o.location.z = float(land(np.array([o.location.x]), np.array([o.location.y]))[0]) + o.dimensions.z * .35
+np.save(os.path.join(OUT, 'route.npy'), route); np.save(os.path.join(OUT, 'route_q.npy'), np.array([tuple(q_) for q_ in orient(route)]))   # the flight per frame (stage 5 dresses the zones on a saved scene)
 if MODE == 'keys': print('DONE keys'); sys.exit(0)
 def collisions(path, label, near=1.2):
     """Every frame where the camera comes closer than `near` metres to anything but the ground: frame, distance, object."""

@@ -138,9 +138,26 @@ def river_x(y):
 VX = np.array([-175, -130, -62, -45, -27, -22, -16.5, -9, 0, 9, 11.4, 13, 72, 104, 165.])   # across the valley, from the river's line
 VZ = np.array([24, 23.5, 13.5, 11.2, 10.6, 5, 0, -2, -2.6, -2, 4.2, 5, 5.2, 13, 24.])      # (west: the bank, the landing, the long slope up; east: the tower's terrace, a gentle rise)
 
+_RV = {}
+def river_off(x, y):
+    """Signed distance from the river's centre line (the blockout's polyline): + on the left of the flow (east at the
+    bridge). x - river_x(y) assumed the river ran due south: where it turns 45 deg below the bridge the banks lay
+    across the water (a snow hill in the flight's path)."""
+    if not _RV:
+        K_ = .45; pl = K_ * np.array([(-60, 425), (-120, 330), (-40, 230), (60, 150), (72, 80), (62, 25)], float); pts = [pl[0]]
+        for p_, q_ in zip(pl[:-1], pl[1:]):
+            n_ = max(1, int(np.linalg.norm(q_ - p_))); pts += [p_ + (q_ - p_) * k / n_ for k in range(1, n_ + 1)]
+        P_ = np.array(pts); kk = np.ones(9) / 9; P_ = np.stack([np.convolve(np.pad(P_[:, i], 4, mode='edge'), kk, 'valid') for i in range(2)], 1)
+        tg = np.gradient(P_, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]; _RV.update(P=P_, N=np.stack([-tg[:, 1], tg[:, 0]], 1))
+    P_, N_ = _RV['P'], _RV['N']; x = np.asarray(x, float); y = np.asarray(y, float); fx, fy = x.ravel(), y.ravel(); out = np.empty(fx.size)
+    for i0 in range(0, fx.size, 4096):
+        d = (fx[i0:i0 + 4096, None] - P_[None, :, 0]) ** 2 + (fy[i0:i0 + 4096, None] - P_[None, :, 1]) ** 2; j = d.argmin(1)
+        out[i0:i0 + 4096] = (fx[i0:i0 + 4096] - P_[j, 0]) * N_[j, 0] + (fy[i0:i0 + 4096] - P_[j, 1]) * N_[j, 1]
+    return out.reshape(x.shape)
+
 def valley(x, y):
     """The new valley's ground: the profile above across the river's line, a gentle wander, no walls."""
-    lr = x - river_x(y); ly = y - TY
+    lr = river_off(x, y); ly = y - TY
     z = np.interp(lr, VX, VZ)
     z2 = np.interp(lr, VX, np.where(VX > 13, np.interp(VX, [13, 45, 110, 165], [5, 13, 22, 24]), VZ))   # away from the tower: the east bank just slopes up (the shelf ran on along the river and ended as a slab)
     t_ = kit.smoothstep(30.0, 60.0, np.abs(ly)); z = z * (1 - t_) + z2 * t_
