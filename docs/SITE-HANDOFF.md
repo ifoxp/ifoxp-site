@@ -145,6 +145,26 @@ Open questions for the owner:
   the three-story advice in `Топ проєктів для портфоліо.md`. Never publish that folder's raw files or private
   images.
 
+### The owner's info folder: read it yourself
+
+Everything is under `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/`. It sits in the main checkout: read it,
+never edit it or commit it anywhere. It is private: use the facts in your own words, and never put its raw files,
+CV, photo or private images on a page.
+
+| Path | What is there |
+|---|---|
+| `…/AllInfoProjects/Для рецюме/` | The owner's CV (`Рез_ЧекалюкДмитро.pdf` / `.docx`, `ЧекалюкДмитро.pdf`) and a photo (`photo_2026-07-07_07-50-10.jpg`). Source for the house station (CV, contacts) and the hero line. Ask before using the photo. |
+| `…/AllInfoProjects/Мої проекти/` | 25 personal projects, one folder each: `<Name>/<Name>.md` (description, stack, numbers, links) + `media/` (screenshots, clips). E.g. Kermo, Leyfall, NFSU-Browser, Silica, LightOFF, Ads-Slayer, ai_racing, Game jams. Feeds the tower (systems) and the falls (games). |
+| `…/AllInfoProjects/Робочі проекти/` | 21 work projects (Kness Group, energy). `_overview.md` is the table of all of them (type, stack, period, his share, weight). Each folder: `<name>/<name>.md`, already written without the company's clients, addresses or code, so it is safe for a public portfolio. Only `hackathon-2026` is public on GitHub. Feeds the stones (AI in business). |
+| `…/AllInfoProjects/Топ проєктів для портфоліо.md` | All 46 projects ranked "will it interest HR and a tech lead", and the advice: tell three stories, not 46 cards (the systems engineer who ships hard things; the AI engineer in real business; the game/creative maker). Read this first. |
+| `…/AllInfoProjects/Відповіді власника.md` | The owner's answers to questions about himself and the site. |
+| `…/AllInfoProjects/Чого бракувало/` | Short videos made for the portfolio (`README.md` lists what is recorded: ai_racing clips; Leyfall and NFSU-Browser in progress; NFC-Console and Kermo to film). |
+| `…/AllInfoProjects/порівняння/` | Before/after renders of each Kness project's earlier 3D island (another agent's work). Background only. |
+| `…/AllInfoProjects/Промт моїх проектів.txt`, `Промт робочих проектів.txt` | The prompts the project descriptions were written from (the format they follow). |
+| `…/AllInfoProjects/gow/`, `…/AllInfoProjects/Реф/` | Private visual references (God of War art, river photos). Look only, never copy. |
+
+The ten Kness projects are also already distilled into `content/projects/*.md` in this repo (both languages).
+
 ## 7. How to work without stepping on each other
 
 - **You own the page's design and text:** `spikes/site/` (and later `src/` when it moves to production). Keep your
