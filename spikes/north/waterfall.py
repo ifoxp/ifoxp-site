@@ -28,7 +28,7 @@ V0, G = 2.8, 9.81                  # the water leaves a lip at V0 m/s and falls
 # cliff band (its mouth's y, its reach back to the lip, its half width); lip = the lip's half width; water = the level
 # it falls into; pool = where it lands.
 UP = dict(name='up', top=H, water=H1 - .6, amph=(-9.0, 10.0, 10.0), lip=3.6, cx=0.0, fan=.3, seed=0)   # a narrow chute
-LO = dict(name='lo', top=H1, water=0.0, amph=(-32.0, 15.0, 20.0), lip=7.0, cx=8.0, fan=.7, seed=50)   # off to the side of the upper one, fanning out as it falls
+LO = dict(name='lo', top=H1, water=0.0, amph=(-32.0, 15.0, 20.0), lip=9.0, cx=8.0, fan=.7, seed=50)   # off to the side of the upper one, fanning out as it falls
 for T_ in (UP, LO):
     T_['lip_y'] = T_['amph'][0] + T_['amph'][1]
     T_['t'] = math.sqrt(2 * (T_['top'] - .6 - (T_['water'] - .5)) / G)
@@ -190,15 +190,15 @@ def rock_material():
         sw = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(st.outputs['Fac'], sw.inputs[0]); sw.inputs[1].default_value = .9; sw.inputs[2].default_value = -.25
         wv = node(nt, 'ShaderNodeMath', operation='ADD'); L(wet.outputs['Fac'], wv.inputs[0]); L(sw.outputs[0], wv.inputs[1])
         wm = node(nt, 'ShaderNodeMapRange'); L(wv.outputs[0], wm.inputs['Value']); wm.inputs['From Min'].default_value = .15; wm.inputs['From Max'].default_value = .75
-        dk = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wm.outputs['Result'], dk.inputs[0]); dk.inputs[1].default_value = -.65; dk.inputs[2].default_value = 1.0
+        dk = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wm.outputs['Result'], dk.inputs[0]); dk.inputs[1].default_value = -.7; dk.inputs[2].default_value = 1.0
         f = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(dk.outputs[0], f.inputs[0]); L(tone.outputs['Fac'], f.inputs[1])
         mul = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mul.inputs['Factor'].default_value = 1.0; ci = [s_ for s_ in mul.inputs if s_.type == 'RGBA']
         cc = node(nt, 'ShaderNodeCombineColor'); [L(f.outputs[0], cc.inputs[i]) for i in range(3)]
         L(base, ci[0]); L(cc.outputs[0], ci[1]); L([s_ for s_ in mul.outputs if s_.type == 'RGBA'][0], r.inputs['Base Color'])
         rr = node(nt, 'ShaderNodeMix', data_type='FLOAT'); L(wm.outputs['Result'], rr.inputs['Factor']); L(rough, rr.inputs['A']); rr.inputs['B'].default_value = .32
         L(rr.outputs['Result'], r.inputs['Roughness'])
-        cw = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(wm.outputs['Result'], cw.inputs[0]); cw.inputs[1].default_value = .35; L(cw.outputs[0], r.inputs['Coat Weight'])
-        r.inputs['Coat Roughness'].default_value = .25; r.inputs['Coat IOR'].default_value = 1.31; r.inputs['Coat Tint'].default_value = (.85, .93, 1.0, 1)   # a full glassy coat read as cling film
+        cw = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(wm.outputs['Result'], cw.inputs[0]); cw.inputs[1].default_value = .2; L(cw.outputs[0], r.inputs['Coat Weight'])
+        r.inputs['Coat Roughness'].default_value = .35; r.inputs['Coat IOR'].default_value = 1.31; r.inputs['Coat Tint'].default_value = (.85, .93, 1.0, 1)   # a full glassy coat read as cling film
         snow = snow_bsdf(nt, co); cov = snow_cover(nt, co, .62, .07)
         dry = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wm.outputs['Result'], dry.inputs[0]); dry.inputs[1].default_value = -.7; dry.inputs[2].default_value = 1.0
         sn0 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(cov, sn0.inputs[0]); L(dry.outputs[0], sn0.inputs[1])   # the spray melts and glazes the snow off the wettest rock
@@ -220,7 +220,7 @@ def _glassy(nt, colour=(.02, .05, .05)):
 def _aerated(nt, L, rough=.6):
     a = node(nt, 'ShaderNodeBsdfPrincipled'); a.inputs['Base Color'].default_value = (.86, .9, .93, 1); a.inputs['Roughness'].default_value = rough
     a.inputs['Subsurface Weight'].default_value = .3; a.inputs['Subsurface Radius'].default_value = (.08, .1, .13); a.inputs['Subsurface Scale'].default_value = 1.0
-    a.inputs['Emission Color'].default_value = (.9, .95, 1.0, 1); a.inputs['Emission Strength'].default_value = float(os.environ.get('WF_GLOW', .25))   # a little light of its own: in the cliff's shade the white water went grey and was lost from afar
+    a.inputs['Emission Color'].default_value = (.86, .92, 1.0, 1); a.inputs['Emission Strength'].default_value = float(os.environ.get('WF_GLOW', .35))   # a little light of its own: in the cliff's shade the white water went grey and was lost from afar
     tr = node(nt, 'ShaderNodeBsdfTranslucent'); tr.inputs['Color'].default_value = (.8, .88, .92, 1)
     mx = node(nt, 'ShaderNodeMixShader'); mx.inputs[0].default_value = .25; L(a.outputs[0], mx.inputs[1]); L(tr.outputs[0], mx.inputs[2])   # backlit, the sheets glow
     return mx
@@ -239,7 +239,7 @@ def fall_material(name, front):
             o_ = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(oi.outputs['Random'], o_.inputs[0]); o_.inputs[1].default_value = 97.0; o_.inputs[2].default_value = w_off
             L(a_.outputs[0], cmb.inputs['X']); L(b_.outputs[0], cmb.inputs['Y']); L(o_.outputs[0], cmb.inputs['Z'])
             t = node(nt, 'ShaderNodeTexNoise', Scale=scale, Detail=detail, Roughness=.6, Distortion=.5); L(cmb.outputs[0], t.inputs['Vector']); return t
-        big = flow(1.0, .08, 2.0, 10.0); fine = flow(1.0, .06, 9.0, 4.0, 5.0)   # broad ropes of water, and thin threads in them
+        big = flow(1.0, .08, 2.0, 3.0); fine = flow(1.0, .06, 6.0, 2.0, 5.0)   # broad ropes of water, and thin threads in them
         mixn = node(nt, 'ShaderNodeMix', data_type='FLOAT'); mixn.inputs['Factor'].default_value = .35; L(big.outputs['Fac'], mixn.inputs['A']); L(fine.outputs['Fac'], mixn.inputs['B'])
         ramp = node(nt, 'ShaderNodeMapRange'); L(mixn.outputs['Result'], ramp.inputs['Value']); ramp.inputs['From Min'].default_value = .4; ramp.inputs['From Max'].default_value = .52
         vv = node(nt, 'ShaderNodeAttribute', attribute_name='vv'); uu = node(nt, 'ShaderNodeAttribute', attribute_name='uu')
@@ -250,13 +250,13 @@ def fall_material(name, front):
         g = _glassy(nt, (.02, .05, .05) if front else (.012, .03, .032)); ae = _aerated(nt, L)
         body = node(nt, 'ShaderNodeMixShader'); L(fa.outputs[0], body.inputs[0]); L(g.outputs[0], body.inputs[1]); L(ae.outputs[0], body.inputs[2])
         eu = node(nt, 'ShaderNodeMath', operation='ABSOLUTE'); L(uu.outputs['Fac'], eu.inputs[0])
-        tear = flow(1.0, .14, 2.2, 4.0, 11.0)
+        tear = flow(1.0, .14, 1.4, 2.0, 11.0)   # broad tongues, not a sawtooth comb
         e2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(tear.outputs['Fac'], e2.inputs[0]); e2.inputs[1].default_value = .55; L(eu.outputs[0], e2.inputs[2])
-        lo, hi = (.98, 1.0) if front else (.86, .88)
+        lo, hi = (.9, 1.02) if front else (.8, .9)   # soft torn edges
         cut = node(nt, 'ShaderNodeMapRange'); L(e2.outputs[0], cut.inputs['Value']); cut.inputs['From Min'].default_value = lo; cut.inputs['From Max'].default_value = hi
         cut.inputs['To Min'].default_value = 1.0; cut.inputs['To Max'].default_value = 0.0
         alpha = cut.outputs['Result']
-        hole = node(nt, 'ShaderNodeMapRange'); L(big.outputs['Fac'], hole.inputs['Value']); hole.inputs['From Min'].default_value = .36 if not front else .3; hole.inputs['From Max'].default_value = .4 if not front else .34
+        hole = node(nt, 'ShaderNodeMapRange'); L(big.outputs['Fac'], hole.inputs['Value']); hole.inputs['From Min'].default_value = .36 if not front else .36; hole.inputs['From Max'].default_value = .4 if not front else .42
         if front:                                                         # the front sheet holed in its lower two thirds only: the back sheets and the wet rock show
             lowr = node(nt, 'ShaderNodeMapRange'); L(vv.outputs['Fac'], lowr.inputs['Value']); lowr.inputs['From Min'].default_value = .3; lowr.inputs['From Max'].default_value = .45; lowr.inputs['To Min'].default_value = 1.0; lowr.inputs['To Max'].default_value = 0.0
             hm = node(nt, 'ShaderNodeMath', operation='MAXIMUM'); L(hole.outputs['Result'], hm.inputs[0]); L(lowr.outputs['Result'], hm.inputs[1]); hole = hm
@@ -317,7 +317,7 @@ def sheet(name, seed, T, wf=1.0, back=0.0, x0=None, w0=None, front=True, rows=20
     w0 = T['lip'] if w0 is None else w0; x0 = T['cx'] if x0 is None else x0
     z_top = T['top'] - .6 - start; z_bot = T['water'] - .5; Tt = math.sqrt(2 * (z_top - z_bot) / G)
     v = np.linspace(0, 1, rows); u = np.linspace(-1, 1, cols); Vv, Uu = np.meshgrid(v, u, indexing='ij')
-    t = Vv * Tt; yc = T['lip_y'] + .3 - V0 * t + back * (.2 + Vv); zc = z_top - .5 * G * t * t
+    t = Vv * Tt; yc = T['lip_y'] + .3 - V0 * t + back * (.2 + Vv) - .5 * np.clip(fbm(Uu * 1.6 + 3.1, 0 * Uu + 2.2, 2, seed + 5) - .35, 0, 1) * 2 * (1 - Vv) ** 2; zc = z_top - .5 * G * t * t
     ty, tz = -V0 * np.ones_like(t), -G * t; tl = np.hypot(ty, tz); ny, nz = tz / tl, -ty / tl   # the sheet's normal: up at the lip, towards -y below
     wid = w0 * wf * (1 + 2 * T['fan'] * Vv) * (1 + .25 * (fbm(Vv * 3, 1.7, 3, seed) - .5))
     lobe = .2 * np.sin(Uu * math.pi * 2.5 + seed) * Vv
@@ -409,13 +409,13 @@ def mists(T, k=1.0, plume=True):
     wide, dense low and wispy high (what reads from afar); a skirt of spray up the face beside the water. Nested
     ellipsoids of constant density (Cycles 5 blacks out procedural densities)."""
     yl = landing(T); z0 = T['water']; h = T['top'] - T['water']; cx = T['cx']; out = []
-    parts = [('burst2', (0, -6, 3 * k), (30 * k, 24 * k, 11 * k), .025), ('burst1', (0, -4, 2 * k), (20 * k, 15 * k, 7 * k), .05), ('burst0', (0, -2, k), (12 * k, 9 * k, 4 * k), .15)]
-    if plume: parts += [('plume0', (0, 1, .3 * h), (12, 7, .5 * h), .14), ('plume1', (0, -2, .5 * h), (20, 12, .8 * h), .045), ('plume2', (0, -6, .65 * h), (26, 16, 1.0 * h), .008),   # round and behind the landing: in front it hid the water from afar
-                        ('skirt', (0, 2, .35 * h), (16, 5, .35 * h), .05)]
+    parts = [('burst2', (0, -9, 6 * k), (30 * k, 22 * k, 13 * k), .03), ('burst1', (0, -7, 4 * k), (22 * k, 15 * k, 10 * k), .06), ('burst0', (0, -4, 3 * k), (14 * k, 9 * k, 6 * k), .12)]   # in front of the foot, up past the boil: the foot was a bare pancake
+    if plume: parts += [('plume0', (0, -2, .35 * h), (12, 8, .5 * h), .06), ('plume1', (0, -7, .7 * h), (20, 13, .75 * h), .025), ('plume2', (0, -13, 1.05 * h), (26, 16, .9 * h), .008),   # rising past the bench, leaning downstream; thin enough to see the water through
+                        ('skirt', (0, 2, .35 * h), (16, 5, .35 * h), .04)]
     for name, c, r, d in parts:
         bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=(cx + c[0], yl + c[1], z0 + c[2])); o = bpy.context.active_object
         o.name = f'mist.{T["name"]}.{name}'; o.scale = r
-        o.data.materials.append(mist_material(o.name, d, .65))
+        o.data.materials.append(mist_material(o.name, d, .75))   # forward scatter: against the low sun the plume glows
         for col in list(o.users_collection): col.objects.unlink(o)
         o.visible_shadow = False; out.append(o)
     return out

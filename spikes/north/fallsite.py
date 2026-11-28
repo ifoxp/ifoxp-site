@@ -145,6 +145,7 @@ ak.link(sc, objs)
 for o in objs:
     if o.parent is None: o.parent = root
 bpy.context.view_layer.update()
+bpy.context.view_layer.update()
 print(f'FALLS placed {len(objs)} objects; removed {gone} zone pieces inside R1', flush=True)
 
 gz1 = gz_ground()
@@ -152,10 +153,16 @@ for o, z0 in movers:
     z1 = gz1(o.location.x, o.location.y)
     if z0 is not None and z1 is not None: o.location.z += z1 - z0
 print(f'FALLS re-seated {len(movers)} pieces round the patch', flush=True)
+EYE = Vector(sc['shots']['summit'][0]); FW = Vector((*to_world(wf.LO['cx'], wf.LO['lip_y'] - 6), 0)); sl = (FW - Vector((EYE.x, EYE.y, 0))); L_ = sl.length; sl.normalize(); cut_ = 0
+for o in list(sc.objects):                                                 # the summit's line of sight to the lower drop: firs stood across it
+    if o.type not in ('MESH', 'EMPTY') or o.name.startswith('site.') or o in GROUND or (o.parent and o.parent != root) or 'tree' not in o.name.lower() and 'fir' not in o.name.lower(): continue
+    p = o.matrix_world.translation; d_ = Vector((p.x - EYE.x, p.y - EYE.y, 0)); a_ = d_.dot(sl)
+    if L_ - 260 < a_ < L_ - 5 and (d_ - sl * a_).length < 12: bpy.data.objects.remove(o); cut_ += 1
+print(f'FALLS cleared {cut_} trees off the summit\'s line of sight', flush=True)
 
 def shot(p, t): return (tuple(p), tuple((Vector(t) - Vector(p)).to_track_quat('-Z', 'Y')))
 def W(lx, ly, z): x, y = to_world(lx, ly); return (x, y, z + ZOFF)
-shots = sc['shots'].to_dict(); shots['falls'] = shot(W(12, -100, 30), W(4, -14, 21)); sc['shots'] = shots
+shots = sc['shots'].to_dict(); shots['falls'] = shot(W(41, -92, 30), W(4, -14, 21)); sc['shots'] = shots   # 20 deg off the axis: the drops' profile and the zigzag show
 if os.environ.get('SAVE5'):
     f_ = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 's5', 'stage5_falls.blend')
     bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('FALLS saved', f_, flush=True)
