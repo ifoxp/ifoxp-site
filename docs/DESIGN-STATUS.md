@@ -1,0 +1,42 @@
+# Design status: «Жива типографіка» (the page's design session)
+
+The design chat's own log. The world session's log is `STATUS.md`; don't edit it. Newest entries at the bottom.
+
+## 2026-11-28 — start
+
+- Read `docs/SITE-HANDOFF.md`, the current page `spikes/site/index.html` (v9 of the live prototype),
+  `content/projects/*.md`, and the owner's private folder (facts only: answers, top-46 ranking, both overviews, the
+  key project descriptions, CV text).
+- Finding: **Cormorant is variable on Google Fonts** (`wght` 300..700, Cyrillic included); the page just loads the
+  static 600/700 cuts. So idea 1 (weight swells under the cursor) needs no font swap. For weight **and** width:
+  `Playfair` (wght 300..900, wdth 87.5..112.5, opsz) or `Roboto Serif` (wdth 50..150) — both have Cyrillic.
+- Finding: the tower card «617 · Ігри 2000-х у браузері» reads as 617 games; it is 617 commits (5 games).
+- Plan for the kinetic type: JS writes only `--mx/--my` (pointer) on `:root`; each letter knows its centre
+  (measured once on load/resize); CSS does the rest with `hypot()`/`exp()` into `font-variation-settings` and colour.
+- Station text draft v1: `docs/STATION-TEXTS.md`.
+- Waiting on the owner: where to start (ideas 1-5), main visitor, languages.
+
+## 2026-11-28 — owner's answers
+
+- **Languages:** Ukrainian + English with a switch from day one. All text lives under keys, so a new language is
+  one more file.
+- **Freedom:** fonts and the whole style may be redone from scratch, as long as it ends up beautiful.
+- My call on i18n: one dictionary file per language (`i18n/uk.json`, `i18n/en.json`, flat dotted keys like
+  `summit.title`), markup carries `data-i18n` keys; the switch swaps text live (the film keeps playing, kinetic
+  letters are re-split); a missing key falls back to `uk`. Later the production build bakes a static page per
+  language (`/`, `/en/`) for search engines from the same files.
+
+## 2026-11-28 — round 1: three kinetic-type variants of the first screen
+
+- Owner: «surprise me, 3 variants of this style, the first page (about me), scroll allowed but the camera holds».
+- Code: `spikes/type/` — `src/{a,b,c}.html` (templates), `i18n/{uk,en}.json` (all text by key), `lib/kinetic.{js,css}`
+  (letter split, torch → `--k` per letter via CSS `exp()`, idle drift, language swap hooks), `build.py <round>` bakes
+  the default language into `dist/<round>/` and freezes a copy of code, texts and frame per round.
+- Variants: A «Жар» (Playfair: hairline caps heat to ember/white-gold under the cursor, sparks, warm light on the
+  frame); B «Іній» (frost frames the window from the edges, the cursor thaws it, ice letters in Cormorant melt to
+  gold, snow shies away); C «Титри» (Roboto Flex light condensed caps, letterbox + timecode 900, the cursor is a lens:
+  letters widen into amber outlines with a glowing rune inside, the name decodes from runes on load/switch).
+- Critic: r1 A7 B5 C6 → r2 A7 B6 C8 → r3 A8 B6 C8.5 → B rethought (knock-out letters fought the frame) → r4 B7.
+- Screenshots: Playwright Chromium in the scratchpad (libgbm unpacked locally; the Chrome UA must be faked, or
+  Google Fonts serves static cuts and the variable axes do nothing).
+- Published: https://claude.ai/artifact/HMZEtzypzHsqKoVimKbqgo «Жива типографіка» (rounds page; v1/ holds round 1).

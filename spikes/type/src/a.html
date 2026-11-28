@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair:ital,opsz,wdth,wght@0,5..1200,87.5..112.5,300..900;1,5..1200,87.5..112.5,300..900&family=Golos+Text:wght@400..700&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<style>
+/* Variant A «Жар»: the cursor is a torch. Hairline Didone caps at rest; letters near the flame
+   swell in weight and width and glow like metal in a forge. Sparks rise from where the flame moves. */
+:root {
+  color-scheme: dark;
+  --soot: #0e0a08;
+  --ash: #f1e6d6;
+  --ash-dim: #cdbfae;
+  --ember: #ff7a2e;
+  --gold: #ffc66e;
+  --f-display: 'Playfair', 'Playfair Display', Georgia, serif;
+  --f-body: 'Golos Text', system-ui, 'Segoe UI', sans-serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html { background: var(--soot); }
+body { margin: 0; background: var(--soot); color: var(--ash); font: 400 17px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+/* ---------- the frame: fixed, never moves; light follows the torch ---------- */
+.frame { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.frame .warm {
+  position: absolute; inset: 0; mix-blend-mode: soft-light;
+  background: radial-gradient(circle 34vmax at var(--vx, 30%) var(--vy, 60%), rgb(255 140 50 / calc(.75 * var(--torch))), transparent 70%);
+}
+.frame .core {
+  position: absolute; inset: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle 9vmax at var(--vx, 30%) var(--vy, 60%), rgb(255 170 90 / calc(.22 * var(--torch))), transparent 70%);
+}
+.frame .shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(to top, rgb(14 10 8 / .86) 0%, rgb(14 10 8 / .55) 34%, transparent 62%),
+    linear-gradient(to right, rgb(14 10 8 / .55), transparent 55%);
+}
+.frame .night { position: absolute; inset: 0; opacity: 0; background: linear-gradient(to left, rgb(14 10 8 / .86) 0%, rgb(14 10 8 / .7) 38%, transparent 72%); }
+@media (max-width: 700px) { .frame .night { background: rgb(14 10 8 / .66); } }
+@supports (animation-timeline: scroll()) {
+  .frame .night { animation: night linear both; animation-timeline: scroll(root); }
+  @keyframes night { 0%, 25% { opacity: 0; } 100% { opacity: 1; } }
+}
+canvas.sparks { position: fixed; inset: 0; z-index: 1; pointer-events: none; width: 100%; height: 100%; }
+
+/* ---------- top bar ---------- */
+.bar {
+  position: fixed; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 22px;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 18px max(20px, env(safe-area-inset-left, 0px));
+  font-size: 14px;
+}
+.mark { display: flex; gap: 10px; align-items: baseline; text-decoration: none; font-weight: 600; letter-spacing: .02em; }
+.mark span { font-family: var(--f-rune); color: var(--ember); letter-spacing: .2em; }
+.bar .gap { margin-left: auto; }
+.chip {
+  font: 600 13px/1 var(--f-body); letter-spacing: .08em; color: var(--ash); background: rgb(14 10 8 / .35);
+  border: 1px solid rgb(241 230 214 / .22); border-radius: 999px; padding: 9px 14px; cursor: pointer; text-decoration: none;
+  transition: border-color .3s, color .3s;
+}
+.chip:hover { border-color: var(--gold); color: var(--gold); }
+
+/* ---------- hero ---------- */
+main { position: relative; z-index: 2; }
+.hero {
+  position: relative; min-height: 100svh; display: grid; align-content: end; gap: 22px;
+  padding: 120px max(24px, env(safe-area-inset-right, 0px)) 64px max(24px, env(safe-area-inset-left, 0px));
+}
+.eyebrow { display: flex; gap: 14px; align-items: center; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--ash-dim); }
+.eyebrow::before { content: 'ᛞᛗᛁᛏᚱᛟ'; font-family: var(--f-rune); color: var(--ember); letter-spacing: .3em; }
+h1 { margin: 0; font-family: var(--f-display); font-weight: 400; line-height: .86; text-transform: uppercase; }
+h1 .row { display: block; font-size: clamp(58px, 10.6vw, 186px); letter-spacing: -.01em; }
+h1 .row + .row { padding-left: .55em; }
+
+/* the forge: every letter's weight, width, contrast and heat come from --k */
+.forge .l {
+  font-weight: calc(380 + 520 * min(1, var(--k) * 1.4));
+  font-stretch: calc(92% + 12% * min(1, var(--k) * 1.4));
+  font-variation-settings: "opsz" calc(420 - 380 * var(--k));
+  /* falloff: ash -> deep ember red -> white-gold core */
+  color: color-mix(in oklab, #fff6e2 calc(100% * clamp(0, (var(--k) - .5) * 2.4, 1)), color-mix(in oklab, #ff4d1a calc(100% * min(1, var(--k) * 2.2)), var(--ash)));
+  -webkit-text-stroke: calc(1.2px * var(--k)) rgb(255 214 150 / calc(.9 * var(--k)));
+  text-shadow:
+    0 2px 18px rgb(14 10 8 / calc(.55 * (1 - var(--k)))),
+    0 0 calc(2px + 10px * var(--k)) rgb(255 200 120 / calc(.9 * var(--k))),
+    0 0 calc(6px + 18px * var(--k)) rgb(255 150 70 / min(1, calc(1.8 * var(--k)))),
+    0 0 calc(8px + 40px * var(--k)) rgb(255 110 40 / min(1, calc(1.5 * var(--k)))),
+    0 0 calc(90px * var(--k)) rgb(255 90 20 / calc(.6 * var(--k)));
+  transition: font-weight .45s var(--ease), font-stretch .45s var(--ease), color .45s, text-shadow .45s;
+}
+
+
+.lede { margin: 0; max-width: 46ch; font-size: clamp(17px, 1.35vw, 20px); color: var(--ash); text-wrap: pretty; }
+.nums { display: flex; flex-wrap: wrap; gap: 18px 44px; margin-top: 4px; }
+.nums div { display: grid; gap: 6px; max-width: 18ch; }
+.nums strong { font: 500 clamp(30px, 3vw, 46px)/1 var(--f-display); font-variant-numeric: lining-nums; color: var(--gold); white-space: nowrap; }
+.nums div > span { font-size: 13.5px; line-height: 1.4; color: var(--ash-dim); }
+.actions { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; margin-top: 8px; }
+.btn {
+  position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 15px 24px 14px;
+  font: 600 15px/1 var(--f-body); letter-spacing: .04em; text-decoration: none; color: var(--soot);
+  background: linear-gradient(180deg, #ffd48a, var(--ember)); border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(255 200 120 / .4), 0 10px 40px -10px rgb(255 110 30 / .8);
+  transition: box-shadow .3s, translate .3s var(--ease);
+}
+.btn:hover { translate: 0 -2px; box-shadow: 0 0 0 1px #ffe2b0, 0 14px 50px -8px rgb(255 120 40 / 1); }
+.link { font-weight: 600; font-size: 15px; text-decoration: none; border-bottom: 1px solid rgb(241 230 214 / .4); padding-bottom: 3px; }
+.link:hover { border-color: var(--gold); color: var(--gold); }
+.hint {
+  position: absolute; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 64px; writing-mode: vertical-rl;
+  font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--ash-dim); display: flex; gap: 14px; align-items: center;
+}
+.hint::after { content: ''; width: 1px; height: 64px; background: linear-gradient(var(--gold), transparent); animation: drip 2.4s var(--ease) infinite; }
+@keyframes drip { from { transform: scaleY(0); transform-origin: top; } 60% { transform: scaleY(1); transform-origin: top; } 61% { transform-origin: bottom; } to { transform: scaleY(0); transform-origin: bottom; } }
+
+/* ---------- about: the camera stays; the text scrolls over a darkening frame ---------- */
+.about {
+  min-height: 100svh; display: grid; align-content: center; justify-items: end;
+  padding: 120px max(24px, env(safe-area-inset-right, 0px)) 96px max(24px, env(safe-area-inset-left, 0px));
+}
+.about .col { width: min(640px, 100%); display: grid; gap: 20px; }
+.kicker { font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--ember); }
+h2 { margin: 0; font: 400 clamp(40px, 5.6vw, 84px)/.95 var(--f-display); text-wrap: balance; }
+.about p { margin: 0; color: var(--ash); max-width: 58ch; }
+.about p + p { color: var(--ash-dim); }
+.worlds { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 0; border-top: 1px solid rgb(241 230 214 / .18); }
+.worlds li { display: grid; grid-template-columns: 3.2em 1fr; gap: 4px 12px; padding: 16px 0; border-bottom: 1px solid rgb(241 230 214 / .18); }
+.worlds .r { grid-row: span 2; font: 400 30px/1 var(--f-rune); color: var(--ember); text-shadow: 0 0 18px rgb(255 122 46 / .6); }
+.worlds b { font: italic 500 26px/1.1 var(--f-display); }
+.worlds span { color: var(--ash-dim); font-size: 15px; }
+.stack { font-size: 14px; letter-spacing: .06em; color: var(--ash-dim); }
+.mail { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.mail code { font: 500 18px/1 var(--f-body); color: var(--gold); user-select: all; }
+
+/* language swap: letters burn out, the new ones ignite */
+.burn [data-k] .l { animation: burn .42s var(--ease) both; animation-delay: calc(var(--i) * 14ms); }
+@keyframes burn { to { color: var(--ember); opacity: 0; filter: blur(4px); translate: 0 -.12em; } }
+.ignite [data-k] .l { animation: ignite .7s var(--ease) both; animation-delay: calc(var(--i) * 22ms); }
+@keyframes ignite { from { color: var(--gold); opacity: 0; filter: blur(6px); text-shadow: 0 0 30px var(--ember); } }
+
+html.clean main, html.clean canvas.sparks, html.clean .bar > :not([data-hide]) { opacity: 0; pointer-events: none; }
+html.clean .frame .shade, html.clean .frame .night { opacity: 0; animation: none; }
+main, .frame .shade, .bar > * { transition: opacity .6s; }
+
+@media (max-width: 700px) {
+  .bar { gap: 10px; }
+  .bar .back { display: none; }
+  h1 .row { font-size: 17.5vw; letter-spacing: -.02em; }
+  h1 .row + .row { padding-left: .12em; }
+  .hint { display: none; }
+  .hero { padding-bottom: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge .l, .burn [data-k] .l, .ignite [data-k] .l { transition: none; animation: none; }
+  .hint::after { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="frame" aria-hidden="true">
+  <img src="f900.jpg" alt="" decoding="async">
+  <div class="warm"></div><div class="core"></div><div class="shade"></div><div class="night"></div>
+</div>
+<canvas class="sparks" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="mark" href="#top"><span aria-hidden="true">ᛁᚠᛟᚲᛊᛈ</span>ifoxp</a>
+  <span class="gap"></span>
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="eyebrow" data-i18n="hero.eyebrow"></div>
+    <h1 class="forge"><span class="row" data-k data-r="1.1" data-i18n="hero.first"></span><span class="row" data-k data-r="1.1" data-i18n="hero.last"></span></h1>
+    <p class="lede" data-i18n="hero.line"></p>
+    <div class="nums">
+      <div><strong class="forge" data-k data-i18n="hero.n1.v"></strong><span data-i18n="hero.n1.l"></span></div>
+      <div><strong class="forge" data-k data-i18n="hero.n2.v"></strong><span data-i18n="hero.n2.l"></span></div>
+      <div><strong class="forge" data-k data-i18n="hero.n3.v"></strong><span data-i18n="hero.n3.l"></span></div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="#about" data-burst data-i18n="hero.cta.work"></a>
+      <a class="link" href="#about" data-i18n="hero.cta.cv"></a>
+    </div>
+    <div class="hint" aria-hidden="true" data-i18n="ui.scroll"></div>
+  </section>
+
+  <section class="about" id="about">
+    <div class="col">
+      <div class="kicker" data-i18n="about.kicker"></div>
+      <h2 class="forge" data-k data-i18n="about.title"></h2>
+      <p data-i18n="about.p1"></p>
+      <p data-i18n="about.p2"></p>
+      <ul class="worlds">
+        <li><span class="r" aria-hidden="true">ᚲ</span><b data-i18n="about.w1.t"></b><span data-i18n="about.w1.d"></span></li>
+        <li><span class="r" aria-hidden="true">ᛏ</span><b data-i18n="about.w2.t"></b><span data-i18n="about.w2.d"></span></li>
+        <li><span class="r" aria-hidden="true">ᛈ</span><b data-i18n="about.w3.t"></b><span data-i18n="about.w3.d"></span></li>
+      </ul>
+      <div class="stack" data-i18n="about.stack"></div>
+      <div class="mail"><code data-i18n="about.contact"></code><button class="chip" type="button" data-copy="ifoxps@gmail.com" data-i18n="ui.copy"></button></div>
+    </div>
+  </section>
+</main>
+
+<script src="lib/kinetic.js"></script>
+<script>
+// Sparks: rise from wherever the flame moves, plus a few embers drifting up from the bottom; bursts on the button.
+(() => {
+  const KT = window.KT, root = document.documentElement;
+  const cv = document.querySelector('canvas.sparks'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size(); addEventListener('resize', size);
+  const P = [];
+  const spawn = (x, y, n, power = 1) => {
+    for (let i = 0; i < n && P.length < 420; i++) {
+      const a = -Math.PI / 2 + (Math.random() - .5) * 1.6;
+      const v = (.6 + Math.random() * 2.2) * power;
+      P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 60 + Math.random() * 80, s: 1 + Math.random() * 1.8, h: Math.random() });
+    }
+  };
+  document.querySelectorAll('[data-burst]').forEach((b) => b.addEventListener('pointerenter', () => {
+    const r = b.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) spawn(r.left + Math.random() * r.width, r.top + r.height * .2, 6, 1.6);
+  }));
+  if (root.classList.contains('rm')) return;
+  let last = 0;
+  KT.onFrame((now, t) => {
+    if (root.classList.contains('clean')) { ctx.clearRect(0, 0, W, H); return; }
+    if (t.speed > .03) spawn(t.x, t.y, 2 + Math.round(t.speed * 14), 1.4);
+    else if (!t.idle && Math.random() < .5) spawn(t.x, t.y, 1, .9);
+    else if (t.idle && Math.random() < .25) spawn(t.x, t.y, 1, .8);
+    if (now - last > 160) { spawn(Math.random() * W, H + 4, 1, 1.2); last = now; }
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i];
+      p.life++; p.vx += (Math.random() - .5) * .18; p.vy -= .025; p.vx *= .985; p.vy *= .985;
+      const px = p.x, py = p.y; p.x += p.vx; p.y += p.vy;
+      const f = 1 - p.life / p.max;
+      if (f <= 0) { P.splice(i, 1); continue; }
+      const flick = .6 + .4 * Math.sin(p.life * .7 + p.h * 9);
+      ctx.strokeStyle = `rgba(255,${150 + 80 * p.h | 0},${60 + 50 * p.h | 0},${f * flick})`;
+      ctx.lineWidth = p.s * f * 1.6 + .5;
+      ctx.beginPath(); ctx.moveTo(px - p.vx * 3.5, py - p.vy * 3.5); ctx.lineTo(p.x, p.y); ctx.stroke();
+      if (p.life < 8) { ctx.fillStyle = `rgba(255,230,180,${.5 * f})`; ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, 7); ctx.fill(); }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  });
+  KT.hooks.swap = (apply) => new Promise((res) => {
+    root.classList.add('burn');
+    setTimeout(() => {
+      root.classList.remove('burn'); apply(); root.classList.add('ignite');
+      document.querySelectorAll('h1 [data-k]').forEach((el) => { const r = el.getBoundingClientRect(); for (let i = 0; i < 8; i++) spawn(r.left + Math.random() * r.width, r.top + r.height * .6, 4, 1.4); });
+      setTimeout(() => root.classList.remove('ignite'), 1400); res();
+    }, 520);
+  });
+})();
+</script>
+</body>
+</html>

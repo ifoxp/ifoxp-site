@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Bake a design round: src/<variant>.html + i18n/<lang>.json -> dist/<round>/<variant>.html.
+
+Every element with data-i18n="key" and no content gets the default language's text; {{key}} anywhere is
+replaced too. The other languages stay as JSON and are fetched by lib/kinetic.js when the visitor switches.
+Usage: build.py v1 [lang]
+"""
+import html
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FRAME = HERE.parent / 'site' / 'f900.jpg'
+
+
+def bake(src: str, d: dict) -> str:
+    def text(key):
+        if key not in d:
+            raise SystemExit(f'missing key: {key}')
+        return html.escape(d[key], quote=True)
+
+    src = re.sub(r'\{\{([\w.]+)\}\}', lambda m: text(m[1]), src)
+    leaf = re.compile(r'(<(\w+)\b[^>]*\bdata-i18n="([\w.]+)"[^>]*>)(</\2>)')
+    src = leaf.sub(lambda m: m[1] + text(m[3]) + m[4], src)
+    return src.replace('lang="uk"', f'lang="{d["meta.lang"]}"', 1)
+
+
+def main():
+    rnd = sys.argv[1] if len(sys.argv) > 1 else 'v1'
+    lang = sys.argv[2] if len(sys.argv) > 2 else 'uk'
+    d = json.loads((HERE / 'i18n' / f'{lang}.json').read_text())
+    # every language must carry every key of the default one
+    for f in sorted((HERE / 'i18n').glob('*.json')):
+        missing = set(d) - set(json.loads(f.read_text()))
+        if missing:
+            print(f'warning: {f.name} lacks {sorted(missing)}')
+    out = HERE / 'dist' / rnd
+    out.mkdir(parents=True, exist_ok=True)
+    for f in sorted((HERE / 'src').glob('*.html')):
+        (out / f.name).write_text(bake(f.read_text(), d))
+        print('baked', out / f.name)
+    # each round freezes its own copy of the code, texts and frame, so older rounds keep working as they were
+    for sub in ('lib', 'i18n'):
+        shutil.copytree(HERE / sub, out / sub, dirs_exist_ok=True)
+    shutil.copy2(FRAME, out / 'f900.jpg')
+
+
+if __name__ == '__main__':
+    main()

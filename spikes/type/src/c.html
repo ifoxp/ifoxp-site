@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<style>
+/* Variant C «Титри»: a film title card. Letterbox bars, the name in very tall condensed caps.
+   The cursor is a lens: letters under it open wide and the old runes surface in them.
+   On arrival and on a language switch the name decodes from runes, letter by letter. */
+:root {
+  color-scheme: dark;
+  --black: #050608;
+  --paper: #f4efe8;
+  --paper-dim: #a9a49c;
+  --flare: #9fd4ff;
+  --sun: #ffb36b;
+  --f-main: 'Roboto Flex', 'Arial Narrow', system-ui, sans-serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --bars: clamp(44px, 9.5vh, 104px);
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html { background: var(--black); }
+body { margin: 0; background: var(--black); color: var(--paper); font: 400 16px/1.55 var(--f-main); font-stretch: 100%; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--sun); outline-offset: 4px; }
+
+.frame { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+.frame img {
+  position: absolute; inset: -2%; width: 104%; height: 104%; object-fit: cover; object-position: 50% 30%;
+  translate: calc((var(--vx, 50vw) - 50vw) * -.018) calc((var(--vy, 50vh) - 50vh) * -.018);
+  transition: translate 1.2s var(--ease);
+}
+.frame .grade { position: absolute; inset: 0; background: linear-gradient(to top, rgb(5 6 8 / .78), rgb(5 6 8 / .1) 55%, rgb(5 6 8 / .25)); }
+/* an anamorphic streak at the lens' height */
+.frame .streak {
+  position: absolute; left: 0; right: 0; top: var(--vy, 50%); height: 2px; translate: 0 -1px; mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, rgb(159 212 255 / calc(.5 * var(--torch))) calc(var(--vx, 50%) - 30vw), rgb(220 240 255 / calc(.9 * var(--torch))) var(--vx, 50%), rgb(159 212 255 / calc(.5 * var(--torch))) calc(var(--vx, 50%) + 30vw), transparent);
+  filter: blur(1px); box-shadow: 0 0 18px 2px rgb(159 212 255 / calc(.25 * var(--torch)));
+}
+.frame .bloom { position: absolute; inset: 0; mix-blend-mode: screen; background: radial-gradient(circle 12vmax at var(--vx, 50%) var(--vy, 50%), rgb(255 179 107 / calc(.18 * var(--torch))), transparent 70%); }
+.frame .dark { position: absolute; inset: 0; background: var(--black); opacity: 0; }
+@supports (animation-timeline: scroll()) {
+  .frame .dark { animation: dark linear both; animation-timeline: scroll(root); }
+  @keyframes dark { 0%, 20% { opacity: 0; } 100% { opacity: .7; } }
+}
+
+/* letterbox */
+.lb { position: fixed; left: 0; right: 0; z-index: 6; height: var(--bars); background: var(--black); display: flex; align-items: center; gap: 22px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+  font: 500 11.5px/1.2 var(--f-main); font-stretch: 125%; letter-spacing: .24em; text-transform: uppercase; color: var(--paper-dim); }
+.lb.top { top: 0; height: calc(var(--bars) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+.lb.bottom { bottom: 0; height: calc(var(--bars) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.mark { display: flex; gap: 10px; align-items: baseline; text-decoration: none; color: var(--paper); }
+.mark span { font: 400 13px/1 var(--f-rune); letter-spacing: .25em; color: var(--sun); }
+.lb .gap { margin-left: auto; }
+.chip { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--paper); background: none; border: 0; padding: 8px 2px; cursor: pointer; text-decoration: none; border-bottom: 1px solid transparent; }
+.chip:hover { border-color: var(--sun); color: var(--sun); }
+.tc { font-variant-numeric: tabular-nums; }
+.lb .r { font-family: var(--f-rune); letter-spacing: .3em; }
+
+main { position: relative; z-index: 2; }
+.hero {
+  min-height: 100svh; display: grid; align-content: end; gap: 18px;
+  padding: calc(var(--bars) + 40px) max(24px, env(safe-area-inset-right, 0px)) calc(var(--bars) + 34px) max(24px, env(safe-area-inset-left, 0px));
+}
+.eyebrow { font: 500 12px/1.3 var(--f-main); font-stretch: 130%; letter-spacing: .32em; text-transform: uppercase; color: var(--paper); display: flex; gap: 16px; align-items: center; }
+.eyebrow::before { content: ''; width: 42px; height: 1px; background: var(--sun); }
+
+h1 { margin: 0; font-family: var(--f-main); line-height: .9; text-transform: uppercase; display: grid; gap: .04em; }
+h1 .row { display: block; font-size: clamp(64px, min(17vw, 25svh), 270px); font-variation-settings: "opsz" 144; }
+/* the lens: width opens, weight thins a little, the rune surfaces */
+.lens .l {
+  position: relative;
+  --on: clamp(0, calc((var(--k) - .28) * 7), 1);
+  font-stretch: calc(38% + 82% * var(--k));
+  font-weight: calc(340 + 560 * var(--k));
+  color: rgb(244 239 232 / calc(1 - var(--on)));
+  -webkit-text-stroke: calc(2px * var(--on)) rgb(255 179 107 / calc(.95 * var(--on)));
+  transition: font-stretch .5s var(--ease), font-weight .5s var(--ease), color .35s, -webkit-text-stroke .35s;
+}
+.lens .l::after {
+  content: attr(data-rune); position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  font: 400 .66em/1 var(--f-rune); color: #ffe2bd; -webkit-text-stroke: .045em var(--sun);
+  text-shadow: 0 0 .08em #fff1dc, 0 0 .3em rgb(255 150 60 / .95), 0 0 .8em rgb(255 110 30 / .6);
+  opacity: var(--on); scale: calc(.7 + .3 * var(--on)); pointer-events: none;
+}
+/* decode: runes first, then the letter */
+.decode .lens .l { animation: decode-l .5s var(--ease) both; animation-delay: calc(120ms + var(--i) * 70ms); }
+.decode .lens .l::after { animation: decode-r .5s var(--ease) both; animation-delay: calc(120ms + var(--i) * 70ms); }
+@keyframes decode-l { from { color: transparent; font-stretch: 60%; -webkit-text-stroke: 2px var(--sun); } }
+@keyframes decode-r { from { opacity: 1; } to { opacity: 0; } }
+
+.credits { display: flex; flex-wrap: wrap; gap: 18px 56px; align-items: end; justify-content: space-between; }
+.lede { margin: 0; max-width: 44ch; font-size: clamp(16px, 1.25vw, 19px); color: var(--paper); font-stretch: 92%; text-wrap: pretty; }
+.nums { display: flex; flex-wrap: wrap; gap: 14px 40px; }
+.nums div { display: grid; gap: 6px; }
+.nums strong { font: 700 clamp(28px, 2.8vw, 44px)/1 var(--f-main); font-stretch: 45%; letter-spacing: .02em; white-space: nowrap; color: var(--sun); }
+.nums div > span { max-width: 22ch; font: 400 13.5px/1.35 var(--f-main); color: var(--paper-dim); }
+.actions { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+.btn {
+  display: inline-flex; align-items: center; gap: 14px; padding: 15px 22px; text-decoration: none;
+  font: 700 12.5px/1 var(--f-main); font-stretch: 130%; letter-spacing: .26em; text-transform: uppercase;
+  color: var(--black); background: var(--paper); transition: background .3s, letter-spacing .4s var(--ease);
+}
+.btn:hover { background: var(--sun); letter-spacing: .34em; }
+.link { font: 600 12.5px/1 var(--f-main); font-stretch: 130%; letter-spacing: .26em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid var(--paper-dim); padding-bottom: 4px; }
+.link:hover { color: var(--sun); border-color: var(--sun); }
+
+/* about: end-credits roll up between the bars; the camera holds */
+.about {
+  min-height: 100svh; display: grid; justify-items: center; align-content: center; text-align: center;
+  padding: calc(var(--bars) + 60px) max(24px, env(safe-area-inset-right, 0px)) calc(var(--bars) + 60px) max(24px, env(safe-area-inset-left, 0px));
+}
+.about .col { width: min(660px, 100%); display: grid; gap: 22px; justify-items: center; }
+.kicker { font: 500 11.5px/1 var(--f-main); font-stretch: 130%; letter-spacing: .32em; text-transform: uppercase; color: var(--sun); }
+h2 { margin: 0; font: 300 clamp(48px, 8vw, 120px)/.9 var(--f-main); text-transform: uppercase; text-wrap: balance; }
+h2 .l { font-stretch: calc(30% + 80% * var(--k)); font-weight: calc(300 + 600 * var(--k)); color: color-mix(in oklab, var(--sun) calc(100% * var(--k)), var(--paper)); transition: font-stretch .5s var(--ease), font-weight .5s var(--ease), color .5s; }
+.about p { margin: 0; max-width: 56ch; color: var(--paper); }
+.about p + p { color: var(--paper-dim); }
+.worlds { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 22px; width: 100%; }
+.worlds li { display: grid; gap: 6px; justify-items: center; }
+.worlds .r { font: 400 22px/1 var(--f-rune); color: var(--sun); }
+.worlds b { font: 800 30px/1 var(--f-main); font-stretch: 45%; text-transform: uppercase; letter-spacing: .03em; }
+.worlds span { color: var(--paper-dim); font-size: 15px; }
+.stack { font: 500 11.5px/1.6 var(--f-main); font-stretch: 125%; letter-spacing: .22em; text-transform: uppercase; color: var(--paper-dim); }
+.mail { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; }
+.mail code { font: 600 18px/1 var(--f-main); letter-spacing: .04em; user-select: all; }
+.mail .chip { border-bottom: 1px solid var(--paper-dim); font: 600 11.5px/1 var(--f-main); font-stretch: 125%; letter-spacing: .22em; text-transform: uppercase; }
+
+html.clean main, html.clean .lb > :not([data-hide]) { opacity: 0; pointer-events: none; }
+html.clean .frame .grade, html.clean .frame .dark { opacity: 0; animation: none; }
+main, .lb > *, .frame .grade { transition: opacity .6s; }
+
+@media (max-width: 700px) {
+  :root { --bars: 40px; }
+  h1 .row { font-size: 29vw; }
+  .lb { gap: 14px; letter-spacing: .16em; }
+  .lb .tc, .lb .back { display: none; }
+  .credits { gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame img { translate: none; transition: none; }
+  .lens .l, h2 .l, .decode .lens .l, .decode .lens .l::after { transition: none; animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="frame" aria-hidden="true">
+  <img src="f900.jpg" alt="" decoding="async">
+  <div class="grade"></div><div class="bloom"></div><div class="streak"></div><div class="dark"></div>
+</div>
+
+<header class="lb top">
+  <a class="mark" href="#top"><span aria-hidden="true">ᛁᚠᛟᚲᛊᛈ</span>ifoxp</a>
+  <span class="tc" aria-hidden="true">Midgard · 00:00:30:00 · 900</span>
+  <span class="gap"></span>
+  <a class="chip back" href="../index.html" data-i18n="ui.back"></a>
+  <button class="chip" type="button" data-hide aria-pressed="false" data-i18n="ui.hide"></button>
+  <button class="chip" type="button" data-lang-switch data-i18n="ui.switch" data-i18n-attr="aria-label:ui.switch_label" aria-label="{{ui.switch_label}}"></button>
+</header>
+<div class="lb bottom" aria-hidden="true"><span data-i18n="ui.scroll"></span><span class="gap"></span><span class="r">ᛞ · ᛏ · ᛈ</span></div>
+
+<main id="top">
+  <section class="hero">
+    <div class="eyebrow" data-i18n="hero.eyebrow"></div>
+    <h1 class="lens"><span class="row" data-k data-i18n="hero.first"></span><span class="row" data-k data-i18n="hero.last"></span></h1>
+    <div class="credits">
+      <p class="lede" data-i18n="hero.line"></p>
+      <div class="nums">
+        <div><strong data-i18n="hero.n1.v"></strong><span data-i18n="hero.n1.l"></span></div>
+        <div><strong data-i18n="hero.n2.v"></strong><span data-i18n="hero.n2.l"></span></div>
+        <div><strong data-i18n="hero.n3.v"></strong><span data-i18n="hero.n3.l"></span></div>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="#about" data-i18n="hero.cta.work"></a>
+      <a class="link" href="#about" data-i18n="hero.cta.cv"></a>
+    </div>
+  </section>
+
+  <section class="about" id="about">
+    <div class="col">
+      <div class="kicker" data-i18n="about.kicker"></div>
+      <h2 data-k data-i18n="about.title"></h2>
+      <p data-i18n="about.p1"></p>
+      <p data-i18n="about.p2"></p>
+      <ul class="worlds">
+        <li><span class="r" aria-hidden="true">ᚲ</span><b data-i18n="about.w1.t"></b><span data-i18n="about.w1.d"></span></li>
+        <li><span class="r" aria-hidden="true">ᛏ</span><b data-i18n="about.w2.t"></b><span data-i18n="about.w2.d"></span></li>
+        <li><span class="r" aria-hidden="true">ᛈ</span><b data-i18n="about.w3.t"></b><span data-i18n="about.w3.d"></span></li>
+      </ul>
+      <div class="stack" data-i18n="about.stack"></div>
+      <div class="mail"><code data-i18n="about.contact"></code><button class="chip" type="button" data-copy="ifoxps@gmail.com" data-i18n="ui.copy"></button></div>
+    </div>
+  </section>
+</main>
+
+<script src="lib/kinetic.js"></script>
+<script>
+(() => {
+  const KT = window.KT, root = document.documentElement;
+  const decode = () => { root.classList.remove('decode'); void root.offsetWidth; root.classList.add('decode'); setTimeout(() => root.classList.remove('decode'), 2600); };
+  KT.hooks.ready = () => { if (!root.classList.contains('rm')) decode(); };
+  KT.hooks.swap = (apply) => new Promise((res) => { apply(); decode(); res(); });
+})();
+</script>
+</body>
+</html>

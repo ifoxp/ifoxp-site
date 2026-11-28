@@ -1,0 +1,10 @@
+/* Kinetic type core: the torch distance → --k (0..1) per letter. JS only moves --px/--py. */
+:root { --px: -99999; --py: -99999; --torch: 0; --u: 8; --r: calc(var(--u) * 15); }
+[data-k] .w { display: inline-block; white-space: nowrap; }
+[data-k] .l {
+  display: inline-block;
+  --dx: calc(var(--px) - var(--cx, -99999));
+  --dy: calc(var(--py) - var(--cy, -99999));
+  --k: calc(var(--torch) * exp(-1 * (var(--dx) * var(--dx) + var(--dy) * var(--dy)) / (var(--r) * var(--r))));
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
