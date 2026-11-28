@@ -93,6 +93,7 @@ SUNK = {'f120': 1.15}                                               # the forest
 HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .5))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
 DFOG = {'f120': .2, 'summit': float(os.environ.get('VISTA_AIR', 0)), 'house': float(os.environ.get('VISTA_AIR', 0))}   # the vistas too: aerial perspective, blue-grey past the near ground (the refs: all far forms lift into the air)
 VOLB = {k: int(os.environ.get('VISTA_VB', 2)) for k in ('summit', 'house')}   # volume bounces: the vistas' fog banks soft (single scatter lit them as glowing rims); the passes none (they warmed the wood's shade)
+VOLB['falls'] = 1                                                   # the spray lit by the sky too, not only by the sun it rarely sees
 DRANGE = {'summit': (350.0, 6000.0), 'house': (150.0, 4000.0)}                                                # warm air between the trunks (the back rows read as depth, not navy)
 PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESET == 'film' else 0))}                                              # degrees the camera tilts up: the sun off the top edge, the hero cloud whole
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
