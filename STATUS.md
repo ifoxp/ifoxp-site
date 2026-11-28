@@ -729,3 +729,12 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
 - OWNER 2026-11-28: frame 900 v9 accepted («Гарно, мені подобається»). Next (plan step 4): fix the corner wedge and
   the left wisp, end the route on the В3 camera, cut VRAM/time (LOD2 far firs, culling of small scatter), then render
   every 30th frame of the flight at Full HD for review.
+- STOPPED for the day (2026-11-28, owner). Frame 900 v9 is approved and on the site (v10). OPEN for tomorrow:
+  the pale wedge in the top-left corner (x<60, y<160 of 2560x1440) and a dark wisp at the left edge (~y 250).
+  Ruled out: the sun beams glare, every volume (NOVOL), lenshide (trees, stump, curves), the sky photo's ground
+  (its sun's natural elevation is 4.6 deg, SKY_EL tilts it to 12: horizon stays low). Without the compositor
+  the wedge is faint and the wisp gone; with GRADE_NOGLOW=1 (Fog Glow muted) both vanish -> the Fog Glow
+  glare (FFT) draws them. atmos.py now takes GLOW_TYPE (default 'Fog Glow'); GLOW_TYPE=Bloom did NOT change the
+  result - check whether 'Bloom' is the type's name in Blender 5 (no error was printed), or mute the glow for the
+  summit only / crop. lenshide.py now also unhides viewport-hidden trees and checks curves by bounds.
+  Also open: VRAM near full (render 135-740 s), end the route on the В3 camera, then every 30th flight frame.

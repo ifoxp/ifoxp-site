@@ -153,6 +153,7 @@ for name, (p_, q_) in sc['shots'].items():
     if RIG: import cumulus; cumulus.show(sc, name not in SUN)
     for o_ in sc.objects:
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
+        if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
     if RIG: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
     if RIG: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame

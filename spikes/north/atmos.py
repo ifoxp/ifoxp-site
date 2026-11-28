@@ -199,7 +199,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
             img = mix(math_('MULTIPLY', [o for o in sm_.outputs if o.type in ('RGBA', 'VALUE')][0], float(os.environ['CLEAN_SKY'])), img, env_)
         else: print('atmos: no environment pass', [o.name for o in rl.outputs], flush=True)
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
-    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not
+    for n_, v_ in (('Type', os.environ.get('GLOW_TYPE', 'Fog Glow')), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not; frame 900 takes GLOW_TYPE Bloom: the Fog Glow FFT drew a pale wedge and a dark wisp at its edge
         try: sock(gl, n_).default_value = v_
         except Exception as e: print('atmos glare', n_, e)
     cb = N('CompositorNodeColorBalance'); L(gl.outputs[0], cb.inputs['Image'])
@@ -214,7 +214,7 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
     sh = mix(ramp(.03, .45, True), cb.outputs[0], SHADOW_TINT, 'MULTIPLY')   # the shade toward teal-navy, the black floor kept (a multiply)
     cbo = mix(ramp(.5, 2.5), sh, HIGHLIGHT_TINT, 'MULTIPLY')                # the sunlit snow toward gold
     sb = N('CompositorNodeGlare'); sb.label = 'sunbloom'; L(cbo, sb.inputs['Image'])   # the sun alone: a wide warm veiling glare, unclamped
-    for n_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 20.0), ('Clamp', False), ('Strength', .8), ('Size', .65), ('Tint', (1.0, .85, .6, 1.0))):
+    for n_, v_ in (('Type', os.environ.get('GLOW_TYPE', 'Fog Glow')), ('Quality', 'High'), ('Threshold', 20.0), ('Clamp', False), ('Strength', .8), ('Size', .65), ('Tint', (1.0, .85, .6, 1.0))):
         try: sock(sb, n_).default_value = v_
         except Exception as e: print('atmos sunbloom', n_, e)
     sbo = N('ShaderNodeMix'); sbo.data_type = 'RGBA'; sbo.blend_type = 'ADD'; [i for i in sbo.inputs if i.name == 'Factor'][0].default_value = 1.0
