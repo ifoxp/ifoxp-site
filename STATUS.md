@@ -683,3 +683,9 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   + 'foam'/'speed'/'ss'/'tt' attributes; material 'rapids' = two-phase flow (PERIOD = LOOP/3, time = a driver on
   #frame), thin/thick foam. Rounds: v1 staircase of ruled rollers + zebra foam; v2 all white (a snowfield); v3
   turquoise + flat paint-like foam; v4 more white + lumpier. Critic round pending.
+- RIVER rounds v5-v9 (critic agent vs the owner's refs): v5 close 5/10 far 3; v6 close 5 far 4 (cyan hue right,
+  foam = hard decals); v7 spray .45 = a fog wall over the run (spray now .06); v8 too white; v9 the real cause found:
+  the shader's foam noise spanned +-1.5 and drowned the 'foam' layout (foam fell at random) -> +-0.6. Rocks along the
+  flight line (route frames 500-790), no snow caps, wet copies of their materials; two forced white bands at the
+  bend (RIVER_BANDS world points). Stills judge foam as snow; the motion is the point -> loopshot.py: a 60-frame
+  (one flow period) region loop of frame 900 straight to MP4 (MEASURE_ONLY=1 light.py, every keyed action frozen).
