@@ -406,6 +406,14 @@ def key_color(o, pts, ch=0):
     for f, v in pts:
         c = list(o.color); c[ch] = v; o.color = c; o.keyframe_insert('color', frame=f)
 
+def sleep_keys(objs, awake):
+    """A placed row without its own animation (place.py): the power lines dark at frame 0 (frame 900 of the film sees
+    the stones asleep) and fully run at frame `awake` (the station's stills)."""
+    n = 0
+    for o in objs:
+        if o.name.startswith('runeline'): key_color(o, ((0, 0.0), (awake, 1.0)), 0); n += 1
+    return n
+
 def animate(stones, rng):
     """The stones wake one after another (t0 = 6 + 36 i): the band's runes crawl with light (t0..t0+8), blue leaks from
     the cracks (t0+3..t0+10), the chunks loosen out of sync and fall - ballistic, tumbling outwards, one bounce, a puff

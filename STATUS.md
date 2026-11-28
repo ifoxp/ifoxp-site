@@ -661,3 +661,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   no grade = sharp; no volumes = still soft; no Fog Glow = still soft; no Lens Distortion (dispersion .006) = sharp.
   The Lensdist node resampled the whole frame. atmos.grade now mutes it (GRADE_DISP=1 brings it back);
   GRADE_NOGLOW=1 mutes the fog glow for tests. 24 vs 128 samples made no difference (not the denoiser).
+- STATIONS MOVED for frame 900 (2026-11-28): place.py PORTAL_AT="x,y,turn" / STONES_AT="x,y,turn" (station shots
+  turn with them; groundcheck follows site.* roots). Now used: PORTAL_AT=38,135,-45 (the far bank right of the tower,
+  facing SW; in frame 900 at ~(1740,765), fallen planks = asleep) and STONES_AT=-85,135,-15 (a row by the way to the
+  bridge's west end - runestones stood by bridges and roads; in frame 900 bottom centre ~(1100,870), right of the
+  hero card). Rebuild: PC G:/Claude/ff/chain900.sh. groundcheck: portal dais hangs .37 m max (as before), stones none.
+  The rune power lines had no keys in the stage scene (lit at every frame): runestones.sleep_keys() keys them dark
+  at 0, run at the scene's end (place.py calls it).

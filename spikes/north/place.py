@@ -200,11 +200,22 @@ put('tower', lambda: tower.build(SEED), (TX, TY, t_z))
 
 # --- the house, the portal, the rune stones
 hide(('house', 'fire'), (HX, HY), 12); pad('house', HX, HY, 6.5, 5.0, HROT, HZ - .1); put('house', lambda: house.build(SEED), (HX, HY, HZ), HROT)
-hide(('portal',), (PX, PY), 15); PZ = ground_z(PX, PY); pad('portal', PX, PY, 6.5, 4.0, 0.0, PZ); put('portal', lambda: portal.build(SEED), (PX, PY, PZ))   # on the real ground (the blockout's height buried the fallen planks)
+def at(env, x, y):
+    """A station moved for frame 900 (the owner: placed where it reads in the summit vista): env "x,y,turn_deg";
+    whatever the blockout dressed there (its trees, rocks, moss) goes."""
+    if not os.environ.get(env): return x, y, 0.0
+    x, y, r = map(float, os.environ[env].split(',')); n = 0
+    for o in sc.objects:
+        if o.parent is None and o.get('kind') not in (None, 'ground') and math.hypot(o.location.x - x, o.location.y - y) < 16: o.hide_render = True; o.hide_viewport = True; n += 1
+    print(f'PLACE {env} -> ({x}, {y}) turned {r} deg, cleared {n}', flush=True); return x, y, math.radians(r)
+def turn(dx, dy, r): return dx * math.cos(r) - dy * math.sin(r), dx * math.sin(r) + dy * math.cos(r)
+hide(('portal',), (PX, PY), 15); PX, PY, PROT = at('PORTAL_AT', PX, PY)
+PZ = ground_z(PX, PY); pad('portal', PX, PY, 6.5, 4.0, PROT, PZ); put('portal', lambda: portal.build(SEED), (PX, PY, PZ), PROT)   # on the real ground (the blockout's height buried the fallen planks)   # on the real ground (the blockout's height buried the fallen planks)
 hide(('moss',), (SX, SY), 25)
 SX = float(river_x(SY)) + 21.0                 # the row (+-11 m along x) off the water's edge: it stood in the river
 print(f'PLACE stones row at x {SX:.1f} (river {float(river_x(SY)):.1f})', flush=True)
-SZ = ground_z(SX, SY); pad('stones', SX, SY + .5, 13.0, 3.5, 0.0, SZ); put('stones', lambda: runestones.build(SEED), (SX, SY, SZ))
+SX, SY, SROT = at('STONES_AT', SX, SY)
+SZ = ground_z(SX, SY); ox_, oy_ = turn(0.0, .5, SROT); pad('stones', SX + ox_, SY + oy_, 13.0, 3.5, SROT, SZ); st_ = put('stones', lambda: runestones.build(SEED), (SX, SY, SZ), SROT); print('PLACE stones lines keyed asleep at 0:', runestones.sleep_keys(st_.children_recursive, portal.END), flush=True)
 
 # --- the flight through the tower and over the bridge (blockout's INTRO keys there): how close it passes the real walls
 ROUTE = [(TX + 27.4, TY + 55.3, TZ + 24), (TX + 11.4, TY + 23.3, TZ + 22), (TX + 3.4, TY + 7.3, TZ + 21),   # over the rim to the breach (the blockout's window)
@@ -232,8 +243,8 @@ def shot(p, t): return (tuple(p), tuple((Vector(t) - Vector(p)).to_track_quat('-
 shots = sc['shots'].to_dict() if 'shots' in sc else {}
 shots.update(gorge=shot((RX_ + 2, TY - 62, 46), (RX_ + 10, TY, 6)),          # high over the river downstream: down into the gorge, the bridge and the tower
              tower=shot((TX - 6, TY - 42, TZ + 16), (TX + 4, TY, TZ + 12)),
-             stones=shot((SX + 6, SY - 14, ground_z(SX + 6, SY - 14) + 3.5), (SX, SY, ground_z(SX, SY) + 2.0)),
-             portal=shot((PX - 3, PY - 26, PZ + 6), (PX, PY, PZ + 4)))
+             stones=shot((SX + turn(6, -14, SROT)[0], SY + turn(6, -14, SROT)[1], ground_z(SX + turn(6, -14, SROT)[0], SY + turn(6, -14, SROT)[1]) + 3.5), (SX, SY, ground_z(SX, SY) + 2.0)),
+             portal=shot((PX + turn(-3, -26, PROT)[0], PY + turn(-3, -26, PROT)[1], PZ + 6), (PX, PY, PZ + 4)))
 for k_, (a_, b_) in enumerate(zip(ROUTE[1:], ROUTE[2:])): shots[f'r{k_ + 1}'] = shot(a_, b_)          # the flight's own views, looking on to the next key
 sc['shots'] = shots
 def settle(r=230.0, foot=()):
