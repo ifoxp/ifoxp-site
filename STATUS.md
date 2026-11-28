@@ -668,3 +668,12 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   hero card). Rebuild: PC G:/Claude/ff/chain900.sh. groundcheck: portal dais hangs .37 m max (as before), stones none.
   The rune power lines had no keys in the stage scene (lit at every frame): runestones.sleep_keys() keys them dark
   at 0, run at the scene's end (place.py calls it).
+- RESEARCH (2026-11-28, owner asked: a rough river + a living, seamlessly looping main frame + trees in wind):
+  river = our own procedural build, not a FLIP sim (FLIP: CPU-only, whitewater doubles bake time, a 300 m river is
+  huge, a sim doesn't loop). Rapids' standing waves sit still (USGS Grand Canyon report): the SHAPE is fixed
+  geometry (waves behind rocks/narrows, holes below drops, boulder gardens in the shallows), only the surface
+  texture flows -> flow-map two-phase blending (Valve, Portal 2) loops exactly when its period divides the loop.
+  Loop rule: every moving thing has a period that divides LOOP (noise: W on a circle via sin/cos; falling snow,
+  mist, smoke, spindrift: periodic drift; tree sway: sin with periods dividing LOOP, only on near trees). Deliver as
+  video, not GIF: WebM + MP4, autoplay muted loop playsinline, poster = the still; 1080p 4-8 s ~1-4 MB. Render as a
+  cinemagraph: the static plate once + only the moving layers per frame (no denoiser shimmer on still parts).
