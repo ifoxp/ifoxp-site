@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300..800;1,7..72,300..700&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<style>
+/* Variant C «Журнал»: a long-read feature in the manner of Snow Fall: the footage carries the mood and a single
+   column carries the story, set with a newspaper's care: kicker, headline, deck, byline, drop cap, a facts box
+   with tabular numbers. Rows in the facts box open on hover to tell more. Restraint is the point. */
+:root {
+  color-scheme: dark;
+  --night: #0a0b0d;
+  --paper: #f3eee6;
+  --paper-dim: rgb(243 238 230 / .7);
+  --rule: rgb(243 238 230 / .22);
+  --ember: #f0a35e;
+  --f: 'Literata', Georgia, serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+html, body { background: var(--night); }
+body { color: var(--paper); font: 400 17px/1.6 var(--f); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s;
+  background: linear-gradient(to right, rgb(10 11 13 / .9) 0%, rgb(10 11 13 / .82) 30%, rgb(10 11 13 / .35) 46%, transparent 60%); }
+.bar { font: 500 13px/1 var(--f); }
+.mark { display: flex; gap: 10px; text-decoration: none; font: italic 600 18px/1 var(--f); }
+.mark span { font: 400 13px/1 'Noto Sans Runic', 'Segoe UI Historic', serif; color: var(--ember); letter-spacing: .2em; }
+.chip, .skip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none; font: 500 13px/1 var(--f); color: var(--paper); text-shadow: 0 1px 6px #000; }
+.chip:hover { border-color: var(--ember); }
+.dots { color: var(--paper); font: italic 400 13px/1 var(--f); text-shadow: 0 1px 6px #000; }
+.dots a[aria-current="true"] i { background: var(--ember); border-color: var(--ember); }
+
+.col { position: absolute; top: 0; bottom: 0; left: max(clamp(24px, 6vw, 110px), env(safe-area-inset-left, 0px)); width: min(560px, calc(100% - 48px));
+  display: grid; align-content: center; gap: 14px; padding-block: 84px 40px; }
+.col > * { opacity: 0; translate: 0 10px; transition: opacity .9s var(--ease), translate .9s var(--ease); transition-delay: calc(var(--n, 0) * .1s); }
+.station.here .col > * { opacity: 1; translate: 0 0; }
+.kicker { font: 700 12px/1 var(--f); letter-spacing: .2em; text-transform: uppercase; color: var(--ember); }
+.hl { margin: 0; font: 700 clamp(38px, 4.4vw, 68px)/1.02 var(--f); font-variation-settings: "opsz" 72; letter-spacing: -.02em; text-wrap: balance; }
+.hl.i { font-style: italic; font-weight: 500; }
+.deck { margin: 0; font: italic 300 clamp(19px, 1.5vw, 23px)/1.4 var(--f); color: var(--paper); text-wrap: pretty; }
+.by { display: flex; gap: 10px; align-items: baseline; padding-block: 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  font: 500 13px/1.3 var(--f); letter-spacing: .04em; color: var(--paper-dim); }
+.by b { color: var(--paper); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.body { margin: 0; color: var(--paper); max-width: 52ch; }
+.body.drop::first-letter { float: left; font: 700 4.1em/.8 var(--f); font-variation-settings: "opsz" 72; padding: .06em .08em 0 0; color: var(--ember); }
+.facts { display: grid; border-top: 2px solid var(--paper); }
+.fact { display: grid; grid-template-columns: 8.5em 1fr; gap: 4px 18px; padding: 10px 0; border-bottom: 1px solid var(--rule); cursor: default; }
+.fact strong { font: 700 20px/1.1 var(--f); font-variant-numeric: lining-nums tabular-nums; color: var(--ember); white-space: nowrap; }
+.fact b { font: 600 16px/1.3 var(--f); }
+.fact span { grid-column: 2; font: 400 14.5px/1.45 var(--f); color: var(--paper-dim); max-height: 0; overflow: hidden; opacity: 0; transition: max-height .5s var(--ease), opacity .4s; }
+.fact:hover span, .fact:focus-within span, .fact.open span { max-height: 6em; opacity: 1; }
+.fact:hover b { color: #fff; }
+.note { font: italic 400 13.5px/1.4 var(--f); color: var(--paper-dim); }
+.pull { position: absolute; right: max(64px, env(safe-area-inset-right, 0px)); bottom: 8vh; display: grid; justify-items: end; gap: 6px; text-align: right; pointer-events: none;
+  opacity: 0; translate: 0 20px; transition: opacity 1.2s .5s, translate 1.4s .5s var(--ease); }
+.station.here .pull { opacity: 1; translate: 0 0; }
+.pull strong { font: italic 300 clamp(80px, 12vw, 210px)/.85 var(--f); font-variation-settings: "opsz" 72; letter-spacing: -.04em; color: transparent;
+  -webkit-text-stroke: 1.6px var(--paper); text-shadow: 0 0 2px rgb(0 0 0 / .7), 0 0 18px rgb(0 0 0 / .45), 0 10px 40px rgb(0 0 0 / .35); }
+.pull span { max-width: 26ch; font: italic 500 17px/1.35 var(--f); color: var(--paper); text-shadow: 0 1px 2px #000, 0 0 14px rgb(0 0 0 / .6); border-top: 2px solid var(--ember); padding-top: 8px; }
+@media (max-width: 760px) { .pull { display: none; } }
+.links { display: flex; gap: 22px; flex-wrap: wrap; }
+.links a { font: 600 15px/1 var(--f); text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--ember); }
+.copy { border: 0; background: none; padding: 0; cursor: pointer; font: italic 500 14px/1 var(--f); color: var(--ember); }
+
+@media (max-width: 760px) {
+  .veil { background: linear-gradient(to top, rgb(10 11 13 / .94) 0%, rgb(10 11 13 / .8) 55%, transparent 85%); }
+  .col { left: 16px; right: 16px; width: auto; align-content: end; gap: 10px; padding-bottom: 28px; }
+  .hl { font-size: 34px; } .deck { font-size: 17px; } .body { font-size: 15px; }
+  .fact { grid-template-columns: 7em 1fr; padding: 7px 0; } .fact strong { font-size: 16px; } .fact b { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .col > * { transition: none; } }
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<script>
+window.RENDER = (id, el, t, data) => {
+  const { h } = window.FILM;
+  const col = h('article.col');
+  const n = (e, i) => { e.style.setProperty('--n', i); return e; };
+  const fact = (num, title, more) => h('div.fact', { tabindex: '0' }, h('strong', num), h('b', title), more ? h('span', more) : null);
+  if (data.kind === 'hero') {
+    col.append(...[
+      h('div.kicker', t('p.role')),
+      h('h1.hl', t('meta.title')),
+      h('p.deck', t('p.intro')),
+      h('div.facts', [1, 2, 3].map((k) => fact(t(`p.n${k}.v`), t(`p.n${k}.l`)))),
+      h('div.links', h('a', { href: '#stones' }, t('p.cta.work')), h('a', { href: '#house' }, t('p.cta.cv'))),
+    ].map(n));
+  } else if (data.kind === 'about') {
+    col.append(...[h('div.kicker', t('ch.4.k')), h('h2.hl.i', t('ch.4.t')), h('p.deck', t('ch.4.d2')),
+      h('div.by', h('b', t('meta.title')), h('span', t('p.role'))),
+      h('p.body.drop', t('ch.4.d')), h('p.body', t('about.stack')), h('div.note', t('ch.4.site'))].map(n));
+  } else if (data.kind === 'contact') {
+    col.append(...[h('div.kicker', t('ch.5.k')), h('h2.hl.i', t('ch.5.t')), h('p.deck', t('ch.5.d')),
+      h('div.facts', fact(t('c.mail.l'), t('c.mail')), fact(t('c.phone.l'), t('c.phone')), fact(t('c.github.l'), t('c.github')), fact(t('c.cv.l'), t('c.cv'))),
+      h('button.copy', { type: 'button', 'data-copy': t('c.mail') }, `${t('ui.copy')} ${t('c.mail')}`)].map(n));
+  } else {
+    const c = data.ch;
+    col.append(...[h('div.kicker', t(`ch.${c}.k`)), h('h2.hl', t(`ch.${c}.t`)), h('p.deck', t(`ch.${c}.d`)),
+      h('div.facts', data.items.map((p) => fact(t(`proj.${p}.n`), t(`proj.${p}.t`), t(`proj.${p}.d`)))),
+      data.more ? h('div.note', t('ch.1.more')) : null].filter(Boolean).map(n));
+  }
+  el.append(col);
+  const lead = data.items?.[0];
+  if (lead) el.append(h('div.pull', h('strong', t(`proj.${lead}.n`)), h('span', t(`proj.${lead}.t`))));
+  else if (data.kind === 'hero') el.append(h('div.pull', h('strong', t('p.n1.v')), h('span', t('p.n1.l'))));
+};
+</script>
+<script src="lib/film.js"></script>
+</body>
+</html>

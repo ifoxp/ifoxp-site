@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tenor+Sans&family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<style>
+/* Variant A «Титульна картка»: every stop is a film title card (the 2026 "majestic" title cards: large, light,
+   hollow capitals in a pale colour over the footage). The card's title arrives with its tracking closing in;
+   the details roll as end credits around a centre spine. The cursor is a light that fills the hollow letters. */
+:root {
+  color-scheme: dark;
+  --night: #07090c;
+  --pale: #f4efe6;
+  --pale-dim: rgb(244 239 230 / .72);
+  --gold: #f2c27e;
+  --f-cap: 'Tenor Sans', 'Gill Sans', system-ui, sans-serif;
+  --f-it: 'Cormorant Garamond', Georgia, serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+html, body { background: var(--night); }
+body { color: var(--pale); font: 400 16px/1.5 var(--f-cap); -webkit-font-smoothing: antialiased; }
+/* a soft dark centre so pale type holds on snow */
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s;
+  background: radial-gradient(75% 75% at 50% 55%, rgb(7 9 12 / .66), rgb(7 9 12 / .34) 65%, rgb(7 9 12 / .14)); }
+.bar { font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; }
+.mark { display: flex; gap: 10px; text-decoration: none; letter-spacing: .3em; }
+.mark span { font-family: 'Noto Sans Runic', 'Segoe UI Historic', serif; letter-spacing: .25em; color: var(--gold); }
+.chip, .skip { background: none; border: 0; border-bottom: 1px solid transparent; padding: 6px 0; cursor: pointer; text-decoration: none; font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: var(--pale); }
+.chip:hover, .skip:hover { border-color: var(--gold); }
+.dots { color: var(--pale-dim); font: 400 11px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; }
+.dots a[aria-current="true"] i { background: var(--gold); border-color: var(--gold); }
+
+/* ---------- the card ---------- */
+.card { position: absolute; inset: 0; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center;
+  padding: 96px max(24px, env(safe-area-inset-right, 0px)) 60px max(24px, env(safe-area-inset-left, 0px)); text-shadow: 0 1px 2px rgb(0 0 0 / .5), 0 2px 28px rgb(0 0 0 / .35); }
+.kicker { font: italic 600 clamp(19px, 1.6vw, 24px)/1 var(--f-it); color: #ffd79c; letter-spacing: .02em; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 14px rgb(0 0 0 / .5); }
+.title { margin: 0; font: 400 clamp(44px, 8.4vw, 150px)/.95 var(--f-cap); text-transform: uppercase; letter-spacing: .14em; text-wrap: balance; }
+.title.s { font-size: clamp(32px, 4.8vw, 84px); }
+/* hollow letters; the light under the cursor fills them */
+.title .l {
+  --fill: .1;
+  color: rgb(244 239 230 / calc(var(--fill) + (1 - var(--fill)) * var(--k)));
+  -webkit-text-stroke: 1.3px rgb(244 239 230 / .95);
+  text-shadow: 0 0 1px rgb(0 0 0 / .55), 0 0 14px rgb(0 0 0 / .35), 0 0 calc(30px * var(--k)) rgb(255 220 170 / calc(.6 * var(--k)));
+  transition: color .5s, text-shadow .5s;
+}
+.station .title { letter-spacing: .55em; opacity: 0; transition: letter-spacing 2.2s var(--ease), opacity 1.2s ease; }
+.station.here .title { letter-spacing: .14em; opacity: 1; }
+/* once the tracking has closed, the letters fill in so the words read */
+.station.here .title .l { --fill: .62; transition: color 1.6s 1.6s, text-shadow .5s; }
+.rule { width: min(260px, 40vw); height: 1px; background: linear-gradient(to right, transparent, var(--gold), transparent); opacity: 0; transition: opacity 1s .6s; }
+.station.here .rule { opacity: 1; }
+.sub { max-width: 52ch; margin: 0; font: italic 500 clamp(19px, 1.6vw, 24px)/1.4 var(--f-it); color: var(--pale); }
+
+/* end credits: number on the left of the spine, the work on the right */
+.credits { display: grid; gap: 10px; width: min(860px, 100%); margin-top: 4px; }
+.cr { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: baseline; opacity: 0; translate: 0 14px; transition: opacity .8s var(--ease), translate .8s var(--ease); transition-delay: calc(.9s + var(--n) * .14s); }
+.station.here .cr { opacity: 1; translate: 0 0; }
+.cr .n { text-align: right; font: 400 clamp(18px, 1.6vw, 24px)/1 var(--f-cap); letter-spacing: .12em; color: var(--gold); white-space: nowrap; }
+.cr .w { text-align: left; display: grid; gap: 3px; }
+.cr b { font: 400 13px/1.2 var(--f-cap); letter-spacing: .26em; text-transform: uppercase; }
+.cr span { font: italic 500 17px/1.3 var(--f-it); color: var(--pale); max-width: 44ch; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 12px rgb(0 0 0 / .5); }
+.more { margin: 0; font: italic 500 17px/1.4 var(--f-it); color: var(--pale); text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 12px rgb(0 0 0 / .5); opacity: 0; transition: opacity 1s 1.8s; }
+.station.here .more { opacity: 1; }
+.btns { display: flex; gap: 28px; margin-top: 8px; }
+.btns a { text-decoration: none; font: 400 12.5px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; padding-bottom: 6px; border-bottom: 1px solid var(--gold); }
+.btns a:hover { color: var(--gold); }
+.copy { cursor: pointer; border: 0; background: none; font: italic 400 15px/1 var(--f-it); color: var(--gold); }
+.station:not(.here) .card > :not(.title) { visibility: hidden; }
+
+@media (max-width: 700px) {
+  .title { letter-spacing: .04em; font-size: 40px; } .station.here .title { letter-spacing: .04em; } .title.s { font-size: 30px; }
+  .credits { gap: 10px; } .cr { grid-template-columns: 1fr; gap: 2px; } .cr .n, .cr .w { text-align: center; }
+  .cr span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .station .title, .cr, .rule, .more { transition: none; } }
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<script>
+window.RENDER = (id, el, t, data) => {
+  const { h, PROJ } = window.FILM;
+  const card = h('div.card');
+  if (data.kind === 'hero') {
+    card.append(
+      h('div.kicker', t('p.role')),
+      h('h1.title', { 'data-k': '', 'data-r': '1.2' }, t('meta.title')),
+      h('div.rule'),
+      h('div.credits', [1, 2, 3].map((n, i) => h('div.cr', { style: `--n:${i}` }, h('div.n', t(`p.n${n}.v`)), h('div.w', h('span', t(`p.n${n}.l`)))))),
+      h('div.btns', h('a', { href: '#stones' }, t('p.cta.work')), h('a', { href: '#house' }, t('p.cta.cv'))),
+    );
+  } else if (data.kind === 'about') {
+    card.append(h('div.kicker', t('ch.4.k')), h('h2.title.s', { 'data-k': '' }, t('ch.4.t')), h('div.rule'),
+      h('p.sub', t('ch.4.d2')),
+      h('div.credits', h('div.cr', { style: '--n:0' }, h('div.n', t('lbl.since')), h('div.w', h('span', t('ch.4.d')))),
+        h('div.cr', { style: '--n:1' }, h('div.n', 'Blender'), h('div.w', h('span', t('ch.4.site')))),
+        h('div.cr', { style: '--n:2' }, h('div.n', t('lbl.stack')), h('div.w', h('span', t('about.stack'))))));
+  } else if (data.kind === 'contact') {
+    card.append(h('div.kicker', t('ch.5.k')), h('h2.title.s', { 'data-k': '' }, t('ch.5.t')), h('div.rule'), h('p.sub', t('ch.5.d')),
+      h('div.credits', [['c.mail.l', 'c.mail', true], ['c.phone.l', 'c.phone'], ['c.github.l', 'c.github'], ['c.cv.l', 'c.cv']].map(([l, v, copy], i) =>
+        h('div.cr', { style: `--n:${i}` }, h('div.n', t(l)), h('div.w', h('b', t(v)), copy ? h('button.copy', { type: 'button', 'data-copy': t(v) }, t('ui.copy')) : null)))));
+  } else {
+    card.append(h('div.kicker', t(`ch.${data.ch}.k`)), h('h2.title.s', { 'data-k': '' }, t(`ch.${data.ch}.t`)), h('div.rule'),
+      h('p.sub', t(`ch.${data.ch}.d`)),
+      h('div.credits', data.items.map((p, i) => h('div.cr', { style: `--n:${i}` }, h('div.n', t(`proj.${p}.n`)), h('div.w', h('b', t(`proj.${p}.t`)), h('span', t(`proj.${p}.d`)))))),
+      data.more ? h('p.more', t('ch.1.more')) : null);
+  }
+  el.append(card);
+};
+</script>
+<script src="lib/film.js"></script>
+</body>
+</html>

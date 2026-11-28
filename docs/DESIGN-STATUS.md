@@ -71,3 +71,20 @@ The design chat's own log. The world session's log is `STATUS.md`; don't edit it
   pills fall, drag/throw, cursor sweeps them, click opens a project).
 - Critic: B 8, C 7.5, A 7; fixes applied (B project row + softer card, C fewer/glassier tiles, A no big pane, magnifier).
 - Published as round 3 (rounds 1–2 kept below).
+
+## 2026-11-28 — round 4: five text layers on the film page
+
+- Owner on round 3: «чесно, не подобається». Reference for the background: the world session's «Макет Мідгарду»
+  (https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36). «Forget everything, research again, make 5 variants that
+  surprise me», placed into exactly that page.
+- Research: 2026 "majestic" film title cards (large light hollow caps over footage; environmental type, Severance),
+  Snow Fall's restraint, museum label hierarchy, game UI.
+- `lib/film.js` + `lib/film.css`: the film page's mechanics (intro, flight clips between 6 stations, dissolve on far
+  jumps, preload) with the text drawn by each variant's `window.RENDER`; station data, project meta (stack, year,
+  tier); `?shot=<station>` for headless shots over `posters/<id>.jpg` (last frames of the clips, local only:
+  headless Chromium can't play H.264). `src/v4/_body.html` is shared via `<!--include:…-->` in build.py.
+- Variants: A «Титульна картка» (Tenor Sans hollow caps, credits spine, cursor fills letters) 8.5; D «Ретроспектива»
+  (exhibition poster + matte object labels, spotlight) 8; C «Журнал» (Literata long-read column, facts box, a huge
+  outlined pull figure) 7.5; B «У просторі» (planes in depth, signs with thickness, set turns with the cursor) 7;
+  E «Інвентар» (character sheet, tiered item cards, achievement toast, skill tree, quest) 7.
+- Published as round 4 (clips copied server side from the reference artifact; rounds 1–3 kept below).

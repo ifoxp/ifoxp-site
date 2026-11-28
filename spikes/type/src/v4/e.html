@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<style>
+/* Variant E «Інвентар»: the portfolio as a game's character screen. The first stop is the character sheet; each
+   chapter opens the inventory, where every project is an item card with a tier (legendary, epic, rare) by its
+   weight; arriving at a chapter unlocks an achievement. About is a skill tree, contact is a quest.
+   Cards answer the cursor like game items: they light in their tier's colour and lean toward it. */
+:root {
+  color-scheme: dark;
+  --night: #07080a;
+  --panel: rgb(10 11 14 / .6);
+  --line: rgb(214 190 150 / .35);
+  --bone: #efe7da;
+  --bone-dim: rgb(239 231 218 / .66);
+  --gold: #e6b65e;
+  --leg: #f0a63a;
+  --epic: #b07cf0;
+  --rare: #5aa6f0;
+  --f-cap: 'Forum', Georgia, serif;
+  --f: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --f-rune: 'Noto Sans Runic', 'Segoe UI Historic', serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+html, body { background: var(--night); }
+body { color: var(--bone); font: 400 17px/1.45 var(--f); -webkit-font-smoothing: antialiased; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s; background: linear-gradient(to right, rgb(7 8 10 / .55), transparent 40%), linear-gradient(to top, rgb(7 8 10 / .5), transparent 40%); }
+.bar { font: 400 13px/1 var(--f-cap); letter-spacing: .22em; text-transform: uppercase; }
+.mark { display: flex; gap: 10px; text-decoration: none; }
+.mark span { font-family: var(--f-rune); color: var(--gold); }
+.chip, .skip { border: 1px solid var(--line); background: var(--panel); padding: 8px 12px; cursor: pointer; text-decoration: none; font: 400 12.5px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); }
+.chip:hover { border-color: var(--gold); }
+.dots { color: var(--bone); font: 400 12px/1 var(--f-cap); letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 1px 6px #000; }
+.dots a[aria-current="true"] i { background: var(--gold); border-color: var(--gold); transform: rotate(45deg); border-radius: 0; }
+
+/* a framed panel with corner marks, like a game menu */
+.frame-p { position: relative; background: var(--panel); backdrop-filter: blur(8px); border: 1px solid var(--line); }
+.frame-p::before, .frame-p::after { content: ''; position: absolute; width: 10px; height: 10px; border: 1px solid var(--gold); }
+.frame-p::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; }
+.frame-p::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+
+.screen { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: center;
+  padding: 84px max(64px, env(safe-area-inset-right, 0px)) 40px max(28px, env(safe-area-inset-left, 0px)); }
+.journal { padding: 22px 24px; display: grid; gap: 10px; opacity: 0; translate: -16px 0; transition: opacity .7s var(--ease), translate .7s var(--ease); }
+.station.here .journal { opacity: 1; translate: 0 0; }
+.kick { font: 400 12px/1 var(--f-cap); letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+.journal h2, .journal h1 { margin: 0; font: 400 clamp(30px, 2.8vw, 44px)/1 var(--f-cap); letter-spacing: .06em; text-transform: uppercase; }
+.journal p { margin: 0; color: var(--bone-dim); }
+.journal.bare { padding: 0; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 2px 18px rgb(0 0 0 / .6); } .journal.bare p { color: var(--bone); }
+.attrs { display: grid; gap: 8px; margin-top: 6px; }
+.attr { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 16px; align-items: baseline; padding-top: 8px; border-top: 1px solid var(--line); }
+.attr span { min-width: 0; }
+.attr span { color: var(--bone-dim); font-size: 15px; }
+.attr b { font: 400 22px/1 var(--f-cap); color: var(--gold); white-space: nowrap; }
+.btn { display: inline-block; margin-top: 8px; margin-right: 8px; padding: 11px 16px; text-decoration: none; font: 400 13px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; border: 1px solid var(--gold); color: var(--bone); background: rgb(230 182 94 / .14); }
+.btn:hover { background: rgb(230 182 94 / .3); }
+
+/* inventory */
+.inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; align-content: center; }
+.inv.two { grid-template-columns: repeat(2, minmax(0, 280px)); justify-content: end; align-content: end; }
+.item { --c: var(--rare); padding: 0 0 14px; display: grid; gap: 6px; cursor: default; opacity: 0; translate: 0 14px;
+  transition: opacity .6s var(--ease), translate .6s var(--ease), box-shadow .3s, transform .4s var(--ease); transition-delay: calc(.2s + var(--n) * .08s), calc(.2s + var(--n) * .08s), 0s, 0s;
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.item.leg { --c: var(--leg); } .item.epic { --c: var(--epic); }
+.station.here .item { opacity: 1; translate: 0 0; }
+.item .band { height: 2px; background: var(--c); }
+.item .tier { padding: 8px 14px 0; display: flex; justify-content: space-between; font: 400 11.5px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; color: var(--c); }
+.item strong { padding: 0 14px; font: 400 26px/1.05 var(--f-cap); color: var(--bone); }
+.item b { padding: 0 14px; font: 700 16px/1.2 var(--f); }
+.item p { padding: 0 14px; margin: 0; font-size: 14.5px; line-height: 1.4; color: var(--bone-dim); }
+.item .stack { padding: 6px 14px 0; font: italic 400 13px/1.3 var(--f); color: var(--bone-dim); }
+.item:hover { box-shadow: 0 0 0 1px var(--c), 0 0 30px -6px var(--c); }
+
+/* achievement toast */
+.ach { position: fixed; z-index: 25; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); translate: -50% -20px; opacity: 0; pointer-events: none;
+  display: grid; grid-template-columns: 44px auto; gap: 2px 14px; align-items: center; padding: 12px 22px 12px 14px; transition: opacity .5s, translate .6s var(--ease); }
+.ach.show { opacity: 1; translate: -50% 0; }
+.ach .ic { grid-row: span 2; width: 44px; height: 44px; display: grid; place-items: center; font: 400 22px/1 var(--f-rune); color: var(--gold); border: 1px solid var(--gold); transform: rotate(45deg); }
+.ach .ic span { transform: rotate(-45deg); }
+.ach small { font: 400 11.5px/1 var(--f-cap); letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.ach b { font: 700 16px/1.2 var(--f); }
+
+/* skill tree */
+.tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.branch { padding: 16px; display: grid; gap: 10px; align-content: start; }
+.branch h3 { margin: 0 0 4px; font: 400 14px/1 var(--f-cap); letter-spacing: .24em; text-transform: uppercase; color: var(--gold); }
+.node { position: relative; padding: 8px 12px; border: 1px solid var(--line); font: 500 15px/1.2 var(--f); background: rgb(255 255 255 / .03); transition: border-color .3s, box-shadow .3s; }
+.node + .node::before { content: ''; position: absolute; left: 50%; top: -11px; width: 1px; height: 10px; background: var(--line); }
+.node:hover { border-color: var(--gold); box-shadow: 0 0 18px -4px var(--gold); }
+.quest { padding: 18px 20px; display: grid; gap: 10px; }
+.obj { display: grid; grid-template-columns: 18px 7em 1fr auto; gap: 12px; align-items: baseline; padding-top: 10px; border-top: 1px solid var(--line); }
+.obj i { width: 10px; height: 10px; border: 1px solid var(--gold); transform: rotate(45deg); }
+.obj span { color: var(--bone-dim); font-size: 15px; } .obj b { font: 700 17px/1.2 var(--f); }
+.copy { border: 0; background: none; padding: 0; cursor: pointer; font: 400 12px/1 var(--f-cap); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+
+@media (max-width: 900px) {
+  .screen { grid-template-columns: 1fr; align-content: end; gap: 12px; padding: 70px 16px 20px; }
+  .inv { grid-template-columns: 1fr 1fr; gap: 8px; } .item p, .item .stack { display: none; } .item strong { font-size: 20px; }
+  .tree { grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .branch { padding: 8px; } .node { font-size: 12.5px; padding: 6px; }
+  .journal { padding: 16px; }
+  .ach { top: calc(56px + env(safe-area-inset-top, 0px)); width: calc(100% - 32px); } .obj { grid-template-columns: 14px 1fr auto; } .obj span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .journal, .item { transition: none; } }
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<div class="ach frame-p" id="ach" role="status"><div class="ic"><span id="achRune">ᚲ</span></div><small id="achK"></small><b id="achT"></b></div>
+<script>
+window.RENDER = (id, el, t, data) => {
+  const { h, PROJ } = window.FILM;
+  const screen = h('div.screen');
+  const item = (p, i) => h(`div.item.frame-p.${PROJ[p].tier}`, { style: `--n:${i}`, 'data-tilt': '' }, h('div.band'),
+    h('div.tier', h('span', t(`rar.${PROJ[p].tier}`)), h('span', PROJ[p].year)), h('strong', t(`proj.${p}.n`)), h('b', t(`proj.${p}.t`)), h('p', t(`proj.${p}.d`)), h('div.stack', PROJ[p].stack));
+  if (data.kind === 'hero') {
+    screen.append(h('div.journal.bare', h('div.kick', `${t('inv.class')}: ${t('p.role')}`), h('h1', t('meta.title')), h('p', t('p.intro')),
+      h('div.attrs', [1, 2, 3].map((k) => h('div.attr', h('span', t(`p.n${k}.l`)), h('b', t(`p.n${k}.v`))))),
+      h('div', h('a.btn', { href: '#stones' }, t('p.cta.work')), h('a.btn', { href: '#house' }, t('p.cta.cv')))),
+      h('div.inv.two', ['agents', 'nfs'].map(item)));
+  } else if (data.kind === 'about') {
+    const branch = (k, list) => h('div.branch.frame-p', h('h3', t(k)), list.map((s) => h('div.node', s)));
+    screen.append(h('div.journal.frame-p', h('div.kick', t('ch.4.k')), h('h2', t('ch.4.t')), h('p', t('ch.4.d2')), h('p', t('ch.4.site'))),
+      h('div.tree', branch('inv.tree.lang', ['Python', 'TypeScript', 'Rust', 'C#', 'C', 'Java']),
+        branch('inv.tree.fw', ['FastAPI', 'SvelteKit', 'PostgreSQL', 'Docker', 'WebGPU', 'WebAssembly']),
+        branch('inv.tree.ai', ['Claude', 'GPT', 'Gemini', (t('skills.list').split('|').find((s) => /Мульти|Multi/.test(s)) || ''), 'Perplexity', 'Blender'])));
+  } else if (data.kind === 'contact') {
+    screen.append(h('div.journal.frame-p', h('div.kick', `${t('inv.quest')} · ${t('ch.5.k')}`), h('h2', t('ch.5.t')), h('p', t('ch.5.d'))),
+      h('div.quest.frame-p', [['c.mail.l', 'c.mail', true], ['c.phone.l', 'c.phone'], ['c.github.l', 'c.github'], ['c.cv.l', 'c.cv']].map(([l, v, copy]) =>
+        h('div.obj', h('i'), h('span', t(l)), h('b', t(v)), copy ? h('button.copy', { type: 'button', 'data-copy': t(v) }, t('ui.copy')) : h('span')))));
+  } else {
+    const c = data.ch;
+    screen.append(h('div.journal.frame-p', h('div.kick', t(`ch.${c}.k`)), h('h2', t(`ch.${c}.t`)), h('p', t(`ch.${c}.d`)), data.more ? h('p', t('ch.1.more')) : null),
+      h('div.inv', data.items.map(item)));
+  }
+  el.append(screen);
+};
+(() => {
+  // arriving at a chapter unlocks an achievement: its top item
+  const RUNE = { stones: 'ᚲ', tower: 'ᛏ', falls: 'ᛈ', portal: 'ᛟ', house: 'ᚺ' };
+  const seen = new Set(); let tm = 0;
+  const ach = document.getElementById('ach');
+  const hook = () => window.FILM.arrive.push((id) => {
+    const { DATA, t } = window.FILM, d = DATA[id];
+    if (!d.items || seen.has(id)) return; seen.add(id);
+    document.getElementById('achRune').textContent = RUNE[id];
+    document.getElementById('achK').textContent = `${t('ach.new')} · ${t(`ch.${d.ch}.t`)}`;
+    document.getElementById('achT').textContent = `${t(`proj.${d.items[0]}.t`)} · ${t(`proj.${d.items[0]}.n`)}`;
+    ach.classList.add('show'); clearTimeout(tm); tm = setTimeout(() => ach.classList.remove('show'), 3600);
+  });
+  // items lean toward the cursor
+  const tilt = () => window.KT.onFrame((now, tr) => {
+    document.querySelectorAll('.station.here .item').forEach((it) => {
+      const r = it.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const near = Math.max(0, 1 - Math.hypot(tr.x - cx, tr.y - cy) / 260);
+      it.style.setProperty('--ry', `${((tr.x - cx) / r.width * 10 * near).toFixed(2)}deg`);
+      it.style.setProperty('--rx', `${(-(tr.y - cy) / r.height * 8 * near).toFixed(2)}deg`);
+    });
+  });
+  addEventListener('DOMContentLoaded', () => { hook(); tilt(); });
+})();
+</script>
+<script src="lib/film.js"></script>
+</body>
+</html>

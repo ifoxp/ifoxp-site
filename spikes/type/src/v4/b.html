@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="uk" data-base="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{meta.title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&family=Noto+Sans+Runic&display=swap">
+<link rel="stylesheet" href="lib/kinetic.css">
+<link rel="stylesheet" href="lib/film.css">
+<style>
+/* Variant B «У просторі»: type that lives inside the shot (environmental typography). Each stop's words are
+   planes set in the scene's depth: the title stands back and turned, the works stand like signs at different
+   distances, each with a shadow on the ground. The cursor moves your eye: the whole set turns a few degrees,
+   so near signs slide more than far ones. On arrival the planes come forward out of the depth. */
+:root {
+  color-scheme: dark;
+  --night: #080a0d;
+  --white: #fbfaf7;
+  --white-dim: rgb(251 250 247 / .78);
+  --sign: rgb(10 13 18 / .66);
+  --amber: #ffbe6b;
+  --f: 'Onest', system-ui, 'Segoe UI', sans-serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+html, body { background: var(--night); }
+body { color: var(--white); font: 400 16px/1.5 var(--f); -webkit-font-smoothing: antialiased; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s; background: linear-gradient(to top, rgb(8 10 13 / .4), transparent 40%); }
+.bar { font: 600 13px/1 var(--f); }
+.mark { display: flex; gap: 10px; text-decoration: none; text-shadow: 0 1px 8px rgb(0 0 0 / .6); }
+.mark span { font-family: 'Noto Sans Runic', 'Segoe UI Historic', serif; color: var(--amber); }
+.chip, .skip { border: 0; border-radius: 999px; padding: 9px 14px; cursor: pointer; text-decoration: none; font: 600 13px/1 var(--f); background: var(--sign); backdrop-filter: blur(8px); }
+.dots { color: var(--white); font: 600 12px/1 var(--f); text-shadow: 0 1px 6px #000; }
+.dots a[aria-current="true"] i { background: var(--amber); border-color: var(--amber); }
+
+/* ---------- the 3D set ---------- */
+.set { position: absolute; inset: 0; perspective: 1100px; perspective-origin: calc(50% + (var(--vx, 50vw) - 50vw) * .25) 42%; overflow: hidden;
+  padding: 90px max(28px, env(safe-area-inset-right, 0px)) 40px max(28px, env(safe-area-inset-left, 0px)); }
+.rig { position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: rotateY(calc((var(--vx, 50vw) - 50vw) / 50vw * -4deg)) rotateX(calc((var(--vy, 50vh) - 50vh) / 50vh * 2.5deg));
+  transition: transform 1.2s var(--ease); }
+.pl { position: absolute; transform-style: preserve-3d; opacity: 0;
+  transform: translate3d(var(--x), var(--y), calc(var(--z) - 700px)) rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg));
+  transition: transform 1.6s var(--ease), opacity 1s ease; transition-delay: calc(var(--n, 0) * .12s); }
+.station.here .pl { opacity: 1; transform: translate3d(var(--x), var(--y), var(--z)) rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg)); }
+/* a soft shadow on the ground under a standing plane */
+.pl.stand::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: -26px; height: 22px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / .45), transparent); transform: rotateX(80deg); filter: blur(3px); }
+
+.big { margin: 0; font: 800 clamp(54px, 8vw, 140px)/.88 var(--f); letter-spacing: -.04em; text-transform: uppercase; text-wrap: balance;
+  color: var(--white); text-shadow: 0 2px 0 rgb(0 0 0 / .12), 0 18px 40px rgb(0 0 0 / .45); }
+.big.s { font-size: clamp(40px, 5vw, 88px); }
+.ground .big { text-shadow: 0 30px 50px rgb(0 0 0 / .5); }
+.lead { max-width: 34ch; margin: 0; font: 500 clamp(17px, 1.3vw, 20px)/1.45 var(--f); text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 2px 18px rgb(0 0 0 / .6); }
+.role { display: inline-block; padding: 7px 10px; background: var(--sign); backdrop-filter: blur(8px); font: 700 13px/1 var(--f); letter-spacing: .18em; text-transform: uppercase; color: var(--amber); }
+
+.sign { width: 250px; padding: 16px 18px 18px; display: grid; gap: 6px; background: var(--sign); backdrop-filter: blur(10px) saturate(1.2);
+  border-top: 2px solid var(--amber);
+  /* thickness: a darker edge stepping out to one side, the way a slab shows its side in perspective */
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / .2), 1px 1px 0 #0a0c0f, 2px 2px 0 #090b0e, 3px 3px 0 #08090c, 4px 4px 0 #07080b, 5px 5px 0 #06070a, 0 34px 50px -18px rgb(0 0 0 / .65);
+  background-image: linear-gradient(105deg, rgb(255 255 255 / .1), transparent 40%); }
+.sign strong { font: 800 26px/1 var(--f); letter-spacing: -.02em; color: var(--amber); }
+.sign b { font: 700 16px/1.2 var(--f); }
+.sign span { font-size: 13.5px; line-height: 1.4; color: var(--white-dim); }
+.sign:hover { border-top-color: #fff; }
+.sign a { text-decoration: none; }
+.copy { border: 0; background: none; padding: 0; cursor: pointer; justify-self: start; font: 600 13px/1 var(--f); color: var(--amber); }
+.btn { display: inline-block; padding: 14px 20px; border-radius: 999px; background: var(--white); color: #0b0d10; text-decoration: none; font: 700 15px/1 var(--f); margin-right: 10px; }
+.btn.alt { background: var(--sign); color: var(--white); backdrop-filter: blur(8px); }
+
+@media (max-width: 900px) {
+  .rig { transform: none; position: static; }
+  .pl { position: relative; transform: none !important; opacity: 1; display: block; margin-bottom: 12px; }
+  .pl.stand::after { display: none; }
+  .set { overflow: auto; perspective: none; display: grid; align-content: start; padding-bottom: 24px; }
+  .sign { width: 100%; }
+  .signs-m { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .signs-m .sign span { display: none; }
+  .big, .big.s { font-size: 36px; } .lead { font-size: 15px; } .set { padding-top: 70px; }
+}
+@media (prefers-reduced-motion: reduce) { .rig, .pl { transition: none; } }
+</style>
+</head>
+<body>
+<!--include:_body.html-->
+<script>
+// Positions are in vw/vh so the set scales with the screen; z is the depth in px (negative = further away).
+window.RENDER = (id, el, t, data) => {
+  const { h } = window.FILM;
+  const pl = (cls, x, y, z, ry, n, ...kids) => h(`div.pl${cls ? '.' + cls : ''}`, { style: `--x:${x};--y:${y};--z:${z}px;--ry:${ry}deg;--n:${n}` }, ...kids);
+  const sign = (p) => h('div.sign', h('strong', t(`proj.${p}.n`)), h('b', t(`proj.${p}.t`)), h('span', t(`proj.${p}.d`)));
+  const SLOTS = [['56vw', '42vh', -40, -10], ['76vw', '36vh', -220, -16], ['52vw', '66vh', 60, -8], ['74vw', '62vh', -120, -14], ['33vw', '70vh', 20, 6]];
+  const set = h('div.set'), rig = h('div.rig'); set.append(rig);
+  if (data.kind === 'hero') {
+    rig.append(
+      pl('', '6vw', '20vh', -80, 14, 0, h('div.role', t('p.role'))),
+      pl('stand', '6vw', '26vh', -80, 14, 1, h('h1.big', t('meta.title'))),
+      pl('', '7vw', '62vh', 40, 0, 2, h('p.lead', t('p.intro'))),
+      pl('stand', '82vw', '48vh', -260, -18, 3, h('div.sign', h('strong', t('p.n1.v')), h('span', t('p.n1.l')))),
+      pl('stand', '64vw', '54vh', -120, -20, 4, h('div.sign', h('strong', t('p.n2.v')), h('span', t('p.n2.l')))),
+      pl('stand', '60vw', '68vh', 40, -14, 5, h('div.sign', h('strong', t('p.n3.v')), h('span', t('p.n3.l')))),
+      pl('', '7vw', '82vh', 80, 8, 6, h('a.btn', { href: '#stones' }, t('p.cta.work')), h('a.btn.alt', { href: '#house' }, t('p.cta.cv'))),
+    );
+  } else if (data.kind === 'about' || data.kind === 'contact') {
+    const c = data.ch;
+    rig.append(pl('', '7vw', '20vh', -60, 12, 0, h('div.role', t(`ch.${c}.k`))), pl('stand', '7vw', '25vh', -60, 12, 1, h('h2.big.s', t(`ch.${c}.t`))),
+      pl('', '8vw', '52vh', 40, 0, 2, h('p.lead', t(c === 4 ? 'ch.4.d2' : 'ch.5.d'))));
+    if (c === 4) {
+      rig.append(pl('stand', '58vw', '22vh', -200, -16, 3, h('div.sign', h('b', '2022 →'), h('span', t('ch.4.d')))),
+        pl('stand', '68vw', '48vh', -60, -18, 4, h('div.sign', h('strong', 'Blender'), h('span', t('ch.4.site')))),
+        pl('stand', '48vw', '66vh', 60, -10, 5, h('div.sign', h('b', t('p.skills')), h('span', t('about.stack')))));
+    } else {
+      const items = [['c.mail.l', 'c.mail', true], ['c.phone.l', 'c.phone'], ['c.github.l', 'c.github'], ['c.cv.l', 'c.cv']];
+      items.forEach(([l, v, copy], i) => rig.append(pl('stand', ...SLOTS[i], 3 + i, h('div.sign', h('span', t(l)), h('b', t(v)), copy ? h('button.copy', { type: 'button', 'data-copy': t(v) }, t('ui.copy')) : null))));
+    }
+  } else {
+    const c = data.ch;
+    rig.append(pl('', '6vw', '16vh', -60, 14, 0, h('div.role', t(`ch.${c}.k`))), pl('stand', '6vw', '21vh', -60, 14, 1, h('h2.big.s', t(`ch.${c}.t`))),
+      pl('', '7vw', '50vh', 40, 0, 2, h('p.lead', t(`ch.${c}.d`))));
+    const wide = innerWidth > 900;
+    if (wide) data.items.forEach((p, i) => rig.append(pl('stand', ...SLOTS[i], 3 + i, sign(p))));
+    else rig.append(pl('', 0, 0, 0, 0, 3, h('div.signs-m', data.items.map(sign))));
+  }
+  el.append(set);
+};
+</script>
+<script src="lib/film.js"></script>
+</body>
+</html>

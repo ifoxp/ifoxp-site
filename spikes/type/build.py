@@ -46,7 +46,11 @@ def main():
     out = HERE / 'dist' / rnd
     out.mkdir(parents=True, exist_ok=True)
     for f in sorted((HERE / 'src' / rnd).glob('*.html')):
-        (out / f.name).write_text(bake(f.read_text(), d))
+        if f.name.startswith('_'):
+            continue
+        # <!--include:_part.html--> pulls in a shared fragment from the same round folder
+        src = re.sub(r'<!--include:([\w.-]+)-->', lambda m: (f.parent / m[1]).read_text(), f.read_text())
+        (out / f.name).write_text(bake(src, d))
         print('baked', out / f.name)
     # each round freezes its own copy of the code, texts and frame, so older rounds keep working as they were
     for sub in ('lib', 'i18n'):
