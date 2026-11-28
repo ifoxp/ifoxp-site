@@ -166,7 +166,7 @@ def snow_firs():
 print('FILL snowed fir materials:', snow_firs(), flush=True)
 near = 0
 for o in sc.objects:                                                        # whatever stands on the knoll right under the lens (a stump 11 m off read as a dark blot)
-    if o.type == 'MESH' and o not in GSET and not o.hide_render and (o.matrix_world.translation - CAM).length < 20.0: o.hide_render = True; near += 1
+    if o.type == 'MESH' and o not in GSET and not o.hide_render and max(o.dimensions) < 30 and (o.matrix_world @ (sum((Vector(b_) for b_ in o.bound_box), Vector()) / 8) - CAM).length < 20.0: o.hide_render = True; near += 1   # by its bounds' centre: a house prop's origin sits at the house
 print('FILL hid', near, 'pieces within 20 m of the lens', flush=True)
 root = bpy.data.objects.new('site.fill', None); sc.collection.objects.link(root)
 for o in out:

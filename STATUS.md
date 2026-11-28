@@ -692,3 +692,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
 - RIVER ACCEPTED by the owner (2026-11-28, «чотко, давай наступний етап») at v10: up to 8 m/s, boils (4D noise on a
   circle, BOIL = LOOP/3), loop test G:/Claude/кадри/тест_петлі_річки_вигин_2с_бурхливіше.mp4 (seam checked 59->0).
   Chain: tunnel.py -> riverflow.py (SAVE5: stage5_flow.blend). NEXT: owner's plan step 3 - fill frame 900's world.
+- FILL (2026-11-28): spikes/north/vistafill.py on stage5_flow -> stage5_fill.blend (PC fill.sh vN; lenshide.py hides
+  what the lens meets within 30 m - a house stump on the knoll). Critic: bare 4.5 -> f1 5.5 -> f2 6/10. f6: ~2450 firs
+  (linked scans, clumped woods, belts past 400 m, smaller trees at wood edges, none within 15 m of the water), 54
+  snags, 24 logs/stumps, boulders, crown snow (fir materials key 'crownsnow'; 'snowed' was taken by an older pass).
+  Render time varies 106-480 s for frame 900 (PC load?) - watch it. Open: far skyline still a picket line, crown
+  snow barely reads, river pale from afar, house smoke, portal base. Shown on the site:
+  https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 v7 (f900.jpg over the blockout at the summit + «Сховати текст»).
