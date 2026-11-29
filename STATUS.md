@@ -827,3 +827,7 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   4) test build: stations placed, hops rendered low-res/low-fps with main structures only, put on the site with
   FINAL texts and FINAL UI (design chat); 5) then restore the world, finish it under the stations, final render.
   Round p4's every30 render skipped (GPU for the structure test); its world steps are kept.
+- OWNER (2026-11-29): station framing - the place on the RIGHT, the text on the LEFT (stations.py SUBJECT_X .66);
+  later: the rune stones should show they can be hovered. The 900-frame flight is NOT needed now: first place the
+  stations and make the text, its placement and its animations FINAL. Text animation style: Midgard / God of War;
+  research it (agents allowed); animations must never move other text (no reflow on hover: transforms/opacity only).
