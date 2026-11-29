@@ -162,7 +162,7 @@ print(f'FALLS cleared {cut_} trees off the summit\'s line of sight', flush=True)
 
 def shot(p, t): return (tuple(p), tuple((Vector(t) - Vector(p)).to_track_quat('-Z', 'Y')))
 def W(lx, ly, z): x, y = to_world(lx, ly); return (x, y, z + ZOFF)
-shots = sc['shots'].to_dict(); shots['falls'] = shot(W(41, -92, 30), W(4, -14, 21)); sc['shots'] = shots   # 20 deg off the axis: the drops' profile and the zigzag show
+shots = sc['shots'].to_dict(); shots['falls'] = shot(W(57, -82, 22), W(4, -14, 21)); sc['shots'] = shots   # 33 deg off the axis and lower: the drops' profile and the zigzag show
 if os.environ.get('SAVE5'):
     f_ = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 's5', 'stage5_falls.blend')
     bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('FALLS saved', f_, flush=True)
