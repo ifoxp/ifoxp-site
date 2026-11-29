@@ -12,6 +12,7 @@ SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue
 SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.88,.96,1.04').split(','))     # multiplied into the shade (luminance under ~.45)
 HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.06,1.0,.72').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
 FILL_TINT = tuple(float(x) for x in os.environ.get('FILL_RGB', '.62,.88,1.25').split(','))   # the sky's light on the land (times SKY_FILL): bluer = bluer shade
+CLEAN = []                           # the clean-sky mix amount, set per shot by light.py
 WHITE = []                           # the grade's flash mix factor (light.py sets it per k-frame from flightcam.py)
 SKY_BLUR = []                        # the sky-grain blur's size socket: off where the sky shows only between needles (it smeared them)
 FILL = []                            # (the sky-fill node, its strength): set_fill() retints it per shot
@@ -197,7 +198,8 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
             sm_ = N('CompositorNodeBlur'); L(de_.outputs[0], sm_.inputs['Image'])
             try: sock(sm_, 'Size').default_value = (2, 2)
             except Exception as e: print('atmos erode blur', e)
-            img = mix(math_('MULTIPLY', [o for o in sm_.outputs if o.type in ('RGBA', 'VALUE')][0], float(os.environ['CLEAN_SKY'])), img, env_)
+            ck_ = N('ShaderNodeValue'); ck_.outputs[0].default_value = float(os.environ['CLEAN_SKY']); CLEAN.append(ck_.outputs[0])   # per shot (light.py): the menu's crisp sky, not the flight's
+            img = mix(math_('MULTIPLY', [o for o in sm_.outputs if o.type in ('RGBA', 'VALUE')][0], ck_.outputs[0]), img, env_)
         else: print('atmos: no environment pass', [o.name for o in rl.outputs], flush=True)
     gl = N('CompositorNodeGlare'); L(img, gl.inputs['Image'])
     for n_, v_ in (('Type', os.environ.get('GLOW_TYPE', 'Fog Glow')), ('Quality', 'High'), ('Threshold', 1.0), ('Smoothness', .6), ('Clamp', True), ('Maximum', 12.0), ('Strength', bloom), ('Size', .6)):   # the sun blooms a little, the snow does not; frame 900 takes GLOW_TYPE Bloom: the Fog Glow FFT drew a pale wedge and a dark wisp at its edge

@@ -13,6 +13,7 @@ frames = [int(f) for f in os.environ.get('ROUTE_FRAMES', '280,329,380,452,477,50
 s = sc['shots'].to_dict()
 for f in frames: s[f'k{f}'] = (tuple(map(float, route[f])), tuple(map(float, rq[f])))
 sc['shots'] = s
+if EX is not None: sc.frame_set(0)                                  # the flight sees the portal fallen and the stones asleep, as frame 900 does
 if EX is not None: sc['shot_expo'] = {f'k{f}': float(EX[f]) for f in frames}
 if EX is not None and WH is not None: sc['shot_white'] = {f'k{f}': float(WH[f]) for f in frames}
 print('ROUTESHOTS', len(route), 'frames;', [f'k{f}' for f in frames], flush=True)

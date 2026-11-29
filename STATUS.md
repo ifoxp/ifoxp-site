@@ -773,3 +773,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   way, rootplates torn out with earth, snapped snags with split tops, rocks and torn-out blocks, logs under snow -
   the flight then runs house -> living wood -> broken wood -> tower + bridge -> river; low pieces keep the camera's
   way open near the tower (no tall firs there). Build it from the stage-3 vignettes kit after the route fix.
+- REVIEW p1 (2026-11-29, 31 stills, 19 min): per-frame problems in the chat log; routecheck: the camera ran 0-1.9 m
+  UNDER the reshaped wood's ground on frames 135-225 (black k150-210), 4-5 m over the slope after the house
+  (owner: too high), 1-3 m off the bridge's pier (k480/k510 blurred dark snow), the climb banked hard (k810/k840),
+  dark lines in the sky = Sun Beams glare with the sun just off frame (k810), the portal awake (k870/k899), the
+  photo sky's grain under CLEAN_SKY on flight frames. Round p2 fixes: flightcam.py CLEAR height bands (needs the
+  scene) + ROLL_KEEP .35 from 795; routeshots FLIGHT_CAM -> frame 0; light.py: no beams on k-frames, sky blur 3 and
+  no clean sky before the cut (atmos.CLEAN per shot); vistafill corridor. PC: round.sh V (fill, slim, flightcam,
+  every30 with live copies to G:/Claude/кадри/проліт_кожен_30_V). Next round: the broken wood, river banks, the pier.

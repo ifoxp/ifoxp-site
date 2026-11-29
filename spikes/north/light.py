@@ -168,12 +168,15 @@ for name, (p_, q_) in sc['shots'].items():
         saz, sel = tuple(map(float, os.environ['SUN_OVR'].split(','))) if os.environ.get('SUN_OVR') else SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el'])))   # SUN_OVR='az,el': try a sun on every shot
         if not same: atmos.move_sun(sc, saz, sel)
         atmos.beams(sc, cam, saz, sel)
-        if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
+        if name in SUN or os.environ.get('NOBEAMS') or look_ == 'k*': atmos.beams(sc, cam, saz, -90)   # the passes and the flight: no rays (with the sun just off frame they drew dark lines across the sky)
         RIG.setdefault('expo0', sc.view_settings.exposure); sc.view_settings.exposure = EXPO.get(name, RIG['expo0']) + float(os.environ.get('EXPO_SHIFT', 0)) + float(SHOT_EXPO.get(shot_name, 0.0))   # from the rig's, never the last shot's (the flash would pile up)
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy)
         if not same: so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
         for w_ in atmos.WHITE: w_.default_value = float(SHOT_WHITE.get(shot_name, 0.0))
         for b_ in (atmos.SKY_BLUR if not same else ()): b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
+        if look_ == 'k*' and not same:                              # the flight: the photo sky's grain softened, no crisp clean sky (the menu's look starts at the cut)
+            for b_ in atmos.SKY_BLUR: b_.default_value = (3.0, 3.0)
+        for c_ in (atmos.CLEAN if not same else ()): c_.default_value = 0.0 if look_ == 'k*' else float(os.environ.get('CLEAN_SKY', 0))
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value)
         if not same: bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only

@@ -21,6 +21,39 @@ for f in range(CUT, n):
     t = (f - CUT) / max(1, n - 1 - CUT); e = 1 - (1 - t) ** 3                 # ease out: fast after the cut, still at the end
     p = START.lerp(END, e); q = look(az + yaw0 * (1 - e), el - 2 * (1 - e))
     pos[f] = tuple(p); quat[f] = tuple(q)
+# --- height over the ground (needs a stage-5 scene loaded: blw -b <blend> -P flightcam.py): CLEAR="a-b:lo-hi,..." keeps the
+# camera between lo and hi metres over the ground on frames a..b, eased in and out (the route ran 1-2 m under the
+# reshaped wood, frames 135-225, and too high over the slope after the house)
+import bpy
+from mathutils.bvhtree import BVHTree
+GR = [o for o in bpy.context.scene.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch')) and len(o.data.vertices) > 100000)]
+if GR and os.environ.get('CLEAR'):
+    dg = bpy.context.evaluated_depsgraph_get(); T = [(BVHTree.FromObject(o, dg), o.matrix_world.copy(), o.matrix_world.inverted()) for o in GR]
+    def gz(x, y):
+        best = None
+        for t, mw, mi in T:
+            h = t.ray_cast(mi @ Vector((x, y, 3000.0)), (mi.to_3x3() @ Vector((0, 0, -1))).normalized())
+            if h[0] is not None: z = (mw @ h[0]).z; best = z if best is None else max(best, z)
+        return best
+    dz = np.zeros(n)
+    for rule in os.environ['CLEAR'].split(','):
+        fr, band = rule.split(':'); a, b = map(int, fr.split('-')); lo, hi = map(float, band.split('-'))
+        for f in range(a, min(b, CUT) + 1):
+            g = gz(pos[f][0], pos[f][1])
+            if g is None: continue
+            over = pos[f][2] - g
+            if over < lo: dz[f] = lo - over
+            elif over > hi: dz[f] = hi - over
+    k_ = np.exp(-np.linspace(-2.5, 2.5, 25) ** 2); k_ /= k_.sum()                 # eased over ~a second
+    lift = np.convolve(np.pad(dz, 12, mode='edge'), k_, 'valid')
+    under = dz > 0; lift = np.where(under, np.maximum(lift, dz), lift)        # where it was under the ground the full lift holds
+    pos[:CUT, 2] += lift[:CUT]
+    print(f'FLIGHTCAM height kept: max lift {lift.max():.1f} m, max drop {lift.min():.1f} m', flush=True)
+# --- the climb's roll eased: ROLL_KEEP of the bank stays over frames ROLL_FROM..CUT
+RK, RF = float(os.environ.get('ROLL_KEEP', .35)), int(os.environ.get('ROLL_FROM', 795))
+for f in range(RF, CUT):
+    q = Quaternion(quat[f]); fwd = q @ Vector((0, 0, -1)); flat = fwd.to_track_quat('-Z', 'Y')
+    w = min(1.0, (f - RF) / 15.0); quat[f] = tuple(q.slerp(flat, w * (1 - RK)))
 expo = np.zeros(n)
 for f in range(n):
     if UP <= f < CUT: expo[f] = STOPS * ((f - UP) / (CUT - UP)) ** 2          # the sun floods the lens as the crest drops away
