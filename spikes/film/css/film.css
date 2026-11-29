@@ -463,20 +463,18 @@ html[data-at]:not([data-at="house"]) .hint-next { opacity: 1; transition: opacit
 
 /* ============ Fire under the hand (js/fire.js): the flame canvas; the system cursor hides only while it shows ============ */
 .fire-cursor { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 50; pointer-events: none; }
-/* a burning letter (js/fire.js): one registered number --f per letter drives a char front across the glyph - ahead of
-   it the letter's own colour (--norm), on it a thin ember line, behind it soot, then pale ash with fine char grain.
-   All of it is a background clipped to the glyph (background-clip: text), so nothing changes a box. Chrome drops a
-   clipped background when the glyph also has a text-shadow, stroke or filter: burning and burnt letters have none.
-   Burnt is for good (.burnt): pale ash, no glow; dark text on gold chars dark instead (.dark). */
-@property --f { syntax: "<number>"; inherits: false; initial-value: 0; }
+/* a burning letter (js/fire.js): while it burns the WebGL overlay draws it (ink -> hot edge -> glow -> char -> ash, per
+   pixel behind the moving front), so the DOM glyph only goes transparent - nothing changes a box. When every pixel is
+   ash the DOM takes over with the identical look (.burnt): the ash gradient and grain tile the shader copies. Chrome
+   drops a clipped background when the glyph also has a text-shadow, stroke or filter: burnt letters have none.
+   Burnt is for good: pale ash with fine char grain; dark text on gold chars dark instead (.dark). */
 .ch { --ash: #d9d3c9; --ash-low: #a59d92; --soot: #4b3b32; }
 .ch.sm { --ash: #bfb8ad; --ash-low: #8f877c; }               /* small text: greyer ash, so burnt reads as burnt */
 .ch.dark { --ash: #2a1c14; --ash-low: #140c08; --soot: #120a06; }
-.ch.burning, .ch.burnt { -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
-  background-repeat: no-repeat; }
-.ch.burning { --F: calc(var(--f) * 136% - 6%);
-  background-image: linear-gradient(var(--dir), var(--ash) calc(var(--F) - 30%), var(--soot) calc(var(--F) - 13%), #6e2a12 calc(var(--F) - 6%),
-      #ff7a22 calc(var(--F) - 2%), #ffd27e var(--F), var(--norm) calc(var(--F) + 3%)); }
+.ch.burning { color: transparent; -webkit-text-fill-color: transparent; text-shadow: none; }
+.ch.burnt { -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; text-shadow: none; }
+/* the frost copy (A3) would ghost over burnt letters */
+.thaw[data-text]:has(.ch.burning, .ch.burnt)::before { opacity: 0; }
 .ch.burnt { background-image: var(--grain), linear-gradient(var(--ash) 40%, var(--ash-low)); background-repeat: repeat, no-repeat;
   background-size: 22px 22px, 100% 100%; }
 .ch.sm.burnt { background-size: 15px 15px, 100% 100%; }
