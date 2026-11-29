@@ -819,3 +819,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   services -> a FORK (about | projects) -> projects as 3D objects + an archive corridor (one monitor per project,
   prev/next, fullscreen, esc back) -> contact; HUD "SEC 0x/05". Our plan: the portal is our fork - "далі" keeps
   flying, "увійти" opens a separate 2D page with all projects (rich UI); the portal itself carries some info.
+- OWNER PLAN (2026-11-29, agreed): 1) texts first (docs/STATION-TEXTS.md v1 by the design chat is the base; the
+  portal carries the stack + "enter -> all projects"; long text: the wheel scrolls the panel while the frame holds,
+  at its end the next notch flies on); 2) frame 900 = a minimap: markers on the real places (screen positions from
+  the В3 camera), hover lights the place, click flies there; 3) any-to-any: neighbours by direct hops (0.5-1 s),
+  far jumps via the summit hub (each station: a "rise" and a "dive" clip ~0.5 s); HUD counter + rune rail;
+  4) test build: stations placed, hops rendered low-res/low-fps with main structures only, put on the site with
+  FINAL texts and FINAL UI (design chat); 5) then restore the world, finish it under the stations, final render.
+  Round p4's every30 render skipped (GPU for the structure test); its world steps are kept.
