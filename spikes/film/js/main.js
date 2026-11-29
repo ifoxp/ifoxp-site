@@ -2,7 +2,7 @@
 // Data: site.json (order, titles, place coordinates, hop lengths). Media: stations/<id>.jpg, hops/<a>-<b>.mp4.
 import { createFilm, route } from './film.js';
 import { initUI, frost } from './ui.js';
-import { initTorch, torchlight } from './torch.js';
+import { initTorch } from './torch.js';
 import { initFire, splitLetters } from './fire.js';
 import { initI18n, onChange, t } from './i18n.js';
 import { watchLayoutShift } from './dev.js';
@@ -79,7 +79,7 @@ function arrive(id) {
   markers.forEach((m) => m.classList.toggle('here', id === ORDER[0]));
   hots.forEach((h) => h.classList.toggle('here', h.dataset.for === id));
   railBtns.forEach((b) => (b.dataset.go === id ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
-  countNow.textContent = String(ORDER.indexOf(id) + 1).padStart(2, '0');
+  countNow.textContent = String(ORDER.indexOf(id) + 1).padStart(2, '0'); splitLetters(countNow);   // the counter burns too
   root.classList.remove('arrived'); void countNow.offsetWidth; root.classList.add('arrived');
   root.dataset.at = id;
   history.replaceState(null, '', id === ORDER[0] ? location.pathname + location.search : `#${id}`);
@@ -191,10 +191,10 @@ await Promise.race([Promise.all(fonts.map((f) => document.fonts?.load(f, 'Ða áš
 initUI();
 initTorch(document.getElementById('panel'));
 initFire();
-for (const r of document.querySelectorAll('#panel, .hud .brand')) splitLetters(r);   // once, while the text is still hidden
-// a language switch rewrites strings in place: re-lay what was built on them (frost copy, torchlight, letters, title)
+for (const r of document.querySelectorAll('#panel, .hud, .places')) splitLetters(r);   // once, while the text is still hidden
+// a language switch rewrites strings in place: re-lay what was built on them (frost copy, letters, title)
 onChange((changed) => {
-  for (const el of changed) { frost(el); torchlight(el); splitLetters(el); }
+  for (const el of changed) { frost(el); splitLetters(el); }
   setTitle();
 });
 arrive(cur);

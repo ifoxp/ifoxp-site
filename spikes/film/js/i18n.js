@@ -1,7 +1,7 @@
 // Languages: every visible string has a key. Text: data-i18n="key" (the element holds only that text).
 // Attributes: data-i18n-attr="aria-label:key; title:key2". Dictionaries: i18n/<lang>.json (see i18n/README.md).
 // Choice order: ?lang=xx, then localStorage, then the page's own <html lang>. No reload on switch: the strings are
-// swapped in place and onChange listeners re-decorate the changed elements (letter split, torchlight, frost copy).
+// swapped in place and onChange listeners re-decorate the changed elements (letter split, frost copy).
 
 export const LANGS = ['uk', 'en'];            // add a language: its json + its code here + a button in the HUD
 const STORE = 'ifoxp-lang';
