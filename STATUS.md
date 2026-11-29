@@ -751,3 +751,12 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   7 m behind and 2.5 m under В3, ease-out settle to В3 by 899; flash +3.5 stops 842-874). routeshots.py
   FLIGHT_CAM=1 uses it (and sc['shot_expo']); light.py gives k-frames >= FLASH_CUT the summit's look and adds the
   flash stops to the rig's base exposure.
+- RENDER ECONOMY (2026-11-29), 3 flight frames (k120 wood, k675 river, k885 settle) Full HD 24 spp:
+  base 387/1061/277 s (30.6 min) -> PERF=tex2k,adaptive,nomb,cull + SKY=..._4k: 112/78/111 (6.6 min) -> + slim.py
+  (stage5_slim.blend: 96 duplicate image loads merged, 74 snow skirts + 2 heavy meshes 13.1 M -> 0.6 M tris):
+  70/55/53 (4.5 min) -> owner turned his GPU undervolt off: 63/49/~100 (k885 = summit look: clouds, rings, volume
+  bounces; varies 53-100 s with VRAM at 11.2 GB). scramble + volstep: no gain (dropped). Same pictures at 1:1.
+  Plain-scene GPU reference: 103 W @2690 MHz undervolted -> 141 W @2880 MHz stock, 10 % faster; Cycles path
+  tracing never fills a GPU (latency bound): ~140 W of 250 is its ceiling here, our scene 50-90 W.
+  Estimate for the whole flight now: ~15-17 h. Next cuts: half-float 16-bit maps, 16 spp, 1600x900 (owner's call).
+  Tools: scenecost.py (triangles/images/volumes), slim.py, bench.sh (PC, GPU every 30 s), gpuref.py (scratchpad).

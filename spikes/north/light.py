@@ -133,11 +133,18 @@ sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising 
 PERF = set(filter(None, os.environ.get('PERF', '').split(',')))        # render economy, measured on flight frames (the owner: as good, much faster)
 if 'tex2k' in PERF: sc.render.use_simplify = True; sc.cycles.texture_limit_render = '2048'   # image textures at most 2k in the render: the scans' 4-8k ate the VRAM
 if 'adaptive' in PERF: sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = float(os.environ.get('ADAPT', .02))
+if 'scramble' in PERF: sc.cycles.auto_scrambling_distance = True       # neighbouring pixels share random numbers: coherent rays, a GPU works them faster
+if 'volstep' in PERF: sc.cycles.volume_step_rate = float(os.environ.get('VOLSTEP', 4.0))   # longer ray-march steps through the soft fog
 if 'nomb' in PERF: sc.render.use_motion_blur = False                    # a still has no motion to blur; the flight's own render turns it back on
 if 'cull' in PERF:                                                     # small scatter outside the view is not built at all (its shadow off-frame never shows)
+    def _in_site(o_):                                                  # a building's own pieces stay (their shadows and the stations' stills)
+        while o_ is not None:
+            if o_.name.startswith('site.') and o_.name not in ('site.fill', 'site.river', 'site.rapids'): return True
+            o_ = o_.parent
+        return False
     sc.cycles.use_camera_cull = True; sc.cycles.camera_cull_margin = .15; sc.cycles.use_distance_cull = True; sc.cycles.distance_cull_margin = 40.0; n_ = 0
     for o_ in sc.objects:
-        if o_.type in ('MESH', 'CURVE') and not o_.hide_render and max(o_.dimensions) < 6.0 and not any(a_.name.startswith('site.') and a_.name not in ('site.fill', 'site.river', 'site.rapids') for a_ in [o_] + list(o_.parent_recursive)):
+        if o_.type in ('MESH', 'CURVE') and not o_.hide_render and max(o_.dimensions) < 6.0 and not _in_site(o_):
             o_.cycles.use_camera_cull = True; o_.cycles.use_distance_cull = True; n_ += 1
     print('PERF culling', n_, 'small pieces', flush=True)
 if os.environ.get('MEMLOG'):                                           # Cycles' own memory figures, every MEMLOG seconds while it renders
