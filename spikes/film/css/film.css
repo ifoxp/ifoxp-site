@@ -517,11 +517,3 @@ html.fire-hand, html.fire-hand * { cursor: var(--fire-cur, auto) !important; }  
 html.no-js .station.summit { position: static; container-type: normal; }
 html.no-js .station.summit .sheet.hero, html.no-js .band { position: static; }
 html.no-js .summit .stats .short { display: none; }
-/* test build: the cursor chooser (js/cursors.js mountPicker), top centre, over everything */
-.cur-pick { position: fixed; z-index: 50; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
-  max-width: min(92vw, 520px); padding: 6px; border-radius: 8px; background: rgb(8 11 16 / .82); border: 1px solid var(--edge); }
-.cur-pick button { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 6px; border: 1px solid transparent; }
-.cur-pick button[aria-pressed] { border-color: var(--gold); background: rgb(255 196 107 / .08); }
-.cur-pick button span { position: absolute; left: 4px; top: 2px; font: 600 11px var(--f-body); color: var(--bone-dim); }
-.cur-pick img { width: 64px; height: 64px; image-rendering: auto; }
-.cur-note { flex-basis: 100%; margin: 2px 4px 0; font: 400 12.5px/1.4 var(--f-body); color: var(--bone-dim); text-align: center; }

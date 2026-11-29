@@ -371,8 +371,8 @@ export function initFire() {
   }
   drawArrowSprite();
   // the pointer: a NATIVE animated cursor from js/cursors.js (never lags, never doubles); ?cur=1..5 picks the design
-  // (the owner picks one on the chooser, cursors.js mountPicker), the frames swap only while the hand is over the page
-  useCursor(Math.min(4, Math.max(0, (+new URLSearchParams(location.search).get('cur') || 1) - 1)));
+  // (4 «Іскра» by default), the frames swap only while the hand is over the page
+  useCursor(Math.min(4, Math.max(0, (+new URLSearchParams(location.search).get('cur') || 4) - 1)));   // 4 = «Іскра», the owner's pick (v22)
 
   // ---- letters ----
   let clock = 0;                                              // fire time, s (advances with the frames, capped: no jumps)

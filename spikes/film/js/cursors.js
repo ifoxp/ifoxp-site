@@ -1,6 +1,6 @@
-// Five fire-cursor designs for the owner to pick from (v21). Each is a NATIVE cursor: a few canvas frames drawn at 2x
+// Five fire-cursor designs the owner chose from in v21 (the pick: 4, «Іскра»; ?cur=1..5 still shows the others). Each is a NATIVE cursor: a few canvas frames drawn at 2x
 // and swapped on a timer through a CSS var - it moves with the hardware pointer, so it never lags or doubles.
-// cursorFrames(n) -> CSS cursor values; CURSORS[n].name is the label on the picker page (cursors.html).
+// cursorFrames(n) -> CSS cursor values.
 const S = 2, CW = 32, CH = 32, N = 10;
 const ARROW = [[0, 0], [0, 17], [4.1, 13.2], [6.9, 19.6], [9.6, 18.4], [6.8, 12.2], [12, 12.2]];
 const poly = (x, pts, k, ox, oy) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo : x.moveTo).call(x, ox + a * k, oy + b * k)); x.closePath(); };
@@ -88,21 +88,4 @@ export function useCursor(n) {
   if (stop) stop(); now = n; root.style.setProperty('--fire-cur', fr[0]);
   const id = setInterval(() => { if (root.classList.contains('fire-hand')) root.style.setProperty('--fire-cur', fr[i = (i + 1) % fr.length]); }, 85);
   stop = () => clearInterval(id);
-}
-// the test build's chooser (bottom left): five buttons, each with its cursor drawn 3x and animated; a click switches live
-export function mountPicker() {
-  const box = document.createElement('div'); box.className = 'cur-pick'; box.setAttribute('aria-label', 'Курсор');
-  const tip = document.createElement('p'); tip.className = 'cur-note';
-  CURSORS.forEach((C, n) => {
-    const b = document.createElement('button'); b.type = 'button'; b.title = C.name;
-    const img = document.createElement('img'); img.alt = ''; img.width = 64; img.height = 64; b.append(img, Object.assign(document.createElement('span'), { textContent: `${n + 1}` }));
-    const fr = cursorFrames(n).map((v) => v.match(/url\((.*?)\)/)[1]); let i = n * 3;
-    setInterval(() => { img.src = fr[i = (i + 1) % fr.length]; }, 85); img.src = fr[0];
-    b.onclick = () => { useCursor(n); mark(); };
-    b.onpointerenter = () => { tip.textContent = `${n + 1}. ${C.name} — ${C.note}`; };
-    b.onpointerleave = () => mark();
-    box.append(b);
-  });
-  const mark = () => { [...box.querySelectorAll('button')].forEach((b, k) => b.toggleAttribute('aria-pressed', k === now)); tip.textContent = `${now + 1}. ${CURSORS[now].name} — ${CURSORS[now].note}`; };
-  box.append(tip); document.body.append(box); mark();
 }
