@@ -463,14 +463,25 @@ html[data-at]:not([data-at="house"]) .hint-next { opacity: 1; transition: opacit
 
 /* ============ Fire under the hand (js/fire.js): the flame canvas; the system cursor hides only while it shows ============ */
 .fire-cursor { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 50; pointer-events: none; }
-/* a burning letter: hot glow, then coal (dark glyph, ember rim; js/fire.js paints the glowing cracks into the glyph on
-   its canvas), then white-hot and grainy ash (the grain below, shown through a transparent glyph: background-clip: text).
-   Chrome drops a clipped background as soon as the glyph also has a text-shadow, stroke or filter, so the ash stage
-   has none. Colours and shadows are animated per letter by js/fire.js - nothing here changes a box. */
-.ch.burning { -webkit-background-clip: text; background-clip: text; background-image: var(--grain); background-size: 90px 90px; }
+/* a burning letter (js/fire.js): one registered number --f per letter drives a char front across the glyph - ahead of
+   it the letter's own colour (--norm), on it a thin ember line, behind it soot, then pale ash with fine char grain.
+   All of it is a background clipped to the glyph (background-clip: text), so nothing changes a box. Chrome drops a
+   clipped background when the glyph also has a text-shadow, stroke or filter: burning and burnt letters have none.
+   Burnt is for good (.burnt): pale ash, no glow; dark text on gold chars dark instead (.dark). */
+@property --f { syntax: "<number>"; inherits: false; initial-value: 0; }
+.ch { --ash: #d9d3c9; --ash-low: #a59d92; --soot: #4b3b32; }
+.ch.sm { --ash: #bfb8ad; --ash-low: #8f877c; }               /* small text: greyer ash, so burnt reads as burnt */
+.ch.dark { --ash: #2a1c14; --ash-low: #140c08; --soot: #120a06; }
+.ch.burning, .ch.burnt { -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  background-repeat: no-repeat; }
+.ch.burning { --F: calc(var(--f) * 136% - 6%);
+  background-image: linear-gradient(var(--dir), var(--ash) calc(var(--F) - 30%), var(--soot) calc(var(--F) - 13%), #6e2a12 calc(var(--F) - 6%),
+      #ff7a22 calc(var(--F) - 2%), #ffd27e var(--F), var(--norm) calc(var(--F) + 3%)); }
+.ch.burnt { background-image: var(--grain), linear-gradient(var(--ash) 40%, var(--ash-low)); background-repeat: repeat, no-repeat;
+  background-size: 22px 22px, 100% 100%; }
+.ch.sm.burnt { background-size: 15px 15px, 100% 100%; }
 :root {
-  --cracks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='.07' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .62 0 0 0 0 .18 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='1 .35 0 0 0 0 0 0 0 0 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23c)'/%3E%3C/svg%3E");
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .08 0 0 0 0 .07 1.7 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .14 0 0 0 0 .11 0 0 0 0 .09 2.4 0 0 0 -1.12'/%3E%3C/filter%3E%3Crect width='44' height='44' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 /* letters in layers that never take the pointer (labels, the hint) still catch fire; the hidden copy label never does */
 :is(.label, .rail .name) .ch, html[data-at]:not([data-at="house"]) .hint-next .ch { pointer-events: auto; }
