@@ -814,3 +814,8 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   its icon; the house and the tower + bridge interactive too; an old tree with carving in its bark. Test cheaply:
   place stations + cameras, render the hops with main structures only (Eevee, no wood/fog/fill), put them on the
   blockout page artifact, owner scrolls, then dress the world. Owner may send a reference site.
+- OWNER (2026-11-29): hops between neighbouring stations 0.5-1 s (s1spa: 1.3-2.4 s) -> 15-30 frames a hop, so the
+  stations must stand close and each hop be a smooth eased line/arc. s1spa.dev structure (analysed): gate -> hero ->
+  services -> a FORK (about | projects) -> projects as 3D objects + an archive corridor (one monitor per project,
+  prev/next, fullscreen, esc back) -> contact; HUD "SEC 0x/05". Our plan: the portal is our fork - "далі" keeps
+  flying, "увійти" opens a separate 2D page with all projects (rich UI); the portal itself carries some info.
