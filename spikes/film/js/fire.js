@@ -56,7 +56,7 @@ export function splitLetters(el) {
 }
 
 // ---------- tuning ----------
-const SPEED_EM = 0.075;    // the front crawls 0.075 em a second: a letter takes 6-12 s (the owner: slower), then char -> ash
+const SPEED_EM = 0.075;    // the front crawls 0.075 em a second (titles over 40 px x0.22 in light(): the name slower than the body)
 const GAP_EM = 0.24;       // ink gaps the fire can jump (letter gaps yes, a word space no)
 const PAD_EM = 0.22;       // glyph tile margin (overhangs)
 const ASH_END = 6.0;       // s after the front: the pixel is final ash (keep in step with the shader ramp)
@@ -371,17 +371,41 @@ export function initFire() {
   drawArrowSprite();
   // the pointer itself: a native cursor image (moves with the hardware cursor, never lags a frame), a few frames of
   // a burning arrow - flames licking up from its outline, no trail - swapped on a timer
-  { // one clean pointer, static: a bone-white arrow with a dark rim, a warm ember glow along its edge and a hot tip
-    const S = 2, c = document.createElement('canvas'); c.width = 24 * S; c.height = 30 * S; const x = c.getContext('2d'); x.scale(S, S);
-    const ox = 3, oy = 3;
-    const path = () => { x.beginPath(); ARROW.forEach(([a, b], i) => (i ? x.lineTo : x.moveTo).call(x, ox + a, oy + b)); x.closePath(); };
-    x.save(); x.shadowColor = 'rgba(255,130,40,.85)'; x.shadowBlur = 5; path(); x.fillStyle = 'rgba(255,150,60,.55)'; x.fill(); x.restore();   // the glow
-    const g = x.createLinearGradient(ox, oy, ox + 9, oy + 19); g.addColorStop(0, '#fff6e2'); g.addColorStop(.55, '#f3e3c8'); g.addColorStop(1, '#e0b27a');
-    path(); x.fillStyle = g; x.fill(); x.lineJoin = 'round'; x.lineWidth = 1.2; x.strokeStyle = 'rgba(28,14,6,.95)'; x.stroke();
-    const t = x.createRadialGradient(ox + 1, oy + 1.5, 0, ox + 1, oy + 1.5, 3.2); t.addColorStop(0, 'rgba(255,240,190,1)'); t.addColorStop(.5, 'rgba(255,150,50,.8)'); t.addColorStop(1, 'rgba(255,90,20,0)');
-    x.fillStyle = t; x.beginPath(); x.arc(ox + 1, oy + 1.5, 3.2, 0, 6.29); x.fill();                                                          // the hot tip
-    const url = c.toDataURL('image/png');
-    document.documentElement.style.setProperty('--fire-cur', `image-set(url(${url}) 2x) ${ox} ${oy}, url(${url}) ${ox * S} ${oy * S}, auto`);
+  { // the pointer: a NATIVE animated cursor (never lags, never doubles): a coal-bodied arrow with fire licking up from
+    // its back edges and a few sparks, 10 frames swapped on a timer; drawn at 2x for sharpness
+    const S = 2, CW = 30, CH = 34, ox = 5, oy = 10, frames = [];
+    const path = (x, k = 1, dx = 0, dy = 0) => { x.beginPath(); ARROW.forEach(([a, b], i) => (i ? x.lineTo : x.moveTo).call(x, ox + dx + a * k, oy + dy + b * k)); x.closePath(); };
+    const tongue = (x, bx, by, h, w, lean, a) => {                    // one flame: hot core inside a softer orange body
+      for (const [kh, kw, c0, c1] of [[1, 1, 'rgba(255,110,20,', 'rgba(200,30,0,'], [.62, .55, 'rgba(255,215,120,', 'rgba(255,140,40,']]) {
+        const H = h * kh, Wd = w * kw, g = x.createLinearGradient(0, by, 0, by - H);
+        g.addColorStop(0, c0 + (.95 * a) + ')'); g.addColorStop(.6, c1 + (.55 * a) + ')'); g.addColorStop(1, c1 + '0)');
+        x.beginPath(); x.moveTo(bx - Wd, by); x.bezierCurveTo(bx - Wd, by - H * .45, bx + lean * .4 - Wd * .3, by - H * .75, bx + lean, by - H);
+        x.bezierCurveTo(bx + lean * .4 + Wd * .3, by - H * .75, bx + Wd, by - H * .45, bx + Wd, by); x.closePath(); x.fillStyle = g; x.fill();
+      }
+    };
+    const seats = [[0, 1, 7], [0, 6, 6], [0, 11, 5], [2, 14, 5], [6, 12, 6], [9, 12.2, 5], [11.5, 12.2, 4], [4, 7, 4]];   // points on the arrow's upper/back outline
+    for (let f = 0; f < 10; f++) {
+      const c = document.createElement('canvas'); c.width = CW * S; c.height = CH * S; const x = c.getContext('2d'); x.scale(S, S);
+      x.save(); x.filter = 'blur(0.6px)';
+      seats.forEach(([ex, ey, h], k) => {
+        const ph = f / 10 * 6.283 + k * 1.9, hh = h * (0.75 + 0.35 * Math.sin(ph) + 0.15 * Math.sin(ph * 2.3 + k));
+        tongue(x, ox + ex, oy + ey + 1, hh, 2.1 + 0.5 * Math.sin(ph + 1), 1.6 * Math.sin(ph * 0.7 + k) - 0.6, 0.9);
+      });
+      x.restore();
+      x.save(); x.shadowColor = 'rgba(255,120,30,.9)'; x.shadowBlur = 4; path(x); x.fillStyle = 'rgba(255,140,50,.6)'; x.fill(); x.restore();   // heat round the body
+      const g = x.createLinearGradient(ox, oy, ox + 9, oy + 19); g.addColorStop(0, '#fff1c8'); g.addColorStop(.3, '#ffb347'); g.addColorStop(.7, '#d9480f'); g.addColorStop(1, '#5a1404');
+      path(x); x.fillStyle = g; x.fill();                                                        // the coal: white-hot tip cooling to deep red
+      x.save(); path(x); x.clip(); x.globalAlpha = .35 + .25 * Math.sin(f * .63); x.strokeStyle = '#ffe08a'; x.lineWidth = .6;   // cracks of light in the coal
+      x.beginPath(); x.moveTo(ox + 1.5, oy + 5); x.lineTo(ox + 3.5, oy + 9); x.lineTo(ox + 2.5, oy + 13); x.moveTo(ox + 4, oy + 11); x.lineTo(ox + 7, oy + 12); x.stroke(); x.restore();
+      x.lineJoin = 'round'; x.lineWidth = 1.2; x.strokeStyle = 'rgba(25,8,2,.95)'; path(x); x.stroke();
+      for (let k = 0; k < 3; k++) {                                                              // sparks drifting up
+        const t = ((f / 10) + k / 3) % 1, sx = ox + 2 + k * 3 + 2 * Math.sin(t * 6 + k), sy = oy + 4 - t * 14;
+        x.fillStyle = `rgba(255,${200 - k * 30},90,${(1 - t) * .9})`; x.beginPath(); x.arc(sx, sy, .7 + (1 - t) * .5, 0, 6.29); x.fill();
+      }
+      const u = c.toDataURL('image/png'); frames.push(`image-set(url(${u}) 2x) ${ox} ${oy}, url(${u}) ${ox * S} ${oy * S}, auto`);
+    }
+    let fi = 0; const root_ = document.documentElement; root_.style.setProperty('--fire-cur', frames[0]);
+    setInterval(() => { if (root_.classList.contains('fire-hand')) root_.style.setProperty('--fire-cur', frames[fi = (fi + 1) % frames.length]); }, 85);
   }
 
   // ---- letters ----
@@ -433,7 +457,7 @@ export function initFire() {
       bm[y * bw + x] = id[(sy * tw + sx) * 4 + 3] > 90 ? 1 : 0;
     }
     const L = { el, M, pad, bm, bw, bh, tile: [at[0], at[1], cw * dpr, ch * dpr], ink, e: [], hop: 0, tEnd: 0, done: 0,
-      speed: M.fs * SPEED_EM * (M.fs > 40 ? 0.5 : 1),   // big titles burn slower (the owner: the name went too fast) seed: Math.random() * 40, box: [r.left, r.top, r.width, r.height], alpha: 1,
+      speed: M.fs * SPEED_EM * (M.fs > 40 ? 0.22 : 1), seed: Math.random() * 40, box: [r.left, r.top, r.width, r.height], alpha: 1,
       station: el.closest('.station'), fader: el.closest(FADERS), clipEl: el.closest('.station:not(.summit)') };
     el.classList.add('burning');                               // the DOM glyph goes transparent; the overlay draws it this frame
     el.classList.toggle('dark', M.dark); el.classList.toggle('sm', M.sm);
@@ -499,7 +523,7 @@ export function initFire() {
       const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
       for (const [ox, oy] of [[0, 0]]) {                       // the arrow's tip
         const el = document.elementFromPoint(x + ox, y + oy);
-        if (el && el.classList.contains('ch')) {
+        if (el && el.classList.contains('ch') && !lit.has(el)) {   // the hand lights a letter once, at one point: the fire spreads from there (the stroke kept adding points - the letter flashed through in a second)
           const r = el.getBoundingClientRect(), roll = Math.random();   // the creep budget is rolled once per letter
           light(el, x + ox - r.left, y + oy - r.top, clock, lit.has(el) ? 0 : roll < 0.4 ? 1 : roll < 0.8 ? 2 : 3);
         }
