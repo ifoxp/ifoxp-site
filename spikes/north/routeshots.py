@@ -6,7 +6,12 @@ import numpy as np
 from mathutils import Quaternion
 sc = bpy.context.scene; base = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 'blockout')
 route = np.load(os.path.join(base, 'route.npy')); rq = np.load(os.path.join(base, 'route_q.npy'))
+if os.environ.get('FLIGHT_CAM'):                                    # the final flight (flightcam.py): the settle into В3 after the flash, and the flash itself
+    fc_ = np.load(os.path.join(base, 'flight_cam.npz')); route, rq = fc_['pos'], fc_['quat']; EX = fc_['expo']
+else: EX = None
 frames = [int(f) for f in os.environ.get('ROUTE_FRAMES', '280,329,380,452,477,507,573,613,675,723,757,780,816,845,870').split(',')]
 s = sc['shots'].to_dict()
 for f in frames: s[f'k{f}'] = (tuple(map(float, route[f])), tuple(map(float, rq[f])))
-sc['shots'] = s; print('ROUTESHOTS', len(route), 'frames;', [f'k{f}' for f in frames], flush=True)
+sc['shots'] = s
+if EX is not None: sc['shot_expo'] = {f'k{f}': float(EX[f]) for f in frames}
+print('ROUTESHOTS', len(route), 'frames;', [f'k{f}' for f in frames], flush=True)

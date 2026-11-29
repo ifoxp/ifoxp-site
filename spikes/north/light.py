@@ -132,14 +132,17 @@ if os.environ.get('NOCLEAN') and 'clean' in sc.view_layers: atmos.dfog = lambda 
 sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
 if os.environ.get('RES'): sc.render.resolution_x, sc.render.resolution_y = map(int, os.environ['RES'].split('x'))   # RES=1920x1080: the site's Full HD frame
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
+SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
+    shot_name = name                                                # the flight's frames after the flash cut are the summit view settling: they take its look
+    if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
     RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(name, RIG['lens'])
-    cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
+    cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(shot_name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
         saz, sel = tuple(map(float, os.environ['SUN_OVR'].split(','))) if os.environ.get('SUN_OVR') else SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)   # SUN_OVR='az,el': try a sun on every shot
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
-        sc.view_settings.exposure = EXPO.get(name, sc.view_settings.exposure) + float(os.environ.get('EXPO_SHIFT', 0))
+        RIG.setdefault('expo0', sc.view_settings.exposure); sc.view_settings.exposure = EXPO.get(name, RIG['expo0']) + float(os.environ.get('EXPO_SHIFT', 0)) + float(SHOT_EXPO.get(shot_name, 0.0))   # from the rig's, never the last shot's (the flash would pile up)
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
         for b_ in atmos.SKY_BLUR: b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
@@ -159,8 +162,8 @@ for name, (p_, q_) in sc['shots'].items():
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
         cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away
-    sc.render.filepath = os.path.join(OUT, f'{PRESET}_{name}.png'); t0 = time.time()
+    sc.render.filepath = os.path.join(OUT, f'{PRESET}_{shot_name}.png'); t0 = time.time()
     if not os.environ.get('MEASURE_ONLY'): bpy.ops.render.render(write_still=True)
-    dt = time.time() - t0; print('LIGHT', PRESET, name, round(dt, 1), 's', flush=True)
-    if CHECK: BAD += measure(sc.render.filepath, name, dt)
+    dt = time.time() - t0; print('LIGHT', PRESET, shot_name, round(dt, 1), 's', flush=True)
+    if CHECK: BAD += measure(sc.render.filepath, shot_name, dt)
 if CHECK: print('ATMOS OK' if not BAD else '\n'.join('ATMOS FAIL ' + b for b in BAD), flush=True)

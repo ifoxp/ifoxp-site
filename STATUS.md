@@ -743,3 +743,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   tunnel, then ~0.5 s of the camera settling into В3, or (2) flash at the top of the climb after the tunnel. Asked
   which; recommended (2): the camera rises over the crest into the low sun (SUN_AZ 8) - a natural flare.
 - OWNER 06:54 (Telegram): option (2) - the flash at the top of the climb after the tunnel, then settle into В3.
+- FRAME 900 v10 (2026-11-29): the corner wedge + wisp are in the tilted sky photo itself (crisp under CLEAN_SKY;
+  glow or not). Fixed by retouch.py after the render: the corner (150 x 300 px of 2560x1440) replaced by the sky
+  right of it, mirrored, feathered 14 px - for the still and every loop frame. v10 = GRADE_NOGLOW=1 + retouch.
+  VRAM (owner's Task Manager): 11.2/12 GB dedicated + 2.0 GB spilled to shared memory -> renders slow 2-3x.
+- FLASH CUT (owner chose option 2): flightcam.py writes out/blockout/flight_cam.npz (route to 857, cut at 858 to
+  7 m behind and 2.5 m under В3, ease-out settle to В3 by 899; flash +3.5 stops 842-874). routeshots.py
+  FLIGHT_CAM=1 uses it (and sc['shot_expo']); light.py gives k-frames >= FLASH_CUT the summit's look and adds the
+  flash stops to the rig's base exposure.
