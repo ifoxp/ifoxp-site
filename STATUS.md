@@ -769,3 +769,7 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   after - several rounds are fine. Found so far: k150/k180/k210 near-black (the first vistafill planted firs in
   the wood lane - vistafill now keeps a 9 m corridor round the low flight, FILL_CORRIDOR); light.py now sets a
   shot's look once per run of same-look shots (idle-GPU gaps between frames).
+- OWNER IDEA (2026-11-29): a "broken wood" zone before the tower (~frames 240-400): windthrown trunks lying one
+  way, rootplates torn out with earth, snapped snags with split tops, rocks and torn-out blocks, logs under snow -
+  the flight then runs house -> living wood -> broken wood -> tower + bridge -> river; low pieces keep the camera's
+  way open near the tower (no tall firs there). Build it from the stage-3 vignettes kit after the route fix.
