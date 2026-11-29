@@ -1,8 +1,11 @@
 // Small UI behaviours: email copy, forge sparks on primary buttons, frost overlays (A3) for thaw words.
+import { t } from './i18n.js';
+
+// A3: the frost overlay repeats the word in the same box (::before content: attr(data-text)); again after a language switch
+export function frost(el) { if (el.classList.contains('thaw')) el.dataset.text = el.textContent.trim(); }
 
 export function initUI() {
-  // A3: the frost overlay repeats the word in the same box (::before content: attr(data-text))
-  for (const el of document.querySelectorAll('.thaw')) el.dataset.text = el.textContent.trim();
+  for (const el of document.querySelectorAll('.thaw')) frost(el);
 
   // A9: 4 sparks per primary button (decorative; CSS runs them on hover, pointer: fine only)
   for (const b of document.querySelectorAll('.btn.primary')) {
@@ -25,7 +28,7 @@ export function initUI() {
       if (v) { const r = document.createRange(); r.selectNodeContents(v); getSelection().removeAllRanges(); getSelection().addRange(r); }
       return;
     }
-    b.dataset.copied = ''; status.textContent = 'Пошту скопійовано';
+    b.dataset.copied = ''; status.textContent = t('house.copiedStatus');
     clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.copied; status.textContent = ''; }, 1800);
   });
 }

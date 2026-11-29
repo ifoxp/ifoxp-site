@@ -1,8 +1,10 @@
 // The film page: one wheel notch / key / swipe = one step between stations; text only at rest.
 // Data: site.json (order, titles, place coordinates, hop lengths). Media: stations/<id>.jpg, hops/<a>-<b>.mp4.
 import { createFilm, route } from './film.js';
-import { initUI } from './ui.js';
-import { initTorch } from './torch.js';
+import { initUI, frost } from './ui.js';
+import { initTorch, torchlight } from './torch.js';
+import { initFire, splitLetters } from './fire.js';
+import { initI18n, onChange, t } from './i18n.js';
 import { watchLayoutShift } from './dev.js';
 
 const root = document.documentElement;
@@ -24,7 +26,7 @@ async function loadSite() {
   return FALLBACK;
 }
 
-const site = await loadSite();
+const [site] = await Promise.all([loadSite(), initI18n()]);   // the chosen language is in before any text shows
 const ORDER = site.order;
 const spot = (id) => site.spots?.[id] ?? [0.66, 0.55];   // where the place stands in its own station still
 
@@ -41,17 +43,25 @@ for (const m of markers) {
   const p = site.minimap?.[m.dataset.go]; if (p) { m.style.setProperty('--x', p[0]); m.style.setProperty('--y', p[1]); }
 }
 for (const h of hots) { const [x, y] = spot(h.dataset.for); h.style.setProperty('--x', x); h.style.setProperty('--y', y); }
-if (site.titles) for (const b of railBtns) { const t = site.titles[b.dataset.go]; if (t) b.querySelector('.name').textContent = t; }
 
 // frame aspect for the places stage (cover maths in CSS) — from the real still
 const first = filmEl.querySelector('.still.on');
 const setAspect = () => { if (first.naturalWidth) root.style.setProperty('--ar', (first.naturalWidth / first.naturalHeight).toFixed(4)); };
 first.complete ? setAspect() : first.addEventListener('load', setAspect, { once: true });
 
-// on phones the frame is narrow: keep the station's place in view (object-position follows the place)
+// on phones the frame is narrow: keep the station's place in view (object-position follows the place).
+// The summit fills the whole screen on every device (its text lies in the frame's sky and foreground bands); when the
+// screen is much narrower than the frame (portrait, phones) the visible strip is aimed at the stones / tower / falls.
 function framePos(id) {
-  const [x, y] = phone.matches ? (id === 'summit' ? [0.62, 0.5] : [spot(id)[0], 0.5]) : [0.5, 0.5];
-  root.style.setProperty('--opx', x); root.style.setProperty('--opy', y);
+  const summit = id === ORDER[0];
+  let x = 0.5;
+  if (summit) {
+    const ar = parseFloat(getComputedStyle(root).getPropertyValue('--ar')) || 16 / 9;
+    const f = Math.min(1, innerWidth / innerHeight / ar);           // the part of the frame's width on screen
+    if (f < 0.75) x = Math.max(0, Math.min(1, (0.64 - f / 2) / (1 - f)));
+  } else if (phone.matches) x = spot(id)[0];
+  root.style.setProperty('--opx', x.toFixed(4)); root.style.setProperty('--opy', 0.5);
+  root.classList.toggle('summit-frame', summit);
 }
 
 // ---------- state ----------
@@ -73,9 +83,9 @@ function arrive(id) {
   root.classList.remove('arrived'); void countNow.offsetWidth; root.classList.add('arrived');
   root.dataset.at = id;
   history.replaceState(null, '', id === ORDER[0] ? location.pathname + location.search : `#${id}`);
-  document.title = id === ORDER[0] ? baseTitle : `${site.titles?.[id] ?? id} — ${baseTitle.split(' — ')[0]}`;
+  setTitle();
 }
-const baseTitle = document.title;
+const setTitle = () => { document.title = cur === ORDER[0] ? t('meta.title') : `${t(`nav.${cur}`)} — ${t('hud.brand')}`; };
 
 async function go(to) {
   if (busy || to === cur || !ORDER.includes(to)) return;
@@ -100,7 +110,8 @@ async function go(to) {
 const step = (dir) => go(ORDER[Math.max(0, Math.min(ORDER.length - 1, ORDER.indexOf(cur) + dir))]);
 
 // ---------- input ----------
-const canScroll = (sc, dir) => (dir > 0 ? sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2 : sc.scrollTop > 1);
+// the summit is a fixed full-screen layer (overflow hidden): it never scrolls, the wheel always flies from it
+const canScroll = (sc, dir) => sc.dataset.id !== ORDER[0] && (dir > 0 ? sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2 : sc.scrollTop > 1);
 let acc = 0, lastWheel = 0, fresh = true;
 addEventListener('wheel', (e) => {
   if (e.ctrlKey) return;                        // pinch-zoom
@@ -169,6 +180,7 @@ document.addEventListener('click', (e) => {
 });
 addEventListener('hashchange', () => { const id = location.hash.slice(1) || ORDER[0]; if (ORDER.includes(id)) go(id); });
 phone.addEventListener('change', () => framePos(cur));
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!busy) framePos(cur); }, 120); });
 
 // ---------- start ----------
 framePos(cur);
@@ -176,11 +188,18 @@ if (cur !== ORDER[0]) await film.still(cur, 0);
 // text appears once the fonts are in (or after 2.5 s): a late font swap would shift the text
 const fonts = ['650 40px Cormorant', '700 30px Cormorant', '400 16px Onest', '600 16px Onest', '500 13px "Alegreya SC"', '16px "Noto Sans Runic"'];
 await Promise.race([Promise.all(fonts.map((f) => document.fonts?.load(f, 'Аa ᚱ').catch(() => {}))), sleep(2500)]);
+initUI();
+initTorch(document.getElementById('panel'));
+initFire();
+for (const r of document.querySelectorAll('#panel, .hud .brand')) splitLetters(r);   // once, while the text is still hidden
+// a language switch rewrites strings in place: re-lay what was built on them (frost copy, torchlight, letters, title)
+onChange((changed) => {
+  for (const el of changed) { frost(el); torchlight(el); splitLetters(el); }
+  setTitle();
+});
 arrive(cur);
 root.classList.add('ready');
 busy = false;
-initUI();
-initTorch(document.getElementById('panel'));
 { const t = new URLSearchParams(location.search).get('go'); if (t) setTimeout(() => go(t), 2500); }   // dev: ?go=<id> flies there by itself (headless checks)
 watchLayoutShift();
 ('requestIdleCallback' in window ? requestIdleCallback : (f) => setTimeout(f, 1500))(() => {

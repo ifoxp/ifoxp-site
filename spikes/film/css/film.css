@@ -61,6 +61,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
     linear-gradient(90deg, rgb(6 9 13 / .72) 0%, rgb(6 9 13 / .42) calc(var(--panel-w) + 2vw), rgb(6 9 13 / 0) calc(var(--panel-w) + 22vw)),
     linear-gradient(180deg, rgb(6 9 13 / .5), rgb(6 9 13 / 0) 120px); }
 html.flying .scrim { opacity: .75; transition: opacity .4s; }
+.scrim { transition: opacity .5s; }
+html.summit-frame .scrim { opacity: 0; }   /* the summit bands carry their own scrims; the map stays clean */
 
 /* Places stage = the frame's covered box. Same cover maths as object-fit: cover, done with container units:
    the stage is exactly where the image is drawn, so place fractions (x, y) stay on their places at any aspect. */
@@ -78,6 +80,8 @@ html.flying .scrim { opacity: .75; transition: opacity .4s; }
   color: var(--bone); text-decoration: none; -webkit-tap-highlight-color: transparent;
 }
 .marker.here, .hot.here { visibility: visible; opacity: 1; transition: opacity .6s ease .25s, visibility 0s; }
+/* leaving: gone before the frame re-aims (go() waits 380 ms), so a phone's frame resize never counts as a layout shift */
+html.flying :is(.marker, .hot) { transition: opacity .3s ease, visibility 0s .3s; }
 .marker:focus-visible, .hot:focus-visible { outline: none; }
 .marker:focus-visible .ring, .hot:focus-visible .ring { outline: 2px solid var(--gold); outline-offset: 4px; }
 
@@ -163,11 +167,7 @@ html.arrived .count .now { animation: forge-sm .9s var(--ease-out) both; }
 .rail button:is(:hover, :focus-visible) .pip { color: var(--gold); text-shadow: 0 0 10px var(--ember); transform: scale(1.2); }
 .rail button[aria-current="step"] .pip { color: var(--rune); text-shadow: 0 0 10px var(--rune); transform: scale(1.25); }
 .rail button:focus-visible { outline-offset: 0; }
-.hint-next { position: absolute; margin: 0; right: max(28px, env(safe-area-inset-right)); top: calc(100svh - 44px - env(safe-area-inset-bottom, 0px));
-  font: 500 12px/1 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); text-shadow: var(--lift);
-  opacity: 0; transition: opacity .6s; pointer-events: none; }
-.hint-next .rune { font-family: var(--f-rune); color: var(--rune); margin-right: 6px; }
-html[data-at="summit"] .hint-next { opacity: .8; transition-delay: 1.6s; }
+/* hint-next, lang switch: see «HUD additions» below */
 
 /* ============ 4. Panel + stations ============ */
 .panel { position: fixed; z-index: 5; left: max(24px, 2.4vw, env(safe-area-inset-left)); top: 64px; bottom: 20px; width: var(--panel-w); }
@@ -179,7 +179,6 @@ html.js:not(.ready) :is(.station, .hud, .places) { visibility: hidden; }   /* wa
 .sheet { margin-block: auto; padding: clamp(22px, 2.6vw, 38px) clamp(22px, 2.6vw, 40px);
   background: linear-gradient(180deg, rgb(12 16 22 / .8), rgb(9 12 17 / .72)); border: 1px solid var(--edge);
   border-radius: 4px; box-shadow: 0 24px 60px rgb(0 0 0 / .35), inset 0 1px 0 rgb(236 230 218 / .05); opacity: 0; }
-.sheet.hero { padding-block: clamp(20px, 3.4svh, 34px); background: linear-gradient(180deg, rgb(12 16 22 / .66), rgb(9 12 17 / .5)); }
 
 /* arrival (text only at rest): the sheet lands, its contents un-blur (s1spa timing) */
 .station.here .sheet { opacity: 1; animation: land .9s var(--ease-land) both; }
@@ -217,7 +216,7 @@ h2 { font-size: var(--fs-h2); font-weight: 600; }
 .stats { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 18px; row-gap: 10px; }
 .stats li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline;
   padding-top: 12px; border-top: 1px solid var(--edge); }
-.stats li span { font-size: var(--fs-card); color: var(--bone-dim); line-height: 1.45; }
+.stats li > span { font-size: var(--fs-card); color: var(--bone-dim); line-height: 1.45; }
 .num { display: block; font: 700 var(--fs-num)/1.05 var(--f-carve); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 
 .cards { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 12px; }
@@ -323,7 +322,6 @@ html.flying .panel, html.flying .places { pointer-events: none; }
   .sheet { margin-block: 0 auto; border-inline: 0; border-bottom: 0; border-radius: 16px 16px 0 0;
     padding: 22px max(20px, env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-right));
     background: linear-gradient(180deg, rgb(12 16 22 / .9), rgb(8 11 16 / .97) 40%); min-height: 100%; }
-  .sheet.hero { padding-block: clamp(20px, 3.4svh, 34px); background: linear-gradient(180deg, rgb(12 16 22 / .88), rgb(8 11 16 / .97) 40%); }
   .brand { display: none; }
   .rail { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; right: auto; translate: -50% 0; }
   .rail ol { grid-auto-flow: column; gap: 2px; padding: 3px 6px; border-radius: 999px; background: rgb(8 11 16 / .55); border: 1px solid var(--edge); }
@@ -377,8 +375,129 @@ html.no-js .film { position: fixed; }
   background: radial-gradient(circle 150px at var(--tx, -999px) var(--ty, -999px), var(--ember-hot) 0%, var(--gold) 32%, rgb(255 138 61 / .55) 52%, transparent 72%);
   -webkit-background-clip: text; background-clip: text; opacity: var(--tl, 0); transition: opacity .35s var(--ease-out);
   filter: drop-shadow(0 0 10px rgb(255 160 80 / .35)); }
-.w { transition: color 1.1s var(--ease-out), text-shadow 1.1s var(--ease-out); }
-.w.warm { color: var(--ember-hot); text-shadow: 0 0 10px rgb(255 160 80 / .55), 0 0 2px rgb(255 196 107 / .8); transition-duration: .12s; }
 .card, .stats li { transform: var(--lean, none); transition: transform .5s var(--ease-out); transform-style: preserve-3d; will-change: transform; }
 .card:hover { transform: var(--lean, none) translateZ(14px); }
 @media (prefers-reduced-motion: reduce) { .torchlight { display: none; } .card, .stats li { transform: none !important; } }
+
+/* ============ Summit bands: the first screen lies in the frame's two free bands ============
+   Frame 900 has free sky on top (y < .30) and free foreground forest below (y > .80); the map is in between.
+   The summit station covers the screen and is a size container; the bands are placed with the same cover maths as
+   the places stage (object-fit: cover, --ar, --opx/--opy), so they stay on the sky and the forest at any aspect. */
+.station.summit { position: fixed; inset: 0; container-type: size; overflow: hidden; mask: none; padding: 0; display: block;
+  pointer-events: none; }
+.station.summit .sheet.hero { position: absolute; inset: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  --W: max(100cqw, 100cqh * var(--ar)); --H: max(100cqh, 100cqw / var(--ar));
+  --OX: calc((100cqw - var(--W)) * var(--opx)); --OY: calc((100cqh - var(--H)) * var(--opy));
+  --L: max(max(28px, env(safe-area-inset-left)), calc(var(--OX) + .03 * var(--W))); }
+.band { position: absolute; pointer-events: auto; text-shadow: var(--lift); }
+.band::before { content: ""; position: absolute; z-index: -1; pointer-events: none; }   /* soft scrim under the band */
+
+/* top band: eyebrow + name + one line, in the sky */
+.band-top { --t: max(30px, calc(var(--OY) + .035 * var(--H)));
+  --room: calc(var(--OY) + .30 * var(--H) - var(--t));            /* the sky band's height on screen */
+  left: var(--L); top: var(--t); right: 170px; }
+.band-top::before { inset: -80px -12vw -56px -80px;
+  background: linear-gradient(90deg, rgb(6 9 13 / .7), rgb(6 9 13 / .56) 45%, rgb(6 9 13 / .3) 75%, rgb(6 9 13 / 0));
+  -webkit-mask: linear-gradient(180deg, #000 60%, #0000); mask: linear-gradient(180deg, #000 60%, #0000); }
+.summit .eyebrow { margin: 0 0 10px; }
+.summit .eyebrow .runes { display: inline; margin: 0 14px 0 0; }
+.summit h1 { margin: 0 0 10px; font-size: clamp(34px, calc((var(--room) - 84px) / 1.22), var(--fs-hero)); }
+.summit .lede { margin: 0; max-width: 64ch; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.45; }
+
+/* bottom band: three numbers + the two buttons in one row, over the foreground forest */
+.band-bottom { left: var(--L); right: 260px; bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex; align-items: flex-end; gap: 22px 34px; }
+.band-bottom::before { inset: -60px -8vw -40px -80px;
+  background: linear-gradient(90deg, rgb(6 9 13 / .8), rgb(6 9 13 / .66) 55%, rgb(6 9 13 / .3) 85%, rgb(6 9 13 / 0));
+  -webkit-mask: linear-gradient(0deg, #000 62%, #0000); mask: linear-gradient(0deg, #000 62%, #0000); }
+.summit .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 16em)); gap: 0 26px; margin: 0; flex: 0 1 auto; }
+.summit .stats li { grid-column: auto; display: block; padding-top: 10px; border-top: 1px solid rgb(236 230 218 / .24); }
+.summit .stats .num { font-size: clamp(24px, 2.2vw, 32px); margin-bottom: 4px; text-shadow: none;
+  background-position: 30% 0; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .8)); }
+.summit .stats li > span { display: block; font-size: clamp(13.5px, .85vw, 16px); line-height: 1.4; color: var(--bone); }
+.summit .stats .short { display: none; }
+.summit .actions { flex: none; flex-wrap: nowrap; margin: 0; }
+/* very wide screens crop the frame's top and bottom: the row then keeps left of the stones */
+@container (min-aspect-ratio: 39 / 20) {
+  .band-bottom { right: auto; width: calc(var(--OX) + .54 * var(--W) - var(--L)); }
+}
+/* narrower screens: the short captions keep the row low enough to pass under the stones */
+@container (max-width: 1180px) {
+  .summit .stats li > .long { display: none; }
+  .summit .stats li > .short { display: block; }
+  .summit .stats { grid-template-columns: repeat(3, minmax(0, 11em)); gap: 0 18px; }
+  .band-bottom { gap: 22px; }
+}
+/* portrait (tablets): the foreground band is tall - numbers on one line, the buttons under them (the hint keeps its corner) */
+@container (max-aspect-ratio: 1 / 1) {
+  .band-bottom { right: max(24px, env(safe-area-inset-right)); flex-direction: column; align-items: stretch; gap: 14px; }
+  .summit .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summit .actions { align-self: flex-start; }
+}
+/* the stones sit just above the bottom band: their label opens upwards */
+.marker[data-go="stones"] .label { top: auto; bottom: 100%; translate: -50% -8px; }
+.marker[data-go="stones"]::after { top: auto; bottom: calc(50% + 17px); transform-origin: bottom;
+  background: linear-gradient(0deg, var(--gold), rgb(255 196 107 / 0)); }
+
+/* the name shows once on the first screen: the HUD brand steps aside while the summit is on */
+.brand { transition: opacity .5s, visibility 0s; }
+html[data-at="summit"] .brand { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+
+/* ============ HUD additions: language switch, «next» hint ============ */
+.lang { position: absolute; top: calc(15px + env(safe-area-inset-top, 0px)); right: calc(max(28px, env(safe-area-inset-right)) + 92px);
+  display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgb(8 11 16 / .6); border: 1px solid var(--edge); }
+.lang button { padding: 6px 9px; border-radius: 999px; font: 600 11.5px/1 var(--f-body); letter-spacing: .08em; color: var(--bone-dim);
+  transition: color .25s, background-color .25s; }
+.lang button:hover { color: var(--bone); }
+.lang button[aria-pressed="true"] { color: #1b1206; background: var(--gold); }
+.lang button:focus-visible { outline-offset: 1px; }
+
+.hint-next { position: absolute; margin: 0; right: max(24px, env(safe-area-inset-right)); top: calc(100svh - 62px - env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px;
+  background: rgb(8 11 16 / .82); border: 1px solid rgb(236 230 218 / .22); box-shadow: 0 6px 22px rgb(0 0 0 / .4);
+  font: 600 14px/1.2 var(--f-body); color: var(--bone); white-space: nowrap;
+  opacity: 0; transition: opacity .4s; pointer-events: none; }
+.hint-next .key { position: relative; width: 16px; height: 24px; border: 1.5px solid var(--gold); border-radius: 8px; font-size: 0; }
+.hint-next .key::after { content: ""; position: absolute; left: 50%; top: 4px; width: 2px; height: 5px; margin-left: -1px; border-radius: 1px;
+  background: var(--gold); animation: wheel 1.6s var(--ease-breathe) infinite; }
+@keyframes wheel { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(8px); opacity: 0; } 100% { opacity: 0; } }
+.hint-next .for-touch { display: none; }
+@media (pointer: coarse) { .hint-next .for-fine, .hint-next .key { display: none; } .hint-next .for-touch { display: inline; } .hint-next { padding-left: 16px; } }
+html[data-at]:not([data-at="house"]) .hint-next { opacity: 1; transition: opacity .6s 1.2s; }
+@media (prefers-reduced-motion: reduce) { .hint-next .key::after { animation: none; } }
+
+/* ============ Fire under the hand (js/fire.js): the flame canvas; the system cursor hides only while it shows ============ */
+.fire-cursor { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 50; pointer-events: none; mix-blend-mode: screen; }
+html.fire-hand, html.fire-hand * { cursor: none !important; }
+
+/* ============ Phones: the summit keeps the top / bottom idea over a full-height frame ============ */
+@media (max-width: 760px) {
+  html.summit-frame .frame-box { height: 100svh; }
+  .count { display: none; }
+  .rail { left: max(12px, env(safe-area-inset-left)); translate: none; }
+  .rail button { width: 34px; height: 34px; }
+  .lang { right: max(12px, env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .lang button { padding: 7px 8px; font-size: 11px; }
+  .band-top { left: 18px; right: 18px; top: calc(64px + env(safe-area-inset-top, 0px)); }
+  .band-top::before { inset: -90px -40px -50px; background: rgb(6 9 13 / .6); }
+  .summit .eyebrow { font-size: 11.5px; margin-bottom: 6px; }
+  .summit .eyebrow .runes { display: none; }
+  .summit h1 { font-size: clamp(30px, 9.4vw, 42px); margin-bottom: 8px; }
+  .summit .lede { font-size: 14.5px; }
+  .hint-next { display: none; }
+  .band-bottom { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); flex-direction: column; align-items: stretch; gap: 10px; }
+  .band-bottom::before { inset: -60px -30px -40px; background: rgb(6 9 13 / .74); }
+  .summit .stats { grid-template-columns: 1.1fr 1.15fr 1fr; gap: 0 12px; }
+  .summit .stats li { padding-top: 0; border-top: 0; }
+  .summit .stats .num { font-size: 21px; }
+  .summit .stats li > span { font-size: 12px; line-height: 1.3; }
+  .summit .stats .long { display: none; }
+  .summit .stats .short { display: block; }
+  .summit .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .summit .actions .btn { min-height: 42px; }
+}
+
+/* no JS: the summit is a plain block like the others */
+html.no-js .station.summit { position: static; container-type: normal; }
+html.no-js .station.summit .sheet.hero, html.no-js .band { position: static; }
+html.no-js .summit .stats .short { display: none; }

@@ -7,9 +7,10 @@ export function watchLayoutShift() {
   window.__cls = 0;
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) {
-      window.__cls += e.value;
+      if (e.hadRecentInput) window.__clsInput = (window.__clsInput || 0) + e.value;   // e.g. a language switch: the new text itself
+      else window.__cls += e.value;                                                     // CLS proper: must stay 0
       const who = (e.sources || []).map((s) => s.node?.className || s.node?.nodeName || '?').join(', ');
-      console.warn(`[layout-shift] ${e.value.toFixed(5)} (total ${window.__cls.toFixed(5)})${e.hadRecentInput ? ' after input' : ''}: ${who}`);
+      console.warn(`[layout-shift] ${e.value.toFixed(5)} (CLS ${window.__cls.toFixed(5)})${e.hadRecentInput ? ' after input' : ''}: ${who}`);
     }
   }).observe({ type: 'layout-shift', buffered: true });
   console.info('[layout-shift] watching — must stay 0');
