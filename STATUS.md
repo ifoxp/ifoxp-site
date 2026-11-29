@@ -763,3 +763,9 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
 - PC run scripts now kept in spikes/north/pc/ (bench.sh, every30.sh, gpuref.py; copy them to G:/Claude/ff).
   Review render started: every30.sh p1 = frames 0..870 step 30 + 899, Full HD 24 spp, final look + economy,
   out/every30/p1 + G:/Claude/кадри/проліт_кожен_30_p1.
+- OWNER (2026-11-29, watching every30 p1): finish the 31 stills, then go through EACH frame's problem; the route
+  may need fixing (black frames = the camera inside an object/texture; after leaving the house the drone flies
+  too high over the ground); fill the big empty places; re-render the same 30 frames (~30 s each) and show before/
+  after - several rounds are fine. Found so far: k150/k180/k210 near-black (the first vistafill planted firs in
+  the wood lane - vistafill now keeps a 9 m corridor round the low flight, FILL_CORRIDOR); light.py now sets a
+  shot's look once per run of same-look shots (idle-GPU gaps between frames).

@@ -75,8 +75,15 @@ def blocks(x, y, z, h, r):
     for (x0, x1, y0, y1, d) in SUBJECTS:
         if a[2] < d and a[0] + w > x0 and a[0] - w < x1 and a[1] > y0 and b[1] < y1: return True
     return False
+RT = np.load(os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 'blockout', 'route.npy'))
+low = [p for p in RT if p[2] - gz(p[0], p[1]) < 35.0]                     # the flight where it skims the ground (the wood, the river, the climb)
+FK = KDTree(len(low))
+for i, p in enumerate(low): FK.insert((p[0], p[1], 0.0), i)
+FK.balance(); CORR = float(os.environ.get('FILL_CORRIDOR', 9.0))
+print(f'FILL keeps a {CORR:.0f} m corridor round {len(low)} low flight frames', flush=True)
 def blocked_ground(x, y):
     if WK.find((x, y, 0.0))[2] < 6.0: return True
+    if FK.find((x, y, 0.0))[2] < CORR: return True                          # never in the camera's way (the first fill planted firs in the wood lane: frames 150-210 went black)
     return any((x - a) ** 2 + (y - b) ** 2 < r * r for a, b, r in STATIONS)
 
 # --- the bare snow the camera sees: a ray every STEP pixels, kept where the first thing hit is the ground

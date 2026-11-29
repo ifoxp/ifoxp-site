@@ -162,27 +162,33 @@ for name, (p_, q_) in sc['shots'].items():
     if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
     RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(name, RIG['lens'])
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(shot_name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
+    look_ = 'k*' if name[:1] == 'k' and name[1:].isdigit() else name   # the flight's frames share one look: set it once, not before every frame (each set re-synced Cycles: 5-15 s of idle GPU a frame)
+    same = RIG.get('look') == look_; RIG['look'] = look_
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
-        saz, sel = tuple(map(float, os.environ['SUN_OVR'].split(','))) if os.environ.get('SUN_OVR') else SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el']))); atmos.move_sun(sc, saz, sel); atmos.beams(sc, cam, saz, sel)   # SUN_OVR='az,el': try a sun on every shot
+        saz, sel = tuple(map(float, os.environ['SUN_OVR'].split(','))) if os.environ.get('SUN_OVR') else SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el'])))   # SUN_OVR='az,el': try a sun on every shot
+        if not same: atmos.move_sun(sc, saz, sel)
+        atmos.beams(sc, cam, saz, sel)
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
         RIG.setdefault('expo0', sc.view_settings.exposure); sc.view_settings.exposure = EXPO.get(name, RIG['expo0']) + float(os.environ.get('EXPO_SHIFT', 0)) + float(SHOT_EXPO.get(shot_name, 0.0))   # from the rig's, never the last shot's (the flash would pile up)
-        so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
+        so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy)
+        if not same: so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
         for w_ in atmos.WHITE: w_.default_value = float(SHOT_WHITE.get(shot_name, 0.0))
-        for b_ in atmos.SKY_BLUR: b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
-        bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
+        for b_ in (atmos.SKY_BLUR if not same else ()): b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
+        bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value)
+        if not same: bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only
-    if RIG.get('ridges'):                                          # the ranges' copy cut for the summit's eye shows its cut face from anywhere else (a dark slab over the falls)
+    if RIG.get('ridges') and not same:                             # the ranges' copy cut for the summit's eye shows its cut face from anywhere else (a dark slab over the falls)
         for o_ in [o_ for o_ in sc.objects if o_.name.endswith('_cut')]:
             vista_ = name in ('summit', 'house'); o_.visible_camera = vista_; src_ = sc.objects.get(o_.name[:-4])
             if src_: src_.visible_camera = not vista_
         for o_ in sc.objects:
             if o_.name.startswith('ridge') and not o_.name.endswith('_cut'): o_.visible_camera = name in ('summit', 'house')   # the rings round the summit's eye: half cut by a pass's clip they stood as a slab in the sky
-    if RIG: import cumulus; cumulus.show(sc, name not in SUN)
-    for o_ in sc.objects:
+    if RIG and not same: import cumulus; cumulus.show(sc, name not in SUN)
+    for o_ in (sc.objects if not same else ()):
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
         if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
-    if RIG: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
-    if RIG: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
+    if RIG and not same: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
+    if RIG and not same: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
         cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away
