@@ -787,3 +787,16 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   Value node, still scaled by fog_mul); the climb's roll still strong -> ROLL_KEEP .12. Round p3 adds the broken
   wood (brokenwood.py: rootplates, tall stumps, logs, leaning trunks, arches, boulders along frames 240-380, the
   trunks along BROKEN_WIND 60 deg, two in three standing firs there felled). PC: round.sh p3.
+- OWNER REVIEW of p2 (2026-11-29), to do (in this order of rounds):
+  * 120-210 the wood: the camera weaves with nothing to dodge -> fly straight, and near the end put a hero piece
+    (a rock / a fallen tree / a big trunk) it visibly swerves round; more small detail round the lane.
+  * 240-330: much empty space -> fill; the background can come from a fast generator of areas (dense firs, rock
+    fields, dead/dry wood stands); fill and re-render only the frames that see it.
+  * 450 (leaving the tower) and 510: the bank cliffs by the bridge look awful -> nicer rock, and rocks + all our grass
+    kinds over them and along the flight there.
+  * water: fine.
+  * 600: triangles and a line in the air -> artefact (find it).
+  * the tunnel (720): an obviously artificial clean arch -> a natural, irregular bore; grass on the cliff, trees and
+    detail behind it.
+  * 780 (out of the tunnel): nothing there -> a wood you can't see through and other dressing, no empty location.
+  * 810: artefacts again (p3 has the soft fog boxes - check).
