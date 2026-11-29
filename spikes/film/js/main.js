@@ -2,6 +2,7 @@
 // Data: site.json (order, titles, place coordinates, hop lengths). Media: stations/<id>.jpg, hops/<a>-<b>.mp4.
 import { createFilm, route } from './film.js';
 import { initUI } from './ui.js';
+import { initTorch } from './torch.js';
 import { watchLayoutShift } from './dev.js';
 
 const root = document.documentElement;
@@ -179,5 +180,13 @@ arrive(cur);
 root.classList.add('ready');
 busy = false;
 initUI();
+initTorch(document.getElementById('panel'));
+{ const t = new URLSearchParams(location.search).get('go'); if (t) setTimeout(() => go(t), 2500); }   // dev: ?go=<id> flies there by itself (headless checks)
 watchLayoutShift();
-('requestIdleCallback' in window ? requestIdleCallback : (f) => setTimeout(f, 1500))(() => film.preload(ORDER));
+('requestIdleCallback' in window ? requestIdleCallback : (f) => setTimeout(f, 1500))(() => {
+  film.preload(ORDER);
+  const legs = [];                                                   // every clip into memory: neighbours first, then the hub
+  for (let i = 0; i < ORDER.length - 1; i++) legs.push(`${ORDER[i]}-${ORDER[i + 1]}`, `${ORDER[i + 1]}-${ORDER[i]}`);
+  for (const id of ORDER.slice(1)) legs.push(`${id}-${ORDER[0]}`, `${ORDER[0]}-${id}`);
+  film.preloadClips([...new Set(legs)]);
+});

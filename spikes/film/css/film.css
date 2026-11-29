@@ -370,3 +370,15 @@ html.no-js .panel { position: relative; inset: auto; width: auto; max-width: 720
 html.no-js .station { position: static; visibility: visible; mask: none; overflow: visible; padding-block: 12px; }
 html.no-js .sheet { opacity: 1; }
 html.no-js .film { position: fixed; }
+
+/* ---------- living text under the hand (js/torch.js): light, warm words, lean — never a line moved ---------- */
+.torch { position: relative; }
+.torchlight { position: absolute; inset: 0; pointer-events: none; color: transparent; white-space: inherit;
+  background: radial-gradient(circle 150px at var(--tx, -999px) var(--ty, -999px), var(--ember-hot) 0%, var(--gold) 32%, rgb(255 138 61 / .55) 52%, transparent 72%);
+  -webkit-background-clip: text; background-clip: text; opacity: var(--tl, 0); transition: opacity .35s var(--ease-out);
+  filter: drop-shadow(0 0 10px rgb(255 160 80 / .35)); }
+.w { transition: color 1.1s var(--ease-out), text-shadow 1.1s var(--ease-out); }
+.w.warm { color: var(--ember-hot); text-shadow: 0 0 10px rgb(255 160 80 / .55), 0 0 2px rgb(255 196 107 / .8); transition-duration: .12s; }
+.card, .stats li { transform: var(--lean, none); transition: transform .5s var(--ease-out); transform-style: preserve-3d; will-change: transform; }
+.card:hover { transform: var(--lean, none) translateZ(14px); }
+@media (prefers-reduced-motion: reduce) { .torchlight { display: none; } .card, .stats li { transform: none !important; } }

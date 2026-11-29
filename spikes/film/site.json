@@ -79,5 +79,6 @@
   "portal>summit": 22,
   "summit>house": 29,
   "house>summit": 29
- }
+ },
+ "clips": true
 }

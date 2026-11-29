@@ -13,6 +13,13 @@ export function createFilm(filmEl, site) {
   const noClips = site.clips === false;     // site.json says no clips yet: skip even trying
   let front = stills[0];
   const ready = {};
+  const blobs = {};                         // clips fetched whole into memory: a leg never waits on the network
+  function fetchClip(name) {
+    if (!blobs[name]) blobs[name] = fetch(`hops/${name}.mp4`).then((r) => (r.ok ? r.blob() : null))
+      .then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null);
+    return blobs[name];
+  }
+  async function preloadClips(names) { for (const n of names) await fetchClip(n); }   // one after another, nearest first
 
   function preload(ids) {
     for (const id of ids) {
@@ -46,14 +53,15 @@ export function createFilm(filmEl, site) {
   // play one clip; resolves false when it is missing so the caller can cross-fade instead
   async function clip(name, rate) {
     if (noClips || missing.has(name)) return false;
-    vid.src = `hops/${name}.mp4`;
-    const ok = await Promise.race([
-      once(vid, 'canplay').then(() => true), once(vid, 'error').then(() => false), sleep(1500).then(() => false),
-    ]);
-    if (!ok) { missing.add(name); vid.removeAttribute('src'); vid.load(); return false; }
+    const url = await Promise.race([fetchClip(name), sleep(6000).then(() => undefined)]);   // the first leg may still be downloading
+    if (url === null) { missing.add(name); console.log('[clip]', name, 'missing'); return false; }             // really absent
+    if (url === undefined) { console.log('[clip]', name, 'still downloading: cross-fade'); return false; }                                // slow network: cross-fade this once, try again next time
+    vid.src = url;
+    const ok = await Promise.race([once(vid, 'canplay').then(() => true), once(vid, 'error').then(() => false), sleep(3000).then(() => false)]);
+    if (!ok) { vid.removeAttribute('src'); vid.load(); return false; }   // (v12 gave up after 1.5 s for good: every leg became a cross-fade)
     vid.playbackRate = rate;
     try { await vid.play(); } catch { missing.add(name); return false; }
-    vid.classList.add('on');
+    vid.classList.add('on'); console.log('[clip]', name, 'playing', vid.duration?.toFixed(2), 's');
     const ms = (vid.duration || 1) / rate * 1000 + 600;
     await Promise.race([once(vid, 'ended'), sleep(ms)]);
     return true;
@@ -61,6 +69,7 @@ export function createFilm(filmEl, site) {
 
   // one leg a → b. rate > 1 for the quick legs through the summit hub.
   async function leg(a, b, rate = 1) {
+    console.log('[leg]', a, b, rate, noClips ? 'no clips' : '');
     const frames = site.hops?.[`${a}>${b}`] ?? 18;
     if (await clip(`${a}-${b}`, rate)) {
       await still(b, 0);                       // the clip's last frame is the station still: a seamless cut
@@ -70,7 +79,7 @@ export function createFilm(filmEl, site) {
     await still(b, clamp((frames / (site.fps || 30)) * 1000 / rate, 320, 900));
   }
 
-  return { preload, still, leg, get playing() { return vid.classList.contains('on'); } };
+  return { preload, preloadClips, still, leg, get playing() { return vid.classList.contains('on'); } };
 }
 
 // neighbours fly directly; the summit is the hub, so any-to-any is <from>-summit then summit-<to>, quickly
