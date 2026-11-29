@@ -760,3 +760,6 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   tracing never fills a GPU (latency bound): ~140 W of 250 is its ceiling here, our scene 50-90 W.
   Estimate for the whole flight now: ~15-17 h. Next cuts: half-float 16-bit maps, 16 spp, 1600x900 (owner's call).
   Tools: scenecost.py (triangles/images/volumes), slim.py, bench.sh (PC, GPU every 30 s), gpuref.py (scratchpad).
+- PC run scripts now kept in spikes/north/pc/ (bench.sh, every30.sh, gpuref.py; copy them to G:/Claude/ff).
+  Review render started: every30.sh p1 = frames 0..870 step 30 + 899, Full HD 24 spp, final look + economy,
+  out/every30/p1 + G:/Claude/кадри/проліт_кожен_30_p1.
