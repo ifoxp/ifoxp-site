@@ -371,24 +371,18 @@ export function initFire() {
   drawArrowSprite();
   // the pointer itself: a native cursor image (moves with the hardware cursor, never lags a frame), a few frames of
   // a burning arrow - flames licking up from its outline, no trail - swapped on a timer
-  const curFrames = [];
-  for (let f = 0; f < 6; f++) {
-    const c = document.createElement('canvas'), S = 1; c.width = c.height = 32 * S; const x = c.getContext('2d'); x.scale(S, S);
-    const ox = 4, oy = 9;                                           // room above the arrow for the flames
+  { // one clean pointer, static: a bone-white arrow with a dark rim, a warm ember glow along its edge and a hot tip
+    const S = 2, c = document.createElement('canvas'); c.width = 24 * S; c.height = 30 * S; const x = c.getContext('2d'); x.scale(S, S);
+    const ox = 3, oy = 3;
     const path = () => { x.beginPath(); ARROW.forEach(([a, b], i) => (i ? x.lineTo : x.moveTo).call(x, ox + a, oy + b)); x.closePath(); };
-    for (const [ex, ey, h] of [[0, 2, 7], [0, 8, 5], [3, 12, 5], [8, 12, 6], [11, 12, 4], [2, 0, 9]]) {   // tongues off the upper outline
-      const hh = h * (0.7 + 0.5 * Math.abs(Math.sin(f * 1.7 + ex * 0.9 + ey))), w = 2.2 + 0.8 * Math.sin(f + ey), lean = 1.4 * Math.sin(f * 1.3 + ex);
-      const g = x.createLinearGradient(0, oy + ey, 0, oy + ey - hh); g.addColorStop(0, 'rgb(255 214 120 / .95)'); g.addColorStop(.45, 'rgb(255 120 30 / .75)'); g.addColorStop(1, 'rgb(200 40 0 / 0)');
-      x.beginPath(); x.moveTo(ox + ex - w, oy + ey); x.quadraticCurveTo(ox + ex - w * .6 + lean, oy + ey - hh * .55, ox + ex + lean * 1.6, oy + ey - hh);
-      x.quadraticCurveTo(ox + ex + w * .6 + lean, oy + ey - hh * .55, ox + ex + w, oy + ey); x.closePath(); x.fillStyle = g; x.fill();
-    }
-    const g = x.createLinearGradient(ox, oy, ox + 8, oy + 19);
-    g.addColorStop(0, '#fffbe6'); g.addColorStop(0.3, '#ffc85a'); g.addColorStop(0.7, '#f06419'); g.addColorStop(1, '#8a2208');
-    path(); x.fillStyle = g; x.fill(); x.lineJoin = 'round'; x.lineWidth = 1.3; x.strokeStyle = 'rgb(30 8 2 / .95)'; x.stroke();
-    curFrames.push(`url(${c.toDataURL('image/png')}) ${ox} ${oy}`);
+    x.save(); x.shadowColor = 'rgba(255,130,40,.85)'; x.shadowBlur = 5; path(); x.fillStyle = 'rgba(255,150,60,.55)'; x.fill(); x.restore();   // the glow
+    const g = x.createLinearGradient(ox, oy, ox + 9, oy + 19); g.addColorStop(0, '#fff6e2'); g.addColorStop(.55, '#f3e3c8'); g.addColorStop(1, '#e0b27a');
+    path(); x.fillStyle = g; x.fill(); x.lineJoin = 'round'; x.lineWidth = 1.2; x.strokeStyle = 'rgba(28,14,6,.95)'; x.stroke();
+    const t = x.createRadialGradient(ox + 1, oy + 1.5, 0, ox + 1, oy + 1.5, 3.2); t.addColorStop(0, 'rgba(255,240,190,1)'); t.addColorStop(.5, 'rgba(255,150,50,.8)'); t.addColorStop(1, 'rgba(255,90,20,0)');
+    x.fillStyle = t; x.beginPath(); x.arc(ox + 1, oy + 1.5, 3.2, 0, 6.29); x.fill();                                                          // the hot tip
+    const url = c.toDataURL('image/png');
+    document.documentElement.style.setProperty('--fire-cur', `image-set(url(${url}) 2x) ${ox} ${oy}, url(${url}) ${ox * S} ${oy * S}, auto`);
   }
-  let curI = 0; setInterval(() => { if (document.documentElement.classList.contains('fire-hand')) document.documentElement.style.setProperty('--fire-cur', `${curFrames[curI = (curI + 1) % curFrames.length]}, auto`); }, 110);
-  document.documentElement.style.setProperty('--fire-cur', `${curFrames[0]}, auto`);
 
   // ---- letters ----
   let clock = 0;                                              // fire time, s (advances with the frames, capped: no jumps)
@@ -439,7 +433,7 @@ export function initFire() {
       bm[y * bw + x] = id[(sy * tw + sx) * 4 + 3] > 90 ? 1 : 0;
     }
     const L = { el, M, pad, bm, bw, bh, tile: [at[0], at[1], cw * dpr, ch * dpr], ink, e: [], hop: 0, tEnd: 0, done: 0,
-      speed: M.fs * SPEED_EM, seed: Math.random() * 40, box: [r.left, r.top, r.width, r.height], alpha: 1,
+      speed: M.fs * SPEED_EM * (M.fs > 40 ? 0.5 : 1),   // big titles burn slower (the owner: the name went too fast) seed: Math.random() * 40, box: [r.left, r.top, r.width, r.height], alpha: 1,
       station: el.closest('.station'), fader: el.closest(FADERS), clipEl: el.closest('.station:not(.summit)') };
     el.classList.add('burning');                               // the DOM glyph goes transparent; the overlay draws it this frame
     el.classList.toggle('dark', M.dark); el.classList.toggle('sm', M.sm);
