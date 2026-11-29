@@ -18,6 +18,7 @@
 // go. Text never moves (classes change colour/background only). The canvas runs only while something burns, smokes
 // or the pointer is in. Mouse only: touch, pen, reduced motion or no WebGL2 keep the system cursor and plain text.
 
+import { useCursor } from './cursors.js';
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let glOK = null;
@@ -118,16 +119,16 @@ out vec4 o;
 vec3 ashCol(vec2 lp){
   float fl = fMisc.w; bool dark = mod(fl, 2.0) > 0.5; bool sm = mod(floor(fl/2.0), 2.0) > 0.5;
   vec3 hi = dark ? vec3(.165,.110,.078) : sm ? vec3(.749,.722,.678) : vec3(.851,.827,.788);
-  vec3 lo = dark ? vec3(.078,.047,.031) : sm ? vec3(.561,.529,.486) : vec3(.647,.616,.573);
+  vec3 lo = dark ? vec3(.078,.047,.031) : sm ? vec3(.659,.631,.584) : vec3(.647,.616,.573);
   vec3 c = mix(hi, lo, clamp((lp.y/fBox.w - 0.4)/0.6, 0.0, 1.0));      // = css linear-gradient(ash 40%, ash-low)
   float g = texture(uGrain, lp/(sm ? 15.0 : 22.0)).a;                   // = css grain tile, from the box corner
-  return mix(c, vec3(.14,.11,.09), g);
+  return mix(c, vec3(.30,.25,.21), g);       // grain = css --grain: warm soot, capped ~.5, so ash stays >= 4:1 on the panel
 }
 void main(){
   if (vScr.x < fClip.x || vScr.y < fClip.y || vScr.x > fClip.z || vScr.y > fClip.w) discard;
   float m = texture(uAtlasT, vUv).a;
   if (m < 0.004) discard;
-  float fs = fMisc.y; bool dark = mod(fMisc.w, 2.0) > 0.5;
+  float fs = fMisc.y; bool dark = mod(fMisc.w, 2.0) > 0.5, sm = mod(floor(fMisc.w/2.0), 2.0) > 0.5;
   float a = uTime - tBurn(vLp);
   vec3 col;
   if (a < 0.0) {                                                         // ahead of the front: ink, scorching brown as it nears
@@ -138,7 +139,7 @@ void main(){
     float fl = 0.55 + 0.45*sin(uTime*(3.0 + hh*7.0) + hh*30.0);         // each ember cell flickers on its own clock
     col = mix(vec3(1.0,.97,.84), vec3(1.0,.62,.18), smoothstep(0.02, 0.2, a));     // hot white-yellow edge -> orange
     col = mix(col, vec3(.78,.20,.04), smoothstep(0.2, 0.65, a));                    // -> red glow
-    col = mix(col, dark ? vec3(.06,.03,.02) : vec3(.20,.10,.07), smoothstep(0.55, 1.25, a));   // -> char
+    col = mix(col, dark ? vec3(.06,.03,.02) : sm ? vec3(.62,.46,.35) : vec3(.50,.36,.28), smoothstep(0.55, 1.25, a));   // -> char: on the dark panel a lit brown (4.7:1 body, 3.2:1 titles), not near-black (was 1.2:1, the word vanished)
     float glow = smoothstep(0.5, 1.0, a)*(1.0 - smoothstep(1.4, 2.8, a));          // char still glows a little: readable
     float emb = smoothstep(0.6, 0.82, sp)*smoothstep(0.5, 0.9, a)*(1.0 - smoothstep(1.6, 3.0, a))*fl;
     col += vec3(.55,.16,.04)*glow*0.55 + vec3(1.0,.5,.12)*emb;
@@ -369,44 +370,9 @@ export function initFire() {
     gl.bindTexture(gl.TEXTURE_2D, arrowTex.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
   }
   drawArrowSprite();
-  // the pointer itself: a native cursor image (moves with the hardware cursor, never lags a frame), a few frames of
-  // a burning arrow - flames licking up from its outline, no trail - swapped on a timer
-  { // the pointer: a NATIVE animated cursor (never lags, never doubles): a coal-bodied arrow with fire licking up from
-    // its back edges and a few sparks, 10 frames swapped on a timer; drawn at 2x for sharpness
-    const S = 2, CW = 30, CH = 34, ox = 5, oy = 10, frames = [];
-    const path = (x, k = 1, dx = 0, dy = 0) => { x.beginPath(); ARROW.forEach(([a, b], i) => (i ? x.lineTo : x.moveTo).call(x, ox + dx + a * k, oy + dy + b * k)); x.closePath(); };
-    const tongue = (x, bx, by, h, w, lean, a) => {                    // one flame: hot core inside a softer orange body
-      for (const [kh, kw, c0, c1] of [[1, 1, 'rgba(255,110,20,', 'rgba(200,30,0,'], [.62, .55, 'rgba(255,215,120,', 'rgba(255,140,40,']]) {
-        const H = h * kh, Wd = w * kw, g = x.createLinearGradient(0, by, 0, by - H);
-        g.addColorStop(0, c0 + (.95 * a) + ')'); g.addColorStop(.6, c1 + (.55 * a) + ')'); g.addColorStop(1, c1 + '0)');
-        x.beginPath(); x.moveTo(bx - Wd, by); x.bezierCurveTo(bx - Wd, by - H * .45, bx + lean * .4 - Wd * .3, by - H * .75, bx + lean, by - H);
-        x.bezierCurveTo(bx + lean * .4 + Wd * .3, by - H * .75, bx + Wd, by - H * .45, bx + Wd, by); x.closePath(); x.fillStyle = g; x.fill();
-      }
-    };
-    const seats = [[0, 1, 7], [0, 6, 6], [0, 11, 5], [2, 14, 5], [6, 12, 6], [9, 12.2, 5], [11.5, 12.2, 4], [4, 7, 4]];   // points on the arrow's upper/back outline
-    for (let f = 0; f < 10; f++) {
-      const c = document.createElement('canvas'); c.width = CW * S; c.height = CH * S; const x = c.getContext('2d'); x.scale(S, S);
-      x.save(); x.filter = 'blur(0.6px)';
-      seats.forEach(([ex, ey, h], k) => {
-        const ph = f / 10 * 6.283 + k * 1.9, hh = h * (0.75 + 0.35 * Math.sin(ph) + 0.15 * Math.sin(ph * 2.3 + k));
-        tongue(x, ox + ex, oy + ey + 1, hh, 2.1 + 0.5 * Math.sin(ph + 1), 1.6 * Math.sin(ph * 0.7 + k) - 0.6, 0.9);
-      });
-      x.restore();
-      x.save(); x.shadowColor = 'rgba(255,120,30,.9)'; x.shadowBlur = 4; path(x); x.fillStyle = 'rgba(255,140,50,.6)'; x.fill(); x.restore();   // heat round the body
-      const g = x.createLinearGradient(ox, oy, ox + 9, oy + 19); g.addColorStop(0, '#fff1c8'); g.addColorStop(.3, '#ffb347'); g.addColorStop(.7, '#d9480f'); g.addColorStop(1, '#5a1404');
-      path(x); x.fillStyle = g; x.fill();                                                        // the coal: white-hot tip cooling to deep red
-      x.save(); path(x); x.clip(); x.globalAlpha = .35 + .25 * Math.sin(f * .63); x.strokeStyle = '#ffe08a'; x.lineWidth = .6;   // cracks of light in the coal
-      x.beginPath(); x.moveTo(ox + 1.5, oy + 5); x.lineTo(ox + 3.5, oy + 9); x.lineTo(ox + 2.5, oy + 13); x.moveTo(ox + 4, oy + 11); x.lineTo(ox + 7, oy + 12); x.stroke(); x.restore();
-      x.lineJoin = 'round'; x.lineWidth = 1.2; x.strokeStyle = 'rgba(25,8,2,.95)'; path(x); x.stroke();
-      for (let k = 0; k < 3; k++) {                                                              // sparks drifting up
-        const t = ((f / 10) + k / 3) % 1, sx = ox + 2 + k * 3 + 2 * Math.sin(t * 6 + k), sy = oy + 4 - t * 14;
-        x.fillStyle = `rgba(255,${200 - k * 30},90,${(1 - t) * .9})`; x.beginPath(); x.arc(sx, sy, .7 + (1 - t) * .5, 0, 6.29); x.fill();
-      }
-      const u = c.toDataURL('image/png'); frames.push(`image-set(url(${u}) 2x) ${ox} ${oy}, url(${u}) ${ox * S} ${oy * S}, auto`);
-    }
-    let fi = 0; const root_ = document.documentElement; root_.style.setProperty('--fire-cur', frames[0]);
-    setInterval(() => { if (root_.classList.contains('fire-hand')) root_.style.setProperty('--fire-cur', frames[fi = (fi + 1) % frames.length]); }, 85);
-  }
+  // the pointer: a NATIVE animated cursor from js/cursors.js (never lags, never doubles); ?cur=1..5 picks the design
+  // (the owner picks one on the chooser, cursors.js mountPicker), the frames swap only while the hand is over the page
+  useCursor(Math.min(4, Math.max(0, (+new URLSearchParams(location.search).get('cur') || 1) - 1)));
 
   // ---- letters ----
   let clock = 0;                                              // fire time, s (advances with the frames, capped: no jumps)

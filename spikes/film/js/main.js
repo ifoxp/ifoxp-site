@@ -4,6 +4,7 @@ import { createFilm, route } from './film.js';
 import { initUI, frost } from './ui.js';
 import { initTorch } from './torch.js';
 import { initFire, splitLetters } from './fire.js';
+import { mountPicker } from './cursors.js';
 import { initI18n, onChange, t } from './i18n.js';
 import { watchLayoutShift } from './dev.js';
 
@@ -191,6 +192,7 @@ await Promise.race([Promise.all(fonts.map((f) => document.fonts?.load(f, 'Ða áš
 initUI();
 initTorch(document.getElementById('panel'));
 initFire();
+if (matchMedia('(hover: hover) and (pointer: fine)').matches || location.search.includes('picker')) mountPicker();   // test build only: the five cursor designs to choose from
 for (const r of document.querySelectorAll('#panel, .hud, .places')) splitLetters(r);   // once, while the text is still hidden
 // a language switch rewrites strings in place: re-lay what was built on them (frost copy, letters, title)
 onChange((changed) => {
