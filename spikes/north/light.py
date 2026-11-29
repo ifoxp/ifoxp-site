@@ -111,6 +111,7 @@ def film(sc):
     wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
     atmos.shafts(sc, wood); atmos.snow(sc)
     import backdrop; RIG['clip'] = cam.data.clip_end; RIG['ridges'] = bool(backdrop.ridges(sc, (RIG['az'], RIG['el'])))
+    atmos.soft_box(sc)
     atmos.rim(sc, RIG['az'], RIG['el']); atmos.conifers(sc)                    # gold on the backlit crests; teal-green, not black, in the spruces   # the ranges behind the ranges, lighter and bluer
 
 FILM_ENV = {'SKY': 'kloppenheim_06_puresky', 'SKY_SUN': '1', 'SKY_EL': '12', 'SKY_STRENGTH': '.385', 'SUMMIT_PITCH': '3'}   # the owner's sky (2026-11-27): its own sun behind a cloud, rays

@@ -407,6 +407,31 @@ def fog_track(sock_, base):
     FOG_SCALED.append((sock_, base))
 
 HAZE_SCALED = []                   # the world haze alone, which haze_mul() scales on top
+def soft_box(sc, names=('fog_low', 'fog_mid', 'river_mist'), edge=14.0, top=.6):
+    """The valley's fog boxes thinned to nothing over `edge` metres at their sides and over the top `top` of their
+    height: flying close past one (the climb after the tunnel, 3 m off their faces) their hard faces drew dark lines
+    across the sky. The density moves to a Value node, still scaled per shot by fog_mul()."""
+    n_ = 0
+    for o in sc.objects:
+        if not o.name.startswith(names) or o.type != 'MESH' or not o.data.materials: continue
+        m = o.data.materials[0]; nt = m.node_tree; L = nt.links.new
+        v = next((x for x in nt.nodes if x.type == 'PRINCIPLED_VOLUME'), None)
+        if v is None or v.inputs['Density'].links: continue
+        d = v.inputs['Density']; val = nt.nodes.new('ShaderNodeValue'); val.outputs[0].default_value = d.default_value
+        for i, (s_, base) in enumerate(FOG_SCALED):
+            if s_ == d: FOG_SCALED[i] = (val.outputs[0], base)
+        tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], sp.inputs[0])
+        f = val.outputs[0]
+        for ax, e_lo, e_hi in (('X', edge / max(o.dimensions.x, 1), edge / max(o.dimensions.x, 1)), ('Y', edge / max(o.dimensions.y, 1), edge / max(o.dimensions.y, 1)), ('Z', 0.0, top)):
+            for lo_side, e in ((True, e_lo), (False, e_hi)):
+                if e <= 0: continue
+                r = nt.nodes.new('ShaderNodeMapRange'); r.interpolation_type = 'SMOOTHSTEP'; L(sp.outputs[ax], r.inputs['Value'])
+                if lo_side: r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = 0.0, e
+                else: r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = 1.0, 1.0 - e
+                mu = nt.nodes.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(f, mu.inputs[0]); L(r.outputs['Result'], mu.inputs[1]); f = mu.outputs[0]
+        L(f, d); n_ += 1
+    print('ATMOS soft fog boxes', n_, flush=True)
+
 def fog_mul(k, haze_k=1.0):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista); haze_k
     thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too)."""

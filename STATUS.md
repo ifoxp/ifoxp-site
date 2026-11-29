@@ -781,3 +781,9 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   scene) + ROLL_KEEP .35 from 795; routeshots FLIGHT_CAM -> frame 0; light.py: no beams on k-frames, sky blur 3 and
   no clean sky before the cut (atmos.CLEAN per shot); vistafill corridor. PC: round.sh V (fill, slim, flightcam,
   every30 with live copies to G:/Claude/кадри/проліт_кожен_30_V). Next round: the broken wood, river banks, the pier.
+- REVIEW p2 (2026-11-29): the wood frames 150-210 fixed (camera lifted up to 4 m); the portal asleep in the flight;
+  still wrong: dark straight lines across the sky at k810 = the faces of fog_low / fog_mid / river_mist seen 3 m off
+  (not the sun beams) -> atmos.soft_box fades those boxes over 14 m at the sides and the top 60 % (density moved to a
+  Value node, still scaled by fog_mul); the climb's roll still strong -> ROLL_KEEP .12. Round p3 adds the broken
+  wood (brokenwood.py: rootplates, tall stumps, logs, leaning trunks, arches, boulders along frames 240-380, the
+  trunks along BROKEN_WIND 60 deg, two in three standing firs there felled). PC: round.sh p3.

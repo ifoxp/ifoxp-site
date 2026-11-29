@@ -50,7 +50,7 @@ if GR and os.environ.get('CLEAR'):
     pos[:CUT, 2] += lift[:CUT]
     print(f'FLIGHTCAM height kept: max lift {lift.max():.1f} m, max drop {lift.min():.1f} m', flush=True)
 # --- the climb's roll eased: ROLL_KEEP of the bank stays over frames ROLL_FROM..CUT
-RK, RF = float(os.environ.get('ROLL_KEEP', .35)), int(os.environ.get('ROLL_FROM', 795))
+RK, RF = float(os.environ.get('ROLL_KEEP', .12)), int(os.environ.get('ROLL_FROM', 795))
 for f in range(RF, CUT):
     q = Quaternion(quat[f]); fwd = q @ Vector((0, 0, -1)); flat = fwd.to_track_quat('-Z', 'Y')
     w = min(1.0, (f - RF) / 15.0); quat[f] = tuple(q.slerp(flat, w * (1 - RK)))
