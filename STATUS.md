@@ -807,3 +807,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   (lumpy, lopsided, wilder at the mouths, displacement x2), riverflow, vistafill, brokenwood, areafill (flight
   cameras over 240-330 and 780-840: fir stands / rock fields / dry woods by a large noise), slim, flightcam
   STRAIGHT 110-205, heropiece (a rootplate with boulders where the straight line would go after 205), every30.
+- OWNER (2026-11-29): design the site's STRUCTURE now, then finish the world under it. Stations in scroll order,
+  each hop short (80-150 m), fast and smooth (1.5-2 s, eased, no sharp turns), both directions pre-rendered; the
+  station's background must look good. Ideas: rune stones that collapse = Kness projects; the portal opens into a
+  separate (maybe 2D) projects scene; the waterfall (green it) - hovering a social link makes the falls' spray form
+  its icon; the house and the tower + bridge interactive too; an old tree with carving in its bark. Test cheaply:
+  place stations + cameras, render the hops with main structures only (Eevee, no wood/fog/fill), put them on the
+  blockout page artifact, owner scrolls, then dress the world. Owner may send a reference site.
