@@ -484,7 +484,7 @@ html[data-at]:not([data-at="house"]) .hint-next { opacity: 1; transition: opacit
 /* letters in layers that never take the pointer (labels, the hint) still catch fire; the hidden copy label never does */
 :is(.label, .rail .name) .ch, html[data-at]:not([data-at="house"]) .hint-next .ch { pointer-events: auto; }
 .btn.copy:not([data-copied]) .l2 .ch, .btn.copy[data-copied] .l1 .ch { pointer-events: none; }
-html.fire-hand, html.fire-hand * { cursor: none !important; }
+html.fire-hand, html.fire-hand * { cursor: var(--fire-cur, auto) !important; }   /* the burning arrow is the real cursor: no lag */
 
 /* ============ Phones: the summit keeps the top / bottom idea over a full-height frame ============ */
 @media (max-width: 760px) {

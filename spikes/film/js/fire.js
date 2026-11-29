@@ -56,12 +56,12 @@ export function splitLetters(el) {
 }
 
 // ---------- tuning ----------
-const SPEED_EM = 0.15;     // the front crawls 0.15 em a second: a letter takes 3-6 s, then a few seconds of char -> ash
+const SPEED_EM = 0.075;    // the front crawls 0.075 em a second: a letter takes 6-12 s (the owner: slower), then char -> ash
 const GAP_EM = 0.24;       // ink gaps the fire can jump (letter gaps yes, a word space no)
 const PAD_EM = 0.22;       // glyph tile margin (overhangs)
-const ASH_END = 3.6;       // s after the front: the pixel is final ash (keep in step with the shader ramp)
+const ASH_END = 6.0;       // s after the front: the pixel is final ash (keep in step with the shader ramp)
 const JIT_EM = 0.27;       // the most the ragged edge lags the clean front, em
-const SIM = 0.36;          // fluid cells per CSS px
+const SIM = 0.24;          // fluid cells per CSS px (0.36 lagged)
 const ATLAS = 2048;
 // the arrow: tip = hotspot
 const ARROW = [[0, 0], [0, 17], [4.1, 13.2], [6.9, 19.6], [9.6, 18.4], [6.8, 12.2], [12, 12.2]];
@@ -142,11 +142,11 @@ void main(){
     float glow = smoothstep(0.5, 1.0, a)*(1.0 - smoothstep(1.4, 2.8, a));          // char still glows a little: readable
     float emb = smoothstep(0.6, 0.82, sp)*smoothstep(0.5, 0.9, a)*(1.0 - smoothstep(1.6, 3.0, a))*fl;
     col += vec3(.55,.16,.04)*glow*0.55 + vec3(1.0,.5,.12)*emb;
-    col = mix(col, ashCol(vLp), smoothstep(1.7, ${ASH_END.toFixed(1)}, a));          // -> pale ash with char grain
+    col = mix(col, ashCol(vLp), smoothstep(2.8, ${ASH_END.toFixed(1)}, a));          // -> pale ash with char grain
   }
   // the DOM's burnt look paints only inside the letter box: so does the final ash
   float inBox = step(0.0, vLp.x)*step(0.0, vLp.y)*step(vLp.x, fBox.z)*step(vLp.y, fBox.w);
-  float al = m*fInk.a*mix(1.0, inBox, smoothstep(2.4, ${ASH_END.toFixed(1)}, a));
+  float al = m*fInk.a*mix(1.0, inBox, smoothstep(4.0, ${ASH_END.toFixed(1)}, a));
   o = vec4(col*al, al);
 }`;
 const F_EMIT = `#version 300 es
@@ -342,7 +342,7 @@ export function initFire() {
   // ---- sizes ----
   let W = 0, H = 0, dpr = 1, sw = 0, sh = 0, vel, dye, pres, divT, curlT;
   function size() {
-    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     sw = Math.max(32, Math.round(W * SIM)); sh = Math.max(32, Math.round(H * SIM));
     vel = double(sw, sh, gl.RG16F, gl.RG, gl.LINEAR); dye = double(sw, sh, gl.RGBA16F, gl.RGBA, gl.LINEAR);
@@ -369,6 +369,26 @@ export function initFire() {
     gl.bindTexture(gl.TEXTURE_2D, arrowTex.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
   }
   drawArrowSprite();
+  // the pointer itself: a native cursor image (moves with the hardware cursor, never lags a frame), a few frames of
+  // a burning arrow - flames licking up from its outline, no trail - swapped on a timer
+  const curFrames = [];
+  for (let f = 0; f < 6; f++) {
+    const c = document.createElement('canvas'), S = 1; c.width = c.height = 32 * S; const x = c.getContext('2d'); x.scale(S, S);
+    const ox = 4, oy = 9;                                           // room above the arrow for the flames
+    const path = () => { x.beginPath(); ARROW.forEach(([a, b], i) => (i ? x.lineTo : x.moveTo).call(x, ox + a, oy + b)); x.closePath(); };
+    for (const [ex, ey, h] of [[0, 2, 7], [0, 8, 5], [3, 12, 5], [8, 12, 6], [11, 12, 4], [2, 0, 9]]) {   // tongues off the upper outline
+      const hh = h * (0.7 + 0.5 * Math.abs(Math.sin(f * 1.7 + ex * 0.9 + ey))), w = 2.2 + 0.8 * Math.sin(f + ey), lean = 1.4 * Math.sin(f * 1.3 + ex);
+      const g = x.createLinearGradient(0, oy + ey, 0, oy + ey - hh); g.addColorStop(0, 'rgb(255 214 120 / .95)'); g.addColorStop(.45, 'rgb(255 120 30 / .75)'); g.addColorStop(1, 'rgb(200 40 0 / 0)');
+      x.beginPath(); x.moveTo(ox + ex - w, oy + ey); x.quadraticCurveTo(ox + ex - w * .6 + lean, oy + ey - hh * .55, ox + ex + lean * 1.6, oy + ey - hh);
+      x.quadraticCurveTo(ox + ex + w * .6 + lean, oy + ey - hh * .55, ox + ex + w, oy + ey); x.closePath(); x.fillStyle = g; x.fill();
+    }
+    const g = x.createLinearGradient(ox, oy, ox + 8, oy + 19);
+    g.addColorStop(0, '#fffbe6'); g.addColorStop(0.3, '#ffc85a'); g.addColorStop(0.7, '#f06419'); g.addColorStop(1, '#8a2208');
+    path(); x.fillStyle = g; x.fill(); x.lineJoin = 'round'; x.lineWidth = 1.3; x.strokeStyle = 'rgb(30 8 2 / .95)'; x.stroke();
+    curFrames.push(`url(${c.toDataURL('image/png')}) ${ox} ${oy}`);
+  }
+  let curI = 0; setInterval(() => { if (document.documentElement.classList.contains('fire-hand')) document.documentElement.style.setProperty('--fire-cur', `${curFrames[curI = (curI + 1) % curFrames.length]}, auto`); }, 110);
+  document.documentElement.style.setProperty('--fire-cur', `${curFrames[0]}, auto`);
 
   // ---- letters ----
   let clock = 0;                                              // fire time, s (advances with the frames, capped: no jumps)
@@ -480,10 +500,10 @@ export function initFire() {
   const path = [];
   let raf = 0, last = 0, lastHeat = -99;
   function scorch(x0, y0, x1, y1) {                          // letters along the stroke catch fire, every few px
-    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.min(80, Math.max(1, Math.ceil(d / 4)));
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.min(24, Math.max(1, Math.ceil(d / 7)));   // (every 4 px, two probes: up to 160 hit tests a move)
     for (let i = 1; i <= n; i++) {
       const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
-      for (const [ox, oy] of [[0, 0], [3, 7]]) {              // the arrow's tip and its body just below
+      for (const [ox, oy] of [[0, 0]]) {                       // the arrow's tip
         const el = document.elementFromPoint(x + ox, y + oy);
         if (el && el.classList.contains('ch')) {
           const r = el.getBoundingClientRect(), roll = Math.random();   // the creep budget is rolled once per letter
@@ -536,7 +556,7 @@ export function initFire() {
       if (L.station && !L.station.classList.contains('here')) al = 0;
       else if (L.fader) al = opacityOf(L.fader);
       L.alpha = al;
-      if (!L.done && clock < L.tEnd - ASH_END + 1.6) heatOn = true;
+      if (!L.done && clock < L.tEnd - ASH_END + 2.6) heatOn = true;
       if (n >= MAXL) continue;
       const o = n++ * STRIDE;
       inst.set(L.box, o); inst.set(L.tile, o + 4);
@@ -557,7 +577,7 @@ export function initFire() {
         }
       }
     }
-    if (heatOn || present) lastHeat = clock;
+    if (heatOn) lastHeat = clock;                               // (with the hand present too, the fluid ran every frame: lag just moving the mouse)
     const simOn = clock - lastHeat < 5;
 
     // ---- fluid: emit, buoyancy, vorticity, projection, advection ----
@@ -571,7 +591,7 @@ export function initFire() {
         gl.bindFramebuffer(gl.FRAMEBUFFER, dye.a.fb); gl.viewport(0, 0, sw, sh);
         gl.bindVertexArray(vaoL); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       }
-      if (present) {
+      if (false) {
         const k = AK * (1 + hot * 0.15);
         use(P.arrowEmit, { uView: [W, H], uRect: [mx - 1.5 * k, my - 1.5 * k, AW * k, AH * k], uTex: arrowTex, uHeat: 0.5 + hot * 0.25 });
         gl.bindFramebuffer(gl.FRAMEBUFFER, dye.a.fb); gl.viewport(0, 0, sw, sh);
@@ -591,7 +611,7 @@ export function initFire() {
       pass(vel.b, P.vort, { uVel: vel.a, uCurl: curlT, uK: 22, uDt: dt, uTexel: texel }); vel.swap();
       pass(divT, P.div, { uVel: vel.a, uTexel: texel });
       pass(pres.b, P.scale, { uSrc: pres.a, uK: 0.8, uTexel: texel }); pres.swap();
-      for (let i = 0; i < 14; i++) { pass(pres.b, P.press, { uP: pres.a, uDiv: divT, uTexel: texel }); pres.swap(); }
+      for (let i = 0; i < 8; i++) { pass(pres.b, P.press, { uP: pres.a, uDiv: divT, uTexel: texel }); pres.swap(); }
       pass(vel.b, P.grad, { uP: pres.a, uVel: vel.a, uTexel: texel }); vel.swap();
       pass(vel.b, P.advect, { uVel: vel.a, uSrc: vel.a, uInv: inv, uDt: dt, uDiss: [0.6, 0.6, 0, 0], uConv: 0, uTexel: texel }); vel.swap();
       pass(dye.b, P.advect, { uVel: vel.a, uSrc: dye.a, uInv: inv, uDt: dt, uDiss: [3.2, 0.9, 0, 0], uConv: 0.9, uTexel: texel }); dye.swap();
@@ -622,14 +642,14 @@ export function initFire() {
       gl.bindVertexArray(vaoE); gl.drawArrays(gl.POINTS, 0, ne);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    if (present) {
+    if (false) {
       const k = AK * (1 + hot * 0.15), fl = 0.88 + 0.12 * Math.sin(clock * 9) * Math.sin(clock * 5.3 + 1);
       use(P.arrow, { uView: [W, H], uRect: [mx - 1.5 * k, my - 1.5 * k, AW * k, AH * k], uTex: arrowTex, uGlow: fl });
       gl.bindVertexArray(vaoQuad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.disable(gl.BLEND); gl.bindVertexArray(null);
 
-    if (present || lit.size || pending.length || embers.length || simOn) raf = requestAnimationFrame(tick);
+    if (lit.size || pending.length || embers.length || simOn) raf = requestAnimationFrame(tick);
     else {                                                    // all quiet: clear the sim, sleep
       last = 0;
       for (const f of [vel.a, vel.b, dye.a, dye.b, pres.a, pres.b]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); gl.clear(gl.COLOR_BUFFER_BIT); }
@@ -642,7 +662,8 @@ export function initFire() {
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') { present = false; root.classList.remove('fire-hand'); return; }
     if (!present) { present = true; root.classList.add('fire-hand'); px = e.clientX; py = e.clientY; }
-    mx = e.clientX; my = e.clientY; path.push([mx, my]);
+    mx = e.clientX; my = e.clientY;
+    if (e.target.closest?.(ROOTS)) { path.push([mx, my]); wake(); } else { px = mx; py = my; return; }   // over the frame alone: nothing to burn, no work
     hotWant = e.target.closest?.('a, button, [role="button"], [data-go], [data-copy]') ? 1 : 0;
     wake();
   }, { passive: true });
