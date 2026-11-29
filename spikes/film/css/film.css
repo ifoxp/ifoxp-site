@@ -171,8 +171,9 @@ html.arrived .count .now { animation: forge-sm .9s var(--ease-out) both; }
 
 /* ============ 4. Panel + stations ============ */
 .panel { position: fixed; z-index: 5; left: max(24px, 2.4vw, env(safe-area-inset-left)); top: 64px; bottom: 20px; width: var(--panel-w); }
-.station { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  scrollbar-color: rgb(188 211 230 / .25) transparent; display: flex; flex-direction: column; padding-block: 28px;
+.station::-webkit-scrollbar { display: none; }
+.station { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;   /* the owner: the bar looked foreign; wheel/keys/touch still scroll */
+  display: flex; flex-direction: column; padding-block: 28px;
   mask: linear-gradient(#0000, #000 28px, #000 calc(100% - 28px), #0000); visibility: hidden; }
 .station.here, .station.leaving { visibility: visible; }
 html.js:not(.ready) :is(.station, .hud, .places) { visibility: hidden; }   /* wait for the fonts: a font swap would shift the text */

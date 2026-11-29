@@ -32,7 +32,7 @@ function glSupport() {
   }
   return glOK;
 }
-export const fireOn = () => fine.matches && !still.matches && glSupport();
+export const fireOn = () => (fine.matches || (devOn() && /[?&]burn/.test(location.search))) && !still.matches && glSupport();   // ?dev&burn…: headless checks have no fine pointer
 
 const ROOTS = '#panel, .hud, .places';                        // all visible text can burn
 const SKIP = '.sr, .spark, script, style, title';
@@ -67,9 +67,13 @@ const ATLAS = 2048;
 // the arrow: tip = hotspot
 const ARROW = [[0, 0], [0, 17], [4.1, 13.2], [6.9, 19.6], [9.6, 18.4], [6.8, 12.2], [12, 12.2]];
 
-const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return 1; if (m.length > 3 && +m[3] < 0.1) return -1;
-  return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
-const rgb = (c) => { const m = c.match(/[\d.]+/g) || [255, 255, 255]; return [m[0] / 255, m[1] / 255, m[2] / 255]; };
+// any css colour -> [r, g, b, a] 0..255 through a 1px canvas: a color-mix() computes to oklab(...), whose numbers read as
+// rgb made the card titles (.thaw) 'dark' ink - they burnt to black ash on the dark panel
+const px1 = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+const rgba = (c) => { px1.clearRect(0, 0, 1, 1); px1.fillStyle = '#fff'; px1.fillStyle = c; px1.fillRect(0, 0, 1, 1); const d = px1.getImageData(0, 0, 1, 1).data;
+  return d[3] ? [d[0] * 255 / d[3], d[1] * 255 / d[3], d[2] * 255 / d[3], d[3] / 255] : [0, 0, 0, 0]; };
+const lum = (c) => { const m = rgba(c); if (m[3] < 0.1) return -1; return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
+const rgb = (c) => { const m = rgba(c); return [m[0] / 255, m[1] / 255, m[2] / 255]; };
 const devOn = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('dev');
 
 // ---------- GLSL ----------
@@ -393,7 +397,7 @@ export function initFire() {
       const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
       const L = lum(cs.color);
       M = { fs, font, glyph, asc, desc, m, L,
-        ink: L < 0 ? rgb(getComputedStyle(root).getPropertyValue('--gold').trim().replace(/^#(..)(..)(..)$/, (_, a, b, c2) => `${parseInt(a, 16)} ${parseInt(b, 16)} ${parseInt(c2, 16)}`)) : rgb(cs.color),
+        ink: rgb(L < 0 ? getComputedStyle(root).getPropertyValue('--gold').trim() : cs.color),
         dark: L >= 0 && L < 0.35, sm: fs < 22 };
       meas.set(el, M);
     }
@@ -457,7 +461,7 @@ export function initFire() {
     // when is every pixel ash? the latest point of the ink box (a 6x6 grid) + the ragged-edge lag + the ash ramp
     let tl = 0;
     for (let i = 0; i <= 5; i++) for (let j = 0; j <= 5; j++) tl = Math.max(tl, tAt(L, x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * j / 5));
-    L.tEnd = tl + JIT_EM / SPEED_EM + ASH_END + 0.15;
+    L.tEnd = tl + JIT_EM * L.M.fs / L.speed + ASH_END + 0.15;   // the edge lag at THIS letter's speed (titles crawl at x0.22: a fixed lag handed them to the DOM mid-burn)
     if (L.hop > 0) for (const d of [-1, 1]) creep(L, d);
     wake();
   }
@@ -673,5 +677,12 @@ export function initFire() {
       letters: () => [...lit.values()].map((L) => [L.el.textContent, L.e.map((e) => e.map((v) => +v.toFixed(1))), +L.tEnd.toFixed(1), L.ink.map((v) => +v.toFixed(0)), L.box.map((v) => +v.toFixed(0))]) };
     const q = new URLSearchParams(location.search).get('burn');
     if (q) setTimeout(() => q.split(';').forEach((s) => { const [x, y] = s.split(',').map(Number); burnAt(x, y); }), 1200);
+    const sel = new URLSearchParams(location.search).get('burnsel');   // ?burnsel=<css>: light every letter in it at its centre
+    let tries = 0;                                                      // (waits for the station to arrive, ?go hops first)
+    const go = () => { const rs = [...document.querySelectorAll(sel)].filter((r) => r.getBoundingClientRect().width && getComputedStyle(r).visibility !== 'hidden');
+      if (!rs.length && ++tries < 40) return setTimeout(go, 300);
+      setTimeout(() => rs.forEach((r) => r.querySelectorAll('.ch').forEach((el) => { const b = el.getBoundingClientRect(); if (b.width) light(el, b.width / 2, b.height / 2, clock, 0); }) || skip()), 1500); };
+    const skip = () => { const k = +new URLSearchParams(location.search).get('burnskip'); if (k) setTimeout(() => { clock += k; wake(); }, 400); };   // ?burnskip=s: jump the fire clock (headless rAF barely runs)
+    if (sel) setTimeout(go, 1000);
   }
 }
