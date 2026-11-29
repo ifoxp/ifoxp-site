@@ -742,3 +742,4 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   new В3 camera; instead of re-routing, hide the jump behind a light flash (засвіт): either (1) flash entering the
   tunnel, then ~0.5 s of the camera settling into В3, or (2) flash at the top of the climb after the tunnel. Asked
   which; recommended (2): the camera rises over the crest into the low sun (SUN_AZ 8) - a natural flare.
+- OWNER 06:54 (Telegram): option (2) - the flash at the top of the climb after the tunnel, then settle into В3.
