@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="uk" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дмитро Чекалюк — ШІ-агенти й інженерні інструменти</title>
+<meta name="description" content="Дмитро Чекалюк — розробник: ШІ-агенти й інструменти для інженерів у Kness Group, системні проєкти й ігри, доведені до релізу.">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300..700&family=Alegreya+SC:wght@500;700&family=Onest:wght@400..700&family=Noto+Sans+Runic&display=swap">
+<link rel="preload" as="image" href="stations/summit.jpg" fetchpriority="high">
+<link rel="stylesheet" href="css/film.css">
+<script>document.documentElement.classList.replace('no-js', 'js');</script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+<!-- The film: station stills (cross-fade) and hop clips. Decorative; every place is also a real control below. -->
+<div class="film frame-box" aria-hidden="true">
+  <img class="still on" src="stations/summit.jpg" alt="" fetchpriority="high">
+  <img class="still" alt="">
+  <video class="clip" muted playsinline preload="none"></video>
+  <div class="scrim"></div>
+</div>
+
+<!-- Places in the frame: positioned in frame coordinates (object-fit: cover maths in css/film.css). -->
+<nav class="places frame-box" aria-label="Місця на мапі">
+  <div class="stage">
+    <button class="marker" type="button" data-go="stones" style="--x:.581;--y:.806;--k:0">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᚱ</span></span>
+      <span class="label"><span class="name">Робота · ШІ</span><span class="hint">≈600 користувачів · Kness Group</span></span>
+    </button>
+    <button class="marker" type="button" data-go="tower" style="--x:.700;--y:.581;--k:1">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᛏ</span></span>
+      <span class="label"><span class="name">Системи</span><span class="hint">NFS у браузері · Kermo · Silica</span></span>
+    </button>
+    <button class="marker" type="button" data-go="falls" style="--x:.735;--y:.477;--k:2">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᛚ</span></span>
+      <span class="label"><span class="name">Ігри</span><span class="hint">Leyfall · ai_racing · джеми</span></span>
+    </button>
+    <button class="marker" type="button" data-go="portal" style="--x:.913;--y:.685;--k:3">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᛞ</span></span>
+      <span class="label"><span class="name">Стек · Усі проєкти</span><span class="hint">мови, інструменти, архів</span></span>
+    </button>
+    <button class="marker" type="button" data-go="house" style="--x:.323;--y:.456;--k:4">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᚺ</span></span>
+      <span class="label"><span class="name">Контакти · Резюме</span><span class="hint">відкритий до пропозицій</span></span>
+    </button>
+
+    <button class="hot" type="button" data-for="stones" data-cards style="--x:.66;--y:.55" aria-label="Робота · ШІ — до проєктів">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᚱ</span></span><span class="glow" aria-hidden="true"></span>
+      <span class="label" aria-hidden="true"><span class="name">Робота · ШІ</span></span>
+    </button>
+    <button class="hot" type="button" data-for="tower" data-cards style="--x:.66;--y:.55" aria-label="Системи — до проєктів">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᛏ</span></span><span class="glow" aria-hidden="true"></span>
+      <span class="label" aria-hidden="true"><span class="name">Системи</span></span>
+    </button>
+    <button class="hot" type="button" data-for="falls" data-cards style="--x:.66;--y:.55" aria-label="Ігри — до проєктів">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᛚ</span></span><span class="glow" aria-hidden="true"></span>
+      <span class="label" aria-hidden="true"><span class="name">Ігри</span></span>
+    </button>
+    <a class="hot" href="portal/index.html" data-for="portal" style="--x:.66;--y:.55" aria-label="Увійти в портал — усі проєкти">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᛞ</span></span><span class="glow" aria-hidden="true"></span>
+      <span class="label" aria-hidden="true"><span class="name">Усі проєкти</span></span>
+    </a>
+    <button class="hot" type="button" data-for="house" data-cards style="--x:.66;--y:.55" aria-label="Контакти — до пошти й телефонів">
+      <span class="ring" aria-hidden="true"><span class="glyph">ᚺ</span></span><span class="glow" aria-hidden="true"></span>
+      <span class="label" aria-hidden="true"><span class="name">Контакти · Резюме</span></span>
+    </button>
+  </div>
+</nav>
+
+<header class="hud">
+  <a class="brand ember" href="#summit" data-go="summit">Дмитро Чекалюк</a>
+  <p class="count" aria-hidden="true"><span class="now">01</span><span class="of"> / 06</span></p>
+  <nav class="rail" aria-label="Розділи">
+    <ol>
+      <li><button type="button" data-go="summit" aria-current="step"><i class="pip" aria-hidden="true">ᛟ</i><span class="name">Хто я</span></button></li>
+      <li><button type="button" data-go="stones"><i class="pip" aria-hidden="true">ᚱ</i><span class="name">Робота · ШІ</span></button></li>
+      <li><button type="button" data-go="tower"><i class="pip" aria-hidden="true">ᛏ</i><span class="name">Системи</span></button></li>
+      <li><button type="button" data-go="falls"><i class="pip" aria-hidden="true">ᛚ</i><span class="name">Ігри</span></button></li>
+      <li><button type="button" data-go="portal"><i class="pip" aria-hidden="true">ᛞ</i><span class="name">Стек</span></button></li>
+      <li><button type="button" data-go="house"><i class="pip" aria-hidden="true">ᚺ</i><span class="name">Контакти</span></button></li>
+    </ol>
+  </nav>
+  <p class="hint-next" aria-hidden="true"><span class="rune">ᛁ</span> колесо або ↓ — далі</p>
+</header>
+
+<main class="panel" id="panel">
+
+  <!-- 0 · summit -->
+  <section class="station" data-id="summit" aria-labelledby="h-summit">
+    <div class="sheet hero">
+      <p class="eyebrow"><span class="runes" aria-hidden="true">ᛞᛗᛁᛏᚱᛟ</span>Розробник · ШІ-агенти й інженерні інструменти</p>
+      <h1 id="h-summit" class="carve" tabindex="-1">Дмитро Чекалюк</h1>
+      <div class="body">
+      <p class="lede ink">Будую ШІ-агентів та інструменти для інженерів, якими щодня працюють у Kness Group, енергетичній
+        інжиніринговій компанії. У вільний час доводжу до релізу складне: ігри 2000-х у браузері, шифрований пульт
+        для ПК, моди.</p>
+      <ul class="stats" role="list">
+        <li class="ink"><strong class="num leaf" style="--n:0">≈600</strong><span>працівників щодня користуються моєю платформою ШІ-агентів</span></li>
+        <li class="ink"><strong class="num leaf" style="--n:1">4&nbsp;год&nbsp;→&nbsp;2&nbsp;хв</strong><span>збирання розрахункового тому підстанції</span></li>
+        <li class="ink"><strong class="num leaf" style="--n:2">5&nbsp;ігор</strong><span>класика 2000-х запускається в браузері через рекомпіляцію x86 → WebAssembly</span></li>
+      </ul>
+      <div class="actions">
+        <button class="btn primary" type="button" data-go="stones"><span>Проєкти</span></button>
+        <button class="btn ghost" type="button" data-go="house"><span>Резюме</span></button>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1 · stones -->
+  <section class="station" data-id="stones" aria-labelledby="h-stones">
+    <div class="sheet">
+      <p class="eyebrow"><span class="runes" aria-hidden="true">ᚱᚢᚾᛁᚱ</span>Робота · Kness Group · з 2025</p>
+      <h2 id="h-stones" class="carve" tabindex="-1">ШІ в процесах інженерної компанії</h2>
+      <div class="body">
+      <p class="lede ink">Не демо, а інструменти, якими люди користуються щодня: від корпоративного чату до розрахунків
+        ліній електропередачі. Більшість — мої від архітектури до продакшну.</p>
+      <ul class="cards" role="list">
+        <li class="card ink"><strong class="num leaf" style="--n:0">≈600</strong><h3 class="ct thaw">Платформа ШІ-агентів</h3>
+          <p>Широкий API над корпоративним чатом: агенти, вбудовані в процеси компанії. 14 місяців у продакшні.</p>
+          <p class="stack">Node.js · Claude / Gemini / GPT</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:1">≈50</strong><h3 class="ct thaw">Планування замість Jira</h3>
+          <p>Дошка для 4 відділів з двобічною синхронізацією з корпоративною ERP, підписані вебхуки, ≈160 тестів.</p>
+          <p class="stack">Python / FastAPI · PostgreSQL · Docker</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:2">4&nbsp;год&nbsp;→&nbsp;2&nbsp;хв</strong><h3 class="ct thaw">Розрахункові томи</h3>
+          <p>Том підстанції за стандартами збирається сам; нові шаблони інженери додають без мене.</p>
+          <p class="stack">Python · Google Sheets як рушій формул</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:3">дні&nbsp;→&nbsp;1&nbsp;клік</strong><h3 class="ct thaw">Лінії електропередачі</h3>
+          <p>Розрахунок провисання проводів (≈15 інженерів) і плагін AutoCAD, що будує профіль траси з опорами й
+            лініями провисання (≈10 проєктувальників).</p>
+          <p class="stack">JavaScript · C# / .NET</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:4">≈100</strong><h3 class="ct thaw">Дослідницький помічник</h3>
+          <p>Мультиагентна система: висуває гіпотези, влаштовує їм турнір (Elo) і показує кожен крок міркувань;
+            режими швидкої й глибокої відповіді.</p></li>
+      </ul>
+      <p class="more ink"><span class="more-label">Ще</span> нотатки й задачі після кожної зустрічі · пошук цін (запит на
+        300 позицій → один Excel) · агенти всередині ERP · ШІ-функції корпоративного бота · хакатон з ШІ для школярів
+        (публічний сайт)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · tower -->
+  <section class="station" data-id="tower" aria-labelledby="h-tower">
+    <div class="sheet">
+      <p class="eyebrow"><span class="runes" aria-hidden="true">ᛊᛁᛊᛏ</span>Власні проєкти · системне програмування</p>
+      <h2 id="h-tower" class="carve" tabindex="-1">Складне, доведене до релізу</h2>
+      <div class="body">
+      <p class="lede ink">Рекомпіляція, шифрування, мережі, залізо. Проєктую систему, ставлю задачі ШІ-агентам там, де
+        одна людина не впоралася б, перевіряю й випускаю — і можу пояснити будь-який рядок.</p>
+      <ul class="cards" role="list">
+        <li class="card ink"><strong class="num leaf" style="--n:0">5&nbsp;ігор</strong><h3 class="ct thaw">NFS у браузері</h3>
+          <p>Класичні гонки 2000-х у Chrome і на телефоні: статичний переклад x86 → C → WebAssembly, Direct3D 9 на
+            WebGPU, сервер на Rust. 617 комітів за місяць.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:1">57&nbsp;тис.&nbsp;рядків</strong><h3 class="ct thaw">Kermo</h3>
+          <p>Пульт для ПК у телефоні: Rust, наскрізне шифрування Noise, P2P через QUIC, Windows і Android, ≈316 тестів,
+            108 завантажень релізів.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:2">55&nbsp;мов</strong><h3 class="ct thaw">Silica</h3>
+          <p>Відкрита програма для Windows про залізо й стабільність; SMART читає напряму з диска.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:3">≈2500&nbsp;тестів</strong><h3 class="ct thaw">Панель домашнього сервера</h3>
+          <p>FastAPI і SvelteKit, вхід за passkey, ШІ-агенти з білим списком дій.</p></li>
+      </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · falls -->
+  <section class="station" data-id="falls" aria-labelledby="h-falls">
+    <div class="sheet">
+      <p class="eyebrow"><span class="runes" aria-hidden="true">ᛚᛖᛁᚲ</span>Власні проєкти · ігри, моди, залізо</p>
+      <h2 id="h-falls" class="carve" tabindex="-1">Ігри, доведені до гравця</h2>
+      <div class="body">
+      <p class="lede ink">Почав з Unity й гейм-джемів — і досі роблю ігри: моди з релізами, ШІ, що вчиться їздити,
+        картриджі для ПК.</p>
+      <ul class="cards" role="list">
+        <li class="card ink"><strong class="num leaf" style="--n:0">112&nbsp;заклять</strong><h3 class="ct thaw">Leyfall</h3>
+          <p>Магічний мод для Minecraft: сім шкіл магії, сюжет із трьома фіналами, 690 тестів. Бета, скоро на CurseForge.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:1">PPO</strong><h3 class="ct thaw">ai_racing</h3>
+          <p>ШІ сам вчиться проходити трасу, яку гра щоразу генерує заново.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:2">1&nbsp;дотик</strong><h3 class="ct thaw">NFC-Console</h3>
+          <p>Кладеш картридж на зчитувач — гра зі Steam запускається. Власна прошивка Raspberry Pi Pico.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:3">10&nbsp;релізів</strong><h3 class="ct thaw">QuickStack</h3>
+          <p>Закінчений мод на CurseForge: Fabric і NeoForge, 26 мов.</p></li>
+        <li class="card ink"><strong class="num leaf" style="--n:4">7&nbsp;/&nbsp;163 · 3&nbsp;/&nbsp;46</strong><h3 class="ct thaw">Гейм-джеми</h3>
+          <p>Капітан команди: Global Game Jam 2025 — 7 місце з ≈163 учасників; червневий джем 2025 — 3 місце з 46.</p></li>
+      </ul>
+      <p class="links ink"><a class="ember" href="https://github.com/ifoxp" rel="noopener" target="_blank">GitHub</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · portal -->
+  <section class="station" data-id="portal" aria-labelledby="h-portal">
+    <div class="sheet">
+      <p class="eyebrow"><span class="runes" aria-hidden="true">ᛋᛏᛖᚲ</span>Як я працюю</p>
+      <h2 id="h-portal" class="carve" tabindex="-1">Стек</h2>
+      <div class="body">
+      <dl class="stack-list">
+        <div class="ink"><dt>Мови</dt><dd>Python · TypeScript / JavaScript · Rust · C# · C · Java</dd></div>
+        <div class="ink"><dt>Бекенд і веб</dt><dd>FastAPI · Node.js / Express · SvelteKit · PostgreSQL · Docker · CI</dd></div>
+        <div class="ink"><dt>Системне</dt><dd>WebAssembly · WebGPU · QUIC · Noise · Tauri · .NET / AutoCAD API</dd></div>
+        <div class="ink"><dt>ШІ</dt><dd>Claude · Gemini · GPT · мультиагентні системи · агенти з інструментами</dd></div>
+        <div class="ink"><dt>Ще</dt><dd>Blender (цей світ зібрано скриптами), Unity, моди для Minecraft</dd></div>
+      </dl>
+      <p class="edu ink">Освіта — ВНТУ, Інженерія програмного забезпечення, бакалавр.</p>
+      <div class="actions ink">
+        <a class="btn primary portal-btn" href="portal/index.html"><span><b>Увійти в портал</b><small>Усі проєкти →</small></span></a>
+        <button class="btn ghost" type="button" data-go="house"><span>Далі</span></button>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · house -->
+  <section class="station" data-id="house" aria-labelledby="h-house">
+    <div class="sheet">
+      <p class="eyebrow"><span class="runes" aria-hidden="true">ᚺᚢᛋ</span>Контакти</p>
+      <h2 id="h-house" class="carve" tabindex="-1">Відкритий до пропозицій</h2>
+      <div class="body">
+      <p class="lede ink">Працюю в Kness Group і відкритий до цікавих проєктів, підробітку й пропозицій. Напишіть — відповім.</p>
+      <ul class="contacts cards" role="list">
+        <li class="contact ink"><span class="k">Пошта</span>
+          <a class="v ember thaw" href="mailto:ifoxps@gmail.com">ifoxps@gmail.com</a>
+          <button class="btn copy" type="button" data-copy="ifoxps@gmail.com"><span class="l1">Скопіювати</span><span class="l2" aria-hidden="true">Скопійовано</span></button></li>
+        <li class="contact ink"><span class="k">Телефони</span>
+          <span class="v"><a class="ember thaw" href="tel:+380632761594">063 276 15 94</a> · <a class="ember thaw" href="tel:+380996125823">099 612 58 23</a></span></li>
+        <li class="contact ink"><span class="k">GitHub</span>
+          <a class="v ember thaw" href="https://github.com/ifoxp" rel="noopener" target="_blank">github.com/ifoxp</a></li>
+        <li class="contact ink"><span class="k">Резюме</span>
+          <a class="v soon" aria-disabled="true" title="PDF додасть власник">PDF</a></li>
+      </ul>
+      <p class="hobby ink">Хобі: гітара, книжки, шахи, відеомонтаж</p>
+      <p class="sr" role="status" id="copy-status"></p>
+      </div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

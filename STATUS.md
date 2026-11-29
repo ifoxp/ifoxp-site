@@ -831,3 +831,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   later: the rune stones should show they can be hovered. The 900-frame flight is NOT needed now: first place the
   stations and make the text, its placement and its animations FINAL. Text animation style: Midgard / God of War;
   research it (agents allowed); animations must never move other text (no reflow on hover: transforms/opacity only).
+- TEST BUILD (2026-11-29): spikes/film/ (page by an agent: final texts v2, TEXT-MOTION A1/A3/A5/A6/A7/A8/A9/A11/A12,
+  wheel scrolls the panel then hops, hub jumps via the summit, HUD + rail, minimap, hotspots, copy email; zero layout
+  shift checked) + stations.py (6 stations, place framed right; minimap and spots exported) + 18 hop clips rendered
+  in Cycles 8 spp 960x540 with persistent data (2.5 s a frame; Eevee re-synced 8000 objects: 55 s) on the simplified
+  world; padsmooth.py levelled the pits round the portal and the stones (pad eased out over 26 m); lite.py ->
+  out/s5/stage5_lite.blend (only ground + buildings: opens in ~27 s). Published on the site artifact v12.
+  Known: the summit still is the real frame 900 while the hops start from the simplified world (a jump at the summit).

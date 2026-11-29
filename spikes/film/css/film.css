@@ -1,0 +1,372 @@
+/* The film page: stations over a full-bleed frame, text panel on the left, places on the right.
+   Text motion follows docs/TEXT-MOTION.md. Hard rule: motion never moves other text — only transform, opacity,
+   filter, clip-path, mask, colours, text-shadow and absolutely positioned pseudo-elements are animated. */
+
+/* ============ 1. Tokens + fonts ============ */
+:root {
+  color-scheme: dark;
+  --f-carve: "Cormorant", Georgia, serif;  --f-label: "Alegreya SC", serif;
+  --f-body: "Onest", system-ui, sans-serif; --f-rune: "Noto Sans Runic", "Segoe UI Historic", sans-serif;
+  --fs-hero: clamp(44px, min(6.5vw, 9.4svh), 92px); --fs-h2: clamp(32px, 4.2vw, 54px);
+  --fs-num: clamp(28px, 2.6vw, 36px);
+  --fs-label: 13px; --ls-label: .12em; --fs-body: 16px; --fs-card: 15px; --fs-small: 13.5px;
+  --bone: #ece6da; --bone-dim: #b9b2a5;
+  --frost: #bcd3e6; --frost-deep: #6f8ba3;
+  --rune: #8fd0ff;
+  --gold: #ffc46b; --gold-deep: #b8873a; --ember: #ff8a3d; --ember-hot: #ffe2a8;
+  --char: rgb(10 13 18 / .62); --edge: rgb(188 211 230 / .16);
+  --lift: 0 1px 2px rgb(0 0 0 / .65), 0 0 18px rgb(0 0 0 / .35);
+  --ease-carve: cubic-bezier(.2, .7, .1, 1); --ease-out: cubic-bezier(.25, 1, .5, 1);
+  --ease-in: cubic-bezier(.5, 0, .75, 0);    --ease-breathe: cubic-bezier(.45, 0, .55, 1);
+  --ease-land: cubic-bezier(.16, 1, .3, 1);
+  --t-tap: 120ms; --t-hover: 280ms; --t-cool: 900ms; --t-carve: 900ms; --t-settle: 1400ms;
+  --bg: #080b10;
+  --ar: 1.7778;          /* frame aspect; js/main.js updates it from the still */
+  --opx: .5; --opy: .5;  /* frame object-position (fractions), shared by the stills and the places stage */
+  --panel-w: min(40vw, 600px);
+  --frost-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* --reveal inherits so the chisel line (h::after) can ride the carve edge */
+@property --heat   { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --reveal { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+html[lang="uk"] { text-wrap: pretty; }
+h1, h2 { text-wrap: balance; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+html.js, html.js body { overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; background: var(--bg); color: var(--bone); font: 400 var(--fs-body)/1.6 var(--f-body); -webkit-font-smoothing: antialiased; }
+a, button { color: inherit; font: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ============ 2. The frame ============ */
+.frame-box { position: fixed; inset: 0; }
+.film { z-index: 0; overflow: hidden; background: #0b0f14; }
+.film .still, .film .clip {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  object-position: calc(var(--opx) * 100%) calc(var(--opy) * 100%); opacity: 0;
+}
+.film .still { transition: opacity var(--fade, 600ms) ease, transform var(--fade, 600ms) var(--ease-out); }
+.film .still.on { opacity: 1; }
+.film .still.pre { transition: none; opacity: 0; transform: scale(1.045); }   /* incoming starts a touch closer */
+.film .still.out { opacity: 0; transform: scale(1.07); }                     /* outgoing: we fly into it */
+.film .still.cut { transition: none; }
+.film .clip { z-index: 1; }
+.film .clip.on { opacity: 1; }
+.scrim { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(6 9 13 / .72) 0%, rgb(6 9 13 / .42) calc(var(--panel-w) + 2vw), rgb(6 9 13 / 0) calc(var(--panel-w) + 22vw)),
+    linear-gradient(180deg, rgb(6 9 13 / .5), rgb(6 9 13 / 0) 120px); }
+html.flying .scrim { opacity: .75; transition: opacity .4s; }
+
+/* Places stage = the frame's covered box. Same cover maths as object-fit: cover, done with container units:
+   the stage is exactly where the image is drawn, so place fractions (x, y) stay on their places at any aspect. */
+.places { z-index: 6; container-type: size; pointer-events: none; }
+.stage {
+  position: absolute;
+  --w: max(100cqw, 100cqh * var(--ar)); --h: max(100cqh, 100cqw / var(--ar));
+  width: var(--w); height: var(--h);
+  left: 0; top: 0;   /* placed by transform, so a phone re-aim never counts as a layout shift */
+  transform: translate(calc((100cqw - var(--w)) * var(--opx)), calc((100cqh - var(--h)) * var(--opy)));
+}
+.marker, .hot {
+  position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); translate: -50% -50%;
+  pointer-events: auto; visibility: hidden; opacity: 0; transition: opacity .5s ease, visibility 0s .5s;
+  color: var(--bone); text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.marker.here, .hot.here { visibility: visible; opacity: 1; transition: opacity .6s ease .25s, visibility 0s; }
+.marker:focus-visible, .hot:focus-visible { outline: none; }
+.marker:focus-visible .ring, .hot:focus-visible .ring { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+/* ============ A8 · Rune marker (summit minimap) ============ */
+.marker { width: 64px; height: 64px; display: grid; place-items: center; }
+.ring { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid rgb(143 208 255 / .55); background: radial-gradient(rgb(8 14 22 / .55), rgb(8 14 22 / .2));
+  box-shadow: 0 0 14px rgb(143 208 255 / .25), inset 0 0 8px rgb(143 208 255 / .2);
+  transform: scale(.7); transition: transform .22s var(--ease-out), border-color .3s, box-shadow .3s; }
+.glyph { font: 400 17px/1 var(--f-rune); color: var(--rune); text-shadow: 0 0 10px var(--rune);
+  animation: breathe 3.2s var(--ease-breathe) calc(var(--k, 0) * -0.8s) infinite alternate; transition: color .3s, text-shadow .3s; }
+@keyframes breathe { from { opacity: .55; } to { opacity: 1; } }
+.label { position: absolute; top: 100%; left: 50%; translate: -50% 8px; white-space: nowrap; pointer-events: none;
+  display: grid; justify-items: center; gap: 2px; padding: 6px 12px 7px; border-radius: 3px;
+  background: rgb(8 11 16 / .78); border: 1px solid var(--edge);
+  clip-path: inset(0 50%); opacity: 0; transition: clip-path .2s var(--ease-in), opacity .2s; }
+.label .name { font: 500 var(--fs-label)/1.2 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); text-shadow: var(--lift); }
+.label .hint { font: 400 12.5px/1.3 var(--f-body); color: var(--bone-dim); }
+.marker::after, .hot::after { content: ""; position: absolute; left: 50%; top: calc(50% + 17px); width: 1px; height: 15px;
+  background: linear-gradient(var(--gold), rgb(255 196 107 / 0)); transform: scaleY(0); transform-origin: top;
+  transition: transform .2s var(--ease-in); }
+:is(.marker, .hot):is(:hover, :focus-visible) .ring { transform: scale(1); border-color: var(--gold);
+  box-shadow: 0 0 22px rgb(255 138 61 / .55), inset 0 0 10px rgb(255 196 107 / .35); }
+:is(.marker, .hot):is(:hover, :focus-visible) .glyph { color: var(--gold); text-shadow: 0 0 12px var(--ember); animation-play-state: paused; opacity: 1; }
+:is(.marker, .hot):is(:hover, :focus-visible) .label { clip-path: inset(0 0); opacity: 1; transition: clip-path .3s var(--ease-out), opacity .15s; }
+:is(.marker, .hot):is(:hover, :focus-visible)::after { transform: scaleY(1); transition: transform .3s var(--ease-out); }
+/* rail ↔ marker: hovering a section in the HUD rail lights its place on the summit (CSS only) */
+body:has(.rail [data-go="stones"]:is(:hover, :focus-visible)) .marker[data-go="stones"] .ring,
+body:has(.rail [data-go="tower"]:is(:hover, :focus-visible)) .marker[data-go="tower"] .ring,
+body:has(.rail [data-go="falls"]:is(:hover, :focus-visible)) .marker[data-go="falls"] .ring,
+body:has(.rail [data-go="portal"]:is(:hover, :focus-visible)) .marker[data-go="portal"] .ring,
+body:has(.rail [data-go="house"]:is(:hover, :focus-visible)) .marker[data-go="house"] .ring { transform: scale(1); border-color: var(--gold); box-shadow: 0 0 22px rgb(255 138 61 / .55); }
+body:has(.rail [data-go="stones"]:is(:hover, :focus-visible)) .marker[data-go="stones"] .glyph,
+body:has(.rail [data-go="tower"]:is(:hover, :focus-visible)) .marker[data-go="tower"] .glyph,
+body:has(.rail [data-go="falls"]:is(:hover, :focus-visible)) .marker[data-go="falls"] .glyph,
+body:has(.rail [data-go="portal"]:is(:hover, :focus-visible)) .marker[data-go="portal"] .glyph,
+body:has(.rail [data-go="house"]:is(:hover, :focus-visible)) .marker[data-go="house"] .glyph { color: var(--gold); text-shadow: 0 0 12px var(--ember); }
+body:has(.rail [data-go="stones"]:is(:hover, :focus-visible)) .marker[data-go="stones"] .label,
+body:has(.rail [data-go="tower"]:is(:hover, :focus-visible)) .marker[data-go="tower"] .label,
+body:has(.rail [data-go="falls"]:is(:hover, :focus-visible)) .marker[data-go="falls"] .label,
+body:has(.rail [data-go="portal"]:is(:hover, :focus-visible)) .marker[data-go="portal"] .label,
+body:has(.rail [data-go="house"]:is(:hover, :focus-visible)) .marker[data-go="house"] .label { clip-path: inset(0 0); opacity: 1; }
+
+/* ============ §4 · Hotspots: places in their own station frame ============ */
+.hot { width: clamp(96px, 14vmin, 180px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; }
+.hot .glow { position: absolute; inset: -40%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgb(255 170 90 / .55), rgb(255 138 61 / .18) 55%, rgb(255 138 61 / 0));
+  opacity: 0; transition: opacity .3s var(--ease-out); }
+.hot .ring { z-index: 1; }
+.hot .label { top: calc(50% + 40px); }
+.hot::after { top: calc(50% + 17px); height: 20px; }
+.hot.here .ring { animation: flare 1.2s var(--ease-out) .5s 1 both; }          /* teaches the gesture once */
+@keyframes flare { 0% { transform: scale(.7); } 35% { transform: scale(1.25); border-color: var(--gold);
+  box-shadow: 0 0 30px rgb(255 138 61 / .7); } 100% { transform: scale(.7); } }
+.hot:is(:hover, :focus-visible) .glow { opacity: .55; }
+.hot:is(:hover, :focus-visible) .ring { animation: none; }
+/* two-way link with the panel, CSS only */
+body:has(.station.here .card:is(:hover, :focus-within)) .hot.here .glow { opacity: .55; }
+body:has(.station.here .card:is(:hover, :focus-within)) .hot.here .ring { transform: scale(1); border-color: var(--gold); }
+body:has(.station.here .card:is(:hover, :focus-within)) .hot.here .glyph { color: var(--gold); text-shadow: 0 0 12px var(--ember); }
+body:has(.hot.here:is(:hover, :focus-visible)) .station.here :is(.card, .contact) { --heat: 1; border-color: rgb(255 196 107 / .38); }
+
+/* ============ 3. HUD: brand, counter, rail ============ */
+.hud { position: fixed; z-index: 7; inset: 0 0 auto; height: 0; }
+.brand { position: absolute; left: max(28px, env(safe-area-inset-left)); top: calc(22px + env(safe-area-inset-top, 0px));
+  font: 500 var(--fs-label)/1 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); text-decoration: none; text-shadow: var(--lift); }
+.count { position: absolute; margin: 0; right: max(28px, env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top, 0px));
+  font: 600 22px/1 var(--f-carve); font-variant-numeric: lining-nums tabular-nums; color: var(--bone); text-shadow: var(--lift); }
+.count .of { color: var(--bone-dim); font-size: 15px; }
+.count .now { display: inline-block; }
+html.arrived .count .now { animation: forge-sm .9s var(--ease-out) both; }
+@keyframes forge-sm { from { color: var(--ember-hot); text-shadow: 0 0 14px var(--ember); filter: blur(1.5px); } }
+.rail { position: fixed; right: max(22px, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; }
+.rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rail button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
+.rail .pip { font: 400 15px/1 var(--f-rune); font-style: normal; color: rgb(188 211 230 / .72); text-shadow: var(--lift);
+  transition: color .28s, text-shadow .28s, transform .22s var(--ease-out); }
+.rail .name { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; white-space: nowrap;
+  font: 500 var(--fs-label)/1 var(--f-label); letter-spacing: var(--ls-label); color: var(--bone);
+  padding: 6px 10px; border-radius: 3px; background: rgb(8 11 16 / .72); border: 1px solid var(--edge);
+  clip-path: inset(0 0 0 100%); opacity: 0; transition: clip-path .2s var(--ease-in), opacity .2s; pointer-events: none; }
+.rail button:is(:hover, :focus-visible) .name { clip-path: inset(0); opacity: 1; transition: clip-path .3s var(--ease-out), opacity .15s; }
+.rail button:is(:hover, :focus-visible) .pip { color: var(--gold); text-shadow: 0 0 10px var(--ember); transform: scale(1.2); }
+.rail button[aria-current="step"] .pip { color: var(--rune); text-shadow: 0 0 10px var(--rune); transform: scale(1.25); }
+.rail button:focus-visible { outline-offset: 0; }
+.hint-next { position: absolute; margin: 0; right: max(28px, env(safe-area-inset-right)); top: calc(100svh - 44px - env(safe-area-inset-bottom, 0px));
+  font: 500 12px/1 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); text-shadow: var(--lift);
+  opacity: 0; transition: opacity .6s; pointer-events: none; }
+.hint-next .rune { font-family: var(--f-rune); color: var(--rune); margin-right: 6px; }
+html[data-at="summit"] .hint-next { opacity: .8; transition-delay: 1.6s; }
+
+/* ============ 4. Panel + stations ============ */
+.panel { position: fixed; z-index: 5; left: max(24px, 2.4vw, env(safe-area-inset-left)); top: 64px; bottom: 20px; width: var(--panel-w); }
+.station { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  scrollbar-color: rgb(188 211 230 / .25) transparent; display: flex; flex-direction: column; padding-block: 28px;
+  mask: linear-gradient(#0000, #000 28px, #000 calc(100% - 28px), #0000); visibility: hidden; }
+.station.here, .station.leaving { visibility: visible; }
+html.js:not(.ready) :is(.station, .hud, .places) { visibility: hidden; }   /* wait for the fonts: a font swap would shift the text */
+.sheet { margin-block: auto; padding: clamp(22px, 2.6vw, 38px) clamp(22px, 2.6vw, 40px);
+  background: linear-gradient(180deg, rgb(12 16 22 / .8), rgb(9 12 17 / .72)); border: 1px solid var(--edge);
+  border-radius: 4px; box-shadow: 0 24px 60px rgb(0 0 0 / .35), inset 0 1px 0 rgb(236 230 218 / .05); opacity: 0; }
+.sheet.hero { padding-block: clamp(20px, 3.4svh, 34px); background: linear-gradient(180deg, rgb(12 16 22 / .66), rgb(9 12 17 / .5)); }
+
+/* arrival (text only at rest): the sheet lands, its contents un-blur (s1spa timing) */
+.station.here .sheet { opacity: 1; animation: land .9s var(--ease-land) both; }
+.station.here .sheet > * { animation: unblur .9s var(--ease-land) both; }
+@keyframes land { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; } }
+@keyframes unblur { from { filter: blur(8px); } }
+/* A11 · Frost-over: leaving cools and drifts up, half the entry time */
+.station.leaving .sheet { opacity: 1; animation: frost-over .45s var(--ease-in) both; }
+.station.leaving .sheet > * { animation: frost-blur .45s var(--ease-in) both; }
+@keyframes frost-over { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes frost-blur { to { filter: blur(4px) saturate(.4) hue-rotate(-10deg) brightness(.85); } }
+
+.eyebrow { margin: 0 0 14px; font: 500 var(--fs-label)/1.4 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); text-transform: lowercase; }
+.eyebrow .runes { display: block; margin-bottom: 8px; font: 400 14px/1 var(--f-rune); letter-spacing: .4em; color: var(--rune); opacity: .7; text-shadow: 0 0 8px rgb(143 208 255 / .5); }
+h1, h2 { margin: 0 0 18px; font-family: var(--f-carve); text-transform: uppercase; letter-spacing: .02em; line-height: 1.02;
+  color: var(--bone); text-shadow: var(--lift); }
+h1 { font-size: var(--fs-hero); font-weight: 650; }
+h2 { font-size: var(--fs-h2); font-weight: 600; }
+.lede { margin: 0 0 22px; color: var(--bone); max-width: 62ch; }
+
+/* ============ A1 · Shrine carve (title on arrival) ============ */
+.carve { position: relative; --reveal: 106%; padding-block: .16em; margin-top: -.16em;
+  -webkit-mask: linear-gradient(90deg, #000 calc(var(--reveal) - 6%), #0000 var(--reveal)) 0 0 / 100% 100% no-repeat;
+  mask: linear-gradient(90deg, #000 calc(var(--reveal) - 6%), #0000 var(--reveal)) 0 0 / 100% 100% no-repeat; }
+.carve::after { content: ""; position: absolute; inset-block: 8%; left: 0; width: 100%; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, #0000 calc(var(--reveal) - 7% - 2px), var(--ember-hot) calc(var(--reveal) - 7% - 2px),
+    var(--ember-hot) calc(var(--reveal) - 7%), #0000 calc(var(--reveal) - 7%));
+  filter: drop-shadow(0 0 6px var(--ember)); }
+.station.here .carve { animation: carve var(--t-carve) var(--ease-carve) .15s both; }
+.station.here .carve::after { animation: chisel var(--t-carve) linear .15s both; }
+@keyframes carve { from { --reveal: 0%; } to { --reveal: 106%; } }
+@keyframes chisel { 0% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ============ Hero stats + cards ============ */
+.stats { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 18px; row-gap: 10px; }
+.stats li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline;
+  padding-top: 12px; border-top: 1px solid var(--edge); }
+.stats li span { font-size: var(--fs-card); color: var(--bone-dim); line-height: 1.45; }
+.num { display: block; font: 700 var(--fs-num)/1.05 var(--f-carve); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+
+.cards { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 12px; }
+.card { position: relative; padding: 16px 18px 16px; border: 1px solid var(--edge); border-radius: 3px;
+  background: linear-gradient(180deg, rgb(236 230 218 / .035), rgb(236 230 218 / 0));
+  transition: border-color var(--t-cool) var(--ease-out), --heat var(--t-cool) var(--ease-out); }
+.card .num { margin-bottom: 6px; }
+.card p { margin: 6px 0 0; font-size: var(--fs-card); line-height: 1.55; color: var(--bone-dim); }
+.card .stack { font-size: var(--fs-small); color: var(--frost-deep); }
+.ct { margin: 0; font: 600 17px/1.3 var(--f-body); }
+.card:is(:hover, :focus-within) { --heat: 1; border-color: rgb(255 196 107 / .38); transition-duration: var(--t-hover); }
+.more { font-size: var(--fs-small); color: var(--bone-dim); line-height: 1.6; margin: 0; }
+.more-label, .stack-list dt, .contact .k { font: 500 var(--fs-label)/1.4 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); margin-right: 8px; }
+.links { margin: 6px 0 0; font: 500 var(--fs-label)/1 var(--f-label); letter-spacing: var(--ls-label); }
+.links a { text-decoration: none; color: var(--frost); }
+
+/* ============ A12 · Gold leaf ============ */
+.leaf { background: linear-gradient(100deg, var(--gold-deep), var(--gold) 45%, var(--ember-hot) 50%, var(--gold) 55%, var(--gold-deep)) 0 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; transition: background-position .7s var(--ease-out); }
+:is(.card, .stats li):is(:hover, :focus-within) .leaf { background-position: 100% 0; }
+
+/* ============ A6 · Forged number (arrival) ============ */
+.station.here .num { animation: forge var(--t-settle) var(--ease-out) calc(1.05s + var(--n, 0) * 120ms) both; }
+@keyframes forge { from { color: var(--ember-hot); filter: blur(3px); text-shadow: 0 0 24px var(--ember), 0 0 4px #fff; } }
+
+/* ============ A3 · Rime and thaw ============ */
+.thaw { position: relative; color: color-mix(in oklab, var(--bone), var(--gold) calc(var(--heat) * 100%));
+  transition: --heat var(--t-cool) var(--ease-out); }
+.thaw[data-text]::before { content: attr(data-text); position: absolute; inset: 0; color: var(--frost); pointer-events: none;
+  -webkit-mask: var(--frost-noise) 0 0 / 180px; mask: var(--frost-noise) 0 0 / 180px; opacity: calc(.45 * (1 - var(--heat))); }
+.thaw:is(:hover, :focus-visible) { --heat: 1; transition-duration: var(--t-hover); }
+a.thaw { display: inline-block; }
+
+/* ============ A5 · Chain ember ============ */
+a.ember, .btn.ghost { position: relative; text-decoration: none; }
+a.ember::after, .btn.ghost::after { content: ""; position: absolute; inset-inline: 0; bottom: -.12em; height: 1.5px;
+  background: linear-gradient(90deg, var(--ember), var(--ember-hot)); transform: scaleX(0); transform-origin: right;
+  transition: transform .38s var(--ease-in); pointer-events: none; }
+a.ember:is(:hover, :focus-visible)::after, .btn.ghost:is(:hover, :focus-visible)::after { transform: scaleX(1); transform-origin: left; transition-duration: .26s; }
+.btn.ghost::after { inset-inline: 18px; bottom: 9px; }
+.brand::after { bottom: -5px; }
+
+/* ============ A9 · Forge spark (buttons) ============ */
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+.btn { display: inline-grid; position: relative; align-items: center; justify-items: center; min-height: 46px; padding: 0 22px;
+  border-radius: 3px; font: 600 15px/1.2 var(--f-body); text-decoration: none; isolation: isolate;
+  transition: transform var(--t-tap) var(--ease-out), background-position .6s var(--ease-out), box-shadow .3s, border-color .3s, color .3s; }
+.btn > span { grid-area: 1 / 1; transition: opacity .2s, transform .2s; }
+.btn:active { transform: scale(.98); }
+.btn.primary { color: #1b1206;
+  background: linear-gradient(100deg, var(--gold) 40%, var(--ember-hot) 50%, var(--gold) 60%) 0 0 / 250% 100%;
+  box-shadow: 0 0 0 1px rgb(184 135 58 / .8), 0 8px 24px rgb(0 0 0 / .35); }
+.btn.primary:is(:hover, :focus-visible) { background-position: 100% 0; box-shadow: 0 0 0 1px var(--gold), inset 0 -8px 18px rgb(255 138 61 / .45), 0 8px 28px rgb(255 138 61 / .25); }
+.btn.ghost { border: 1px solid var(--edge); color: var(--bone); background: rgb(8 11 16 / .35); }
+.btn.ghost:is(:hover, :focus-visible) { border-color: rgb(255 196 107 / .45); color: var(--gold); }
+.portal-btn { padding: 8px 24px; }
+.portal-btn b { display: block; font-weight: 650; }
+.portal-btn small { display: block; font: 500 12px/1.2 var(--f-label); letter-spacing: var(--ls-label); }
+.btn .spark { position: absolute; z-index: -1; left: var(--sx); bottom: 70%; width: 3px; height: 3px; border-radius: 50%;
+  background: var(--ember-hot); box-shadow: 0 0 6px 1px var(--ember); opacity: 0; pointer-events: none;
+  animation: rise calc(.7s + var(--s) * .1s) var(--ease-out) calc(var(--s) * 140ms) infinite paused; }
+@keyframes rise { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 4px), -34px) scale(.4); } }
+@media (pointer: fine) { .btn.primary:hover .spark { animation-play-state: running; } }
+/* «Скопійовано»: two labels in one grid cell, cross-faded — the button never resizes */
+.btn.copy { min-height: 34px; padding: 0 12px; font: 500 var(--fs-small)/1.2 var(--f-body); border: 1px solid var(--edge); color: var(--frost); }
+.btn.copy:is(:hover, :focus-visible) { color: var(--gold); border-color: rgb(255 196 107 / .45); }
+.btn.copy .l2 { opacity: 0; transform: translateY(4px); color: var(--gold); }
+.btn.copy[data-copied] .l1 { opacity: 0; transform: translateY(-4px); }
+.btn.copy[data-copied] .l2 { opacity: 1; transform: none; }
+
+/* ============ Portal + house ============ */
+.stack-list { margin: 0 0 18px; display: grid; gap: 10px; }
+.stack-list div { padding-top: 10px; border-top: 1px solid var(--edge); }
+.stack-list dt { display: block; margin-bottom: 2px; }
+.stack-list dd { margin: 0; font-size: var(--fs-card); }
+.edu { margin: 0 0 20px; font-size: var(--fs-small); color: var(--bone-dim); }
+.contacts { gap: 0; }
+.contact { display: grid; grid-template-columns: 6.5em 1fr auto; align-items: center; gap: 4px 12px; padding: 12px 2px;
+  border-top: 1px solid var(--edge); transition: border-color var(--t-cool); }
+.contact .v { font-size: var(--fs-body); }
+.contact .v a, a.v { text-decoration: none; color: inherit; }
+.soon { color: var(--bone-dim); cursor: not-allowed; }
+.hobby { margin: 14px 0 0; font-size: var(--fs-small); color: var(--bone-dim); }
+
+/* ============ A7 · Ink settle (scroll-driven, inside the panel) ============ */
+@supports (animation-timeline: view()) {
+  .station .ink { animation: ink linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+}
+@keyframes ink { from { opacity: 0; transform: translateY(12px); filter: blur(5px) sepia(.6); } }
+
+/* while flying, places and the panel are not interactive */
+html.flying .panel, html.flying .places { pointer-events: none; }
+
+/* ============ 5. Phones: the panel becomes a bottom sheet ============ */
+@media (max-width: 760px) {
+  :root { --panel-w: 100vw; --fs-hero: clamp(36px, 11vw, 52px); --fs-h2: clamp(28px, 8.4vw, 38px); }
+  .frame-box { bottom: auto; height: 46svh; }   /* the frame sits above the sheet */
+  .scrim { background: linear-gradient(180deg, rgb(6 9 13 / .55), rgb(6 9 13 / 0) 90px),
+    linear-gradient(0deg, var(--bg), rgb(8 11 16 / 0) 30%); }
+  .panel { left: 0; right: 0; width: auto; top: auto; bottom: 0; height: 55svh; }
+  .station { padding-block: 0; mask: linear-gradient(#0000, #000 20px, #000 calc(100% - 24px), #0000); }
+  .sheet { margin-block: 0 auto; border-inline: 0; border-bottom: 0; border-radius: 16px 16px 0 0;
+    padding: 22px max(20px, env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-right));
+    background: linear-gradient(180deg, rgb(12 16 22 / .9), rgb(8 11 16 / .97) 40%); min-height: 100%; }
+  .sheet.hero { padding-block: clamp(20px, 3.4svh, 34px); background: linear-gradient(180deg, rgb(12 16 22 / .88), rgb(8 11 16 / .97) 40%); }
+  .brand { display: none; }
+  .rail { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; right: auto; translate: -50% 0; }
+  .rail ol { grid-auto-flow: column; gap: 2px; padding: 3px 6px; border-radius: 999px; background: rgb(8 11 16 / .55); border: 1px solid var(--edge); }
+  .rail button { width: 38px; height: 38px; }
+  .rail .name { display: none; }
+  .count { top: calc(24px + env(safe-area-inset-top, 0px)); right: 16px; font-size: 18px; }
+  .count .of { font-size: 13px; }
+  .hint-next { display: none; }
+  .stats { grid-template-columns: 1fr; }
+  .stats li { row-gap: 2px; }
+  .contact { grid-template-columns: 1fr auto; }
+  .contact .k { grid-column: 1 / -1; }
+  .marker { width: 48px; height: 48px; }
+}
+@media (pointer: coarse) {
+  .marker .label { clip-path: inset(0); opacity: .72; }
+  .marker .label .hint { display: none; }
+  :is(.marker, .hot):is(:active, :focus-visible) .label { opacity: 1; }
+}
+
+/* ============ 6. Reduced motion ============ */
+@media (prefers-reduced-motion: reduce) {
+  .film .still, .film .still.pre, .film .still.out { transition: none; transform: none; }
+  .station.here .sheet { animation: fade .15s linear both; }
+  .station.here .sheet > *, .station.leaving .sheet > * { animation: none; }
+  .station.leaving .sheet { animation: fade-out .15s linear both; }
+  .station.here .carve, .station.here .carve::after { animation: none; }
+  .carve::after { display: none; }
+  .station.here .num, html.arrived .count .now { animation: fade .2s linear both; }
+  .station .ink { animation: none; }
+  .glyph { animation: none; opacity: .85; }
+  .hot.here .ring { animation: none; }
+  .btn .spark { display: none; }
+  .leaf { transition: none; }
+  .thaw[data-text]::before { display: none; }
+  .label, .rail .name, a.ember::after, .btn.ghost::after, .ring, .card, .thaw { transition-duration: .01ms !important; }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* ============ 7. No JS: a plain readable page over the summit still ============ */
+html.no-js .places, html.no-js .rail, html.no-js .count, html.no-js .hint-next { display: none; }
+html.no-js .panel { position: relative; inset: auto; width: auto; max-width: 720px; margin: 72px auto; padding: 0 20px; }
+html.no-js .station { position: static; visibility: visible; mask: none; overflow: visible; padding-block: 12px; }
+html.no-js .sheet { opacity: 1; }
+html.no-js .film { position: fixed; }

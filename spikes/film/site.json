@@ -1,0 +1,83 @@
+{
+ "fps": 30,
+ "order": [
+  "summit",
+  "stones",
+  "tower",
+  "falls",
+  "portal",
+  "house"
+ ],
+ "titles": {
+  "summit": "Хто я",
+  "stones": "Робота · ШІ",
+  "tower": "Системи",
+  "falls": "Ігри",
+  "portal": "Стек",
+  "house": "Контакти"
+ },
+ "minimap": {
+  "stones": [
+   0.5808,
+   0.8056
+  ],
+  "tower": [
+   0.7004,
+   0.5805
+  ],
+  "falls": [
+   0.7347,
+   0.4743
+  ],
+  "portal": [
+   0.9125,
+   0.6851
+  ],
+  "house": [
+   0.3231,
+   0.4629
+  ]
+ },
+ "spots": {
+  "stones": [
+   0.6363,
+   0.5294
+  ],
+  "tower": [
+   0.5981,
+   0.6316
+  ],
+  "falls": [
+   0.6585,
+   0.5646
+  ],
+  "portal": [
+   0.6407,
+   0.6874
+  ],
+  "house": [
+   0.6562,
+   0.4792
+  ]
+ },
+ "hops": {
+  "summit>stones": 16,
+  "stones>summit": 16,
+  "stones>tower": 16,
+  "tower>stones": 16,
+  "tower>falls": 29,
+  "falls>tower": 29,
+  "falls>portal": 18,
+  "portal>falls": 18,
+  "portal>house": 31,
+  "house>portal": 31,
+  "summit>tower": 16,
+  "tower>summit": 16,
+  "summit>falls": 31,
+  "falls>summit": 31,
+  "summit>portal": 22,
+  "portal>summit": 22,
+  "summit>house": 29,
+  "house>summit": 29
+ }
+}
