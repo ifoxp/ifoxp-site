@@ -130,9 +130,25 @@ if os.environ.get('NOVOL'):                                         # profiling:
 if os.environ.get('NOCOMP'): sc.render.use_compositing = False
 if os.environ.get('NOCLEAN') and 'clean' in sc.view_layers: atmos.dfog = lambda sc_, k: None; sc.view_layers['clean'].use = False
 sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
+PERF = set(filter(None, os.environ.get('PERF', '').split(',')))        # render economy, measured on flight frames (the owner: as good, much faster)
+if 'tex2k' in PERF: sc.render.use_simplify = True; sc.cycles.texture_limit_render = '2048'   # image textures at most 2k in the render: the scans' 4-8k ate the VRAM
+if 'adaptive' in PERF: sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = float(os.environ.get('ADAPT', .02))
+if 'nomb' in PERF: sc.render.use_motion_blur = False                    # a still has no motion to blur; the flight's own render turns it back on
+if 'cull' in PERF:                                                     # small scatter outside the view is not built at all (its shadow off-frame never shows)
+    sc.cycles.use_camera_cull = True; sc.cycles.camera_cull_margin = .15; sc.cycles.use_distance_cull = True; sc.cycles.distance_cull_margin = 40.0; n_ = 0
+    for o_ in sc.objects:
+        if o_.type in ('MESH', 'CURVE') and not o_.hide_render and max(o_.dimensions) < 6.0 and not any(a_.name.startswith('site.') and a_.name not in ('site.fill', 'site.river', 'site.rapids') for a_ in [o_] + list(o_.parent_recursive)):
+            o_.cycles.use_camera_cull = True; o_.cycles.use_distance_cull = True; n_ += 1
+    print('PERF culling', n_, 'small pieces', flush=True)
+if os.environ.get('MEMLOG'):                                           # Cycles' own memory figures, every MEMLOG seconds while it renders
+    _ml = {'t': 0.0}
+    def _mem(st):
+        if 'Peak' in st and time.time() - _ml['t'] > float(os.environ['MEMLOG']): _ml['t'] = time.time(); print('MEM', st[:220], flush=True)
+    bpy.app.handlers.render_stats.append(_mem)
 if os.environ.get('RES'): sc.render.resolution_x, sc.render.resolution_y = map(int, os.environ['RES'].split('x'))   # RES=1920x1080: the site's Full HD frame
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
-SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
+SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}
+SHOT_WHITE = sc['shot_white'].to_dict() if 'shot_white' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
     shot_name = name                                                # the flight's frames after the flash cut are the summit view settling: they take its look
@@ -144,6 +160,7 @@ for name, (p_, q_) in sc['shots'].items():
         if name in SUN or os.environ.get('NOBEAMS'): atmos.beams(sc, cam, saz, -90)   # the passes: no sun in frame, no rays
         RIG.setdefault('expo0', sc.view_settings.exposure); sc.view_settings.exposure = EXPO.get(name, RIG['expo0']) + float(os.environ.get('EXPO_SHIFT', 0)) + float(SHOT_EXPO.get(shot_name, 0.0))   # from the rig's, never the last shot's (the flash would pile up)
         so_ = bpy.data.objects.get('sun'); RIG.setdefault('energy', so_.data.energy); so_.data.energy = RIG['energy'] * SUNK.get(name, 1.0); so_.data.color = SUNRGB.get(name, atmos.SUN_COLOR); atmos.set_fill(FILLRGB.get(name, atmos.FILL_TINT))
+        for w_ in atmos.WHITE: w_.default_value = float(SHOT_WHITE.get(shot_name, 0.0))
         for b_ in atmos.SKY_BLUR: b_.default_value = (0.0, 0.0) if name in SUN else (float(os.environ.get('SKY_SOFT', 5.0)),) * 2
         bg_ = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); RIG.setdefault('sky', bg_.inputs['Strength'].default_value); bg_.inputs['Strength'].default_value = RIG['sky'] * SKYK.get(name, 1.0)
     if RIG.get('ridges'): import backdrop; cam.data.clip_end = backdrop.CLIP if name in ('summit', 'house') else RIG['clip']   # the far rings: the vistas only

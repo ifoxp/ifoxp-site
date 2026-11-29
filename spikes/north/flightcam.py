@@ -25,5 +25,10 @@ expo = np.zeros(n)
 for f in range(n):
     if UP <= f < CUT: expo[f] = STOPS * ((f - UP) / (CUT - UP)) ** 2          # the sun floods the lens as the crest drops away
     elif CUT <= f < DOWN: expo[f] = STOPS * (1 - (f - CUT) / (DOWN - CUT)) ** 2   # and clears off the settled view
-np.savez(os.path.join(base, 'flight_cam.npz'), pos=pos, quat=quat, expo=expo)
+white = np.zeros(n); W0, W1 = CUT - 8, CUT + 14                              # burnt to white over the cut: up over 8 frames, solid for 3, cleared by 14 after
+for f in range(n):
+    if W0 <= f < CUT - 1: white[f] = ((f - W0) / (CUT - 1 - W0)) ** 1.5
+    elif CUT - 1 <= f <= CUT + 1: white[f] = 1.0
+    elif CUT + 1 < f < W1: white[f] = (1 - (f - CUT - 1) / (W1 - CUT - 1)) ** 1.5
+np.savez(os.path.join(base, 'flight_cam.npz'), pos=pos, quat=quat, expo=expo, white=white)
 print(f'FLIGHTCAM {n} frames: route to {CUT - 1}, cut at {CUT} to {tuple(round(v, 1) for v in START)}, settle to {tuple(round(v, 1) for v in END)}; flash {UP}-{DOWN}, {STOPS} stops', flush=True)

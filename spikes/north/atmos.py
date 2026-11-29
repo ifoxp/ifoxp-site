@@ -12,6 +12,7 @@ SKY_TINT = (.9, .95, 1.06)           # the sky's fill a touch cool (shadows blue
 SHADOW_TINT = tuple(float(x) for x in os.environ.get('SHADOW_TINT', '.88,.96,1.04').split(','))     # multiplied into the shade (luminance under ~.45)
 HIGHLIGHT_TINT = tuple(float(x) for x in os.environ.get('HIGHLIGHT_TINT', '1.06,1.0,.72').split(','))   # into the sunlit snow (over ~.5, full by 2.5)
 FILL_TINT = tuple(float(x) for x in os.environ.get('FILL_RGB', '.62,.88,1.25').split(','))   # the sky's light on the land (times SKY_FILL): bluer = bluer shade
+WHITE = []                           # the grade's flash mix factor (light.py sets it per k-frame from flightcam.py)
 SKY_BLUR = []                        # the sky-grain blur's size socket: off where the sky shows only between needles (it smeared them)
 FILL = []                            # (the sky-fill node, its strength): set_fill() retints it per shot
 FOG_COLOR = (.42, .48, .58)          # the far air, linear, cool (toward the sun it warms in the sky itself)
@@ -236,7 +237,9 @@ def grade(sc, sigma=0.0, fog=FOG_COLOR, bloom=.18, lift=tuple(float(x) for x in 
     try: sock(ld, 'Dispersion').default_value = .006
     except Exception as e: print('atmos lens', e)
     ld.mute = not os.environ.get('GRADE_DISP'); gl.mute = bool(os.environ.get('GRADE_NOGLOW'))   # the dispersion node resampled the whole frame: the 'soap' the owner saw (2026-11-28 test: off = as sharp as no grade at all)
-    L(ld.outputs[0], go.inputs[0])
+    fl_ = N('ShaderNodeMix'); fl_.data_type = 'RGBA'; fl_.blend_type = 'MIX'; fl_.label = 'flash'; WHITE.append([i for i in fl_.inputs if i.name == 'Factor'][0])   # the flight's flash: the frame burnt to white
+    L(ld.outputs[0], [i for i in fl_.inputs if i.name == 'A' and i.type == 'RGBA'][0]); [i for i in fl_.inputs if i.name == 'B' and i.type == 'RGBA'][0].default_value = (1.0, .97, .92, 1.0)
+    L([o for o in fl_.outputs if o.type == 'RGBA'][0], go.inputs[0])
     return ng
 
 def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   # the air in the shade: pale blue (warm turned the whole wood sepia)
