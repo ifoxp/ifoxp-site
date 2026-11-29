@@ -21,6 +21,17 @@ for f in range(CUT, n):
     t = (f - CUT) / max(1, n - 1 - CUT); e = 1 - (1 - t) ** 3                 # ease out: fast after the cut, still at the end
     p = START.lerp(END, e); q = look(az + yaw0 * (1 - e), el - 2 * (1 - e))
     pos[f] = tuple(p); quat[f] = tuple(q)
+# --- straight stretches (the owner: in the wood the camera weaved with nothing to dodge): STRAIGHT="a-b,..." lays the
+# positions of frames a..b on the line between them (speed kept), the turn after b left as it was; eased over 12 frames
+for rule in filter(None, os.environ.get('STRAIGHT', '').split(',')):
+    a, b = map(int, rule.split('-')); seg = pos[a:b + 1].copy(); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(seg[:, :2], axis=0), axis=1))]
+    line = seg[0, :2] + (seg[-1, :2] - seg[0, :2]) * (L_ / max(L_[-1], 1e-6))[:, None]
+    w = np.ones(len(seg)); e = min(12, len(seg) // 3); w[:e] = np.linspace(0, 1, e); w[-e:] = np.linspace(1, 0, e)
+    pos[a:b + 1, :2] = seg[:, :2] * (1 - w[:, None]) + line * w[:, None]
+    for f in range(a, b + 1):                                                  # the camera looks along the new line
+        d = Vector((*(pos[min(f + 4, n - 1)][:2] - pos[max(f - 4, 0)][:2]), 0)).normalized(); q0 = Quaternion(quat[f]); fw0 = q0 @ Vector((0, 0, -1))
+        tgt = Vector((d.x, d.y, fw0.z)).normalized(); q1 = tgt.to_track_quat('-Z', 'Y'); quat[f] = tuple(q0.slerp(q1, w[f - a]))
+    print(f'FLIGHTCAM straight {a}-{b}', flush=True)
 # --- height over the ground (needs a stage-5 scene loaded: blw -b <blend> -P flightcam.py): CLEAR="a-b:lo-hi,..." keeps the
 # camera between lo and hi metres over the ground on frames a..b, eased in and out (the route ran 1-2 m under the
 # reshaped wood, frames 135-225, and too high over the slope after the house)

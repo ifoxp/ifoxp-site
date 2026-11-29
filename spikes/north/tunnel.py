@@ -61,12 +61,18 @@ def solid():
 
 def bore():
     """The cutter: an arch section (straight walls to SPRING, an elliptic vault to CROWN), wavering along the axis."""
-    prof = [(-BORE_W / 2, -7.0)] + [(-BORE_W / 2 * math.cos(t), SPRING + (CROWN - SPRING) * math.sin(t)) for t in np.linspace(0, math.pi, 25)] + [(BORE_W / 2, -7.0)]
+    prof = [(-BORE_W / 2, -7.0)] + [(-BORE_W / 2 * math.cos(t), SPRING + (CROWN - SPRING) * math.sin(t)) for t in np.linspace(0, math.pi, 41)] + [(BORE_W / 2, -7.0)]
     prof = [(p[0], p[1]) for p in prof]; prof[1] = (-BORE_W / 2, SPRING); prof[-2] = (BORE_W / 2, SPRING)
-    us = np.linspace(-LEN / 2 - 16, LEN / 2 + 16, 30); vt = []; n = len(prof)
+    us = np.linspace(-LEN / 2 - 16, LEN / 2 + 16, 60); vt = []; n = len(prof)
     for u in us:
         w = 1 + .12 * math.sin(u * .23 + 1) ; dz = .8 * math.sin(u * .17)
-        for (v, z) in prof: x, y = W(u, v * w + .9 * math.sin(u * .13)); vt.append((x, y, z + (dz if z > 0 else 0)))
+        mouth = max(0.0, (abs(u) - LEN / 2 + 8) / 10)                       # wilder towards the mouths, where it is seen
+        for j, (v, z) in enumerate(prof):
+            if z > 0:                                                      # the owner: a clean arch read as man-made - a natural bore, lumpy, lopsided, slumped
+                ang = j / len(prof); nz_ = float(wf.fbm(np.array([u / 6 + 3.1]), np.array([ang * 5.0]), 3, SEED + 21)[0]) - .5
+                r_ = 1 + (.55 + .5 * mouth) * nz_; sk = .25 * math.sin(u * .11 + 2)          # lumps up to a third of the span, the crown pushed to one side
+                v, z = v * r_ + sk * z, SPRING + (z - SPRING) * (1 + .7 * nz_ + .25 * mouth * math.sin(ang * 9 + u))
+            x, y = W(u, v * w + .9 * math.sin(u * .13)); vt.append((x, y, z + (dz if z > 0 else 0)))
     f = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(us) - 1) for j in range(n - 1)]
     f += [((i + 1) * n + n - 1, (i + 1) * n, i * n, i * n + n - 1) for i in range(len(us) - 1)]   # the floor closes the ring
     f += [tuple(range(n - 1, -1, -1)), tuple(range((len(us) - 1) * n, len(us) * n))]
@@ -85,7 +91,7 @@ uu = (co[:, :2] - MID) @ AX; vv = (co[:, :2] - MID) @ AC; z = co[:, 2]
 steep = 1 - kit.smoothstep(.55, .85, np.abs(nr[:, 2]))
 zz = z / 2.2 + 1.2 * wf.fbm(uu / 14 + vv / 14, 3.3 + 0 * z, 2, SEED + 5); kb = np.floor(zz); fr = zz - kb
 band = wf.vnoise(kb * 3.1, (uu + vv) / 9, SEED + 6); band2 = wf.vnoise((kb + 1) * 3.1, (uu + vv) / 9, SEED + 6); band = band + (band2 - band) * kit.smoothstep(.85, 1, fr)
-d = steep * (1.3 * band - .5) + .45 * (wf.fbm(co[:, 0] / 2.5 + co[:, 2] / 3, co[:, 1] / 2.5 - co[:, 2] / 4, 3, SEED + 7) - .5)   # strata on the steep faces, lumps everywhere
+d = steep * (1.3 * band - .5) + .9 * (wf.fbm(co[:, 0] / 2.5 + co[:, 2] / 3, co[:, 1] / 2.5 - co[:, 2] / 4, 3, SEED + 7) - .5)   # strata on the steep faces, lumps everywhere
 co = co + nr * d[:, None]; me.vertices.foreach_set('co', co.ravel())
 me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
 wet = np.clip(1 - (co[:, 2] - WATER) / 2.5, 0, 1); tone = .78 + .45 * wf.vnoise(kb * 7.3, (uu + vv) / 30, SEED + 8)

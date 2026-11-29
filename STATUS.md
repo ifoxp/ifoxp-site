@@ -800,3 +800,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
     detail behind it.
   * 780 (out of the tunnel): nothing there -> a wood you can't see through and other dressing, no empty location.
   * 810: artefacts again (p3 has the soft fog boxes - check).
+- ROUND p3 stopped at k360 (frames 40-50 s: soft_box made the fog heterogeneous, +20 s a frame -> replaced by a fog
+  fade on the climb, light.py: fog_mul x (1 - (f-795)/35) on k-frames, back at the cut under the flash; SOFT_FOG=1
+  keeps the old way). Broken wood read as twigs at 20-50 m -> x1.35, up to 140 pieces.
+  ROUND p4 (REBUILD_RIVER=1 round.sh p4): riverbanks from above the bridge (RB_FROM 30), the tunnel's bore natural
+  (lumpy, lopsided, wilder at the mouths, displacement x2), riverflow, vistafill, brokenwood, areafill (flight
+  cameras over 240-330 and 780-840: fir stands / rock fields / dry woods by a large noise), slim, flightcam
+  STRAIGHT 110-205, heropiece (a rootplate with boulders where the straight line would go after 205), every30.

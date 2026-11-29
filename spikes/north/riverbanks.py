@@ -29,7 +29,7 @@ def dense(pl, step=1.0):
 RIV = dense(RIVER)
 k_ = np.ones(15) / 15; RIV = np.stack([np.convolve(np.pad(RIV[:, i], 7, mode='edge'), k_, 'valid') for i in range(2)], 1)   # the blockout's polyline, its corners eased
 TY = 167.4; TUNNEL = RIVER[9]
-i0 = int(np.argmin(np.abs(RIV[:, 1] - (TY - 22)) + 1e3 * (RIV[:, 0] > 0)))   # downstream of the bridge's piers
+i0 = int(np.argmin(np.abs(RIV[:, 1] - (TY + float(os.environ.get('RB_FROM', -22)))) + 1e3 * (RIV[:, 0] > 0)))   # downstream of the piers by default; the owner wanted rock under the bridge too, so the round passes RB_FROM 30
 i1 = int(np.argmin(np.hypot(*(RIV - TUNNEL).T))) - 22                        # to just short of the tunnel's mouth
 C = RIV[i0:i1]; tg = np.gradient(C, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]; NR = np.stack([-tg[:, 1], tg[:, 0]], 1)   # left of the flow
 print(f'RIVER run {len(C)} m from {tuple(np.round(C[0], 1))} to {tuple(np.round(C[-1], 1))}', flush=True)

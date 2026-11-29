@@ -42,9 +42,12 @@ FK = KDTree(len(ROUTE))
 for i, p in enumerate(ROUTE): FK.insert((p[0], p[1], 0.0), i)
 FK.balance()
 water = [o for o in sc.objects if o.type == 'MESH' and (o.name == 'rapids' or o.name.startswith('pool.')) and not o.hide_render]
-WK = KDTree(sum(len(o.data.vertices) // 4 + 1 for o in water) or 1); k_ = 0
+wk = []
 for o in water:
-    for v in o.data.vertices[::4]: w_ = o.matrix_world @ v.co; WK.insert((w_.x, w_.y, 0.0), k_); k_ += 1
+    co = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[::4]
+    mw = np.array(o.matrix_world); wk += list((co @ mw[:3, :3].T + mw[:3, 3])[:, :2])
+WK = KDTree(len(wk) or 1)
+for i, p in enumerate(wk): WK.insert((p[0], p[1], 0.0), i)
 WK.balance()
 KEEP = []
 for n_, r_ in (('site.tower', 30.0), ('site.bridge', 24.0), ('site.stones', 16.0)):
@@ -66,10 +69,10 @@ for f in range(F0, F1 + 1, 2):
         fw = Quaternion(q) @ Vector((0, 0, -1)); yaw = math.atan2(fw.y, fw.x)
     else:
         d = ROUTE[min(f + 3, len(ROUTE) - 1)] - ROUTE[max(f - 3, 0)]; yaw = math.atan2(d[1], d[0])
-    for _ in range(6):
-        a = yaw + rng.uniform(-.85, .85); r = rng.uniform(7.0, 48.0)
+    for _ in range(int(os.environ.get('BROKEN_TRIES', 30))):
+        a = yaw + rng.uniform(-.85, .85); r = rng.uniform(7.0, 55.0)
         x, y = p[0] + math.cos(a) * r, p[1] + math.sin(a) * r; g, nz = gz(x, y)
-        if nz > .82 and free(x, y): spots.append((x, y, g))
+        if nz > .75 and free(x, y): spots.append((x, y, g))
 rng.shuffle(spots)
 print(f'BROKEN {len(spots)} candidate spots along frames {F0}-{F1}', flush=True)
 
@@ -79,7 +82,7 @@ LOGS = props.scans(props.LOGS); POOL = dress.Pool(rng); taken = dress.Spots([], 
 def vignette(kind): return POOL.get(kind, 3, lambda sd, k=kind: (vg.KINDS[k](sd % 97 + 1)[0], 1.0))
 MIX = [('rootplate', .26, 5.0), ('tallstump', .22, 3.0), ('log', .24, 3.5), ('lean', .12, 5.0), ('arch', .08, 7.0), ('boulder', .08, 3.0)]
 W_ = np.array([m[1] for m in MIX]); W_ /= W_.sum()
-counts = {k: 0 for k, _, _ in MIX}; CAP = int(os.environ.get('BROKEN_N', 70))
+counts = {k: 0 for k, _, _ in MIX}; CAP = int(os.environ.get('BROKEN_N', 140))
 for (x, y, g) in spots:
     if sum(counts.values()) >= CAP: break
     kind, _, r = MIX[int(rng.choice(len(MIX), p=W_))]
@@ -88,7 +91,7 @@ for (x, y, g) in spots:
     try:
         if kind == 'log': objs, size = POOL.get('log', 3, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.log(LOGS[sd % len(LOGS)], sd))); sc_ = 1.0
         elif kind == 'boulder': objs, size = POOL.get('boulder', 5, lambda sd: (lambda r_, ps, sz: ([r_, *ps], sz))(*boulder.boulder(vg._srcs[sd % len(vg._srcs)], sd))); sc_ = rng.uniform(1.4, 2.6) / size
-        else: objs, size = vignette(kind); sc_ = 1.0
+        else: objs, size = vignette(kind); sc_ = float(os.environ.get('BROKEN_SCALE', 1.35))   # p3: at 20-50 m the natural sizes read as twigs
     except Exception as e:
         print('BROKEN build failed', kind, e, flush=True); continue
     dress.settle(objs, x, y, rz, land, .08, sc_); out += objs; taken.take(x, y, r); counts[kind] += 1

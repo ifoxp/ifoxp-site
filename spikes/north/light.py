@@ -111,7 +111,7 @@ def film(sc):
     wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
     atmos.shafts(sc, wood); atmos.snow(sc)
     import backdrop; RIG['clip'] = cam.data.clip_end; RIG['ridges'] = bool(backdrop.ridges(sc, (RIG['az'], RIG['el'])))
-    atmos.soft_box(sc)
+    if os.environ.get('SOFT_FOG'): atmos.soft_box(sc)              # off: a textured density makes the fog heterogeneous, every frame +20 s
     atmos.rim(sc, RIG['az'], RIG['el']); atmos.conifers(sc)                    # gold on the backlit crests; teal-green, not black, in the spruces   # the ranges behind the ranges, lighter and bluer
 
 FILM_ENV = {'SKY': 'kloppenheim_06_puresky', 'SKY_SUN': '1', 'SKY_EL': '12', 'SKY_STRENGTH': '.385', 'SUMMIT_PITCH': '3'}   # the owner's sky (2026-11-27): its own sun behind a cloud, rays
@@ -192,6 +192,10 @@ for name, (p_, q_) in sc['shots'].items():
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
         if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
     if RIG and not same: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
+    if RIG and look_ == 'k*':                                      # the climb out of the valley: its fog boxes thin away (flown 3 m past, their faces drew lines in the sky); back at the cut, under the flash
+        kf_ = int(shot_name[1:]); fk_ = 1.0 - min(1.0, max(0.0, (kf_ - 795) / 35.0))
+        if RIG.get('fogk') != fk_: RIG['fogk'] = fk_; atmos.fog_mul(FOG.get(name, 1.0) * fk_, HAZEK.get(name, 1.0))
+    elif RIG: RIG['fogk'] = None
     if RIG and not same: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
