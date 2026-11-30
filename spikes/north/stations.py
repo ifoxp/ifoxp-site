@@ -43,14 +43,17 @@ def cam_for(target, az, dist, up, lens, aim_up=0.0, sx=None, gh=None, z=None):
     return p, Quaternion((0, 0, 1), yaw) @ q, lens
 LAYOUT = json.loads(os.environ['SITE_LAYOUT']) if os.environ.get('SITE_LAYOUT') else {   # az, dist, up, lens, aim_up, subject x (preview 1: stones sat central, the tower cut at the edge, the portal and the house too far)
     'stones': (210, 30, 8, 32, 1.5, .64), 'tower': (215, 78, 18, 30, 8.0, .6), 'portal': (230, 19, 0, 28, 1.6, .64),
-    'falls': (210, 80, 0, 30, -1.0, .66), 'house': (150, 32, 8, 35, 0.5, .66)}
-ZFIX = {'falls': 3.8, 'portal': 6.1}    # the owner, 2026-11-30: falls 80 m off, 4 m over its pool; portal 19 m off, 0.6 m over the snow - low, looking up. Absolute
-                                         # heights: a place's centre comes from its bounding box, which differs between the lite and the full scene
+    'falls': (210, 80, 0, 30, -1.0, .66), 'house': (150, 14, 0, 24, -1.0, .66)}
+# Absolute camera heights (the owner, 2026-11-30: falls 80 m off, 4 m over its pool; portal 19 m off, 0.6 m over the snow;
+# house 14 m off, eyes 3 m over the snow on its knoll - low, as if a person stood there) and the aims' base heights as
+# approved: a place's centre comes from its bounding box, which differs between the lite and the full scene
+ZFIX = {'falls': 3.8, 'portal': 6.1, 'house': 35.0}
+CENTRE_Z = {'falls': 22.53, 'house': 39.35}
 TITLES = {'summit': 'Вершина', 'stones': 'Проєкти Kness', 'tower': 'Системи', 'falls': 'Ігри й творчість', 'portal': 'Портал', 'house': 'Резюме й контакти'}
 ORDER = ['summit', 'stones', 'tower', 'falls', 'portal', 'house']
 ST = {'summit': (SUMMIT, SQ, 20.0, SUMMIT + SQ @ Vector((0, 0, -300)))}
 for k, v_ in LAYOUT.items():
-    az, dist, up, lens, aim = v_[:5]; c_, top = P[k]; p, q, l = cam_for(c_, az, dist, up, lens, aim, v_[5] if len(v_) > 5 else None, v_[6] if len(v_) > 6 else None, ZFIX.get(k)); ST[k] = (p, q, l, c_)
+    az, dist, up, lens, aim = v_[:5]; c_, top = P[k]; c_ = Vector((c_.x, c_.y, CENTRE_Z.get(k, c_.z))); p, q, l = cam_for(c_, az, dist, up, lens, aim, v_[5] if len(v_) > 5 else None, v_[6] if len(v_) > 6 else None, ZFIX.get(k)); ST[k] = (p, q, l, c_)
 # --- the hops: a smooth line between two cameras (an S-curve in time: ease in, ease out), the view turned on the way;
 # the hub's rise/dive arcs up over the land
 def ease(t): return t * t * (3 - 2 * t)
