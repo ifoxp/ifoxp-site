@@ -102,6 +102,11 @@ if os.environ.get('PREVIEW'):
         import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import lib; lib.use_gpu(sc)
         sc.render.use_persistent_data = True; sc.cycles.samples = int(os.environ.get('PREVIEW_SAMPLES', 8)); sc.cycles.use_denoising = True
         sc.cycles.use_adaptive_sampling = True; sc.cycles.max_bounces = 4; sc.render.use_motion_blur = False
+        if os.environ.get('PREVIEW_FULL'):                                          # the full world sits at the 12 GB edge: runs died 'out of GPU memory'
+            sc.render.use_simplify = True; sc.cycles.texture_limit_render = '2048'  # = light.py PERF tex2k + cull: textures at most 2k, small scatter
+            sc.cycles.use_camera_cull = True; sc.cycles.camera_cull_margin = .15; sc.cycles.use_distance_cull = True; sc.cycles.distance_cull_margin = 40.0   # out of view not built
+            for o_ in sc.objects:
+                if o_.type in ('MESH', 'CURVE') and not o_.hide_render and max(o_.dimensions) < 6.0 and not top(o_).startswith('site.'): o_.cycles.use_camera_cull = o_.cycles.use_distance_cull = True
     if os.environ.get('RES'): sc.render.resolution_x, sc.render.resolution_y = map(int, os.environ['RES'].split('x'))
     sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 85
     try: sc.eevee.taa_render_samples = int(os.environ.get('PREVIEW_SAMPLES', 8))
