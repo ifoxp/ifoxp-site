@@ -23,11 +23,15 @@ def centre(name):
 SUMMIT = Vector((-150.1, 34.0, 70.0)); SQ = Quaternion((0, 0, 1), -math.radians(24)) @ Quaternion((1, 0, 0), math.radians(81))
 P = {k: centre(f'site.{k}') for k in ('stones', 'tower', 'portal', 'falls', 'house', 'bridge')}
 SUBJECT_X = float(os.environ.get('SUBJECT_X', .66))                         # the owner: the place on the right, the text on the left
-def cam_for(target, az, dist, up, lens, aim_up=0.0, sx=None):
+def ground_z(x, y):                                                           # the land's height under a point (cast down from high above)
+    dg = bpy.context.evaluated_depsgraph_get(); hit, loc, *_ = sc.ray_cast(dg, Vector((x, y, 2000.0)), Vector((0, 0, -1)))
+    return loc.z if hit else None
+def cam_for(target, az, dist, up, lens, aim_up=0.0, sx=None, gh=None):
     """A camera `dist` metres from the target, at azimuth `az` (degrees from +y to +x, where the camera stands seen from
     the target), `up` metres over the target's centre, looking so the target sits at SUBJECT_X of the frame's width
-    (aimed `aim_up` over its centre)."""
+    (aimed `aim_up` over its centre); `gh` puts it that high over the ground instead of `up` over the target."""
     t = Vector(target); a = math.radians(az); p = t + Vector((math.sin(a) * dist, math.cos(a) * dist, up))
+    if gh is not None and (g := ground_z(p.x, p.y)) is not None: p.z = g + gh              # gh: the camera `gh` metres over the land under it (the owner: a LOW camera, looking up)
     q = look(p, t + Vector((0, 0, aim_up)))
     yaw = math.atan(((SUBJECT_X if sx is None else sx) * 2 - 1) * 18.0 / lens)                            # turn left by the angle the target must stand right of centre
     return p, Quaternion((0, 0, 1), yaw) @ q, lens
