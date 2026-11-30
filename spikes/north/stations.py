@@ -36,8 +36,8 @@ def cam_for(target, az, dist, up, lens, aim_up=0.0, sx=None, gh=None):
     yaw = math.atan(((SUBJECT_X if sx is None else sx) * 2 - 1) * 18.0 / lens)                            # turn left by the angle the target must stand right of centre
     return p, Quaternion((0, 0, 1), yaw) @ q, lens
 LAYOUT = json.loads(os.environ['SITE_LAYOUT']) if os.environ.get('SITE_LAYOUT') else {   # az, dist, up, lens, aim_up, subject x (preview 1: stones sat central, the tower cut at the edge, the portal and the house too far)
-    'stones': (210, 30, 8, 32, 1.5, .64), 'tower': (215, 78, 18, 30, 8.0, .6), 'portal': (230, 30, 0, 28, 4.5, .64, 0.6),
-    'falls': (210, 120, 0, 30, 10.0, .66, 4.0), 'house': (150, 32, 8, 35, 0.5, .66)}      # 7th = metres over the land (the owner, 2026-11-30: falls 4 m, portal 0.6 m - low, looking up)
+    'stones': (210, 30, 8, 32, 1.5, .64), 'tower': (215, 78, 18, 30, 8.0, .6), 'portal': (230, 19, 0, 28, 1.6, .64, 0.6),
+    'falls': (210, 80, 0, 30, -1.0, .66, 4.0), 'house': (150, 32, 8, 35, 0.5, .66)}      # 7th = metres over the land (the owner, 2026-11-30: falls 4 m up, 80 m off; portal 0.6 m up, 19 m off - low, looking up)
 TITLES = {'summit': 'Вершина', 'stones': 'Проєкти Kness', 'tower': 'Системи', 'falls': 'Ігри й творчість', 'portal': 'Портал', 'house': 'Резюме й контакти'}
 ORDER = ['summit', 'stones', 'tower', 'falls', 'portal', 'house']
 ST = {'summit': (SUMMIT, SQ, 20.0, SUMMIT + SQ @ Vector((0, 0, -300)))}
