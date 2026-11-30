@@ -23,26 +23,34 @@ def centre(name):
 SUMMIT = Vector((-150.1, 34.0, 70.0)); SQ = Quaternion((0, 0, 1), -math.radians(24)) @ Quaternion((1, 0, 0), math.radians(81))
 P = {k: centre(f'site.{k}') for k in ('stones', 'tower', 'portal', 'falls', 'house', 'bridge')}
 SUBJECT_X = float(os.environ.get('SUBJECT_X', .66))                         # the owner: the place on the right, the text on the left
-def ground_z(x, y):                                                           # the land's height under a point (cast down from high above)
-    dg = bpy.context.evaluated_depsgraph_get(); hit, loc, *_ = sc.ray_cast(dg, Vector((x, y, 2000.0)), Vector((0, 0, -1)))
-    return loc.z if hit else None
-def cam_for(target, az, dist, up, lens, aim_up=0.0, sx=None, gh=None):
+def ground_z(x, y):                                                           # the land's (or water's) height under a point: cast down, skip
+    dg = bpy.context.evaluated_depsgraph_get(); o_ = Vector((x, y, 2000.0))    # what isn't ground (the full world's fog and cloud boxes put the cameras in the sky)
+    for _ in range(40):
+        hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, o_, Vector((0, 0, -1)))
+        if not hit: return None
+        if ob.get('kind') == 'ground' or ob.name.startswith(('Grid', 'snowpatch')) or 'water' in ob.name.lower() or 'rapids' in ob.name.lower() or 'pool' in ob.name.lower(): return loc.z
+        o_ = loc - Vector((0, 0, 0.01))
+    return None
+def cam_for(target, az, dist, up, lens, aim_up=0.0, sx=None, gh=None, z=None):
     """A camera `dist` metres from the target, at azimuth `az` (degrees from +y to +x, where the camera stands seen from
     the target), `up` metres over the target's centre, looking so the target sits at SUBJECT_X of the frame's width
     (aimed `aim_up` over its centre); `gh` puts it that high over the ground instead of `up` over the target."""
     t = Vector(target); a = math.radians(az); p = t + Vector((math.sin(a) * dist, math.cos(a) * dist, up))
-    if gh is not None and (g := ground_z(p.x, p.y)) is not None: p.z = g + gh              # gh: the camera `gh` metres over the land under it (the owner: a LOW camera, looking up)
+    if z is not None: p.z = z
+    elif gh is not None and (g := ground_z(p.x, p.y)) is not None: p.z = g + gh              # gh: the camera `gh` metres over the land under it (the owner: a LOW camera, looking up)
     q = look(p, t + Vector((0, 0, aim_up)))
     yaw = math.atan(((SUBJECT_X if sx is None else sx) * 2 - 1) * 18.0 / lens)                            # turn left by the angle the target must stand right of centre
     return p, Quaternion((0, 0, 1), yaw) @ q, lens
 LAYOUT = json.loads(os.environ['SITE_LAYOUT']) if os.environ.get('SITE_LAYOUT') else {   # az, dist, up, lens, aim_up, subject x (preview 1: stones sat central, the tower cut at the edge, the portal and the house too far)
-    'stones': (210, 30, 8, 32, 1.5, .64), 'tower': (215, 78, 18, 30, 8.0, .6), 'portal': (230, 19, 0, 28, 1.6, .64, 0.6),
-    'falls': (210, 80, 0, 30, -1.0, .66, 4.0), 'house': (150, 32, 8, 35, 0.5, .66)}      # 7th = metres over the land (the owner, 2026-11-30: falls 4 m up, 80 m off; portal 0.6 m up, 19 m off - low, looking up)
+    'stones': (210, 30, 8, 32, 1.5, .64), 'tower': (215, 78, 18, 30, 8.0, .6), 'portal': (230, 19, 0, 28, 1.6, .64),
+    'falls': (210, 80, 0, 30, -1.0, .66), 'house': (150, 32, 8, 35, 0.5, .66)}
+ZFIX = {'falls': 3.8, 'portal': 6.1}    # the owner, 2026-11-30: falls 80 m off, 4 m over its pool; portal 19 m off, 0.6 m over the snow - low, looking up. Absolute
+                                         # heights: a place's centre comes from its bounding box, which differs between the lite and the full scene
 TITLES = {'summit': 'Вершина', 'stones': 'Проєкти Kness', 'tower': 'Системи', 'falls': 'Ігри й творчість', 'portal': 'Портал', 'house': 'Резюме й контакти'}
 ORDER = ['summit', 'stones', 'tower', 'falls', 'portal', 'house']
 ST = {'summit': (SUMMIT, SQ, 20.0, SUMMIT + SQ @ Vector((0, 0, -300)))}
 for k, v_ in LAYOUT.items():
-    az, dist, up, lens, aim = v_[:5]; c_, top = P[k]; p, q, l = cam_for(c_, az, dist, up, lens, aim, v_[5] if len(v_) > 5 else None, v_[6] if len(v_) > 6 else None); ST[k] = (p, q, l, c_)
+    az, dist, up, lens, aim = v_[:5]; c_, top = P[k]; p, q, l = cam_for(c_, az, dist, up, lens, aim, v_[5] if len(v_) > 5 else None, v_[6] if len(v_) > 6 else None, ZFIX.get(k)); ST[k] = (p, q, l, c_)
 # --- the hops: a smooth line between two cameras (an S-curve in time: ease in, ease out), the view turned on the way;
 # the hub's rise/dive arcs up over the land
 def ease(t): return t * t * (3 - 2 * t)
@@ -77,7 +85,7 @@ site = {'fps': FPS, 'order': ORDER, 'titles': TITLES, 'spots': SPOTS,
 os.makedirs(os.path.join(OUT, 'site'), exist_ok=True)
 json.dump(site, open(os.path.join(OUT, 'site', 'site.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 for a, b in zip(ORDER[:-1], ORDER[1:]): print(f'SITE hop {a}>{b}: {(ST[a][0] - ST[b][0]).length:.0f} m in {len(HOPS[a + ">" + b]) - 1} frames', flush=True)
-print('SITE minimap', MM, flush=True); print('SITE spots', SPOTS, flush=True)
+print('SITE centres', {k: [round(v, 2) for v in P[k][0]] for k in P}, flush=True); print('SITE minimap', MM, flush=True); print('SITE spots', SPOTS, flush=True)
 # --- the quick test render
 if os.environ.get('PREVIEW'):
     keep = ('site.tower', 'site.bridge', 'site.stones', 'site.portal', 'site.falls', 'site.house', 'site.tunnel', 'site.rapids')
