@@ -79,7 +79,8 @@ def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None):
     dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale); out.extend(objs); taken.take(x, y, r)
 
 FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
-def far_put(kind, x, y, s): FAR.setdefault(kind, []).append((x, y, gz(x, y) - .03 * s, rng.uniform(0, 6.283), s))
+def far_put(kind, x, y, s, sink=.03): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
+SIZED = ('boulder', 'log', 'stump')                                    # their scale is a size in m: divided by the variant's own size
 def instance_far(nvar=3):
     """The far cover as Geometry Nodes instances: a point cloud per (kind, variant), each point a whole plant from a
     hidden source collection - 80 000 tufts cost the memory of a few dozen (the object way choked Blender)."""
@@ -91,6 +92,7 @@ def instance_far(nvar=3):
             Q_ = P[part == v]
             if not len(Q_): continue
             objs, size = build(kind); col = bpy.data.collections.new(f'sfill.{kind}.{v}'); src.children.link(col)
+            if kind in SIZED: Q_ = Q_.copy(); Q_[:, 4] /= max(size, .05)
             for o in objs:
                 if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift')): continue   # flat snow skirts float on slopes: the far plants go without
                 col.objects.link(o)
@@ -155,6 +157,7 @@ def station(st):
     cover = lambda x, y: wf.fbm(np.array([x / 7.0]), np.array([y / 7.0]), 3, SEED + 7)[0]     # tufts gather in patches ~5-10 m
     woods = lambda x, y: wf.fbm(np.array([x / 60.0]), np.array([y / 60.0]), 4, SEED + 11)[0]
     zones = lambda x, y: wf.fbm(np.array([x / 45.0]), np.array([y / 45.0]), 3, SEED + 21)[0]
+    rocky = lambda x, y: wf.fbm(np.array([x / 35.0]), np.array([y / 35.0]), 3, SEED + 31)[0]
     stones_ = [(o.matrix_world.translation.x, o.matrix_world.translation.y, max(o.dimensions.x, o.dimensions.y) * .5)
                for o in (po.children_recursive if po else []) if o.type == 'MESH' and o.dimensions.z > .6] if k == 'stones' else []
     def level(x, y):
@@ -194,6 +197,19 @@ def station(st):
         if dist < 300 and rng.uniform() < .1 * area * (.2 + lv / 3) / s_:
             far_put(str(rng.choice(SHRUB)), x, y, min(3.0, s_) * rng.uniform(.8, 1.3)); n['far'] += 1
             continue
+        rk = kit.smoothstep(.5, .6, rocky(x, y))                         # stony ground: boulder groups and scree fields (the owner: our rocks were
+        if rng.uniform() < .02 * area * (.15 + rk) and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.0, 2.0):   # never used past the near band)
+            far_put('boulder', x, y, rng.uniform(1.0, 2.8), .2); taken.take(x, y, 3.0); n['far'] += 1
+            for j in range(int(rng.integers(4, 12))):
+                a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.5, 5.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
+                if not wet(xx, yy, 2.0): far_put('boulder', xx, yy, rng.uniform(.25, .8), .15); n['far'] += 1
+            continue
+        if rng.uniform() < .03 * area * rk:                               # loose scree on the stony ground
+            far_put('boulder', x, y, rng.uniform(.3, .9), .15); n['far'] += 1; continue
+        if dist < 200 and rng.uniform() < .004 * area * (.3 + lv / 3) and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
+            far_put('log' if rng.uniform() < .7 else 'stump', x, y, rng.uniform(3.0, 6.0), .1); taken.take(x, y, 3.0); n['far'] += 1; continue
+        if rng.uniform() < .08 * area * patch:
+            far_put('twig', x, y, min(3.0, s_) * rng.uniform(.8, 1.2), .04); n['far'] += 1; continue
         if dist < 260:
             w_ = kit.smoothstep(.46, .54, woods(x, y))
             if TPL and rng.uniform() < .03 * area * w_ and taken.free(x, y, 2.2) and not blocks(x, y, z, 18, 3) and not wet(x, y, 12.0):
