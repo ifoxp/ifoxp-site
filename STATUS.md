@@ -838,3 +838,16 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   world; padsmooth.py levelled the pits round the portal and the stones (pad eased out over 26 m); lite.py ->
   out/s5/stage5_lite.blend (only ground + buildings: opens in ~27 s). Published on the site artifact v12.
   Known: the summit still is the real frame 900 while the hops start from the simplified world (a jump at the summit).
+- SITE TEST v20-v24 (2026-11-29/30): fire text - one ignition per letter from the hand (it re-lit on every stroke
+  sample: letters flashed through), titles x0.22 slower; burnt = pale ash readable on the dark panel (card titles'
+  color-mix ink came back as oklab numbers -> 'dark' -> black ash; colours now read through a 1px canvas); DOM
+  hand-over waits for the letter's own slow front; cursor = «Іскра» (js/cursors.js, 5 designs, ?cur=1..5); panel
+  scrollbar hidden. Headless burn check: ?dev&go=<id>&burnsel=<css>&burnskip=<s>.
+- STATION CAMERAS (owner, 2026-11-30): falls (210, 80 m, aim -1, 4 m over the land), portal (230, 19 m, aim 1.6,
+  0.6 m over the snow) - low, looking up. stations.py `gh` (7th LAYOUT value) = height over the land by ray cast;
+  CAM_TRY='{name: [station, az, dist, up, lens, aim, sx, gh]}' renders options to out/site/try. "Lower" = nearer the
+  ground (memory camera-lower-means-ground). Hops NOT re-rendered (the owner: dress the map first, render after).
+- NEXT (owner, 2026-11-30): 1) dress every station frame (baseline: PREVIEW_FULL=1 STILLS_ONLY=1 stations.py on
+  stage5_fill -> out/site/full/), critic per station >= 7; 2) then the flight zones (areafill speed, banks/grass at
+  the bridge, tunnel detail, fill after the tunnel exit); 3) re-render stills + hops, then the flight - only with
+  the owner's OK.

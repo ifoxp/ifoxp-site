@@ -88,7 +88,7 @@ if os.environ.get('PREVIEW'):
         if o.type in ('LIGHT', 'CAMERA'): continue
         ground = o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch'))
         vol = o.type == 'MESH' and o.data.materials and any(m and m.node_tree and any(n.type == 'OUTPUT_MATERIAL' and n.inputs['Volume'].links for n in m.node_tree.nodes) for m in o.data.materials)
-        if vol or not (ground or top(o) in keep): o.hide_render = True
+        if (vol or not (ground or top(o) in keep)) and not os.environ.get('PREVIEW_FULL'): o.hide_render = True   # PREVIEW_FULL=1: the whole dressed world (the stations' baseline before dressing)
     sc.render.engine = os.environ.get('PREVIEW_ENGINE', 'CYCLES')                 # Eevee re-synced the 8000-object scene for every frame: ~55 s a frame
     if sc.render.engine == 'CYCLES':
         import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import lib; lib.use_gpu(sc)
