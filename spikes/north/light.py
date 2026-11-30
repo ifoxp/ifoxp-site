@@ -88,7 +88,7 @@ def measure(path, name, dt):
 
 BAD = []; RIG = {}
 FOG = {'summit': 1.0, 'house': float(os.environ.get('HOUSE_FOG', .1)), 'f120': 1.4, 'f430': 1.0, 'f600': 1.0}   # wood ~8e-3: denser only scatters the blue fill (canopy shade) -> navy
-EXPO = {'falls': .3, 'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2, 'gorge': .3, 'tower': .3, 'wide': .3, 'side': .3, 'west': .3, 'stones': .2, 'portal': .1, 'hut': .1}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
+EXPO = {'falls': .3, 'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2, 'gorge': .3, 'tower': .3, 'wide': .3, 'side': .3, 'west': .3, 'stones': -.15, 'portal': .1, 'hut': .1}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
 SUNK = {'f120': 1.15}                                               # the forest's sun stronger: gold pools, not grey
 HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .5))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
 DFOG = {'f120': .2, 'summit': float(os.environ.get('VISTA_AIR', 0)), 'house': float(os.environ.get('VISTA_AIR', 0))}   # the vistas too: aerial perspective, blue-grey past the near ground (the refs: all far forms lift into the air)

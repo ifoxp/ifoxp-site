@@ -117,19 +117,19 @@ def station(st):
         c = cover(x, y); patch = kit.smoothstep(.44, .56, c)           # ~45 % of the floor is grass patches
         near = dist < 45
         if near:
-            if rng.uniform() < .55 * area * patch and taken.free(x, y, .16):                      # dry grass, dense in its patches
-                kind = str(rng.choice(GRASS)); put(kind, x, y, .16, .01, rng.uniform(.8, 1.35) * (1.0 if dist < 15 else 1.25)); n['grass'] += 1; continue
-            if rng.uniform() < .05 * area * (.3 + patch) and taken.free(x, y, .45) and not blocks(x, y, z, .9, .5):
+            if n['grass'] < 1800 and rng.uniform() < 5.0 * area * patch and taken.free(x, y, .16):                      # dry grass, dense in its patches
+                kind = str(rng.choice(GRASS)); put(kind, x, y, .16, .01, rng.uniform(.8, 1.35) * (1.0 + dist / 25.0)); n['grass'] += 1; continue   # bigger further off: a 0.4 m tuft at 35 m is a speck
+            if n['shrub'] < 260 and rng.uniform() < .25 * area * (.3 + patch) and taken.free(x, y, .45) and not blocks(x, y, z, .9, .5):
                 put(str(rng.choice(SHRUB)), x, y, .45, .02, rng.uniform(.8, 1.3)); n['shrub'] += 1; continue
-            if rng.uniform() < .06 * area * patch and taken.free(x, y, .2):
+            if rng.uniform() < .3 * area * patch and taken.free(x, y, .2):
                 put('twig', x, y, .2, .04); n['twig'] += 1; continue
-            if rng.uniform() < .006 * area and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
+            if rng.uniform() < .12 * area and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
                 put('boulder', x, y, 2.5, .25, target=rng.uniform(1.1, 2.0)); n['rock'] += 1
                 for j in range(int(rng.integers(3, 7))):
                     a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.2, 3.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
                     if taken.free(xx, yy, .35) and not wet(xx, yy, 2.0): put('boulder', xx, yy, .35, .06, target=rng.uniform(.15, .45))
                 continue
-            if rng.uniform() < .003 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
+            if rng.uniform() < .05 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
                 put('log' if n['log'] % 3 else 'stump', x, y, 3.0, .12); n['log'] += 1; continue
         elif dist < 260:
             w_ = kit.smoothstep(.46, .54, woods(x, y))
