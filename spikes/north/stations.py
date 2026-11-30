@@ -95,6 +95,13 @@ if os.environ.get('PREVIEW'):
     try: sc.eevee.taa_render_samples = int(os.environ.get('PREVIEW_SAMPLES', 8))
     except Exception: pass
     sc.frame_set(0)                                                              # the portal and the stones asleep
+    if os.environ.get('CAM_TRY'):                                                # camera options for the owner: {name: [station, az, dist, up, lens, aim_up, sx]} -> out/site/try/<name>.jpg, nothing else
+        for name, (k, *lay) in json.loads(os.environ['CAM_TRY']).items():
+            p, q, l = cam_for(P[k][0], *lay); cam.location, cam.rotation_quaternion, cam.data.lens = p, q, l
+            sc.frame_set(int(os.environ.get('PORTAL_AWAKE', 150)) if k == 'portal' else 0)
+            sc.render.filepath = os.path.join(OUT, 'site', 'try', f'{name}.jpg'); bpy.ops.render.render(write_still=True)
+            print('SITE try', name, k, lay, [round(v, 1) for v in p], flush=True)
+        raise SystemExit
     for k in ORDER:                                                              # each station's still
         p, q, l, _ = ST[k]; cam.location, cam.rotation_quaternion, cam.data.lens = p, q, l
         sc.frame_set(int(os.environ.get('PORTAL_AWAKE', 150)) if k == 'portal' else 0)   # at its station the portal stands built (it assembles as the visitor arrives)
