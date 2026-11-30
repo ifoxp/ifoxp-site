@@ -77,13 +77,13 @@ def build(kind):
     if kind == 'stump': return POOL.get('stump', 3, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.stump(sd)))
     if kind == 'snag': return POOL.get('snag', 4, lambda sd: (lambda tp, H: ([tp[0], *tp[1]], H))(*trees_.SPECIES['snag'](sd % 99 + 1)))
     return POOL.get(kind, POOLN.get(kind, 4), lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
-def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None):
+def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min'):
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead
     sink += .03
     if target: scale = target / max(size, .05)
-    dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale); out.extend(objs); taken.take(x, y, r)
+    dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale, mode); out.extend(objs); taken.take(x, y, r)
 
 FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
 def far_put(kind, x, y, s, sink=.03): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
@@ -184,12 +184,83 @@ def station(st):
         return lv
     def clear(x, y): return any(math.hypot(x - a_, y - b_) < r_ + (1.5 if h_ > 1.6 else 2.6) for a_, b_, r_, h_ in stones_)   # an oval of snow round every stone, wider round the small ones: all nine read
     LEVEL = (0.0, 1.6, 4.0, 7.0)                                        # tufts a m2 inside a patch, per level
+    PLAN = None; pf = os.environ.get('PLAN', '').replace('{k}', k)
+    if pf and os.path.exists(pf): PLAN = json.load(open(pf, encoding='utf-8')); print(f'SFILL {k}: plan {pf}, {len(PLAN.get("items", []))} items', flush=True)
+    def ground_at(px, py):                                              # the plan's pixel -> the ground under it (past trees, fog, plants)
+        d = (FWD + RT * ((px / WPX * 2 - 1) * TX) + UP * ((1 - py / HPX * 2) * TY)).normalized(); o_ = CAM.copy()
+        for _ in range(30):
+            hit, loc, nrm, _i, ob, _m = sc.ray_cast(dg, o_, d, distance=900.0)
+            if not hit: return None
+            if ob in GSET: return loc
+            o_ = loc + d * .02
+        return None
+    PATHS = []                                                          # bare trodden strips, as world segments
+    for pl in (PLAN or {}).get('paths', []):
+        g_ = [ground_at(*q) for q in pl]; g_ = [q for q in g_ if q]
+        PATHS += [(g_[i], g_[i + 1]) for i in range(len(g_) - 1)]
+    def on_path(x, y, w=1.1):
+        for a_, b_ in PATHS:
+            ab = Vector((b_.x - a_.x, b_.y - a_.y)); ap = Vector((x - a_.x, y - a_.y)); t_ = max(0.0, min(1.0, ap.dot(ab) / max(ab.length_squared, 1e-6)))
+            if (ap - ab * t_).length < w: return True
+        return False
+    ZONES_PX = (PLAN or {}).get('density', [])
+    def plan_level(px, py):
+        for z_ in ZONES_PX:
+            if math.hypot(px - z_['px'], py - z_['py']) < z_['radius_px']: return int(z_['level'])
+        return 1
+    def cluster(kind, x, y, count, spread, dist, sat=True):
+        """Gather `count` pieces round (x, y), dense in the middle (the refs: cover gathers at rock feet and trunks)."""
+        for _ in range(int(count)):
+            for _t in range(6):
+                u, v = rng.normal(0, spread * .5), rng.normal(0, spread * .5); xx, yy = x + u, y + v
+                if not (clear(xx, yy) or on_path(xx, yy) or wet(xx, yy, 1.5)) and taken.free(xx, yy, .15): break
+            else: continue
+            kd = str(rng.choice(GRASS)) if kind == 'grass' else 'bracken' if kind == 'fern' else str(rng.choice(SHRUB)) if kind == 'shrubs' else kind
+            if kd == 'boulder': put('boulder', xx, yy, .3, .05, target=rng.uniform(.12, .5))
+            else: put(kd, xx, yy, .15, .01, rng.uniform(.7, 1.4) * (1.0 + dist / 30.0))
+    def tree_at(x, y, H):
+        t = max(TPL, key=lambda t_: -abs(t_.dimensions.z - H)) if TPL else None
+        if not t: return
+        s2 = H / max(t.dimensions.z, 1.0); o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .45)
+        o.rotation_euler = (0, 0, rng.uniform(0, 6.283)); o.scale = tuple(v * s2 for v in t.scale); out.append(o); taken.take(x, y, 1.5)
+    for it in (PLAN or {}).get('items', []):
+        g = ground_at(it['px'], it['py'])
+        if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); continue
+        if wet(g.x, g.y, 1.5):                                          # on the water or the ice: to the nearest bank
+            for r_ in np.arange(1.0, 12.0, 1.0):
+                bk = next(((g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_)) for a_ in np.linspace(0, 6.283, 16, endpoint=False) if not wet(g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_), 1.5)), None)
+                if bk: g = Vector((bk[0], bk[1], gz(*bk))); break
+        n0 = len(out)
+        x, y = g.x, g.y; kd = it['kind']; sz = float(it.get('size', 1.0)); cnt = int(it.get('count', 1)); spr = float(it.get('spread', 0) or 2.0); dist = (g - CAM).length
+        if kd == 'boulder':
+            put('boulder', x, y, sz * .6, sz * .04, target=sz * 1.3, mode='median'); cluster('grass', x, y, rng.integers(5, 12), sz * 1.2, dist); cluster('boulder', x, y, rng.integers(3, 8), sz * 1.4, dist)   # median, barely sunk: v8's heroes sank to their tops on the slopes
+        elif kd == 'outcrop':
+            for j in range(int(rng.integers(3, 7))):
+                a_, r_ = rng.uniform(0, 6.283), rng.uniform(0, sz * .35); put('boulder', x + r_ * math.cos(a_), y + r_ * math.sin(a_), .3, sz * .03, target=sz * rng.uniform(.4, .8), mode='median')
+            cluster('grass', x, y, rng.integers(8, 18), sz * .9, dist); cluster('boulder', x, y, rng.integers(6, 14), sz * 1.0, dist); cluster('shrubs', x, y, rng.integers(1, 4), sz, dist)
+        elif kd == 'scree': cluster('boulder', x, y, cnt, spr, dist)
+        elif kd in ('log', 'stump', 'snag'):
+            rz = None
+            if it.get('aim_px') and (ga := ground_at(*it['aim_px'])) is not None: rz = math.atan2(ga.y - y, ga.x - x)   # the trunk points where the plan says
+            put(kd, x, y, 1.0, .12 if kd == 'log' else .2, rz=rz, target=sz if kd == 'log' else None); cluster('grass', x, y, rng.integers(4, 10), 1.5, dist)
+        elif kd == 'deadfall':
+            for j in range(max(2, cnt)): put('log', x + rng.normal(0, spr * .3), y + rng.normal(0, spr * .3), .5, .12, target=rng.uniform(4, 9))
+            cluster('fern', x, y, rng.integers(4, 10), spr, dist)
+        elif kd in ('fir', 'larch'): tree_at(x, y, sz); cluster('fern' if rng.uniform() < .5 else 'shrubs', x, y, rng.integers(2, 6), 2.5, dist)
+        elif kd == 'juniper': put('juniper', x, y, .6, .03, target=sz)
+        elif kd in ('shrubs', 'grass', 'fern'): cluster(kd, x, y, cnt, spr, dist)
+        elif kd == 'drift':
+            m_ = plants.mound(f'plandrift{len(out)}', SEED + len(out), sz * .5, .3, res=.06); dress.settle([m_], x, y, rng.uniform(0, 6.283), land, .02); out.append(m_)
+        if kd in ('boulder', 'outcrop', 'log', 'fir', 'larch') and len(out) > n0:
+            o_ = out[n0]; bb = [dress.wm(o_) @ Vector(b_) for b_ in o_.bound_box]
+            print(f'SFILL plan {kd} at {it["px"]},{it["py"]}: {o_.name} ground z {gz(x, y):.1f}, box z {min(p_.z for p_ in bb):.1f}..{max(p_.z for p_ in bb):.1f}, {len(out) - n0} pieces', flush=True)
+    if PLAN: print(f'SFILL {k}: plan placed, {len(PATHS)} path segments', flush=True)
     n = dict(grass=0, shrub=0, rock=0, log=0, snag=0, tree=0, twig=0, far=0)
     for i in rng.permutation(len(spots)):
         x, y, z, dist, area, px, py = spots[i]
         x += rng.uniform(-.5, .5) * math.sqrt(area); y += rng.uniform(-.5, .5) * math.sqrt(area)
-        if own(x, y) or clear(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2: continue
-        lv = level(x, y); patch = .25 + .75 * kit.smoothstep(.42, .58, cover(x, y)) * (1.0 if lv < 3 else 1.6); g_ = LEVEL[lv] * patch   # never quite empty between patches
+        if own(x, y) or clear(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2 or (PLAN and on_path(x, y)): continue
+        lv = plan_level(px, py) if PLAN else level(x, y); patch = .25 + .75 * kit.smoothstep(.42, .58, cover(x, y)) * (1.0 if lv < 3 else 1.6); g_ = LEVEL[lv] * patch   # never quite empty between patches
         rk = kit.smoothstep(.5, .6, rocky(x, y)); wood_floor = TK.find((x, y, 0.0))[2] < 6.0 if TREES_XY else False
         if wood_floor and dist < 120 and rng.uniform() < .08 * area and taken.free(x, y, .5):   # under the trees: junipers, bracken, saplings, deadfall (the critic)
             kind = str(rng.choice(['juniper', 'bracken', 'bracken', 'sapling', 'log', 'dwarf']))
@@ -203,13 +274,13 @@ def station(st):
                 put(str(rng.choice(SHRUB)), x, y, .45, .02, rng.uniform(.8, 1.3)); n['shrub'] += 1; continue
             if rng.uniform() < .12 * area * (.3 + lv / 3) and taken.free(x, y, .2):
                 put('twig', x, y, .2, .04); n['twig'] += 1; continue
-            if rng.uniform() < .1 * area * (.4 + lv / 3 + rk) and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
+            if not PLAN and rng.uniform() < .1 * area * (.4 + lv / 3 + rk) and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
                 put('boulder', x, y, 2.5, .25, target=rng.uniform(.9, 2.6)); n['rock'] += 1
                 for j in range(int(rng.integers(5, 14))):
                     a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.0, 3.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
                     if taken.free(xx, yy, .3) and not wet(xx, yy, 2.0) and not clear(xx, yy): put('boulder', xx, yy, .3, .06, target=rng.uniform(.12, .4))
                 continue
-            if rng.uniform() < .02 * area * (.5 + lv / 3) and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
+            if not PLAN and rng.uniform() < .02 * area * (.5 + lv / 3) and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
                 put('log' if n['log'] % 3 else 'stump', x, y, 3.0, .12); n['log'] += 1; continue
             continue
         s_ = min(5.0, 1.0 + dist / 25.0)                                # far: instanced tufts, scaled so they still read; a little fewer as they grow
@@ -219,6 +290,7 @@ def station(st):
         if dist < 300 and rng.uniform() < .1 * area * (.2 + lv / 3) / s_:
             far_put(str(rng.choice(SHRUB)), x, y, min(3.0, s_) * rng.uniform(.8, 1.3)); n['far'] += 1
             continue
+        if PLAN: continue                                                 # a plan places the far rocks, logs and trees itself
         if rng.uniform() < .03 * area * (.15 + rk) and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.0, 2.0):   # stony ground: boulder groups (the owner: our rocks never reached the background)
             far_put('boulder', x, y, rng.uniform(1.0, 2.8), .2); taken.take(x, y, 3.0); n['far'] += 1
             for j in range(int(rng.integers(4, 12))):

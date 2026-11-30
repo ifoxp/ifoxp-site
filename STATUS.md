@@ -863,3 +863,18 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   * portal: good start (trees, sky) -> foreground snow bare: rune stones / footprints / rocks near it;
   * house: seen from above over a plain -> fence, woodpile, path, smoke from the chimney;
   * summit: the site uses the approved frame 900 (v10) - untouched.
+- STATION DRESSING (2026-11-30, stones first): stationfill.py (-P after ranges.py, before siteshots.py + light.py film)
+  dresses a station frame. Random noise scatter (v1-v7) was rejected by the owner: "a lot of objects but they don't
+  read, thrown about anyhow - it must be BEAUTIFUL"; the owner wants detail everywhere 15-500 m but at different
+  strengths (bare / v1 sparse / v2 medium / v3 dense round the ruins), big rocks visible, nothing as random noise.
+  NEW WAY: an art-director agent writes a placement plan in frame pixels (spikes/north/plans/plan_<station>.json:
+  items {kind, px, py, size, count, spread, aim_px}, paths, density zones) from the lit undressed frame + the GoW
+  refs; stationfill PLAN="G:/Claude/ff/out/site/plan_{k}.json" casts each pixel to the ground and places heroes
+  (outcrops, boulders, logs, firs/larches, drifts) with clusters of grass/fern/scree round them; the ambient fill
+  follows the plan's zones, nothing on the paths. Hero rocks: settle mode 'median', barely sunk (v8 buried them to
+  their tops on slopes). Fixed on the way: white snow plates under plants (no skirts now), white cones at the fill's
+  trunks (trees sunk 0.45 m near the cameras), floating drift slabs at the bridge (hidden), dunes at the stones.
+  Last: a quick check (SFILL_STEP=40, 960x540, 8 spp) -> G:\Claude\кадри\руни_план_камені_проба_v9.png: the rocks
+  read now. NEXT: full run of the plan (SFILL_STEP=4, Full HD 32 spp ~20 min), whole-frame review + critic, the owner;
+  then plans for tower, falls, portal, hut the same way. The ray stage (8 min) could be cached per station.
+  Watchdog: pc/renderwatch.sh with every render (memory render-watchdog); renders with PROFILE=1.

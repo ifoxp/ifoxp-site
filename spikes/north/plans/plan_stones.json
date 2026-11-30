@@ -1,0 +1,655 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 960,
+   "py": 335,
+   "size": 5,
+   "note": "HERO: snow-capped mossy rock group on the bare mound left of the braziers; grounds the bridge head, stays left of the brazier pillars"
+  },
+  {
+   "kind": "larch",
+   "px": 875,
+   "py": 305,
+   "size": 14,
+   "note": "HERO: one golden larch behind the mound outcrop, warm accent against the dark fir wall, frames the bridge head from the left"
+  },
+  {
+   "kind": "juniper",
+   "px": 1000,
+   "py": 355,
+   "size": 1.2,
+   "note": "dark shrub at the outcrop's right foot"
+  },
+  {
+   "kind": "shrubs",
+   "px": 885,
+   "py": 335,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes at the larch/outcrop foot"
+  },
+  {
+   "kind": "grass",
+   "px": 900,
+   "py": 345,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2.5,
+   "note": "tufts at the outcrop foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1040,
+   "py": 395,
+   "size": 0.7,
+   "count": 14,
+   "spread": 3,
+   "note": "dense dry grass round the bridge abutment / brazier base (ruins = dense)"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1235,
+   "py": 482,
+   "size": 3,
+   "note": "HERO: rocks on the bank under the bridge's left span; flanks the path like a gate, keep its right edge left of rune stone at x~1295"
+  },
+  {
+   "kind": "boulder",
+   "px": 1275,
+   "py": 512,
+   "size": 1.2,
+   "note": "smaller rock stepping down the bank toward the water"
+  },
+  {
+   "kind": "scree",
+   "px": 1250,
+   "py": 525,
+   "size": 0.3,
+   "count": 14,
+   "spread": 4,
+   "note": "scree spilling down the bank under the bridge (stop at the water)"
+  },
+  {
+   "kind": "grass",
+   "px": 1185,
+   "py": 455,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2,
+   "note": "tufts at the outcrop's left foot, along the path edge"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1830,
+   "py": 520,
+   "size": 5,
+   "note": "HERO: rocks at the tower's foot on the bank by the ice; if the pixel hits water snap to the nearest bank/tower base"
+  },
+  {
+   "kind": "grass",
+   "px": 1770,
+   "py": 505,
+   "size": 0.7,
+   "count": 14,
+   "spread": 3.5,
+   "note": "dense grass round the ruin's foot"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1900,
+   "py": 505,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes against the tower wall"
+  },
+  {
+   "kind": "scree",
+   "px": 1760,
+   "py": 532,
+   "size": 0.3,
+   "count": 10,
+   "spread": 3,
+   "note": "fallen masonry-like scree at the tower foot"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1410,
+   "py": 150,
+   "size": 6,
+   "note": "HERO: rock band breaking the bare right face of the steep hill"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1480,
+   "py": 240,
+   "size": 4,
+   "note": "second, lower rock group on the hill face; staggered with the first, not in a line"
+  },
+  {
+   "kind": "fir",
+   "px": 1455,
+   "py": 275,
+   "size": 11,
+   "note": "fir at the foot of the lower hill outcrop"
+  },
+  {
+   "kind": "fir",
+   "px": 1525,
+   "py": 250,
+   "size": 8,
+   "note": "younger fir paired with it (odd group with the existing firs)"
+  },
+  {
+   "kind": "larch",
+   "px": 1350,
+   "py": 95,
+   "size": 10,
+   "note": "gold larch high on the hill, echoes the bridge-head larch (colour rhyme left-right)"
+  },
+  {
+   "kind": "log",
+   "px": 1400,
+   "py": 215,
+   "size": 6,
+   "aim_px": [
+    1520,
+    190
+   ],
+   "note": "fallen trunk lying across the hill slope, catches snow"
+  },
+  {
+   "kind": "scree",
+   "px": 1440,
+   "py": 200,
+   "size": 0.4,
+   "count": 14,
+   "spread": 10,
+   "note": "scree fan below the upper hill outcrop"
+  },
+  {
+   "kind": "juniper",
+   "px": 1395,
+   "py": 168,
+   "size": 1.3,
+   "note": "shrub at the upper outcrop foot"
+  },
+  {
+   "kind": "juniper",
+   "px": 1490,
+   "py": 252,
+   "size": 1.0,
+   "note": "shrub at the lower outcrop foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1470,
+   "py": 265,
+   "size": 0.6,
+   "count": 10,
+   "spread": 4,
+   "note": "tufts round the hill firs"
+  },
+  {
+   "kind": "outcrop",
+   "px": 640,
+   "py": 322,
+   "size": 4,
+   "note": "mossy rock group on the forest floor among the far trunks"
+  },
+  {
+   "kind": "fern",
+   "px": 640,
+   "py": 345,
+   "size": 0.7,
+   "count": 5,
+   "spread": 3,
+   "note": "bracken at the forest rock's foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 180,
+   "py": 440,
+   "size": 2.5,
+   "note": "big mossy boulder under the trees"
+  },
+  {
+   "kind": "grass",
+   "px": 180,
+   "py": 458,
+   "size": 0.5,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts at the boulder foot"
+  },
+  {
+   "kind": "deadfall",
+   "px": 440,
+   "py": 390,
+   "size": 6,
+   "count": 3,
+   "spread": 7,
+   "note": "crossed fallen trunks on the forest floor"
+  },
+  {
+   "kind": "fern",
+   "px": 440,
+   "py": 405,
+   "size": 0.7,
+   "count": 6,
+   "spread": 5,
+   "note": "bracken growing through the deadfall"
+  },
+  {
+   "kind": "stump",
+   "px": 230,
+   "py": 505,
+   "size": 0.8,
+   "note": "old stump between trunks"
+  },
+  {
+   "kind": "stump",
+   "px": 515,
+   "py": 335,
+   "size": 0.7,
+   "note": "stump deeper in the wood"
+  },
+  {
+   "kind": "snag",
+   "px": 150,
+   "py": 390,
+   "size": 9,
+   "note": "dead standing tree, grey accent among the firs"
+  },
+  {
+   "kind": "juniper",
+   "px": 345,
+   "py": 468,
+   "size": 1.0,
+   "note": "shrub at a trunk base"
+  },
+  {
+   "kind": "juniper",
+   "px": 60,
+   "py": 470,
+   "size": 1.2,
+   "note": "shrub at the left trunks"
+  },
+  {
+   "kind": "fern",
+   "px": 100,
+   "py": 525,
+   "size": 0.7,
+   "count": 6,
+   "spread": 2.5,
+   "note": "bracken at the trunk bases"
+  },
+  {
+   "kind": "fern",
+   "px": 285,
+   "py": 545,
+   "size": 0.7,
+   "count": 5,
+   "spread": 2,
+   "note": "bracken at the trunk base"
+  },
+  {
+   "kind": "fern",
+   "px": 405,
+   "py": 505,
+   "size": 0.7,
+   "count": 5,
+   "spread": 2,
+   "note": "bracken at the trunk base"
+  },
+  {
+   "kind": "log",
+   "px": 300,
+   "py": 585,
+   "size": 8,
+   "aim_px": [
+    700,
+    640
+   ],
+   "note": "long fallen trunk on the terrace edge below the wood; its line points at the ring"
+  },
+  {
+   "kind": "grass",
+   "px": 420,
+   "py": 600,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2.5,
+   "note": "tufts at the log's tip"
+  },
+  {
+   "kind": "boulder",
+   "px": 430,
+   "py": 770,
+   "size": 1.6,
+   "note": "single quiet boulder on the left slope (>2 m from the leftmost rune stone)"
+  },
+  {
+   "kind": "grass",
+   "px": 450,
+   "py": 790,
+   "size": 0.5,
+   "count": 6,
+   "spread": 2,
+   "note": "sparse tufts at its foot"
+  },
+  {
+   "kind": "drift",
+   "px": 380,
+   "py": 880,
+   "size": 10,
+   "note": "soft wind drift giving the left slope a shape without clutter (text sits here)"
+  },
+  {
+   "kind": "outcrop",
+   "px": 120,
+   "py": 1010,
+   "size": 6,
+   "note": "HERO foreground: low half-buried rock group cut by the bottom-left frame edge; dark base for the text panel, adds depth"
+  },
+  {
+   "kind": "grass",
+   "px": 230,
+   "py": 985,
+   "size": 0.7,
+   "count": 10,
+   "spread": 4,
+   "note": "tufts at the corner outcrop"
+  },
+  {
+   "kind": "juniper",
+   "px": 260,
+   "py": 1025,
+   "size": 1.2,
+   "note": "shrub at the corner outcrop"
+  },
+  {
+   "kind": "boulder",
+   "px": 800,
+   "py": 428,
+   "size": 2.8,
+   "note": "HERO on the plateau behind the ring: snow-capped mossy boulder, base stays above the tallest rune stone's top"
+  },
+  {
+   "kind": "boulder",
+   "px": 858,
+   "py": 445,
+   "size": 1.4,
+   "note": "its smaller partner"
+  },
+  {
+   "kind": "grass",
+   "px": 770,
+   "py": 448,
+   "size": 0.6,
+   "count": 10,
+   "spread": 3,
+   "note": "tufts between the boulders and the existing log"
+  },
+  {
+   "kind": "scree",
+   "px": 840,
+   "py": 458,
+   "size": 0.3,
+   "count": 6,
+   "spread": 2,
+   "note": "small rocks at the boulders' foot"
+  },
+  {
+   "kind": "juniper",
+   "px": 905,
+   "py": 452,
+   "size": 0.9,
+   "note": "low shrub beside the boulders"
+  },
+  {
+   "kind": "boulder",
+   "px": 1120,
+   "py": 915,
+   "size": 1.2,
+   "note": "low path-side stone, marks the approach"
+  },
+  {
+   "kind": "boulder",
+   "px": 880,
+   "py": 1035,
+   "size": 0.9,
+   "note": "low path-side stone near the frame bottom"
+  },
+  {
+   "kind": "grass",
+   "px": 830,
+   "py": 1030,
+   "size": 0.5,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts along the path edge"
+  },
+  {
+   "kind": "grass",
+   "px": 1160,
+   "py": 885,
+   "size": 0.5,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts along the path edge"
+  },
+  {
+   "kind": "grass",
+   "px": 1265,
+   "py": 820,
+   "size": 0.4,
+   "count": 5,
+   "spread": 1.5,
+   "note": "few tufts where the path enters the ring (still >1.5 m from the stones)"
+  },
+  {
+   "kind": "log",
+   "px": 1560,
+   "py": 905,
+   "size": 6,
+   "aim_px": [
+    1250,
+    790
+   ],
+   "note": "snowy fallen trunk on the right foreground bank, leans its line toward the ring"
+  },
+  {
+   "kind": "grass",
+   "px": 1470,
+   "py": 915,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "tufts at the log's end"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1790,
+   "py": 1035,
+   "size": 5,
+   "note": "HERO foreground: rock group cut by the bottom-right frame edge; low, stays well under the right rune stones"
+  },
+  {
+   "kind": "grass",
+   "px": 1690,
+   "py": 1000,
+   "size": 0.8,
+   "count": 12,
+   "spread": 4,
+   "note": "dense tufts round the corner outcrop"
+  },
+  {
+   "kind": "juniper",
+   "px": 1650,
+   "py": 960,
+   "size": 1.3,
+   "note": "shrub between log and outcrop"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1880,
+   "py": 950,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes against the corner rocks"
+  },
+  {
+   "kind": "drift",
+   "px": 1680,
+   "py": 1060,
+   "size": 6,
+   "note": "drift banked against the corner outcrop"
+  }
+ ],
+ "paths": [
+  [
+   [
+    640,
+    1080
+   ],
+   [
+    820,
+    1000
+   ],
+   [
+    990,
+    920
+   ],
+   [
+    1140,
+    840
+   ],
+   [
+    1215,
+    770
+   ],
+   [
+    1232,
+    712
+   ],
+   [
+    1240,
+    650
+   ],
+   [
+    1225,
+    580
+   ],
+   [
+    1150,
+    500
+   ],
+   [
+    1112,
+    420
+   ]
+  ]
+ ],
+ "density": [
+  {
+   "px": 1170,
+   "py": 700,
+   "radius_px": 170,
+   "level": 0
+  },
+  {
+   "px": 1100,
+   "py": 535,
+   "radius_px": 110,
+   "level": 0
+  },
+  {
+   "px": 1050,
+   "py": 1000,
+   "radius_px": 200,
+   "level": 0
+  },
+  {
+   "px": 470,
+   "py": 900,
+   "radius_px": 160,
+   "level": 0
+  },
+  {
+   "px": 250,
+   "py": 700,
+   "radius_px": 200,
+   "level": 1
+  },
+  {
+   "px": 1440,
+   "py": 200,
+   "radius_px": 130,
+   "level": 1
+  },
+  {
+   "px": 1500,
+   "py": 790,
+   "radius_px": 110,
+   "level": 1
+  },
+  {
+   "px": 300,
+   "py": 450,
+   "radius_px": 220,
+   "level": 2
+  },
+  {
+   "px": 630,
+   "py": 335,
+   "radius_px": 110,
+   "level": 2
+  },
+  {
+   "px": 840,
+   "py": 440,
+   "radius_px": 120,
+   "level": 2
+  },
+  {
+   "px": 1220,
+   "py": 490,
+   "radius_px": 80,
+   "level": 2
+  },
+  {
+   "px": 150,
+   "py": 990,
+   "radius_px": 160,
+   "level": 2
+  },
+  {
+   "px": 1600,
+   "py": 920,
+   "radius_px": 190,
+   "level": 2
+  },
+  {
+   "px": 1040,
+   "py": 385,
+   "radius_px": 90,
+   "level": 3
+  },
+  {
+   "px": 1790,
+   "py": 510,
+   "radius_px": 90,
+   "level": 3
+  },
+  {
+   "px": 1800,
+   "py": 1020,
+   "radius_px": 140,
+   "level": 3
+  }
+ ]
+}
