@@ -851,3 +851,15 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   stage5_fill -> out/site/full/), critic per station >= 7; 2) then the flight zones (areafill speed, banks/grass at
   the bridge, tunnel detail, fill after the tunnel exit); 3) re-render stills + hops, then the flight - only with
   the owner's OK.
+- BASELINE (2026-11-30): six station stills from the FULL world (stage5_fill, PREVIEW_FULL, 32 spp 1920x1080,
+  ~1 min each; one run hit "out of GPU memory" at once, the retry went through) -> out/site/full/, sheet
+  G:\Claude\кадри\станції_повний_світ_до_прикрашання_v1.png. ZFIX pins the falls (z 3.8) and portal (z 6.1) cameras
+  (a ray cast hit the fog boxes and threw them into the sky). What each frame needs:
+  * all: the scene's flat grey light -> the station light/grade (light.py look per shot, the per-shot rule);
+  * stones: a bare flat snowfield foreground, the wood edge a dark wall -> drifts, rocks, dead grass, a few snags;
+  * tower: bare snow slope in front -> rubble from the tower, broken wood (the owner's idea), drifts;
+  * falls: a grey spray-volume blob left of the falls (bad), cliffs flat dark, plain pool -> real spray/mist, ice
+    on the pool, rocks at the foot, light on the water;
+  * portal: good start (trees, sky) -> foreground snow bare: rune stones / footprints / rocks near it;
+  * house: seen from above over a plain -> fence, woodpile, path, smoke from the chimney;
+  * summit: the site uses the approved frame 900 (v10) - untouched.
