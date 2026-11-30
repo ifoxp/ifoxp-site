@@ -52,7 +52,7 @@ def box(o):
     ms = [c for c in o.children_recursive if c.type == 'MESH' and not c.hide_render] or [o]
     return [c.matrix_world @ Vector(b) for c in ms for b in c.bound_box]
 PLACE = {'stones': 'site.stones', 'tower': 'site.tower', 'falls': 'site.falls', 'portal': 'site.portal', 'house': 'site.house'}
-FOOT = {'stones': 9.0, 'tower': 14.0, 'falls': 0.0, 'portal': 3.0, 'house': 7.0}   # the place's own ground (nothing grows on it)
+FOOT = {'stones': 0.0, 'tower': 14.0, 'falls': 0.0, 'portal': 3.0, 'house': 7.0}   # the place's own ground (nothing grows on it); the stones: an oval round each instead
 
 templates = {}
 for o in sc.objects:
@@ -77,6 +77,51 @@ def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None):
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     if target: scale = target / max(size, .05)
     dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale); out.extend(objs); taken.take(x, y, r)
+
+FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
+def far_put(kind, x, y, s): FAR.setdefault(kind, []).append((x, y, gz(x, y) - .03 * s, rng.uniform(0, 6.283), s))
+def instance_far(nvar=3):
+    """The far cover as Geometry Nodes instances: a point cloud per (kind, variant), each point a whole plant from a
+    hidden source collection - 80 000 tufts cost the memory of a few dozen (the object way choked Blender)."""
+    src = bpy.data.collections.new('sfill.src'); sc.collection.children.link(src)
+    bpy.context.view_layer.layer_collection.children[src.name].exclude = True
+    for kind, pts in FAR.items():
+        P = np.array(pts, np.float32); part = rng.integers(0, nvar, len(P))
+        for v in range(nvar):
+            Q_ = P[part == v]
+            if not len(Q_): continue
+            objs, size = build(kind); col = bpy.data.collections.new(f'sfill.{kind}.{v}'); src.children.link(col)
+            for o in objs:
+                if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift')): continue   # flat snow skirts float on slopes: the far plants go without
+                col.objects.link(o)
+            me = bpy.data.meshes.new(f'sfill.pts.{kind}.{v}'); me.vertices.add(len(Q_)); me.vertices.foreach_set('co', Q_[:, :3].ravel())
+            for nm, c_ in (('rz', 3), ('sc', 4)): a_ = me.attributes.new(nm, 'FLOAT', 'POINT'); a_.data.foreach_set('value', Q_[:, c_])
+            ob = bpy.data.objects.new(f'sfill.far.{kind}.{v}', me); sc.collection.objects.link(ob); out.append(ob)
+            ng = bpy.data.node_groups.new(ob.name, 'GeometryNodeTree')
+            ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+            N = ng.nodes.new; L = ng.links.new
+            gi, go, ip, ci = N('NodeGroupInput'), N('NodeGroupOutput'), N('GeometryNodeInstanceOnPoints'), N('GeometryNodeCollectionInfo')
+            ci.inputs['Collection'].default_value = col; ci.transform_space = 'ORIGINAL'
+            ra, sa, cx = N('GeometryNodeInputNamedAttribute'), N('GeometryNodeInputNamedAttribute'), N('ShaderNodeCombineXYZ')
+            for a_, nm in ((ra, 'rz'), (sa, 'sc')): a_.data_type = 'FLOAT'; a_.inputs['Name'].default_value = nm
+            L(ra.outputs['Attribute'], cx.inputs['Z']); L(gi.outputs[0], ip.inputs['Points']); L(ci.outputs[0], ip.inputs['Instance'])
+            L(cx.outputs[0], ip.inputs['Rotation']); L(sa.outputs['Attribute'], ip.inputs['Scale']); L(ip.outputs[0], go.inputs[0])
+            ob.modifiers.new('inst', 'NODES').node_group = ng
+        print(f'SFILL far {kind}: {len(P)} instances', flush=True)
+
+def floaters():
+    """The owner's artifacts (stones v3): white snow discs round the fill's trunks, and drift slabs hanging off the
+    bridge's edges - every snow skirt of the old fill hidden, and any drift whose bottom floats over the land."""
+    gone = 0
+    for o in sc.objects:
+        if o.type != 'MESH' or not any(t_ in o.name for t_ in ('mound', 'drift', 'collar')) or o.hide_render: continue
+        top = o
+        while top.parent is not None: top = top.parent
+        if top.name == 'site.fill' and 'mound' in o.name: o.hide_render = True; gone += 1; continue
+        if not top.name.startswith('site.'): continue
+        bb = [o.matrix_world @ Vector(b_) for b_ in o.bound_box]; c_ = sum(bb, Vector()) / 8
+        if min(p.z for p in bb) - gz(c_.x, c_.y) > .12: o.hide_render = True; gone += 1
+    print('SFILL hid', gone, 'floating snow skirts', flush=True)
 
 def station(st):
     k = st['id']; CAM = Vector(st['pos']); Q = Quaternion(st['quat']); TX = 18.0 / st['lens']; TY = TX * HPX / WPX
@@ -107,43 +152,61 @@ def station(st):
             dist = (loc - CAM).length; area = pa * dist * dist / max(.15, -d.dot(nrm))
             spots.append((loc.x, loc.y, loc.z, dist, area, px, py))
     print(f'SFILL {k}: {len(spots)} ground samples', flush=True)
-    cover = lambda x, y: wf.fbm(np.array([x / 7.0]), np.array([y / 7.0]), 3, SEED + 7)[0]     # grass patches ~5-10 m, clean snow between
+    cover = lambda x, y: wf.fbm(np.array([x / 7.0]), np.array([y / 7.0]), 3, SEED + 7)[0]     # tufts gather in patches ~5-10 m
     woods = lambda x, y: wf.fbm(np.array([x / 60.0]), np.array([y / 60.0]), 4, SEED + 11)[0]
-    n = dict(grass=0, shrub=0, rock=0, log=0, snag=0, tree=0, twig=0)
+    zones = lambda x, y: wf.fbm(np.array([x / 45.0]), np.array([y / 45.0]), 3, SEED + 21)[0]
+    stones_ = [(o.matrix_world.translation.x, o.matrix_world.translation.y, max(o.dimensions.x, o.dimensions.y) * .5)
+               for o in (po.children_recursive if po else []) if o.type == 'MESH' and o.dimensions.z > .6] if k == 'stones' else []
+    def level(x, y):
+        """The owner (2026-11-30): detail everywhere in frame, but at different strengths - bare snow, sparse (v1),
+        medium (v2), dense (v3) round the ruins - so the land stays a snowfield, not a meadow."""
+        zv = zones(x, y); lv = 0 if zv < .45 else 1 if zv < .5 else 2 if zv < .56 else 3
+        if math.hypot(x - pc.x, y - pc.y) < FOOT[k] + 12 + (14 if k == 'stones' else 0): lv = max(lv, 2)
+        return lv
+    def clear(x, y): return any(math.hypot(x - a_, y - b_) < r_ + 1.5 for a_, b_, r_ in stones_)   # an oval of snow round every stone: all nine read
+    LEVEL = (0.0, 1.2, 3.5, 6.0)                                        # tufts a m2 inside a patch, per level
+    n = dict(grass=0, shrub=0, rock=0, log=0, snag=0, tree=0, twig=0, far=0)
     for i in rng.permutation(len(spots)):
         x, y, z, dist, area, px, py = spots[i]
         x += rng.uniform(-.5, .5) * math.sqrt(area); y += rng.uniform(-.5, .5) * math.sqrt(area)
-        if own(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2: continue
-        c = cover(x, y); patch = kit.smoothstep(.44, .56, c)           # ~45 % of the floor is grass patches
-        near = dist < 45
-        if near:
-            if n['grass'] < 1800 and rng.uniform() < 5.0 * area * patch and taken.free(x, y, .16):                      # dry grass, dense in its patches
-                kind = str(rng.choice(GRASS)); put(kind, x, y, .16, .01, rng.uniform(.8, 1.35) * (1.0 + dist / 25.0)); n['grass'] += 1; continue   # bigger further off: a 0.4 m tuft at 35 m is a speck
-            if n['shrub'] < 260 and rng.uniform() < .25 * area * (.3 + patch) and taken.free(x, y, .45) and not blocks(x, y, z, .9, .5):
+        if own(x, y) or clear(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2: continue
+        lv = level(x, y); patch = kit.smoothstep(.42, .58, cover(x, y)) * (1.0 if lv < 3 else 1.6); g_ = LEVEL[lv] * patch
+        if dist < 45:
+            if n['grass'] < 2500 and rng.uniform() < g_ * area and taken.free(x, y, .16):                      # dry grass, dense in its patches
+                put(str(rng.choice(GRASS)), x, y, .16, .01, rng.uniform(.6, 1.5) * (1.0 + dist / 25.0)); n['grass'] += 1; continue   # heights vary 0.2-0.9 m; bigger further off
+            if n['shrub'] < 300 and rng.uniform() < .12 * area * (.2 + lv / 3) and taken.free(x, y, .45) and not blocks(x, y, z, .9, .5):
                 put(str(rng.choice(SHRUB)), x, y, .45, .02, rng.uniform(.8, 1.3)); n['shrub'] += 1; continue
-            if rng.uniform() < .3 * area * patch and taken.free(x, y, .2):
+            if rng.uniform() < .12 * area * (.3 + lv / 3) and taken.free(x, y, .2):
                 put('twig', x, y, .2, .04); n['twig'] += 1; continue
-            if rng.uniform() < .12 * area and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
-                put('boulder', x, y, 2.5, .25, target=rng.uniform(1.1, 2.0)); n['rock'] += 1
-                for j in range(int(rng.integers(3, 7))):
-                    a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.2, 3.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
-                    if taken.free(xx, yy, .35) and not wet(xx, yy, 2.0): put('boulder', xx, yy, .35, .06, target=rng.uniform(.15, .45))
+            if rng.uniform() < .05 * area * (.4 + lv / 3) and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
+                put('boulder', x, y, 2.5, .25, target=rng.uniform(.8, 2.0)); n['rock'] += 1
+                for j in range(int(rng.integers(3, 8))):
+                    a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.0, 3.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
+                    if taken.free(xx, yy, .3) and not wet(xx, yy, 2.0) and not clear(xx, yy): put('boulder', xx, yy, .3, .06, target=rng.uniform(.12, .4))
                 continue
-            if rng.uniform() < .05 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
+            if rng.uniform() < .02 * area * (.5 + lv / 3) and taken.free(x, y, 3.0) and not blocks(x, y, z, 1.0, 3.0):
                 put('log' if n['log'] % 3 else 'stump', x, y, 3.0, .12); n['log'] += 1; continue
-        elif dist < 260:
+            continue
+        s_ = min(5.0, 1.0 + dist / 25.0)                                # far: instanced tufts, scaled so they still read; a little fewer as they grow
+        if n['far'] < 80000 and rng.uniform() < 1.5 * g_ * area / s_:
+            far_put(str(rng.choice(GRASS)), x, y, s_ * rng.uniform(.7, 1.4)); n['far'] += 1
+            continue
+        if dist < 300 and rng.uniform() < .1 * area * (.2 + lv / 3) / s_:
+            far_put(str(rng.choice(SHRUB)), x, y, min(3.0, s_) * rng.uniform(.8, 1.3)); n['far'] += 1
+            continue
+        if dist < 260:
             w_ = kit.smoothstep(.46, .54, woods(x, y))
             if TPL and rng.uniform() < .03 * area * w_ and taken.free(x, y, 2.2) and not blocks(x, y, z, 18, 3) and not wet(x, y, 12.0):
-                t = TPL[int(rng.integers(len(TPL)))]; s_ = rng.uniform(.75, 1.25)
-                o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .3); o.rotation_euler = (0, 0, rng.uniform(0, 6.283)); o.scale = tuple(v * s_ for v in t.scale)
-                out.append(o); taken.take(x, y, 2.2 * s_); n['tree'] += 1; continue
+                t = TPL[int(rng.integers(len(TPL)))]; s2 = rng.uniform(.75, 1.25)
+                o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .3); o.rotation_euler = (0, 0, rng.uniform(0, 6.283)); o.scale = tuple(v * s2 for v in t.scale)
+                out.append(o); taken.take(x, y, 2.2 * s2); n['tree'] += 1; continue
             if rng.uniform() < .002 * area and taken.free(x, y, 2.0) and not blocks(x, y, z, 12, 1):
                 put('snag', x, y, 2.0, .3, rng.uniform(.8, 1.2)); n['snag'] += 1; continue
-            if dist < 120 and rng.uniform() < .004 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.5, 2.5):
-                put('boulder', x, y, 3.0, .2, target=rng.uniform(1.2, 2.4)); n['rock'] += 1
+            if dist < 150 and rng.uniform() < .006 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.5, 2.5):
+                put('boulder', x, y, 3.0, .2, target=rng.uniform(1.2, 2.6)); n['rock'] += 1
     # the place sits in the land: cover and rocks in a ring just outside its footprint, on the camera's side
     if FOOT[k]:
-        for j in range(140 if k != 'falls' else 0):
+        for j in range(140):
             a_ = rng.uniform(0, 6.283); r_ = FOOT[k] + abs(rng.normal(0, 2.2)) - .8
             x, y = pc.x + r_ * math.cos(a_), pc.y + r_ * math.sin(a_)
             if wet(x, y, 2.0) or not taken.free(x, y, .16): continue
@@ -151,9 +214,11 @@ def station(st):
             else: put(str(rng.choice(GRASS + ['twig'])), x, y, .16, .01, rng.uniform(.9, 1.3))
     print(f'SFILL {k}: ' + ', '.join(f'{v} {q}' for q, v in n.items()), flush=True)
 
+floaters()
 for st in site['stations']:
     if st['id'] == 'summit' or (ONLY and st['id'] not in ONLY) or st['id'] not in PLACE: continue
     station(st)
+instance_far()
 root = bpy.data.objects.new('site.stationfill', None); sc.collection.objects.link(root)
 for o in out:
     if not o.users_collection: sc.collection.objects.link(o)
