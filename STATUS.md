@@ -878,3 +878,4 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   read now. NEXT: full run of the plan (SFILL_STEP=4, Full HD 32 spp ~20 min), whole-frame review + critic, the owner;
   then plans for tower, falls, portal, hut the same way. The ray stage (8 min) could be cached per station.
   Watchdog: pc/renderwatch.sh with every render (memory render-watchdog); renders with PROFILE=1.
+  OWNER (2026-11-30, end of day): "кадр v9 гарний" - the plan approach is the way; finish it tomorrow (full run).
