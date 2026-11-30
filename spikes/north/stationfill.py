@@ -59,6 +59,10 @@ for o in sc.objects:
     if o.type == 'MESH' and o.name.startswith('tree') and not o.hide_render and o.data.name not in templates: templates[o.data.name] = o
 TPL = list(templates.values())
 taken = dress.Spots([tuple(o.location[:2]) for o in sc.objects if o.type == 'MESH' and o.name.startswith('tree')], 1.6)
+TREES_XY = [tuple(o.matrix_world.translation[:2]) for o in sc.objects if o.name.startswith('tree') and not o.hide_render]
+TK = KDTree(max(1, len(TREES_XY)))
+for i, p in enumerate(TREES_XY): TK.insert((p[0], p[1], 0.0), i)
+TK.balance()
 rng = np.random.default_rng(SEED); POOL = dress.Pool(rng); out = []
 if vg._srcs is None: vg._srcs = boulder.sources()
 LOGS = props.scans(props.LOGS)
@@ -158,15 +162,15 @@ def station(st):
     woods = lambda x, y: wf.fbm(np.array([x / 60.0]), np.array([y / 60.0]), 4, SEED + 11)[0]
     zones = lambda x, y: wf.fbm(np.array([x / 45.0]), np.array([y / 45.0]), 3, SEED + 21)[0]
     rocky = lambda x, y: wf.fbm(np.array([x / 35.0]), np.array([y / 35.0]), 3, SEED + 31)[0]
-    stones_ = [(o.matrix_world.translation.x, o.matrix_world.translation.y, max(o.dimensions.x, o.dimensions.y) * .5)
+    stones_ = [(o.matrix_world.translation.x, o.matrix_world.translation.y, max(o.dimensions.x, o.dimensions.y) * .5, o.dimensions.z)
                for o in (po.children_recursive if po else []) if o.type == 'MESH' and o.dimensions.z > .6] if k == 'stones' else []
     def level(x, y):
         """The owner (2026-11-30): detail everywhere in frame, but at different strengths - bare snow, sparse (v1),
         medium (v2), dense (v3) round the ruins - so the land stays a snowfield, not a meadow."""
-        zv = zones(x, y); lv = 0 if zv < .45 else 1 if zv < .5 else 2 if zv < .56 else 3
+        zv = zones(x, y); lv = 0 if zv < .43 else 1 if zv < .49 else 2 if zv < .55 else 3   # bare snow ~15 %, like paths and wind-swept knolls
         if math.hypot(x - pc.x, y - pc.y) < FOOT[k] + 12 + (14 if k == 'stones' else 0): lv = max(lv, 2)
         return lv
-    def clear(x, y): return any(math.hypot(x - a_, y - b_) < r_ + 1.5 for a_, b_, r_ in stones_)   # an oval of snow round every stone: all nine read
+    def clear(x, y): return any(math.hypot(x - a_, y - b_) < r_ + (1.5 if h_ > 1.6 else 2.6) for a_, b_, r_, h_ in stones_)   # an oval of snow round every stone, wider round the small ones: all nine read
     LEVEL = (0.0, 1.2, 3.5, 6.0)                                        # tufts a m2 inside a patch, per level
     n = dict(grass=0, shrub=0, rock=0, log=0, snag=0, tree=0, twig=0, far=0)
     for i in rng.permutation(len(spots)):
@@ -174,6 +178,12 @@ def station(st):
         x += rng.uniform(-.5, .5) * math.sqrt(area); y += rng.uniform(-.5, .5) * math.sqrt(area)
         if own(x, y) or clear(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2: continue
         lv = level(x, y); patch = kit.smoothstep(.42, .58, cover(x, y)) * (1.0 if lv < 3 else 1.6); g_ = LEVEL[lv] * patch
+        rk = kit.smoothstep(.5, .6, rocky(x, y)); wood_floor = TK.find((x, y, 0.0))[2] < 6.0 if TREES_XY else False
+        if wood_floor and dist < 120 and rng.uniform() < .08 * area and taken.free(x, y, .5):   # under the trees: junipers, bracken, saplings, deadfall (the critic)
+            kind = str(rng.choice(['juniper', 'bracken', 'bracken', 'sapling', 'log', 'dwarf']))
+            if dist < 45: put(kind, x, y, .5, .05 if kind == 'log' else .02, 1.0 if kind == 'log' else rng.uniform(.9, 1.4))
+            else: far_put(kind, x, y, (rng.uniform(3, 6) if kind == 'log' else min(3.0, 1 + dist / 30) * rng.uniform(.9, 1.3)), .05)
+            n['shrub'] += 1; continue
         if dist < 45:
             if n['grass'] < 2500 and rng.uniform() < g_ * area and taken.free(x, y, .16):                      # dry grass, dense in its patches
                 put(str(rng.choice(GRASS)), x, y, .16, .01, rng.uniform(.6, 1.5) * (1.0 + dist / 25.0)); n['grass'] += 1; continue   # heights vary 0.2-0.9 m; bigger further off
@@ -181,9 +191,9 @@ def station(st):
                 put(str(rng.choice(SHRUB)), x, y, .45, .02, rng.uniform(.8, 1.3)); n['shrub'] += 1; continue
             if rng.uniform() < .12 * area * (.3 + lv / 3) and taken.free(x, y, .2):
                 put('twig', x, y, .2, .04); n['twig'] += 1; continue
-            if rng.uniform() < .05 * area * (.4 + lv / 3) and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
-                put('boulder', x, y, 2.5, .25, target=rng.uniform(.8, 2.0)); n['rock'] += 1
-                for j in range(int(rng.integers(3, 8))):
+            if rng.uniform() < .1 * area * (.4 + lv / 3 + rk) and taken.free(x, y, 2.5) and not blocks(x, y, z, 1.8, 1.5):   # a boulder group: one large, scree round it
+                put('boulder', x, y, 2.5, .25, target=rng.uniform(.9, 2.6)); n['rock'] += 1
+                for j in range(int(rng.integers(5, 14))):
                     a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.0, 3.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
                     if taken.free(xx, yy, .3) and not wet(xx, yy, 2.0) and not clear(xx, yy): put('boulder', xx, yy, .3, .06, target=rng.uniform(.12, .4))
                 continue
@@ -197,8 +207,7 @@ def station(st):
         if dist < 300 and rng.uniform() < .1 * area * (.2 + lv / 3) / s_:
             far_put(str(rng.choice(SHRUB)), x, y, min(3.0, s_) * rng.uniform(.8, 1.3)); n['far'] += 1
             continue
-        rk = kit.smoothstep(.5, .6, rocky(x, y))                         # stony ground: boulder groups and scree fields (the owner: our rocks were
-        if rng.uniform() < .02 * area * (.15 + rk) and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.0, 2.0):   # never used past the near band)
+        if rng.uniform() < .03 * area * (.15 + rk) and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.0, 2.0):   # stony ground: boulder groups (the owner: our rocks never reached the background)
             far_put('boulder', x, y, rng.uniform(1.0, 2.8), .2); taken.take(x, y, 3.0); n['far'] += 1
             for j in range(int(rng.integers(4, 12))):
                 a_, r_ = rng.uniform(0, 6.283), rng.uniform(1.5, 5.0); xx, yy = x + r_ * math.cos(a_), y + r_ * math.sin(a_)
@@ -220,6 +229,9 @@ def station(st):
                 put('snag', x, y, 2.0, .3, rng.uniform(.8, 1.2)); n['snag'] += 1; continue
             if dist < 150 and rng.uniform() < .006 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.5, 2.5):
                 put('boulder', x, y, 3.0, .2, target=rng.uniform(1.2, 2.6)); n['rock'] += 1
+    for j, (a_, b_, r_, h_) in enumerate(stones_):                        # a drift banked against every stone, longer on the uphill side
+        m_ = plants.mound(f'stonedrift{j}', SEED + j, r_ + rng.uniform(.5, .9), rng.uniform(.18, .35) * min(1.0, h_ / 2), res=.05)
+        dress.settle([m_], a_, b_, rng.uniform(0, 6.283), land, .02); out.append(m_)
     # the place sits in the land: cover and rocks in a ring just outside its footprint, on the camera's side
     if FOOT[k]:
         for j in range(140):
