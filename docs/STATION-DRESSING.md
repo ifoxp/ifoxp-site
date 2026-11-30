@@ -28,3 +28,12 @@ Scores vs the target (our own Midgard in the spirit of God of War): stones 3, to
 - HUT (5): drifts against the walls + icicles on the eaves; real split-rail fence with snow caps, one broken; 40-70 tufts,
   6-10 shrubs, a trodden path with footprints, stumps with an axe; barrels, sledge, hide rack, chimney smoke; moss on the
   bottom logs, irregular footing stones; two rows of firs/larches behind fading into haze; a dim boulder/woodpile far left.
+
+## Stones v3 (stationfill.py pass 3) - critic 4/10 (was 3), my own guess 5
+Improved: a dense warm foreground band of dry grass, umbels, ferns, shrubs framing the ring. Still: the grass hides the
+small ring stones; two even hedge masses with a bare centre gap (planted look); no dark contact under plants; stone
+bases unchanged + the glow seam; almost no rocks; dead snow at the left edge, the plateau behind the stones and the
+forest floor; no haze on the hill/tower; highlights near clipping.
+Next: 1) clear 1.5 m round every stone, drifts on their uphill side, remove the seam; 2) 6-8 half-buried boulders +
+30-50 scree in the centre gap; 3) vary grass height 0.2-0.9 m, ragged edges, a trail of tufts to the ring; 4) sparse
+tufts/shrubs on the plateau, junipers/ferns/fallen trunks under the left wood; 5) dark contact, fog on hill/bridge/tower.
