@@ -21,8 +21,8 @@ newest entries at the bottom).
 
 | What | Where |
 |---|---|
-| Worktree (ours) | `/home/ifoxp/my-projects/ifoxp-site-fox`, branch `site-fire-fox` |
-| Main checkout | `/home/ifoxp/my-projects/ifoxp-site`. **Do not touch it**: another agent's 3D-islands branch. Reading is fine. |
+| Repo folder | `/home/ifoxp/my-projects/ifoxp-site`, branch `site-fire-fox` |
+| Archive | The old site (branch `master`, still live) and the 3D islands (branch `redesign-3d-islands`): files in `AllInfoProjects/Архів/`. |
 | World log | `STATUS.md` (repo root) |
 | Blender scene scripts | `spikes/north/*.py`. The world session owns them; don't edit them. |
 | Current page (design starts here) | `spikes/site/index.html` + `spikes/site/f900.jpg` (copy of the live page, version 9) |
@@ -147,7 +147,7 @@ Open questions for the owner:
 
 ### The owner's info folder: read it yourself
 
-Everything is under `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/`. It sits in the main checkout: read it,
+Everything is under `/home/ifoxp/my-projects/ifoxp-site/AllInfoProjects/`. It sits in the repo folder (git-ignored): read it,
 never edit it or commit it anywhere. It is private: use the facts in your own words, and never put its raw files,
 CV, photo or private images on a page.
 

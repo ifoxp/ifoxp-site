@@ -3,7 +3,9 @@
 Read this first in every new session. Keep it short and current; update it before asking the owner to /clear.
 
 ## Where things are
-- Repo worktree: `/home/ifoxp/my-projects/ifoxp-site-fox`, branch `site-fire-fox` (main checkout `../ifoxp-site` is another agent's 3D-islands branch — do not touch).
+- Repo: `/home/ifoxp/my-projects/ifoxp-site`, branch `site-fire-fox` (since 2026-12-01 the one working folder; the old
+  `ifoxp-site-fox` worktree is gone). The old site (branch `master`, still live on ifoxp.top) and the 3D islands
+  (branch `redesign-3d-islands`, with their renders and builds) are archived as files in `AllInfoProjects/Архів/`.
 - Scene scripts: `spikes/north/` — `lib.py` (noise, materials, `use_gpu`, `append_objects`, `snow_on_materials`, land/water materials), `blockout.py` (the whole world + camera route + stations + modes: `map|hero|intro|hops|encode|all|keys|check|art`; `art` = current art pass; `FILM=1` renders clips).
 - Approved blockout page (route, 6 stations, review mode): https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 (source `spikes/blockout/`).
 - Current art look (critic 4/10): https://claude.ai/artifact/JAVBQiJ5LY85day6ZoJo4m
