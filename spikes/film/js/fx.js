@@ -1,7 +1,7 @@
 // Snow and fire over the text (the owner's picks, 2026-12-02), on one canvas above the panel, never catching the pointer:
 //  - snow settles ON THE LETTERS of the big titles, following each glyph's real outline seen from above (every serif,
 //    the diagonal inside И, the crossbar of Ч): the glyph is drawn once off-screen and its top profile read per pixel;
-//    steep stretches hold less snow (it slides);
+//    the snow piles like sand - heaps and pyramids on the flats, sliding down slopes and spilling off the edges;
 //    the fire hand melts it with a breath of vapour, and a letter that burns loses its snow;
 //  - the hand sheds embers when it moves fast or clicks; an ember that meets a falling flake hisses out;
 // Off with life tier 0 (js/life.js sets html[data-life]).
@@ -54,7 +54,7 @@ export function initFx() {
           glyph = c._glyph = cs.textTransform === 'uppercase' ? c.textContent.toUpperCase() : cs.textTransform === 'lowercase' ? c.textContent.toLowerCase() : c.textContent; }   // the title is uppercase by CSS
         const P = profile(font, glyph, fs);
         const base = r.top + r.height * P.asc / (P.asc + P.desc);   // the span's box is the font's ascent + descent: its baseline sits there (as js/fire.js)
-        out.push({ el: c, l: r.left, r: r.left + P.w, x0: r.left, base, fs, P, burnt: c.classList.contains('burning') || c.classList.contains('burnt') });
+        out.push({ el: c, l: r.left, r: r.left + P.w, x0: r.left, base, fs, P, burnt: c.classList.contains('burning') });   // while it burns its snow melts; burnt to ash it takes snow again
       }
     }
     return out;
@@ -65,33 +65,51 @@ export function initFx() {
     x.clearRect(0, 0, W, H);
     if (root.dataset.life === '0') return;
     const L = letters();
-    // a few flakes fall over the titles and land on the letter under them
-    if (L.length && fall.length < 30 * boost && Math.random() < dt * 10 * boost) { const a = L[(Math.random() * L.length) | 0];
-      fall.push({ x: a.l + Math.random() * (a.r - a.l), y: a.base - a.fs - 20 - Math.random() * (boost > 1 ? 60 : 160), v: 20 + Math.random() * 18, r: .9 + Math.random() * 1.1 }); }
+    // snow over the titles, a granular pile on every letter: a flake lands on the surface (the glyph's top + the snow
+    // already there) and the pile relaxes like sand - wherever a column stands more than REPOSE px over its neighbour
+    // the excess slides down to it; at the glyph's edge it spills off as a flake that falls on (to a lower stroke, the
+    // next letter or away). So the snow builds rounded heaps and pyramids on the flat tops, thin on the slopes.
+    if (L.length && fall.length < 70 * boost && Math.random() < dt * 30 * boost) { const a = L[(Math.random() * L.length) | 0];
+      fall.push({ x: a.l + Math.random() * (a.r - a.l), y: a.base - a.fs - 20 - Math.random() * (boost > 1 ? 60 : 200), v: 24 + Math.random() * 22, r: .9 + Math.random() * 1.1, m: 1 }); }
     x.fillStyle = '#f4f8fd';
+    const surf = (a, c, b) => a.base + a.P.top[b] - c[b];          // the snow's surface at column b (screen y)
     for (let i = fall.length - 1; i >= 0; i--) {
-      const f = fall[i]; f.y += f.v * dt * (boost > 1 ? 4 : 1); f.x += Math.sin(t / 700 + i) * 6 * dt;
+      const f = fall[i]; f.y += f.v * dt * (boost > 1 ? 3 : 1); f.x += (f.vx || Math.sin(t / 700 + i) * 6) * dt;
       if (Math.hypot(f.x - hx, f.y - hy) < 40) { puff(f.x, f.y); fall.splice(i, 1); continue; }
-      const a = L.find((q) => { if (f.x < q.l || f.x >= q.r) return false; const tp = q.P.top[(f.x - q.l) | 0]; return !isNaN(tp) && f.y >= q.base + tp - 1 && f.y < q.base + tp + 4; });
-      if (a && !a.burnt) { let c = caps.get(a.el); if (!c || c.length !== a.P.w) caps.set(a.el, c = new Float32Array(a.P.w));
-        const b = (f.x - a.l) | 0;                             // the flake spreads over 3-5 px of the surface it hit, never past its edge
-        for (let o = -2; o <= 2; o++) { const q = b + o; if (q < 0 || q >= c.length || isNaN(a.P.top[q])) continue; c[q] = Math.min(a.P.max[q], c[q] + (o ? .35 : .7) * (boost > 1 ? 3 : 1)); }
-        fall.splice(i, 1); continue; }
+      const a = L.find((q) => { if (q.burnt || f.x < q.l || f.x >= q.r) return false; const b = (f.x - q.l) | 0; if (isNaN(q.P.top[b])) return false;
+        const c = caps.get(q.el); const sy = q.base + q.P.top[b] - (c ? c[b] : 0); return f.y >= sy - 1 && f.y < sy + 5; });
+      if (a) { let c = caps.get(a.el); if (!c || c.length !== a.P.w) caps.set(a.el, c = new Float32Array(a.P.w));
+        c[(f.x - a.l) | 0] += .55 * f.m * (boost > 1 ? 2.5 : 1); fall.splice(i, 1); continue; }
       if (f.y > H) { fall.splice(i, 1); continue; }
       x.globalAlpha = .8; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fill();
     }
-    for (const a of L) {                                      // the caps of snow; the hand's heat or the letter's own fire melts them
+    const REPOSE = 1.15;                                     // px a column may stand over its neighbour: the angle of repose (~49 deg)
+    for (const a of L) {                                      // relax the piles, draw them; the hand's heat or the letter's own fire melts them
       const c = caps.get(a.el); if (!c) continue;
       if (a.burnt) { if (c.some((v) => v > .3)) puff((a.l + a.r) / 2, a.base - a.fs * .6); caps.delete(a.el); continue; }
+      const T = a.P.top, n = c.length, lim = a.fs * .16;       // no heap taller than a sixth of the letter
+      for (let pass = 0; pass < 3; pass++) for (let b = 0; b < n; b++) {
+        if (isNaN(T[b]) || c[b] <= 0) continue;
+        if (c[b] > lim) { c[b] = lim; }
+        for (const d of (b & 1 ? [1, -1] : [-1, 1])) {
+          const q = b + d, hb = surf(a, c, b);
+          if (q < 0 || q >= n || isNaN(T[q])) {                 // over the edge: what stands above the glyph's own edge falls off
+            if (c[b] > REPOSE * .6) { const m = c[b] - REPOSE * .6; c[b] -= m; spill(a.l + b + d, hb, m, d); }
+            continue;
+          }
+          const dh = surf(a, c, q) - hb - REPOSE;                // how far b stands over q beyond the angle of repose
+          if (dh > 0) { const m = Math.min(c[b], dh * .5); c[b] -= m; c[q] += m; }
+        }
+      }
       const near = Math.abs((a.l + a.r) / 2 - hx) < 50 && Math.abs(a.base - a.fs * .6 - hy) < 60;
-      x.globalAlpha = .95; x.beginPath(); let run = [];
+      x.globalAlpha = .96; x.beginPath(); let run = [];
       const flush = () => { if (run.length < 2) { run = []; return; }   // the snow's top edge forward, the glyph's own top line back
         x.moveTo(run[0][0], run[0][1]); for (const [px_, , ys] of run) x.lineTo(px_, ys);
         for (let q = run.length - 1; q >= 0; q--) x.lineTo(run[q][0], run[q][1]); x.closePath(); run = []; };
-      for (let b = 0; b < c.length; b++) {
-        const tp = a.P.top[b];
-        if (near && c[b] > 0) { c[b] -= 5 * dt; if (Math.random() < dt * 2) puff(a.l + b, a.base + tp - 2); }
-        if (isNaN(tp) || c[b] <= .15) { flush(); continue; }
+      for (let b = 0; b < n; b++) {
+        const tp = T[b];
+        if (near && c[b] > 0) { c[b] = Math.max(0, c[b] - 6 * dt); if (Math.random() < dt * 2) puff(a.l + b, a.base + tp - 2); }
+        if (isNaN(tp) || c[b] <= .12) { flush(); continue; }
         const y_ = a.base + tp + .6; run.push([a.l + b + .5, y_, y_ - c[b]]);
       }
       flush(); x.fill();
@@ -105,6 +123,11 @@ export function initFx() {
     for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.y -= 24 * dt; p.r += 12 * dt; p.a -= .8 * dt; if (p.a <= 0) { puffs.splice(i, 1); continue; }
       const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, 'rgba(236,241,247,.45)'); g.addColorStop(1, 'rgba(236,241,247,0)'); x.globalAlpha = p.a; x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283); x.fill(); }
   }
+  function spill(sx, sy, m, d) {                            // snow sliding off a ledge: gathers into a flake that drops on
+    spillAcc += m; if (spillAcc < .55) return; spillAcc = 0;
+    if (fall.length < 160) fall.push({ x: sx + d * 1.5, y: sy + 1, v: 30 + Math.random() * 20, vx: d * (6 + Math.random() * 8), r: .9 + Math.random() * .6, m: 1 });
+  }
+  let spillAcc = 0;
   function puff(px_, py_) { if (puffs.length < 40) puffs.push({ x: px_, y: py_, r: 3, a: .6 }); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) { last = 0; raf = requestAnimationFrame(frame); } });
   raf = requestAnimationFrame(frame);
