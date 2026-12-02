@@ -528,3 +528,20 @@ html.no-js .summit .stats .short { display: none; }
 html[data-life="0"] .film .mist, html[data-life="1"] .film .mist { animation: none; }
 html[data-life="0"] .film .life { display: none; }
 @media (prefers-reduced-motion: reduce) { .film .mist { animation: none; } }
+/* night by the visitor's clock (js/night.js): the day frame graded to a blue night, under the snow and the sky's lights */
+.film .still, .film .clip { filter: brightness(calc(1 - .6 * var(--night, 0))) saturate(calc(1 - .4 * var(--night, 0))); }
+.film .night-tint { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: rgb(60 85 150); mix-blend-mode: multiply;
+  opacity: calc(var(--night, 0) * .55); transition: opacity 1s; }
+.clock-pick { position: fixed; z-index: 46; right: 12px; bottom: 50px; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border-radius: 999px; background: rgb(8 11 16 / .7); border: 1px solid var(--edge); font: 500 12px/1 var(--f-body); color: var(--bone-dim); }
+.clock-pick input { width: 140px; accent-color: var(--gold); }
+.clock-pick button { color: var(--gold); font: inherit; } .clock-pick button:disabled { opacity: .4; }
+/* snow and fire over the text (js/fx.js), the sound switch (js/sound.js), the cold glint on the big titles */
+.fx-top { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+html[data-life="0"] .fx-top { display: none; }
+.sound-btn { position: fixed; z-index: 46; right: 12px; bottom: 12px; padding: 6px 12px; border-radius: 999px; background: rgb(8 11 16 / .7);
+  border: 1px solid var(--edge); font: 500 12px/1 var(--f-body); color: var(--bone-dim); }
+.sound-btn[aria-pressed="true"] { color: var(--gold); }
+html:not([data-life="0"]) :is(h1, h2).carve .ch:not(.burnt):not(.burning) { animation: glint 13s calc(3s + var(--i, 0) * 45ms) infinite; }
+@keyframes glint { 0%, 93%, 100% { filter: none; } 95% { filter: brightness(1.7) drop-shadow(0 0 5px rgb(200 225 255 / .8)); } }
+@media (prefers-reduced-motion: reduce) { :is(h1, h2).carve .ch { animation: none !important; } }

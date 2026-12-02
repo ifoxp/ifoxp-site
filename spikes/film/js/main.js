@@ -2,6 +2,8 @@
 // Data: site.json (order, titles, place coordinates, hop lengths). Media: stations/<id>.jpg, hops/<a>-<b>.mp4.
 import { createFilm, route } from './film.js';
 import { initLife } from './life.js';
+import { initFx } from './fx.js';
+import { initSound } from './sound.js';
 import { initUI, frost } from './ui.js';
 import { initTorch } from './torch.js';
 import { initFire, splitLetters } from './fire.js';
@@ -193,6 +195,7 @@ await Promise.race([Promise.all(fonts.map((f) => document.fonts?.load(f, 'Ða áš
 initUI();
 initTorch(document.getElementById('panel'));
 initFire();
+initFx(); initSound();                                      // snow on the text, frost, embers, glints; sound (off by default)
 for (const r of document.querySelectorAll('#panel, .hud, .places')) splitLetters(r);   // once, while the text is still hidden
 // a language switch rewrites strings in place: re-lay what was built on them (frost copy, letters, title)
 onChange((changed) => {
