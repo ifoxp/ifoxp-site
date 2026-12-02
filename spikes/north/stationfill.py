@@ -206,7 +206,7 @@ def station(st):
             while top_.parent is not None: top_ = top_.parent
             soft = any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray', 'water', 'pool', 'rapids', 'river'))
             if not soft and nrm.z > .3 and ob.type == 'MESH' and not ob.name.startswith(('tree', 'snag')) and top_.name not in ('site.fill', 'site.stationfill') and ob not in out \
-                    and top_.name in ('site.falls', 'site.bridge') and 'ground' in ob.name:   # the falls' own land (the hill behind the bridge): ground too
+                    and top_.name in ('site.falls', 'site.bridge') and ('ground' in ob.name or nrm.z > .6):   # the falls' own land and the cliff's ledges: ground too
                 GSET.add(ob); BV.append((BVHTree.FromObject(ob, dg), ob.matrix_world.copy(), ob.matrix_world.inverted())); return loc
             o_ = loc + d * .02
         return None
