@@ -91,22 +91,22 @@ export function initFx() {
       if (f.y > H) { fall.splice(i, 1); continue; }
       x.globalAlpha = .8; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fill();
     }
-    const REPOSE = 1.15;                                     // px a column may stand over its neighbour: the angle of repose (~49 deg)
+    const REPOSE = 2.1, LIP = 1.7;                           // snow is cohesive: it holds up to ~65 deg, and a 1.7 px lip at an edge before it spills
     for (const a of L) {                                      // relax the piles, draw them; the hand's heat or the letter's own fire melts them
       const c = caps.get(a.el); if (!c) continue;
       if (a.burnt) { puff((a.l + a.r) / 2, a.base - a.fs * .6); caps.delete(a.el); continue; }
       const S = a.P.S, n = S.length, lim = a.fs * .16;        // no heap taller than a sixth of the letter
       const top = (b, k) => a.base + S[b][k].y - c[b][k];
-      for (let pass = 0; pass < 3; pass++) for (let b = 0; b < n; b++) for (let k = 0; k < S[b].length; k++) {
+      for (let pass = 0; pass < 2; pass++) for (let b = 0; b < n; b++) for (let k = 0; k < S[b].length; k++) {
         if (c[b][k] <= 0) continue; if (c[b][k] > lim) c[b][k] = lim;
         for (const d of (b & 1 ? [1, -1] : [-1, 1])) {
           const nb = d > 0 ? S[b][k].R : S[b][k].L, q = b + d;
           if (nb < 0) {                                      // an edge: snow over the repose height there slides off and falls on
-            if (c[b][k] > REPOSE * .6) { const m = c[b][k] - REPOSE * .6; c[b][k] -= m; spill(a.l + b + .5 + d * 1.5, top(b, k), m, d); }
+            if (c[b][k] > LIP) { const m = c[b][k] - LIP; c[b][k] -= m; spill(a.l + b + .5 + d * 1.5, top(b, k), m, d); }
             continue;
           }
           const dh = top(q, nb) - top(b, k) - REPOSE;
-          if (dh > 0) { const m = Math.min(c[b][k], dh * .5); c[b][k] -= m; c[q][nb] += m; }
+          if (dh > 0) { const m = Math.min(c[b][k], dh * .35); c[b][k] -= m; c[q][nb] += m; }
         }
       }
       const near = Math.abs((a.l + a.r) / 2 - hx) < 50 && Math.abs(a.base - a.fs * .6 - hy) < 60;
