@@ -1,0 +1,152 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 260,
+   "py": 430,
+   "size": 6,
+   "note": "HERO: snow-capped outcrop on the left dome slope"
+  },
+  {
+   "kind": "larch",
+   "px": 120,
+   "py": 360,
+   "size": 14,
+   "note": "golden larch on the dome"
+  },
+  {
+   "kind": "fir",
+   "px": 400,
+   "py": 480,
+   "size": 12,
+   "note": "dark fir on the dome shoulder"
+  },
+  {
+   "kind": "grass",
+   "px": 600,
+   "py": 540,
+   "size": 0.7,
+   "count": 10,
+   "spread": 4,
+   "note": "dry grass along the plateau lip"
+  },
+  {
+   "kind": "boulder",
+   "px": 840,
+   "py": 550,
+   "size": 2.5,
+   "note": "boulder on the lip"
+  },
+  {
+   "kind": "deadfall",
+   "px": 720,
+   "py": 530,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks on the plateau"
+  },
+  {
+   "kind": "fir",
+   "px": 600,
+   "py": 490,
+   "size": 16,
+   "note": "fir group start on the far plain"
+  },
+  {
+   "kind": "larch",
+   "px": 760,
+   "py": 480,
+   "size": 16,
+   "note": "golden larch on the far plain, against the mountains"
+  },
+  {
+   "kind": "outcrop",
+   "px": 880,
+   "py": 500,
+   "size": 7,
+   "note": "big far outcrop on the plain"
+  },
+  {
+   "kind": "grass",
+   "px": 950,
+   "py": 500,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "grass round the existing snag"
+  },
+  {
+   "kind": "scree",
+   "px": 860,
+   "py": 600,
+   "size": 0.3,
+   "count": 10,
+   "spread": 4,
+   "edge": 1,
+   "note": "stones at the left cliff foot"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1600,
+   "py": 560,
+   "size": 4,
+   "edge": 1,
+   "note": "rocks on the right low shelf at the water"
+  },
+  {
+   "kind": "boulder",
+   "px": 1760,
+   "py": 630,
+   "size": 2,
+   "edge": 1,
+   "note": "boulder stepping into the shallows"
+  },
+  {
+   "kind": "grass",
+   "px": 1700,
+   "py": 600,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the right shelf"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1820,
+   "py": 590,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes on the right shelf"
+  },
+  {
+   "kind": "fir",
+   "px": 1840,
+   "py": 350,
+   "size": 12,
+   "note": "fir on the upper right ledge"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 400,
+   "py": 450,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 800,
+   "py": 500,
+   "radius_px": 200,
+   "level": 2
+  },
+  {
+   "px": 1700,
+   "py": 600,
+   "radius_px": 250,
+   "level": 2
+  }
+ ]
+}

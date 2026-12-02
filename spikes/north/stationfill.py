@@ -63,8 +63,8 @@ PLACE = {'stones': 'site.stones', 'tower': 'site.tower', 'falls': 'site.falls', 
 FLIGHT_K = [int(f) for f in os.environ.get('FLIGHT_K', '').split(',') if f]   # flight frames dressed like stations: their camera from flight_cam.npz
 if FLIGHT_K:
     fc_ = np.load(os.path.join(OUT, 'blockout', 'flight_cam.npz')); FL_LENS = float(os.environ.get('FL_LENS', sc.camera.data.lens if sc.camera else 20.0))
-    site['stations'] = [{'id': f'k{f}', 'pos': list(map(float, fc_['pos'][f])), 'quat': list(map(float, fc_['quat'][f])), 'lens': FL_LENS} for f in FLIGHT_K]
-    ONLY = set(st_['id'] for st_ in site['stations'])
+    site['stations'] += [{'id': f'k{f}', 'pos': list(map(float, fc_['pos'][f])), 'quat': list(map(float, fc_['quat'][f])), 'lens': FL_LENS} for f in FLIGHT_K]
+    if ONLY: ONLY |= {f'k{f}' for f in FLIGHT_K}                         # the stations named in ONLY dressed too: one world for stills, hops and the flight
 FOOT = {'stones': 0.0, 'tower': 14.0, 'falls': 0.0, 'portal': 3.0, 'house': 7.0}   # the place's own ground (nothing grows on it); the stones: an oval round each instead
 
 templates = {}
@@ -403,7 +403,7 @@ for o in out:
     if o.parent is None: o.parent = root
 print(f'SFILL placed {len(out)} objects in all', flush=True)
 if os.environ.get('SAVE_ST'):
-    f_ = os.path.join(OUT, 's5', 'stage5_st.blend'); bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('SFILL saved', f_, flush=True)
+    f_ = os.path.join(OUT, 's5', os.environ.get('SFILL_SAVE', 'stage5_st') + '.blend'); bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('SFILL saved', f_, flush=True)
 
 if os.environ.get('SFILL_CHECK'):                                          # the 1-minute check before a render: is the plan there, did it land
     for st in site['stations']:

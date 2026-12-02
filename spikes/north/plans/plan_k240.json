@@ -1,0 +1,189 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 400,
+   "py": 580,
+   "size": 8,
+   "note": "HERO far: big snow-capped outcrop at the foot of the left cliff"
+  },
+  {
+   "kind": "boulder",
+   "px": 600,
+   "py": 600,
+   "size": 3,
+   "note": "big boulder stepping out from it"
+  },
+  {
+   "kind": "outcrop",
+   "px": 600,
+   "py": 760,
+   "size": 5,
+   "note": "mid-plain rock group, breaks the empty snow"
+  },
+  {
+   "kind": "grass",
+   "px": 660,
+   "py": 790,
+   "size": 0.7,
+   "count": 12,
+   "spread": 3,
+   "note": "dry grass at its foot"
+  },
+  {
+   "kind": "scree",
+   "px": 560,
+   "py": 800,
+   "size": 0.3,
+   "count": 10,
+   "spread": 3,
+   "note": "scree round it"
+  },
+  {
+   "kind": "larch",
+   "px": 720,
+   "py": 630,
+   "size": 16,
+   "note": "golden larch with the tree group"
+  },
+  {
+   "kind": "larch",
+   "px": 1060,
+   "py": 640,
+   "size": 14,
+   "note": "golden larch right of the group"
+  },
+  {
+   "kind": "fir",
+   "px": 1200,
+   "py": 670,
+   "size": 14,
+   "note": "dark fir between group and ruins"
+  },
+  {
+   "kind": "snag",
+   "px": 300,
+   "py": 660,
+   "size": 10,
+   "note": "grey snag under the cliff"
+  },
+  {
+   "kind": "deadfall",
+   "px": 1120,
+   "py": 800,
+   "size": 6,
+   "count": 3,
+   "spread": 8,
+   "note": "fallen trunks on the plain"
+  },
+  {
+   "kind": "log",
+   "px": 400,
+   "py": 800,
+   "size": 6,
+   "aim_px": [
+    620,
+    780
+   ],
+   "note": "fallen trunk on the left"
+  },
+  {
+   "kind": "scree",
+   "px": 1400,
+   "py": 740,
+   "size": 0.4,
+   "count": 14,
+   "spread": 5,
+   "note": "fallen-masonry scree at the ruin foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1520,
+   "py": 730,
+   "size": 0.7,
+   "count": 14,
+   "spread": 4,
+   "note": "dense grass round the ruin foot"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1300,
+   "py": 710,
+   "size": 1.2,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes against the ruin wall"
+  },
+  {
+   "kind": "grass",
+   "px": 1640,
+   "py": 860,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass round the dark rock right"
+  },
+  {
+   "kind": "juniper",
+   "px": 940,
+   "py": 720,
+   "size": 1.3,
+   "note": "dark shrub on the plain"
+  },
+  {
+   "kind": "grass",
+   "px": 200,
+   "py": 860,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2.5,
+   "note": "tufts at the left foreground edge"
+  },
+  {
+   "kind": "fern",
+   "px": 130,
+   "py": 960,
+   "size": 0.8,
+   "count": 6,
+   "spread": 2,
+   "note": "ferns left foreground"
+  },
+  {
+   "kind": "grass",
+   "px": 1760,
+   "py": 960,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2.5,
+   "note": "tufts at the right foreground edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 1840,
+   "py": 930,
+   "size": 1.2,
+   "note": "low rock right foreground"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 500,
+   "py": 680,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1450,
+   "py": 740,
+   "radius_px": 280,
+   "level": 3
+  },
+  {
+   "px": 1000,
+   "py": 820,
+   "radius_px": 350,
+   "level": 1
+  }
+ ]
+}

@@ -1,0 +1,150 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 400,
+   "py": 560,
+   "size": 6,
+   "note": "HERO: snow-capped outcrop on the left bank top"
+  },
+  {
+   "kind": "larch",
+   "px": 220,
+   "py": 550,
+   "size": 14,
+   "note": "golden larch on the left bank, next to the lone fir"
+  },
+  {
+   "kind": "fir",
+   "px": 140,
+   "py": 540,
+   "size": 12,
+   "note": "second dark fir, makes the bank a group"
+  },
+  {
+   "kind": "grass",
+   "px": 560,
+   "py": 590,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the bank lip"
+  },
+  {
+   "kind": "boulder",
+   "px": 640,
+   "py": 600,
+   "size": 2,
+   "note": "boulder on the lip"
+  },
+  {
+   "kind": "shrubs",
+   "px": 300,
+   "py": 580,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes at the tree feet"
+  },
+  {
+   "kind": "outcrop",
+   "px": 780,
+   "py": 570,
+   "size": 5,
+   "edge": 1,
+   "note": "rocks at the far water edge, gate into the gorge"
+  },
+  {
+   "kind": "fir",
+   "px": 660,
+   "py": 524,
+   "size": 14,
+   "note": "fir on the far snow beyond the gorge"
+  },
+  {
+   "kind": "larch",
+   "px": 580,
+   "py": 530,
+   "size": 14,
+   "note": "larch on the far snow"
+  },
+  {
+   "kind": "fir",
+   "px": 1840,
+   "py": 90,
+   "size": 16,
+   "note": "fir on the right ridge crest, silhouette against sky"
+  },
+  {
+   "kind": "larch",
+   "px": 1700,
+   "py": 160,
+   "size": 14,
+   "note": "larch on the right ridge"
+  },
+  {
+   "kind": "grass",
+   "px": 1700,
+   "py": 340,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass on the right snow ledge"
+  },
+  {
+   "kind": "boulder",
+   "px": 1860,
+   "py": 300,
+   "size": 2,
+   "note": "rock on the right ledge"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1640,
+   "py": 540,
+   "size": 4,
+   "edge": 1,
+   "note": "rocks on the right low shelf at the water"
+  },
+  {
+   "kind": "grass",
+   "px": 1760,
+   "py": 550,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the low shelf"
+  },
+  {
+   "kind": "scree",
+   "px": 1560,
+   "py": 560,
+   "size": 0.3,
+   "count": 10,
+   "spread": 3,
+   "edge": 1,
+   "note": "stones at the shelf edge"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 350,
+   "py": 570,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1750,
+   "py": 400,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 650,
+   "py": 530,
+   "radius_px": 150,
+   "level": 1
+  }
+ ]
+}

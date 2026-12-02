@@ -1,0 +1,160 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 840,
+   "py": 660,
+   "size": 6,
+   "note": "HERO: snow-capped outcrop on the open sunlit slope right of the firs"
+  },
+  {
+   "kind": "grass",
+   "px": 900,
+   "py": 690,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass at its foot"
+  },
+  {
+   "kind": "outcrop",
+   "px": 140,
+   "py": 520,
+   "size": 5,
+   "note": "rock group on the shaded upper-left slope"
+  },
+  {
+   "kind": "outcrop",
+   "px": 300,
+   "py": 380,
+   "size": 5,
+   "note": "rocks on the ridge top, silhouette against sky"
+  },
+  {
+   "kind": "larch",
+   "px": 400,
+   "py": 400,
+   "size": 14,
+   "note": "golden larch in the ridge fir group"
+  },
+  {
+   "kind": "larch",
+   "px": 700,
+   "py": 580,
+   "size": 12,
+   "note": "larch at the right edge of the fir group"
+  },
+  {
+   "kind": "larch",
+   "px": 1020,
+   "py": 660,
+   "size": 12,
+   "note": "larch by the lone fir lower on the slope"
+  },
+  {
+   "kind": "boulder",
+   "px": 1000,
+   "py": 780,
+   "size": 2.5,
+   "note": "boulder below the hero"
+  },
+  {
+   "kind": "scree",
+   "px": 960,
+   "py": 840,
+   "size": 0.3,
+   "count": 12,
+   "spread": 5,
+   "note": "scree down the slope toward the ruin"
+  },
+  {
+   "kind": "grass",
+   "px": 760,
+   "py": 910,
+   "size": 0.6,
+   "count": 10,
+   "spread": 3,
+   "note": "grass round the existing logs"
+  },
+  {
+   "kind": "grass",
+   "px": 480,
+   "py": 940,
+   "size": 0.6,
+   "count": 8,
+   "spread": 3,
+   "note": "tufts lower left"
+  },
+  {
+   "kind": "fern",
+   "px": 400,
+   "py": 880,
+   "size": 0.8,
+   "count": 7,
+   "spread": 2.5,
+   "note": "ferns under the firs"
+  },
+  {
+   "kind": "stump",
+   "px": 600,
+   "py": 1000,
+   "size": 0.8,
+   "note": "stump near the bottom"
+  },
+  {
+   "kind": "deadfall",
+   "px": 220,
+   "py": 660,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks on the slope under the trees"
+  },
+  {
+   "kind": "juniper",
+   "px": 660,
+   "py": 800,
+   "size": 1.2,
+   "note": "dark shrub at the fir feet"
+  },
+  {
+   "kind": "grass",
+   "px": 1120,
+   "py": 980,
+   "size": 0.7,
+   "count": 12,
+   "spread": 3,
+   "note": "dense grass at the ruin foot"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1080,
+   "py": 940,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes against the ruin wall"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 850,
+   "py": 700,
+   "radius_px": 280,
+   "level": 2
+  },
+  {
+   "px": 300,
+   "py": 600,
+   "radius_px": 300,
+   "level": 1
+  },
+  {
+   "px": 1100,
+   "py": 960,
+   "radius_px": 180,
+   "level": 2
+  }
+ ]
+}

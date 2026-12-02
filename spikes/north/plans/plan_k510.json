@@ -1,0 +1,151 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 1200,
+   "py": 120,
+   "size": 5,
+   "note": "HERO: snow-capped rocks on the bank top above the cliff face"
+  },
+  {
+   "kind": "grass",
+   "px": 1400,
+   "py": 100,
+   "size": 0.7,
+   "count": 12,
+   "spread": 4,
+   "note": "dry grass along the bank top"
+  },
+  {
+   "kind": "boulder",
+   "px": 1700,
+   "py": 60,
+   "size": 2.5,
+   "note": "boulder on the bank top"
+  },
+  {
+   "kind": "shrubs",
+   "px": 980,
+   "py": 140,
+   "size": 1.2,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes on the bank lip"
+  },
+  {
+   "kind": "grass",
+   "px": 600,
+   "py": 260,
+   "size": 0.6,
+   "count": 8,
+   "spread": 3,
+   "note": "tufts on the snow overhang"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1520,
+   "py": 640,
+   "size": 5,
+   "edge": 1,
+   "note": "rocks at the cliff foot stepping into the shallows"
+  },
+  {
+   "kind": "boulder",
+   "px": 1000,
+   "py": 670,
+   "size": 3,
+   "edge": 1,
+   "note": "big boulder at the water's edge under the cliff"
+  },
+  {
+   "kind": "scree",
+   "px": 1240,
+   "py": 680,
+   "size": 0.4,
+   "count": 14,
+   "spread": 5,
+   "edge": 1,
+   "note": "scree at the cliff foot, stops at the water"
+  },
+  {
+   "kind": "boulder",
+   "px": 580,
+   "py": 720,
+   "size": 2,
+   "edge": 1,
+   "note": "rock at the bridge pillar foot"
+  },
+  {
+   "kind": "scree",
+   "px": 640,
+   "py": 700,
+   "size": 0.3,
+   "count": 8,
+   "spread": 3,
+   "edge": 1,
+   "note": "small stones round the pillar foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1760,
+   "py": 620,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the right snow shelf"
+  },
+  {
+   "kind": "boulder",
+   "px": 1840,
+   "py": 600,
+   "size": 1.5,
+   "note": "rock on the right shelf"
+  },
+  {
+   "kind": "juniper",
+   "px": 1680,
+   "py": 600,
+   "size": 1.2,
+   "note": "dark shrub on the shelf"
+  },
+  {
+   "kind": "grass",
+   "px": 60,
+   "py": 960,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts on the left bank corner"
+  },
+  {
+   "kind": "fern",
+   "px": 1100,
+   "py": 150,
+   "size": 0.8,
+   "count": 6,
+   "spread": 3,
+   "note": "golden ferns on the bank top by the hero rocks"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 1300,
+   "py": 100,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1250,
+   "py": 660,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1780,
+   "py": 610,
+   "radius_px": 150,
+   "level": 2
+  }
+ ]
+}

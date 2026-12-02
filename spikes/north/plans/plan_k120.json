@@ -1,0 +1,169 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 600,
+   "py": 500,
+   "size": 5,
+   "note": "HERO left: snow-capped mossy rocks among the trunks, something to fly past"
+  },
+  {
+   "kind": "grass",
+   "px": 660,
+   "py": 530,
+   "size": 0.6,
+   "count": 10,
+   "spread": 2.5,
+   "note": "dry grass at its foot"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1740,
+   "py": 660,
+   "size": 4,
+   "note": "rock group on the right slope under the ledge"
+  },
+  {
+   "kind": "scree",
+   "px": 1760,
+   "py": 700,
+   "size": 0.3,
+   "count": 12,
+   "spread": 3,
+   "note": "scree below the right rocks"
+  },
+  {
+   "kind": "grass",
+   "px": 1660,
+   "py": 700,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2,
+   "note": "tufts at its foot"
+  },
+  {
+   "kind": "deadfall",
+   "px": 840,
+   "py": 460,
+   "size": 6,
+   "count": 3,
+   "spread": 8,
+   "note": "crossed fallen trunks deeper in the wood, silhouettes on the snow"
+  },
+  {
+   "kind": "log",
+   "px": 460,
+   "py": 840,
+   "size": 6,
+   "aim_px": [
+    720,
+    790
+   ],
+   "note": "fallen trunk on the left floor"
+  },
+  {
+   "kind": "snag",
+   "px": 320,
+   "py": 500,
+   "size": 9,
+   "note": "broken grey snag among the dark trunks"
+  },
+  {
+   "kind": "larch",
+   "px": 940,
+   "py": 430,
+   "size": 14,
+   "note": "golden larch in the wood ahead, warm accent in the dark firs"
+  },
+  {
+   "kind": "larch",
+   "px": 1240,
+   "py": 390,
+   "size": 12,
+   "note": "second larch right of the gap"
+  },
+  {
+   "kind": "fir",
+   "px": 760,
+   "py": 480,
+   "size": 7,
+   "note": "young fir filling the floor gap"
+  },
+  {
+   "kind": "boulder",
+   "px": 1120,
+   "py": 660,
+   "size": 1.5,
+   "note": "boulder mid-floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 180,
+   "py": 940,
+   "size": 1.2,
+   "note": "low rock at the left edge"
+  },
+  {
+   "kind": "fern",
+   "px": 560,
+   "py": 560,
+   "size": 0.8,
+   "count": 7,
+   "spread": 2.5,
+   "note": "golden ferns under the left trunks"
+  },
+  {
+   "kind": "stump",
+   "px": 1520,
+   "py": 840,
+   "size": 0.8,
+   "note": "old stump on the right"
+  },
+  {
+   "kind": "juniper",
+   "px": 1360,
+   "py": 560,
+   "size": 1.2,
+   "note": "dark shrub on the slope"
+  },
+  {
+   "kind": "shrubs",
+   "px": 120,
+   "py": 600,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes at the left tree feet"
+  },
+  {
+   "kind": "grass",
+   "px": 1000,
+   "py": 760,
+   "size": 0.6,
+   "count": 6,
+   "spread": 3,
+   "note": "sparse tufts on the open floor"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 700,
+   "py": 560,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1600,
+   "py": 680,
+   "radius_px": 250,
+   "level": 2
+  },
+  {
+   "px": 1000,
+   "py": 800,
+   "radius_px": 300,
+   "level": 1
+  }
+ ]
+}

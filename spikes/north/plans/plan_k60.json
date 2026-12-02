@@ -1,0 +1,167 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 780,
+   "py": 800,
+   "size": 6,
+   "note": "HERO: snow-capped mossy outcrop mid-clearing on the slope, reads from above"
+  },
+  {
+   "kind": "grass",
+   "px": 840,
+   "py": 840,
+   "size": 0.7,
+   "count": 12,
+   "spread": 3,
+   "note": "dry golden grass at the hero's foot"
+  },
+  {
+   "kind": "scree",
+   "px": 760,
+   "py": 860,
+   "size": 0.3,
+   "count": 12,
+   "spread": 4,
+   "note": "scree spilling downhill from the hero"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1280,
+   "py": 880,
+   "size": 4,
+   "note": "rock group at the clearing's right edge by the trunks"
+  },
+  {
+   "kind": "grass",
+   "px": 1230,
+   "py": 900,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2.5,
+   "note": "tufts at its foot"
+  },
+  {
+   "kind": "larch",
+   "px": 880,
+   "py": 500,
+   "size": 14,
+   "note": "golden larch at the clearing's upper-left edge among dark firs"
+  },
+  {
+   "kind": "larch",
+   "px": 1360,
+   "py": 640,
+   "size": 12,
+   "note": "second golden larch on the right edge, colour rhyme"
+  },
+  {
+   "kind": "deadfall",
+   "px": 1120,
+   "py": 760,
+   "size": 6,
+   "count": 3,
+   "spread": 8,
+   "note": "crossed fallen trunks across the clearing"
+  },
+  {
+   "kind": "log",
+   "px": 940,
+   "py": 940,
+   "size": 7,
+   "aim_px": [
+    1110,
+    900
+   ],
+   "note": "fallen trunk lying across the slope"
+  },
+  {
+   "kind": "snag",
+   "px": 1200,
+   "py": 560,
+   "size": 10,
+   "note": "bare grey snag at the clearing edge, silhouette on snow"
+  },
+  {
+   "kind": "boulder",
+   "px": 660,
+   "py": 920,
+   "size": 2.5,
+   "note": "mossy boulder at the left tree line"
+  },
+  {
+   "kind": "boulder",
+   "px": 1440,
+   "py": 900,
+   "size": 2,
+   "note": "boulder under the right trees"
+  },
+  {
+   "kind": "fern",
+   "px": 980,
+   "py": 960,
+   "size": 0.8,
+   "count": 8,
+   "spread": 3,
+   "note": "golden ferns low on the clearing"
+  },
+  {
+   "kind": "boulder",
+   "px": 860,
+   "py": 420,
+   "size": 3.5,
+   "note": "far rock up the clearing (big to read)"
+  },
+  {
+   "kind": "outcrop",
+   "px": 200,
+   "py": 900,
+   "size": 4,
+   "note": "rock group on the far-left snowy floor under the trees"
+  },
+  {
+   "kind": "stump",
+   "px": 330,
+   "py": 860,
+   "size": 0.9,
+   "note": "old stump under the left trees"
+  },
+  {
+   "kind": "juniper",
+   "px": 1500,
+   "py": 820,
+   "size": 1.2,
+   "note": "dark shrub under the right firs"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1580,
+   "py": 760,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes at the right tree feet"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 900,
+   "py": 820,
+   "radius_px": 260,
+   "level": 2
+  },
+  {
+   "px": 1350,
+   "py": 800,
+   "radius_px": 220,
+   "level": 1
+  },
+  {
+   "px": 250,
+   "py": 880,
+   "radius_px": 220,
+   "level": 1
+  }
+ ]
+}

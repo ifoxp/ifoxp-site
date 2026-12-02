@@ -133,3 +133,7 @@ def settle_blocks(o, seed, tilt=1.2, top_tilt=2.8, drop=.03, missing=.06):
 for nm, sd in (('bridge1.stone', 1), ('bridge1.lintel', 2), ('bridge1.proxy', 1)):
     o = bpy.data.objects.get(nm)
     if o is not None and o.type == 'MESH': print('AGEBRIDGE settled', nm, *settle_blocks(o, sd, **({'missing': 0} if nm != 'bridge1.stone' else {})), flush=True)
+
+if os.environ.get('SFILL_SAVE') and os.environ.get('SAVE_ST'):            # stationfill saved before the bridge aged: save again with it
+    f_ = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 's5', os.environ['SFILL_SAVE'] + '.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('AGEBRIDGE saved', f_, flush=True)   # SAVE_AGED

@@ -1,0 +1,194 @@
+{
+ "items": [
+  {
+   "kind": "fir",
+   "px": 80,
+   "py": 870,
+   "size": 20,
+   "note": "dense fir wall on the far shore (left end)"
+  },
+  {
+   "kind": "fir",
+   "px": 220,
+   "py": 875,
+   "size": 18,
+   "note": "fir wall"
+  },
+  {
+   "kind": "larch",
+   "px": 340,
+   "py": 870,
+   "size": 18,
+   "note": "golden larch breaking the dark wall"
+  },
+  {
+   "kind": "fir",
+   "px": 460,
+   "py": 875,
+   "size": 20,
+   "note": "fir wall"
+  },
+  {
+   "kind": "fir",
+   "px": 580,
+   "py": 870,
+   "size": 18,
+   "note": "fir wall"
+  },
+  {
+   "kind": "fir",
+   "px": 700,
+   "py": 880,
+   "size": 20,
+   "note": "fir wall"
+  },
+  {
+   "kind": "larch",
+   "px": 820,
+   "py": 875,
+   "size": 16,
+   "note": "golden larch"
+  },
+  {
+   "kind": "fir",
+   "px": 940,
+   "py": 880,
+   "size": 20,
+   "note": "fir wall centre"
+  },
+  {
+   "kind": "fir",
+   "px": 1060,
+   "py": 875,
+   "size": 18,
+   "note": "fir wall"
+  },
+  {
+   "kind": "fir",
+   "px": 1180,
+   "py": 880,
+   "size": 20,
+   "note": "fir wall"
+  },
+  {
+   "kind": "larch",
+   "px": 1300,
+   "py": 875,
+   "size": 18,
+   "note": "golden larch"
+  },
+  {
+   "kind": "fir",
+   "px": 1420,
+   "py": 870,
+   "size": 20,
+   "note": "fir wall"
+  },
+  {
+   "kind": "fir",
+   "px": 1540,
+   "py": 875,
+   "size": 18,
+   "note": "fir wall"
+  },
+  {
+   "kind": "fir",
+   "px": 1660,
+   "py": 870,
+   "size": 20,
+   "note": "fir wall"
+  },
+  {
+   "kind": "larch",
+   "px": 1780,
+   "py": 865,
+   "size": 16,
+   "note": "golden larch"
+  },
+  {
+   "kind": "fir",
+   "px": 1880,
+   "py": 860,
+   "size": 20,
+   "note": "fir wall (right end)"
+  },
+  {
+   "kind": "fir",
+   "px": 400,
+   "py": 850,
+   "size": 18,
+   "note": "second row behind, so the wood is solid"
+  },
+  {
+   "kind": "fir",
+   "px": 1000,
+   "py": 850,
+   "size": 18,
+   "note": "second row"
+  },
+  {
+   "kind": "fir",
+   "px": 1600,
+   "py": 845,
+   "size": 18,
+   "note": "second row"
+  },
+  {
+   "kind": "outcrop",
+   "px": 300,
+   "py": 895,
+   "size": 10,
+   "edge": 1,
+   "note": "big shore outcrop at the water"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1240,
+   "py": 895,
+   "size": 9,
+   "edge": 1,
+   "note": "shore outcrop at the water"
+  },
+  {
+   "kind": "boulder",
+   "px": 760,
+   "py": 900,
+   "size": 4,
+   "edge": 1,
+   "note": "big boulder at the shore"
+  },
+  {
+   "kind": "boulder",
+   "px": 1700,
+   "py": 900,
+   "size": 4,
+   "edge": 1,
+   "note": "big boulder at the shore"
+  },
+  {
+   "kind": "snag",
+   "px": 620,
+   "py": 885,
+   "size": 16,
+   "note": "tall grey snag on the shore"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1050,
+   "py": 895,
+   "size": 2,
+   "count": 5,
+   "spread": 12,
+   "note": "bushes along the shore"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 960,
+   "py": 870,
+   "radius_px": 960,
+   "level": 3
+  }
+ ]
+}

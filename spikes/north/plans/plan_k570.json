@@ -1,0 +1,165 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 260,
+   "py": 370,
+   "size": 6,
+   "note": "HERO: snow-capped outcrop on the bank top, silhouette against sky"
+  },
+  {
+   "kind": "larch",
+   "px": 600,
+   "py": 370,
+   "size": 14,
+   "note": "golden larch on the bank top among the firs"
+  },
+  {
+   "kind": "deadfall",
+   "px": 840,
+   "py": 370,
+   "size": 6,
+   "count": 2,
+   "spread": 8,
+   "note": "fallen trunks along the bank top"
+  },
+  {
+   "kind": "snag",
+   "px": 1120,
+   "py": 340,
+   "size": 10,
+   "note": "grey snag on the bank top"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1440,
+   "py": 300,
+   "size": 5,
+   "note": "rocks on the right bank top by the existing stones"
+  },
+  {
+   "kind": "grass",
+   "px": 400,
+   "py": 470,
+   "size": 0.7,
+   "count": 10,
+   "spread": 4,
+   "note": "grass along the bank lip"
+  },
+  {
+   "kind": "grass",
+   "px": 1200,
+   "py": 500,
+   "size": 0.7,
+   "count": 10,
+   "spread": 4,
+   "note": "grass along the bank lip right"
+  },
+  {
+   "kind": "outcrop",
+   "px": 360,
+   "py": 660,
+   "size": 5,
+   "edge": 1,
+   "note": "rocks on the lower bank at the water's edge"
+  },
+  {
+   "kind": "grass",
+   "px": 420,
+   "py": 700,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass at its foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 1040,
+   "py": 710,
+   "size": 2,
+   "note": "boulder at the cliff foot"
+  },
+  {
+   "kind": "scree",
+   "px": 1300,
+   "py": 740,
+   "size": 0.3,
+   "count": 14,
+   "spread": 6,
+   "note": "scree fallen from the cliff"
+  },
+  {
+   "kind": "grass",
+   "px": 840,
+   "py": 690,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass at the cliff foot"
+  },
+  {
+   "kind": "fern",
+   "px": 600,
+   "py": 740,
+   "size": 0.8,
+   "count": 6,
+   "spread": 2.5,
+   "note": "ferns on the lower bank"
+  },
+  {
+   "kind": "grass",
+   "px": 1520,
+   "py": 920,
+   "size": 0.6,
+   "count": 8,
+   "spread": 2.5,
+   "note": "tufts round the existing rock"
+  },
+  {
+   "kind": "boulder",
+   "px": 1700,
+   "py": 940,
+   "size": 1.5,
+   "note": "rock at the right cliff foot"
+  },
+  {
+   "kind": "log",
+   "px": 300,
+   "py": 900,
+   "size": 5,
+   "aim_px": [
+    520,
+    880
+   ],
+   "note": "driftwood log on the lower bank"
+  },
+  {
+   "kind": "juniper",
+   "px": 1800,
+   "py": 1000,
+   "size": 1.2,
+   "note": "dark shrub at the right edge"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 700,
+   "py": 380,
+   "radius_px": 400,
+   "level": 2
+  },
+  {
+   "px": 900,
+   "py": 720,
+   "radius_px": 400,
+   "level": 2
+  },
+  {
+   "px": 1600,
+   "py": 930,
+   "radius_px": 200,
+   "level": 1
+  }
+ ]
+}
