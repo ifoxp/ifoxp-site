@@ -141,6 +141,8 @@ def bury_cones(cams, near=90.0, d=.45):
             o.location.z -= d; k_ += 1
     print('SFILL sank', k_, 'fill trees', flush=True)
 
+SOFT = lambda ob: any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray')) or (ob.type == 'MESH' and ob.data.materials and ob.data.materials[0] and ob.data.materials[0].node_tree and any(n.type == 'OUTPUT_MATERIAL' and n.inputs['Volume'].links and not n.inputs['Surface'].links for n in ob.data.materials[0].node_tree.nodes))   # volumes only
+
 def station(st):
     k = st['id']; CAM = Vector(st['pos']); Q = Quaternion(st['quat']); TX = 18.0 / st['lens']; TY = TX * HPX / WPX
     FWD, RT, UP = Q @ Vector((0, 0, -1)), Q @ Vector((1, 0, 0)), Q @ Vector((0, 1, 0))
@@ -168,7 +170,11 @@ def station(st):
         if py % (HPX // 4) < STEP: print(f'SFILL {k}: rays at row {py}/{HPX}', flush=True)
         for px in range(STEP // 2, WPX, STEP):
             d = (FWD + RT * ((px / WPX * 2 - 1) * TX) + UP * ((1 - py / HPX * 2) * TY)).normalized()
-            hit, loc, nrm, _, ob, _ = sc.ray_cast(dg, CAM, d, distance=900.0)
+            o_ = CAM
+            for _h in range(6):                                         # through the fog and mist boxes (the portal's camera stands inside one:
+                hit, loc, nrm, _, ob, _ = sc.ray_cast(dg, o_, d, distance=900.0)   # every ray stopped on it - 0 samples)
+                if not hit or not SOFT(ob): break
+                o_ = loc + d * .02
             if not hit or ob not in GSET or nrm.z < .35: continue          # steep slopes too (the hill right of the bridge stood bare)
             dist = (loc - CAM).length; area = pa * dist * dist / max(.15, -d.dot(nrm))
             spots.append((loc.x, loc.y, loc.z, dist, area, px, py))
