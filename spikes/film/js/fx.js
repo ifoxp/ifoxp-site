@@ -19,7 +19,7 @@ export function initFx() {
   tb.innerHTML = '<button type="button" data-b>сніг швидко</button><button type="button" data-c>очистити</button>'; document.body.append(tb);
   tb.querySelector('[data-b]').onclick = (e) => { boost = boost === 1 ? 25 : 1; e.target.textContent = boost === 1 ? 'сніг швидко' : 'сніг: звичайно'; };
   tb.querySelector('[data-c]').onclick = () => caps.clear();
-  window.__snow = () => ({ fall: fall.length, caps: caps.size, total: [...caps.values()].reduce((s_, c) => s_ + c.reduce((t_, col) => t_ + col.reduce((u, v) => u + v, 0), 0), 0), letters: letters().map((q) => [q.el.textContent, q.P.S.filter((c) => c.length).length, Math.round(q.base), Math.round(q.l)]) });   // dev
+  window.__snow = () => ({ max: Math.max(0, ...[...caps.values()].flatMap((c) => c.flatMap((col) => [...col]))), spilled: window.__spills || 0, fall: fall.length, caps: caps.size, total: [...caps.values()].reduce((s_, c) => s_ + c.reduce((t_, col) => t_ + col.reduce((u, v) => u + v, 0), 0), 0), surf: letters().slice(0, 3).map((q) => q.P.S.map((c) => c.length).join('')) });   // dev
   if (new URLSearchParams(location.search).has('snowtest')) tb.querySelector('[data-b]').click();   // ?snowtest: start fast (headless checks)
   addEventListener('resize', size); size();
   addEventListener('pointermove', (e) => {
@@ -132,7 +132,7 @@ export function initFx() {
       const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, 'rgba(236,241,247,.45)'); g.addColorStop(1, 'rgba(236,241,247,0)'); x.globalAlpha = p.a; x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283); x.fill(); }
   }
   function spill(sx, sy, m, d) {                            // snow sliding off a ledge: gathers into a flake that drops on
-    spillAcc += m; if (spillAcc < .55) return; spillAcc = 0;
+    window.__spills = (window.__spills || 0) + m; spillAcc += m; if (spillAcc < .55) return; spillAcc = 0;
     if (fall.length < 160) fall.push({ x: sx + d * 1.5, y: sy + 1, v: 30 + Math.random() * 20, vx: d * (6 + Math.random() * 8), r: .9 + Math.random() * .6, m: 1 });
   }
   let spillAcc = 0;
