@@ -242,6 +242,7 @@ def station(st):
             if ob in GSET: return loc
             top_ = ob
             while top_.parent is not None: top_ = top_.parent
+            if ob in water: return loc                                 # the water's surface: rocks planned there stand in the river right here (the ray went on to the bed further along)
             soft = any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray', 'water', 'pool', 'rapids', 'river'))
             if not soft and nrm.z > .3 and ob.type == 'MESH' and not ob.name.startswith(('tree', 'snag')) and top_.name not in ('site.fill', 'site.stationfill') and ob not in out \
                     and top_.name in ('site.falls', 'site.bridge') and ('ground' in ob.name or nrm.z > .6):   # the falls' own land and the cliff's ledges: ground too
