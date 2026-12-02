@@ -196,6 +196,12 @@ def station(st):
             hit, loc, nrm, _i, ob, _m = sc.ray_cast(dg, o_, d, distance=900.0)
             if not hit: return None
             if ob in GSET: return loc
+            top_ = ob
+            while top_.parent is not None: top_ = top_.parent
+            soft = any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray', 'water', 'pool', 'rapids', 'river'))
+            if not soft and nrm.z > .3 and ob.type == 'MESH' and not ob.name.startswith(('tree', 'snag')) and top_.name not in ('site.fill', 'site.stationfill') and ob not in out \
+                    and top_.name in ('site.falls', 'site.bridge') and 'ground' in ob.name:   # the falls' own land (the hill behind the bridge): ground too
+                GSET.add(ob); BV.append((BVHTree.FromObject(ob, dg), ob.matrix_world.copy(), ob.matrix_world.inverted())); return loc
             o_ = loc + d * .02
         return None
     PATHS = []                                                          # bare trodden strips, as world segments
@@ -249,7 +255,7 @@ def station(st):
     for it in (PLAN or {}).get('items', []):
         g = ground_at(it['px'], it['py'])
         if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); continue
-        if wet(g.x, g.y, 1.5):                                          # on the water or the ice: to the nearest bank
+        if wet(g.x, g.y, 1.5) and not it.get('edge'):                  # on the water or the ice: to the nearest bank (edge items stay in the shallows)
             for r_ in np.arange(1.0, 12.0, 1.0):
                 bk = next(((g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_)) for a_ in np.linspace(0, 6.283, 16, endpoint=False) if not wet(g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_), 1.5)), None)
                 if bk: g = Vector((bk[0], bk[1], gz(*bk))); break
@@ -286,7 +292,7 @@ def station(st):
         if own(x, y) or clear(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2 or (PLAN and on_path(x, y)): continue
         lv = plan_level(px, py) if PLAN else level(x, y); patch = .25 + .75 * kit.smoothstep(.42, .58, cover(x, y)) * (1.0 if lv < 3 else 1.6); g_ = LEVEL[lv] * patch   # never quite empty between patches
         rk = kit.smoothstep(.5, .6, rocky(x, y)); wood_floor = TK.find((x, y, 0.0))[2] < 6.0 if TREES_XY else False
-        if wood_floor and dist < 120 and rng.uniform() < .03 * area and taken.free(x, y, .5):   # under the trees: junipers, bracken, saplings, deadfall (the critic)
+        if wood_floor and dist < 120 and rng.uniform() < .03 * area * lv / 2 and taken.free(x, y, .5):   # under the trees: junipers, bracken, saplings, deadfall (the critic)
             kind = str(rng.choice(['juniper', 'bracken', 'bracken', 'sapling', 'log', 'dwarf']))
             if dist < 45: put(kind, x, y, .5, .05 if kind == 'log' else .02, 1.0 if kind == 'log' else rng.uniform(.9, 1.4))
             else: far_put(kind, x, y, (rng.uniform(3, 6) if kind == 'log' else min(3.0, 1 + dist / 30) * rng.uniform(.9, 1.3)), .05)

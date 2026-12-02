@@ -81,13 +81,6 @@
    "note": "tufts at the outcrop's left foot, along the path edge"
   },
   {
-   "kind": "outcrop",
-   "px": 1830,
-   "py": 520,
-   "size": 5,
-   "note": "HERO: rocks at the tower's foot on the bank by the ice; if the pixel hits water snap to the nearest bank/tower base"
-  },
-  {
    "kind": "grass",
    "px": 1770,
    "py": 505,
@@ -113,20 +106,6 @@
    "count": 10,
    "spread": 3,
    "note": "fallen masonry-like scree at the tower foot"
-  },
-  {
-   "kind": "outcrop",
-   "px": 1410,
-   "py": 150,
-   "size": 6,
-   "note": "HERO: rock band breaking the bare right face of the steep hill"
-  },
-  {
-   "kind": "outcrop",
-   "px": 1480,
-   "py": 240,
-   "size": 4,
-   "note": "second, lower rock group on the hill face; staggered with the first, not in a line"
   },
   {
    "kind": "fir",
@@ -200,29 +179,11 @@
    "note": "mossy rock group on the forest floor among the far trunks"
   },
   {
-   "kind": "fern",
-   "px": 640,
-   "py": 345,
-   "size": 0.7,
-   "count": 2,
-   "spread": 3,
-   "note": "bracken at the forest rock's foot"
-  },
-  {
    "kind": "boulder",
    "px": 180,
    "py": 440,
    "size": 2.5,
    "note": "big mossy boulder under the trees"
-  },
-  {
-   "kind": "grass",
-   "px": 180,
-   "py": 458,
-   "size": 0.5,
-   "count": 3,
-   "spread": 2,
-   "note": "tufts at the boulder foot"
   },
   {
    "kind": "deadfall",
@@ -232,15 +193,6 @@
    "count": 3,
    "spread": 7,
    "note": "crossed fallen trunks on the forest floor"
-  },
-  {
-   "kind": "fern",
-   "px": 440,
-   "py": 405,
-   "size": 0.7,
-   "count": 3,
-   "spread": 5,
-   "note": "bracken growing through the deadfall"
   },
   {
    "kind": "stump",
@@ -264,47 +216,6 @@
    "note": "dead standing tree, grey accent among the firs"
   },
   {
-   "kind": "juniper",
-   "px": 345,
-   "py": 468,
-   "size": 1.0,
-   "note": "shrub at a trunk base"
-  },
-  {
-   "kind": "juniper",
-   "px": 60,
-   "py": 470,
-   "size": 1.2,
-   "note": "shrub at the left trunks"
-  },
-  {
-   "kind": "fern",
-   "px": 100,
-   "py": 525,
-   "size": 0.7,
-   "count": 3,
-   "spread": 2.5,
-   "note": "bracken at the trunk bases"
-  },
-  {
-   "kind": "fern",
-   "px": 285,
-   "py": 545,
-   "size": 0.7,
-   "count": 2,
-   "spread": 2,
-   "note": "bracken at the trunk base"
-  },
-  {
-   "kind": "fern",
-   "px": 405,
-   "py": 505,
-   "size": 0.7,
-   "count": 2,
-   "spread": 2,
-   "note": "bracken at the trunk base"
-  },
-  {
    "kind": "log",
    "px": 300,
    "py": 585,
@@ -314,15 +225,6 @@
     640
    ],
    "note": "long fallen trunk on the terrace edge below the wood; its line points at the ring"
-  },
-  {
-   "kind": "grass",
-   "px": 420,
-   "py": 600,
-   "size": 0.6,
-   "count": 4,
-   "spread": 2.5,
-   "note": "tufts at the log's tip"
   },
   {
    "kind": "boulder",
@@ -508,6 +410,162 @@
    "py": 1060,
    "size": 6,
    "note": "drift banked against the corner outcrop"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1270,
+   "py": 250,
+   "size": 4,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "boulder",
+   "px": 1210,
+   "py": 275,
+   "size": 1.8,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "fir",
+   "px": 1330,
+   "py": 215,
+   "size": 10,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "snag",
+   "px": 1190,
+   "py": 230,
+   "size": 8,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "grass",
+   "px": 1250,
+   "py": 265,
+   "size": 0,
+   "count": 12,
+   "spread": 4,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1450,
+   "py": 120,
+   "size": 7,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1560,
+   "py": 200,
+   "size": 6,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1500,
+   "py": 260,
+   "size": 4,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "fir",
+   "px": 1620,
+   "py": 150,
+   "size": 11,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "fir",
+   "px": 1420,
+   "py": 230,
+   "size": 9,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "larch",
+   "px": 1530,
+   "py": 90,
+   "size": 12,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "scree",
+   "px": 1480,
+   "py": 180,
+   "size": 0,
+   "count": 25,
+   "spread": 8,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "grass",
+   "px": 1580,
+   "py": 240,
+   "size": 0,
+   "count": 18,
+   "spread": 7,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1450,
+   "py": 200,
+   "size": 0,
+   "count": 8,
+   "spread": 6,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1700,
+   "py": 480,
+   "size": 5,
+   "edge": 1,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "boulder",
+   "px": 1780,
+   "py": 430,
+   "size": 2.5,
+   "edge": 1,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "boulder",
+   "px": 1660,
+   "py": 520,
+   "size": 2.2,
+   "edge": 1,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "fir",
+   "px": 1760,
+   "py": 360,
+   "size": 9,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "grass",
+   "px": 1720,
+   "py": 450,
+   "size": 0,
+   "count": 12,
+   "spread": 4,
+   "note": "the owner (v11, green): too little here"
+  },
+  {
+   "kind": "scree",
+   "px": 1700,
+   "py": 500,
+   "size": 0,
+   "count": 15,
+   "spread": 5,
+   "edge": 1,
+   "note": "the owner (v11, green): too little here"
   }
  ],
  "paths": [
@@ -556,6 +614,13 @@
  ],
  "density": [
   {
+   "px": 420,
+   "py": 380,
+   "radius_px": 300,
+   "level": 0,
+   "note": "the owner: too full here"
+  },
+  {
    "px": 1170,
    "py": 700,
    "radius_px": 170,
@@ -601,13 +666,13 @@
    "px": 300,
    "py": 450,
    "radius_px": 220,
-   "level": 1
+   "level": 0
   },
   {
    "px": 630,
    "py": 335,
    "radius_px": 110,
-   "level": 2
+   "level": 0
   },
   {
    "px": 840,
@@ -650,6 +715,24 @@
    "py": 1020,
    "radius_px": 140,
    "level": 3
+  },
+  {
+   "px": 1500,
+   "py": 170,
+   "radius_px": 180,
+   "level": 2
+  },
+  {
+   "px": 1260,
+   "py": 250,
+   "radius_px": 90,
+   "level": 2
+  },
+  {
+   "px": 1730,
+   "py": 450,
+   "radius_px": 100,
+   "level": 2
   }
  ]
 }
