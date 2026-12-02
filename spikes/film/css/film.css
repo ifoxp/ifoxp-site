@@ -518,3 +518,13 @@ html.fire-hand, html.fire-hand * { cursor: var(--fire-cur, auto) !important; }  
 html.no-js .station.summit { position: static; container-type: normal; }
 html.no-js .station.summit .sheet.hero, html.no-js .band { position: static; }
 html.no-js .summit .stats .short { display: none; }
+/* the living frame (js/life.js): snow on a canvas, mist as two slow soft bands; under the scrim, over the stills */
+.film .life, .film .mist { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.film .mist { --mist: .3; opacity: calc(var(--mist) * .55); transition: opacity 1.2s ease;
+  background: radial-gradient(60% 22% at 30% 78%, rgb(226 234 244 / .5), transparent 70%),
+              radial-gradient(50% 18% at 75% 70%, rgb(226 234 244 / .4), transparent 70%);
+  background-size: 200% 100%; animation: mist-drift 90s linear infinite; }
+@keyframes mist-drift { to { background-position: -200% 0; } }
+html[data-life="0"] .film .mist, html[data-life="1"] .film .mist { animation: none; }
+html[data-life="0"] .film .life { display: none; }
+@media (prefers-reduced-motion: reduce) { .film .mist { animation: none; } }

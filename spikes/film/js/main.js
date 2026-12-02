@@ -1,6 +1,7 @@
 // The film page: one wheel notch / key / swipe = one step between stations; text only at rest.
 // Data: site.json (order, titles, place coordinates, hop lengths). Media: stations/<id>.jpg, hops/<a>-<b>.mp4.
 import { createFilm, route } from './film.js';
+import { initLife } from './life.js';
 import { initUI, frost } from './ui.js';
 import { initTorch } from './torch.js';
 import { initFire, splitLetters } from './fire.js';
@@ -32,6 +33,7 @@ const spot = (id) => site.spots?.[id] ?? [0.66, 0.55];   // where the place stan
 
 const filmEl = document.querySelector('.film');
 const film = createFilm(filmEl, site);
+const life = initLife(filmEl);                            // snow and mist over the frame, in quality tiers (js/life.js)
 const sections = Object.fromEntries([...document.querySelectorAll('.station')].map((s) => [s.dataset.id, s]));
 const markers = [...document.querySelectorAll('.marker')];
 const hots = [...document.querySelectorAll('.hot')];
@@ -70,7 +72,7 @@ let busy = true, lockUntil = 0;   // input waits until the first station is show
 const scroller = () => sections[cur];
 
 function arrive(id) {
-  cur = id;
+  cur = id; life.setStation(id);
   for (const [k, s] of Object.entries(sections)) {
     const on = k === id;
     s.classList.toggle('here', on); s.classList.remove('leaving'); s.inert = !on;
