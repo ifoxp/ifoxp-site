@@ -1,5 +1,8 @@
 // The living frame (docs/INTERACTIVE.md): falling snow and drifting mist over the station still, in quality tiers so
-// a weak machine gets the still alone. Tier 2: real flakes - each one its own six-armed crystal (drawn once, 40 of
+// a weak machine gets the still alone. Snow everywhere reads by: flakes from sub-pixel (500 m off) to out-of-focus
+// crystals, speed and drift falling with distance, gusts travelling across the valley, flakes fading where the frame
+// is bright (snow, sky) and showing on dark wood and rock, and the pointer leaning the view (near snow moves more).
+// Tier 2: real flakes - each one its own six-armed crystal (drawn once, 40 of
 // them), tumbling as it falls (it turns edge-on and glints), the near ones big and out of focus; tier 1: soft dots;
 // 0 nothing (reduced motion,
 // data saver, few cores or little memory, or a frame rate that can't hold 45 fps in the first 2 s). The canvas draws
@@ -20,9 +23,21 @@ export function initLife(filmEl) {
   filmEl.querySelector('.scrim').before(mist, cv);
   const x = cv.getContext('2d', { alpha: true });
   let W = 0, H = 0, flakes = [], dust = [], raf = 0, last = 0, look = LOOK.summit, wind = 0;
+  let lum = null, LW = 96, LH = 54, mx = 0, my = 0, ox = 0, oy = 0;   // the frame's brightness (small map) and the pointer's pull
+  addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }, { passive: true });
+  function readFrame() {                                   // where the frame is bright a flake hardly shows, on dark wood and rock it does
+    const im = filmEl.querySelector('.still.on'); if (!im || !im.naturalWidth) return;
+    const c = document.createElement('canvas'); c.width = LW; c.height = LH; const g = c.getContext('2d', { willReadFrequently: true });
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;   // object-fit: cover
+    const cs = getComputedStyle(document.documentElement), px = +cs.getPropertyValue('--opx') || .5, py = +cs.getPropertyValue('--opy') || .5;
+    g.drawImage(im, (W - dw) * px * LW / W, (H - dh) * py * LH / H, dw * LW / W, dh * LH / H);
+    try { const d = g.getImageData(0, 0, LW, LH).data; lum = new Float32Array(LW * LH); for (let i = 0; i < lum.length; i++) lum[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255; } catch { lum = null; }
+  }
+  const seen = (fx, fy) => { if (!lum) return 1; const i = Math.min(LH - 1, Math.max(0, (fy / H * LH) | 0)) * LW + Math.min(LW - 1, Math.max(0, (fx / W * LW) | 0)); return Math.max(.12, 1.3 - 1.15 * lum[i]); };
+  const gust = (t, fx) => 16 * Math.sin(t / 2900 - fx / W * 2.6) + 7 * Math.sin(t / 1150 - fx / W * 6.5 + 1.3);   // gusts travel across the valley
   const CRYSTALS = Array.from({ length: 40 }, (_, i) => crystal(i));
   function size() {
-    W = cv.width = filmEl.clientWidth; H = cv.height = filmEl.clientHeight;
+    W = cv.width = filmEl.clientWidth; H = cv.height = filmEl.clientHeight; readFrame();
     const n = Math.round(W * H / 9000 * look[0] * (tier === 2 ? .8 : 1));
     while (flakes.length < n) flakes.push(flake(true));
     flakes.length = n;
@@ -45,24 +60,27 @@ export function initLife(filmEl) {
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
-    wind += (Math.sin(t / 3700) * 14 - wind) * dt;          // a slow gust
+    wind += (Math.sin(t / 3700) * 8 - wind) * dt;           // the slow drift of the whole air
+    ox += (mx * 22 - ox) * dt * 2; oy += (my * 10 - oy) * dt * 2;   // the pointer leans the view: near snow moves more than far (parallax)
     x.clearRect(0, 0, W, H);
     x.fillStyle = '#eef3fa';
     for (const f of dust) {                                  // the far snow first: it is behind everything near
-      f.y += f.v * dt; f.x += (wind * .15 + Math.sin(t / 1300 + f.ph) * 1.5) * dt;
+      f.y += f.v * dt; f.x += ((wind + gust(t, f.x)) * f.v / 40 + Math.sin(t / 1300 + f.ph) * 1.5) * dt;   // far flakes drift less on screen
       if (f.y > H + 4) Object.assign(f, mote(false));
       if (f.x > W + 4) f.x -= W + 8; else if (f.x < -4) f.x += W + 8;
-      x.globalAlpha = f.a; x.fillRect(f.x, f.y, f.r * 2, f.r * 2);
+      const sx = f.x + ox * f.v / 60, sy = f.y + oy * f.v / 60;
+      x.globalAlpha = f.a * seen(sx, sy); x.fillRect(sx, sy, f.r * 2, f.r * 2);
     }
     for (const f of flakes) {
-      f.y += f.v * dt; f.x += (wind * (f.d + 1) * .5 + Math.sin(t / 900 + f.ph) * 6) * dt;
+      f.y += f.v * dt; f.x += ((wind + gust(t, f.x)) * (f.d + 1) * .45 + Math.sin(t / 900 + f.ph) * 6) * dt;
       if (f.y > H + 10) Object.assign(f, flake(false));
       if (f.x > W + 10) f.x -= W + 20; else if (f.x < -10) f.x += W + 20;
-      if (tier < 2) { x.globalAlpha = f.a; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fillStyle = '#f4f7fb'; x.fill(); continue; }
+      const sx = f.x + ox * (f.d + 1), sy = f.y + oy * (f.d + 1), vis = seen(sx, sy);
+      if (tier < 2) { x.globalAlpha = f.a * vis; x.beginPath(); x.arc(sx, sy, f.r, 0, 6.283); x.fillStyle = '#f4f7fb'; x.fill(); continue; }
       f.rot += f.spin * dt; f.tilt += f.tumble * dt;            // it spins in its plane and tumbles about an axis across it
       const face = Math.cos(f.tilt), k = CRYSTALS[f.c][f.d];       // edge-on it thins to a line; flat to the eye it glints
-      x.setTransform(1, 0, 0, 1, f.x, f.y); x.rotate(f.rot); x.scale(1, Math.max(.08, Math.abs(face)));
-      x.globalAlpha = f.a * (.55 + .45 * Math.abs(face)) * (1 + .6 * Math.max(0, face) ** 12);
+      x.setTransform(1, 0, 0, 1, sx, sy); x.rotate(f.rot); x.scale(1, Math.max(.08, Math.abs(face)));
+      x.globalAlpha = f.a * vis * (.55 + .45 * Math.abs(face)) * (1 + .6 * Math.max(0, face) ** 12);
       x.drawImage(k, -f.s, -f.s, 2 * f.s, 2 * f.s); x.setTransform(1, 0, 0, 1, 0, 0);
     }
   }
@@ -107,7 +125,7 @@ export function initLife(filmEl) {
   return {
     setStation(id) {
       look = LOOK[id] || LOOK.summit; mist.style.setProperty('--mist', look[1]);
-      if (tier > 0) size();
+      if (tier > 0) { size(); setTimeout(readFrame, 900); }      // after the new still has faded in
     },
   };
 }
