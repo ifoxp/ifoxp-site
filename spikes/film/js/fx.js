@@ -1,9 +1,9 @@
 // Snow and fire over the text (the owner's picks, 2026-12-02), on one canvas above the panel, never catching the pointer:
-//  - snow settles ON THE LETTERS of the big titles: a small cap of snow on each letter's top (not on the box above it);
+//  - snow settles ON THE LETTERS of the big titles, following each glyph's real outline seen from above (every serif,
+//    the diagonal inside И, the crossbar of Ч): the glyph is drawn once off-screen and its top profile read per pixel;
+//    steep stretches hold less snow (it slides);
 //    the fire hand melts it with a breath of vapour, and a letter that burns loses its snow;
 //  - the hand sheds embers when it moves fast or clicks; an ember that meets a falling flake hisses out;
-//  - a cold glint sweeps along the big titles every 9 s: their letters redrawn on the canvas with a moving light band
-//    (a CSS filter on the letters dropped their clipped fill - the title vanished).
 // Off with life tier 0 (js/life.js sets html[data-life]).
 const TITLES = '.station.here :is(h1, h2).carve';
 const CAP = .64, ASC = .924, DESC = .287;                 // Cormorant: cap height, ascent, descent (em): where a letter's top is
@@ -24,6 +24,18 @@ export function initFx() {
   addEventListener('pointerleave', () => { hx = hy = -1e4; });
   function ember(ex, ey, k) { embers.push({ x: ex, y: ey, vx: (Math.random() - .5) * 70 * k, vy: -(30 + Math.random() * 70) * k, life: 0, max: .8 + Math.random() * 1.2 }); }
   const fsOf = new WeakMap();
+  const prof = new Map();                                   // font + char -> {top: Float32Array per px column (NaN = no ink), max: per column}
+  function profile(font, ch, fs) {
+    const k = font + '|' + ch; if (prof.has(k)) return prof.get(k);
+    const c = document.createElement('canvas'), w = Math.ceil(fs * 1.4) + 4, h = Math.ceil(fs * 1.6); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.font = font; g.textBaseline = 'alphabetic'; g.fillText(ch, 0, fs * 1.1);
+    const d = g.getImageData(0, 0, w, h).data, top = new Float32Array(w).fill(NaN), max = new Float32Array(w);
+    for (let x_ = 0; x_ < w; x_++) for (let y_ = 0; y_ < h; y_++) if (d[(y_ * w + x_) * 4 + 3] > 140) { top[x_] = y_ - fs * 1.1; break; }   // relative to the baseline
+    for (let x_ = 0; x_ < w; x_++) { if (isNaN(top[x_])) continue;
+      const l = isNaN(top[x_ - 1]) ? top[x_] - 9 : top[x_ - 1], r = isNaN(top[x_ + 1]) ? top[x_] - 9 : top[x_ + 1];
+      const slope = Math.max(Math.abs(top[x_] - l), Math.abs(top[x_] - r)); max[x_] = 3.4 / (1 + slope * 1.3); }   // flat tops hold 3 px, slopes little, edges none
+    const P = { top, max, w }; prof.set(k, P); return P;
+  }
   function letters() {                                       // each visible title letter: its box and the y of its cap top
     const out = [];
     for (const h of document.querySelectorAll(TITLES)) {
@@ -33,7 +45,9 @@ export function initFx() {
         let fs = fsOf.get(c); if (!fs) fsOf.set(c, fs = parseFloat(getComputedStyle(c).fontSize));
         const r = c.getBoundingClientRect(); if (!r.width) continue;
         const base = r.top + (r.height - fs * (ASC + DESC)) / 2 + fs * ASC;
-        out.push({ el: c, l: r.left + r.width * .12, r: r.right - r.width * .12, x0: r.left, base, fs, top: base - fs * CAP, burnt: c.classList.contains('burning') || c.classList.contains('burnt') });
+        let font = c._font; if (!font) { const cs = getComputedStyle(c); font = c._font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; }
+        const P = profile(font, c.textContent, fs);
+        out.push({ el: c, l: r.left, r: r.left + P.w, x0: r.left, base, fs, P, top: base - fs * CAP, burnt: c.classList.contains('burning') || c.classList.contains('burnt') });
       }
     }
     return out;
@@ -51,10 +65,10 @@ export function initFx() {
     for (let i = fall.length - 1; i >= 0; i--) {
       const f = fall[i]; f.y += f.v * dt; f.x += Math.sin(t / 700 + i) * 6 * dt;
       if (Math.hypot(f.x - hx, f.y - hy) < 40) { puff(f.x, f.y); fall.splice(i, 1); continue; }
-      const a = L.find((q) => f.x > q.l && f.x < q.r && f.y >= q.top - 1 && f.y < q.top + 5);
-      if (a && !a.burnt) { let c = caps.get(a.el); const n = Math.max(2, Math.ceil((a.r - a.l) / 3));
-        if (!c || c.length !== n) caps.set(a.el, c = new Float32Array(n));
-        const b = Math.min(n - 1, Math.max(0, ((f.x - a.l) / 3) | 0)); c[b] = Math.min(3.2, c[b] + .8); if (b) c[b - 1] = Math.min(3.2, c[b - 1] + .35); if (b + 1 < n) c[b + 1] = Math.min(3.2, c[b + 1] + .35);
+      const a = L.find((q) => { if (f.x < q.l || f.x >= q.r) return false; const tp = q.P.top[(f.x - q.l) | 0]; return !isNaN(tp) && f.y >= q.base + tp - 1 && f.y < q.base + tp + 4; });
+      if (a && !a.burnt) { let c = caps.get(a.el); if (!c || c.length !== a.P.w) caps.set(a.el, c = new Float32Array(a.P.w));
+        const b = (f.x - a.l) | 0;                             // the flake spreads over 3-5 px of the surface it hit, never past its edge
+        for (let o = -2; o <= 2; o++) { const q = b + o; if (q < 0 || q >= c.length || isNaN(a.P.top[q])) continue; c[q] = Math.min(a.P.max[q], c[q] + (o ? .35 : .7)); }
         fall.splice(i, 1); continue; }
       if (f.y > H) { fall.splice(i, 1); continue; }
       x.globalAlpha = .8; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fill();
@@ -62,21 +76,18 @@ export function initFx() {
     for (const a of L) {                                      // the caps of snow; the hand's heat or the letter's own fire melts them
       const c = caps.get(a.el); if (!c) continue;
       if (a.burnt) { if (c.some((v) => v > .3)) puff((a.l + a.r) / 2, a.top - 2); caps.delete(a.el); continue; }
-      const near = Math.abs((a.l + a.r) / 2 - hx) < 50 && Math.abs(a.top - hy) < 50;
-      x.globalAlpha = .92; x.beginPath(); x.moveTo(a.l, a.top + .5);
-      for (let b = 0; b < c.length; b++) { if (near && c[b] > 0) { c[b] -= 5 * dt; if (Math.random() < dt * 3) puff(a.l + b * 3, a.top - 2); }
-        x.lineTo(a.l + b * 3 + 1.5, a.top + .5 - Math.max(0, c[b])); }
-      x.lineTo(a.r, a.top + .5); x.closePath(); x.fill();
-    }
-    const ph = (t / 1000 % 9) / .9;                          // the glint: 0.9 s of every 9 s, a cold band running left to right
-    if (ph < 1 && L.length) {
-      const x0 = Math.min(...L.map((a) => a.x0)), x1 = Math.max(...L.map((a) => a.r)), bx = x0 + (x1 - x0 + 200) * ph - 100;
-      const g = x.createLinearGradient(bx - 90, 0, bx + 90, 0); g.addColorStop(0, 'rgba(210,230,255,0)'); g.addColorStop(.5, 'rgba(225,240,255,.75)'); g.addColorStop(1, 'rgba(210,230,255,0)');
-      x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.globalAlpha = .55; x.textBaseline = 'alphabetic';
-      for (const a of L) { if (a.burnt || a.r < bx - 120 || a.x0 > bx + 120) continue;
-        if (!a.font) a.font = (({ fontStyle: s_, fontWeight: w_, fontSize: z_, fontFamily: f_ }) => `${s_} ${w_} ${z_} ${f_}`)(getComputedStyle(a.el));
-        x.font = a.font; x.fillText(a.el.textContent, a.x0, a.base); }
-      x.restore();
+      const near = Math.abs((a.l + a.r) / 2 - hx) < 50 && Math.abs(a.top - hy) < 60;
+      x.globalAlpha = .95; x.beginPath(); let run = [];
+      const flush = () => { if (run.length < 2) { run = []; return; }   // the snow's top edge forward, the glyph's own top line back
+        x.moveTo(run[0][0], run[0][1]); for (const [px_, , ys] of run) x.lineTo(px_, ys);
+        for (let q = run.length - 1; q >= 0; q--) x.lineTo(run[q][0], run[q][1]); x.closePath(); run = []; };
+      for (let b = 0; b < c.length; b++) {
+        const tp = a.P.top[b];
+        if (near && c[b] > 0) { c[b] -= 5 * dt; if (Math.random() < dt * 2) puff(a.l + b, a.base + tp - 2); }
+        if (isNaN(tp) || c[b] <= .15) { flush(); continue; }
+        const y_ = a.base + tp + .6; run.push([a.l + b + .5, y_, y_ - c[b]]);
+      }
+      flush(); x.fill();
     }
     for (let i = embers.length - 1; i >= 0; i--) {             // embers: rise, cool, hiss out on a falling flake
       const p = embers[i]; p.life += dt; const k = p.life / p.max; if (k >= 1) { embers.splice(i, 1); continue; }
