@@ -112,7 +112,9 @@ def film(sc):
     wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
     atmos.shafts(sc, wood); atmos.snow(sc)
     import backdrop; RIG['clip'] = cam.data.clip_end; RIG['ridges'] = bool(backdrop.ridges(sc, (RIG['az'], RIG['el'])))
-    if os.environ.get('SOFT_FOG'): atmos.soft_box(sc)              # off: a textured density makes the fog heterogeneous, every frame +20 s
+    if not os.environ.get('NOTUBE'): atmos.tube_sleeves(sc)        # the gorge's stepped fog boxes as one tube
+    atmos.bank_lips(sc)                                              # snow on the river banks' bare top rims (a thin dark line along the gorge)
+    if os.environ.get('SOFT_FOG'): atmos.soft_box(sc)             # off: a textured density makes the fog heterogeneous, every frame +20 s
     atmos.rim(sc, RIG['az'], RIG['el']); atmos.conifers(sc)                    # gold on the backlit crests; teal-green, not black, in the spruces   # the ranges behind the ranges, lighter and bluer
 
 FILM_ENV = {'SKY': 'kloppenheim_06_puresky', 'SKY_SUN': '1', 'SKY_EL': '12', 'SKY_STRENGTH': '.385', 'SUMMIT_PITCH': '3'}   # the owner's sky (2026-11-27): its own sun behind a cloud, rays
@@ -120,6 +122,8 @@ if PRESET == 'film':
     for k_, v_ in FILM_ENV.items(): os.environ.setdefault(k_, v_)
 PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
 PRESETS[PRESET](sc)
+for o_ in (sc.objects if os.environ.get('HIDE') else ()):           # tests: HIDE=fog_low,river_mist hides those (by name prefix)
+    if o_.name.startswith(tuple(os.environ['HIDE'].split(','))): o_.hide_render = True
 cam.rotation_mode = 'QUATERNION'
 if os.environ.get('PROFILE'):                                       # where a frame's time goes: each change of Blender's render status, timed
     _pf = {'k': None, 't0': time.time()}
@@ -193,9 +197,10 @@ for name, (p_, q_) in sc['shots'].items():
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
         if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
     if RIG and not same: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
+    atmos.tube_fade(cam.location)                                  # the gorge's fog sleeves thin as the lens nears their tops (edge-on, a line across the frame)
     if look_ == 'k*':                                              # a fog box whose face passes within 8 m of the lens shows that face edge-on as
         for o_ in sc.objects:                                         # a dark line across the sky (k600, k810): such a box sits this frame out
-            if o_.type != 'MESH' or not o_.name.startswith(('fog_low', 'fog_mid', 'river_mist', 'fog_lakes')): continue
+            if o_.type != 'MESH' or not o_.name.startswith(('fog_low', 'fog_mid', 'river_mist', 'fog_lakes')) or o_.name.startswith(tuple(filter(None, os.environ.get('HIDE', '').split(',')))) and os.environ.get('HIDE'): continue
             lc = o_.matrix_world.inverted() @ cam.location; bb = [Vector(b_) for b_ in o_.bound_box]
             lo_, hi_ = Vector([min(b_[i] for b_ in bb) for i in range(3)]), Vector([max(b_[i] for b_ in bb) for i in range(3)])
             sc_ = o_.matrix_world.to_scale(); near = min(min(abs(lc[i] - lo_[i]), abs(hi_[i] - lc[i])) * sc_[i] for i in range(3))

@@ -30,6 +30,7 @@ WPX, HPX = 1920, 1080
 dg = bpy.context.evaluated_depsgraph_get()
 GROUND = [o for o in sc.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch')) and len(o.data.vertices) > 100000)]
 GROUND += [o for o in sc.objects if o.type == 'MESH' and 'ground' in o.name and o.parent is not None and o.parent.name == 'site.falls']   # the falls' own land (fallground)
+GROUND += [o for o in sc.objects if o.type == 'MESH' and o.name.startswith('pitpad') and not o.hide_render]   # the hero piece's snow pad (vignettes.pad, 5 m over the land at k180-k210): plans set under it were buried
 GSET = set(GROUND)
 BV = [(BVHTree.FromObject(o, dg), o.matrix_world.copy(), o.matrix_world.inverted()) for o in GROUND]
 GZ = {}                                                                # ground heights memoised on a 5 cm grid: settle() asks ~200 points a piece,
@@ -46,7 +47,8 @@ def gz_(x, y):
 def land(xs, ys):
     xs, ys = np.asarray(xs, float), np.asarray(ys, float); return np.array([gz(float(a), float(b)) for a, b in zip(xs.ravel(), ys.ravel())]).reshape(xs.shape)
 
-water = [o for o in sc.objects if o.type == 'MESH' and (o.name in ('rapids',) or o.name.startswith(('pool.', 'river', 'water'))) and not o.hide_render]
+water = [o for o in sc.objects if o.type == 'MESH' and (o.name in ('rapids',) or o.name.startswith(('pool.', 'river', 'water'))) and not o.hide_render
+         and not any(t_ in o.name for t_ in ('mist', 'fog', 'spray'))]   # river_mist is a 26 m fog box: as "water" it made the whole gorge floor wet (bare) and set the river rocks on its top
 wk = []
 for o in water:
     co = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[::3]
@@ -109,10 +111,11 @@ if FLIGHT_K:                                                            # the fl
     ROUTE_K.balance(); ROUTE2.balance()
 def in_lane(x, y, r=0.0, top=None):
     """Would a piece at (x, y) with radius r and top height `top` (world z) stand in the camera's way? Near the path
-    in plan (5 m + r) it may stay only if its top is 1.2 m under the camera; nothing within 4 m + r of the lens at all."""
+    in plan (5 m + r) it may stay only if its top is 1.2 m under the camera; nothing within 1.2 m + r of the lens at all
+    (4 m, then 2.2 m, swept the hero pad bare at k180: the camera flies 2.5 m over it, every tuft was "near the lens")."""
     if ROUTE_K is None: return False
     z = gz(x, y) if top is None else top
-    if ROUTE_K.find((x, y, z))[2] < 4.0 + r: return True
+    if ROUTE_K.find((x, y, z))[2] < 1.2 + r: return True
     return any(d_ < 5.0 + r and z > PATH[i_][2] - 1.2 for _c, i_, d_ in ROUTE2.find_range((x, y, 0.0), 5.0 + r))
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
     if in_lane(x, y, r, gz(x, y) + (target or 1.0 * scale) * .9): return

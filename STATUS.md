@@ -916,3 +916,18 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   try volstep / hide river_mist for k* frames within ~15 m, render k630 alone with PROFILE=1 + watchdog;
   2) k180/210 floor + k570 gorge floor (pixprobe the plan pixels); 3) rerun 630/660/690/810; show only when clean.
   Then: final stills from stage5_dressed with masks/depth/emission, hops overnight, the 900-frame flight on OK.
+- FLIGHT ZONES rounds 6-9 (2026-12-02, 19:40-22:25), last: G:\Claude\кадри\Проліт\чернетка_v11 - NOT clean, not shown.
+  Fixed: river_mist counted as water (stationfill `water` list) -> the whole gorge floor "wet" (bare) and river rocks
+  set on the mist's top; the hero pad (pitpad.v11, 5 m over the land at k180-k210) not in GROUND -> plan heroes buried
+  under it; lane: nothing within 1.2 m + r of the lens (4 m swept everything under the camera); fog sleeves rebuilt as
+  one tube (atmos.tube_sleeves) + fade near their tops (tube_fade); snow on the bank rims (atmos.bank_lips);
+  banksnow.py lifts the land behind the bank rims (the trench there, <= 2 m); renderwatch exits on a stuck sample
+  (HANG, k630 sat on Sample 0 for 12 min once - alone it renders in ~70 s); flightdraft copies only this run's frames.
+  Tests: HIDE=fog_low and NOCOMP=1 both still show the line -> not fog, not the compositor.
+  STILL OPEN: 1) the thin dark line along the gorge bank (k570 y~235/540, k600 along the right bank's top): sits on
+  Grid.001 just above riverbank.R0's rim (probe: rows 466-471 Grid nz .7, 472+ riverbank); the trench under the rim
+  (land 3.53 under a 5.02 rim) was filled and the line stayed -> next: render k570 with riverbank.R* hidden (HIDE=
+  riverbank) to see if the line is the rim itself; if yes, look at the rim from the side (a thin back-facing strip?).
+  2) k180's foreground still bare (134 grass placed somewhere else): pixprobe after the round, see where the fill
+  spots on pitpad go (ray cache key has no ground set; check spots on pitpad exist; maybe plan_level 0 there).
+  Tools: scratchpad crop.py / shadowprobe.py / bboxprobe.py / stackprobe.py were ad hoc (copies on the PC in ff/).

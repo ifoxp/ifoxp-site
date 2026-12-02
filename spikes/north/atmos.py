@@ -432,6 +432,72 @@ def soft_box(sc, names=('fog_low', 'fog_mid', 'river_mist'), edge=14.0, top=.6):
         L(f, d); n_ += 1
     print('ATMOS soft fog boxes', n_, flush=True)
 
+def tube_sleeves(sc, names=('fog_low', 'fog_mid', 'river_mist')):
+    """The gorge's fog sleeves (blockout.py: one flat box per river segment, each at its own start's height) remade as
+    one closed tube along the river: the boxes' tops stepped like stairs and their end faces stood inside the fog, so a
+    ray along the river near the tops' height crossed dozens of faces and ran out of transparent bounces - a thin dark
+    line along the gorge's banks (k570, k600). Same quads, same density; heights now slope from quad to quad."""
+    import bmesh
+    n_ = 0
+    for o in sc.objects:
+        if not o.name.startswith(names) or o.type != 'MESH' or o.get('tube'): continue
+        me = o.data; nv = len(me.vertices)
+        if nv < 16 or nv % 8 or len(me.polygons) != nv // 8 * 6: print('ATMOS tube: unexpected mesh', o.name, nv, len(me.polygons), flush=True); continue
+        co = [v.co.copy() for v in me.vertices]; segs = nv // 8
+        quads = [co[8 * i:8 * i + 4] for i in range(segs)] + [co[8 * (segs - 1) + 4:8 * segs]]   # each segment's start (sd -/+, bottom/top) + the last one's end
+        bm = bmesh.new(); Q = [[bm.verts.new(p) for p in q] for q in quads]
+        for i in range(len(Q) - 1):
+            a, b, c, d = Q[i]; A, B, C, D = Q[i + 1]
+            for f_ in ((a, c, C, A), (b, B, D, d), (a, A, B, b), (c, d, D, C)): bm.faces.new(f_)
+        for a, b, c, d in (Q[0], Q[-1]): bm.faces.new((a, b, d, c))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)             # outward: Cycles reads the normal to tell entering from leaving
+        bm.to_mesh(me); bm.free(); me.update(); o['tube'] = 1; n_ += 1
+        mw = o.matrix_world; W = [[mw @ p for p in q] for q in quads]      # for tube_fade: each quad's centre, top and half width
+        cxy = [((a.x + c.x) / 2, (a.y + c.y) / 2) for a, b, c, d in W]; top = [(b.z + d.z) / 2 for a, b, c, d in W]; half = [(a - c).length / 2 for a, b, c, d in W]
+        nt = o.data.materials[0].node_tree if o.data.materials and o.data.materials[0].node_tree else None
+        v = next((x for x in nt.nodes if x.type in ('PRINCIPLED_VOLUME', 'VOLUME_SCATTER')), None) if nt else None
+        if v is None or v.inputs['Density'].links: continue
+        d_ = v.inputs['Density']; mm = nt.nodes.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[0].default_value = d_.default_value; mm.inputs[1].default_value = 1.0
+        nt.links.new(mm.outputs[0], d_)                                  # constants only: Cycles folds them, the fog stays homogeneous (no ray-marching)
+        for i, (s_, base) in enumerate(FOG_SCALED):
+            if s_ == d_: FOG_SCALED[i] = (mm.inputs[0], base)
+        TUBES[o.name] = (cxy, top, half, mm.inputs[1])
+    print('ATMOS fog sleeves as tubes', n_, flush=True)
+
+TUBES = {}                         # sleeve -> (quad centres, quad tops, half widths, its density's fade socket)
+def tube_fade(p, near=1.0, far=6.0):
+    """A sleeve's top seen edge-on from just below or above it drew a straight thin line across the gorge (k570, k600:
+    the camera 2 m under river_mist's top): the sleeve thins smoothly to nothing as the lens nears its top (within
+    `far` m, gone at `near`), and comes back as it leaves - no pop from frame to frame."""
+    for nm, (cxy, top, half, sock) in TUBES.items():
+        i = min(range(len(cxy)), key=lambda j: (cxy[j][0] - p.x) ** 2 + (cxy[j][1] - p.y) ** 2); f = 1.0
+        if math.hypot(cxy[i][0] - p.x, cxy[i][1] - p.y) < half[i] + 10.0:
+            t = min(1.0, max(0.0, (abs(p.z - top[i]) - near) / (far - near))); f = t * t * (3 - 2 * t)
+        if abs(sock.default_value - f) > 1e-3: sock.default_value = f; print(f'ATMOS tube fade {nm} {f:.2f}', flush=True)
+
+def bank_lips(sc, depth=.6):
+    """Snow along the river banks' top rims (riverbanks.py stands each rock face .3 m over the snow, its rim ~60 deg
+    steep - too steep for the rock's own snow): seen from the river, that bare rim was a thin dark line along the
+    gorge (k570, k600). A 'lip' attribute (1 at a column's top, 0 `depth` m below) turns the rim's rock to snow; the
+    falls' cliffs share the material but have no 'lip', so stay as they were."""
+    import numpy as np
+    n_ = 0
+    for o in sc.objects:
+        if not o.name.startswith('riverbank.') or o.type != 'MESH' or 'lip' in o.data.attributes: continue
+        me = o.data; C = me.polygons[0].vertices[3] if len(me.polygons) else 0   # wf.grid_mesh: face 0 = (0, 1, C + 1, C)
+        if C < 2 or len(me.vertices) % C: print('ATMOS lip: not a grid', o.name, flush=True); continue
+        co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); Z = co.reshape(-1, C, 3)[..., 2]
+        lip = np.clip(1.0 - (Z.max(0)[None, :] - Z) / depth, 0.0, 1.0) ** 2
+        me.attributes.new('lip', 'FLOAT', 'POINT').data.foreach_set('value', lip.astype(np.float32).ravel()); n_ += 1
+    m = bpy.data.materials.get('fallrock')
+    if n_ and m and m.node_tree and not m.node_tree.nodes.get('lip'):
+        nt = m.node_tree; mx = next((x for x in nt.nodes if x.type == 'MIX_SHADER' and x.inputs[0].links), None)
+        if mx:
+            at = nt.nodes.new('ShaderNodeAttribute'); at.name = 'lip'; at.attribute_name = 'lip'
+            mm = nt.nodes.new('ShaderNodeMath'); mm.operation = 'MAXIMUM'; nt.links.new(mx.inputs[0].links[0].from_socket, mm.inputs[0]); nt.links.new(at.outputs['Fac'], mm.inputs[1])
+            nt.links.new(mm.outputs[0], mx.inputs[0])
+    print('ATMOS bank lips', n_, flush=True)
+
 def fog_mul(k, haze_k=1.0):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista); haze_k
     thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too)."""
