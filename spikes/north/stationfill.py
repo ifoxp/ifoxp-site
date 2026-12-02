@@ -29,6 +29,7 @@ ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
 WPX, HPX = 1920, 1080
 dg = bpy.context.evaluated_depsgraph_get()
 GROUND = [o for o in sc.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch')) and len(o.data.vertices) > 100000)]
+GROUND += [o for o in sc.objects if o.type == 'MESH' and 'ground' in o.name and o.parent is not None and o.parent.name == 'site.falls']   # the falls' own land (fallground)
 GSET = set(GROUND)
 BV = [(BVHTree.FromObject(o, dg), o.matrix_world.copy(), o.matrix_world.inverted()) for o in GROUND]
 GZ = {}                                                                # ground heights memoised on a 5 cm grid: settle() asks ~200 points a piece,
@@ -148,7 +149,7 @@ def bury_cones(cams, near=90.0, d=.45):
             o.location.z -= d; k_ += 1
     print('SFILL sank', k_, 'fill trees', flush=True)
 
-SOFT = lambda ob: any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray')) or (ob.type == 'MESH' and ob.data.materials and ob.data.materials[0] and ob.data.materials[0].node_tree and any(n.type == 'OUTPUT_MATERIAL' and n.inputs['Volume'].links and not n.inputs['Surface'].links for n in ob.data.materials[0].node_tree.nodes))   # volumes only
+SOFT = lambda ob: ob not in GSET and (any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray')) or (ob.type == 'MESH' and ob.data.materials and ob.data.materials[0] and ob.data.materials[0].node_tree and any(n.type == 'OUTPUT_MATERIAL' and n.inputs['Volume'].links and not n.inputs['Surface'].links for n in ob.data.materials[0].node_tree.nodes)))   # volumes only (never the ground: its material carries a volume output too - every ray went through it, 0 samples)
 
 def station(st):
     k = st['id']; CAM = Vector(st['pos']); Q = Quaternion(st['quat']); TX = 18.0 / st['lens']; TY = TX * HPX / WPX
@@ -177,12 +178,17 @@ def station(st):
         if py % (HPX // 4) < STEP: print(f'SFILL {k}: rays at row {py}/{HPX}', flush=True)
         for px in range(STEP // 2, WPX, STEP):
             d = (FWD + RT * ((px / WPX * 2 - 1) * TX) + UP * ((1 - py / HPX * 2) * TY)).normalized()
-            o_ = CAM
-            for _h in range(6):                                         # through the fog and mist boxes (the portal's camera stands inside one:
-                hit, loc, nrm, _, ob, _ = sc.ray_cast(dg, o_, d, distance=900.0)   # every ray stopped on it - 0 samples)
-                if not hit or not SOFT(ob): break
-                o_ = loc + d * .02
-            if not hit or ob not in GSET or nrm.z < .35: continue          # steep slopes too (the hill right of the bridge stood bare)
+            best = None                                                 # the ground itself, straight from its BVH (fog boxes, spray and mist
+            for t, mw, mi in BV:                                        # are not in it: the falls' and the portal's cameras sit inside layers of them)
+                h = t.ray_cast(mi @ CAM, (mi.to_3x3() @ d).normalized())
+                if h[0] is not None:
+                    w_ = mw @ h[0]
+                    if best is None or (w_ - CAM).length < (best[0] - CAM).length: best = (w_, (mw.to_3x3() @ h[1]).normalized())
+            if best is None: continue
+            loc, nrm = best
+            if nrm.z < .35: continue                                    # steep slopes too (the hill right of the bridge stood bare)
+            hit, l2, _n, _i, ob, _m = sc.ray_cast(dg, CAM, d, distance=(loc - CAM).length - .5)   # in front of it: a cliff, a tree, a building?
+            if hit and ob not in GSET and not SOFT(ob): continue        # (a fog box in front does not hide it)
             dist = (loc - CAM).length; area = pa * dist * dist / max(.15, -d.dot(nrm))
             spots.append((loc.x, loc.y, loc.z, dist, area, px, py))
     if spots and not os.path.exists(cache): np.savez(cache, key=key, spots=np.array(spots))
