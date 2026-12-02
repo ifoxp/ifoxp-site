@@ -895,3 +895,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   (owner to decide); falls cliff top a bit bare (4 plan items found no ground).
   NEXT (plan step 2): the flight zones - dress what the flight camera sees (banks/grass at the bridge, the tunnel,
   the wood after the tunnel exit, the per-frame review notes), check with every-30th-frame drafts.
+- TEST SITE (2026-12-02): https://ifoxp.top/test/ -> /test/film/ (spikes/film) and /test/portal/c/ (the projects page
+  of the other session; the portal's "enter" links there, it links back). noindex, no cache. Update: tools/deploy-test.sh
+  (builds FROM ifoxp-site:prev = the live image before the test, adds /test, recreates the app container; ~1 min).
+  WARNING: `docker compose build` in this folder would now fail (world/dist went to the archive) - deploy only via
+  tools/deploy-test.sh until the new site replaces the old one. The test page still shows the old lite-world stills
+  and hops; refresh them when the final stills/hops exist. Interactive plan: docs/INTERACTIVE.md (owner agreed:
+  masks + depth + emission passes in every final still, tiers for weak hardware).
