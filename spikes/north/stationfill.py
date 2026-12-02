@@ -187,7 +187,7 @@ def station(st):
         if math.hypot(x - pc.x, y - pc.y) < FOOT[k] + 12 + (14 if k == 'stones' else 0): lv = max(lv, 2)
         return lv
     def clear(x, y): return any(math.hypot(x - a_, y - b_) < r_ + (1.5 if h_ > 1.6 else 2.6) for a_, b_, r_, h_ in stones_)   # an oval of snow round every stone, wider round the small ones: all nine read
-    LEVEL = (0.0, 1.6, 4.0, 7.0)                                        # tufts a m2 inside a patch, per level
+    LEVEL = (0.0, .8, 2.5, 5.0)                                         # tufts a m2 inside a patch, per level (v10's left read overgrown: the owner)
     PLAN = None; pf = os.environ.get('PLAN', '').replace('{k}', k)
     if pf and os.path.exists(pf): PLAN = json.load(open(pf, encoding='utf-8')); print(f'SFILL {k}: plan {pf}, {len(PLAN.get("items", []))} items', flush=True)
     def ground_at(px, py):                                              # the plan's pixel -> the ground under it (past trees, fog, plants)
@@ -286,7 +286,7 @@ def station(st):
         if own(x, y) or clear(x, y) or wet(x, y, 2.5 if dist < 40 else 8.0) or dist < 1.2 or (PLAN and on_path(x, y)): continue
         lv = plan_level(px, py) if PLAN else level(x, y); patch = .25 + .75 * kit.smoothstep(.42, .58, cover(x, y)) * (1.0 if lv < 3 else 1.6); g_ = LEVEL[lv] * patch   # never quite empty between patches
         rk = kit.smoothstep(.5, .6, rocky(x, y)); wood_floor = TK.find((x, y, 0.0))[2] < 6.0 if TREES_XY else False
-        if wood_floor and dist < 120 and rng.uniform() < .08 * area and taken.free(x, y, .5):   # under the trees: junipers, bracken, saplings, deadfall (the critic)
+        if wood_floor and dist < 120 and rng.uniform() < .03 * area and taken.free(x, y, .5):   # under the trees: junipers, bracken, saplings, deadfall (the critic)
             kind = str(rng.choice(['juniper', 'bracken', 'bracken', 'sapling', 'log', 'dwarf']))
             if dist < 45: put(kind, x, y, .5, .05 if kind == 'log' else .02, 1.0 if kind == 'log' else rng.uniform(.9, 1.4))
             else: far_put(kind, x, y, (rng.uniform(3, 6) if kind == 'log' else min(3.0, 1 + dist / 30) * rng.uniform(.9, 1.3)), .05)
