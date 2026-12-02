@@ -902,3 +902,7 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   tools/deploy-test.sh until the new site replaces the old one. The test page still shows the old lite-world stills
   and hops; refresh them when the final stills/hops exist. Interactive plan: docs/INTERACTIVE.md (owner agreed:
   masks + depth + emission passes in every final still, tiers for weak hardware).
+- SITE LIFE (2026-12-02): js/life.js on the film page - snow (far motes + tumbling unique crystals, travelling gusts,
+  brightness-aware, pointer parallax, faint trail on the nearest), drifting mist, tiers ?life=0|1|2. PROMISED to the
+  owner once the final stills export depth: far flakes hidden behind nearer trees/rock by depth, and a snow veil
+  thickening with distance (docs/INTERACTIVE.md).
