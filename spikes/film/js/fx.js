@@ -75,7 +75,7 @@ export function initFx() {
     // already there) and the pile relaxes like sand - wherever a column stands more than REPOSE px over its neighbour
     // the excess slides down to it; at the glyph's edge it spills off as a flake that falls on (to a lower stroke, the
     // next letter or away). So the snow builds rounded heaps and pyramids on the flat tops, thin on the slopes.
-    if (L.length && fall.length < 70 * boost && Math.random() < dt * 30 * boost) { const a = L[(Math.random() * L.length) | 0];
+    for (let sp = dt * 30 * boost + Math.random(); L.length && sp >= 1 && fall.length < 70 * boost; sp--) { const a = L[(Math.random() * L.length) | 0];   // rate per second, any frame rate
       fall.push({ x: a.l + Math.random() * (a.r - a.l), y: a.base - a.fs * 1.1 - 20 - Math.random() * (boost > 1 ? 60 : 200), v: 24 + Math.random() * 22, r: .9 + Math.random() * 1.1, m: 1 }); }
     x.fillStyle = '#f4f8fd';
     const snowOf = (a) => { let c = caps.get(a.el); if (!c) caps.set(a.el, c = a.P.S.map((col) => new Float32Array(col.length))); return c; };
