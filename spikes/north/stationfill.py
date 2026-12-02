@@ -20,7 +20,9 @@ import trees as trees_
 import waterfall as wf
 sys.argv = _argv
 
-sc = bpy.context.scene; SEED = int(os.environ.get('SFILL_SEED', 5)); STEP = int(os.environ.get('SFILL_STEP', 4))
+sc = bpy.context.scene; SEED = int(os.environ.get('SFILL_SEED', 5)); STEP = int(os.environ.get('SFILL_STEP', 8))   # 8 px: a quarter of the rays (2 min, not 8); density is per m2, so the look holds
+import time; T0 = time.time(); NOGROUND = []
+def tick(msg): print(f'SFILL [{time.time() - T0:6.0f} s] {msg}', flush=True)
 OUT = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out')
 site = json.load(open(os.path.join(OUT, 'site', 'site.json'), encoding='utf-8'))
 ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
@@ -29,7 +31,12 @@ dg = bpy.context.evaluated_depsgraph_get()
 GROUND = [o for o in sc.objects if o.type == 'MESH' and (o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch')) and len(o.data.vertices) > 100000)]
 GSET = set(GROUND)
 BV = [(BVHTree.FromObject(o, dg), o.matrix_world.copy(), o.matrix_world.inverted()) for o in GROUND]
-def gz(x, y):
+GZ = {}                                                                # ground heights memoised on a 5 cm grid: settle() asks ~200 points a piece,
+def gz(x, y):                                                           # neighbours share cells (placement was 4-5 min of single ray casts)
+    key = (round(x * 20), round(y * 20))
+    if key in GZ: return GZ[key]
+    GZ[key] = v_ = gz_(x, y); return v_
+def gz_(x, y):
     best = None
     for t, mw, mi in BV:
         h = t.ray_cast(mi @ Vector((x, y, 3000.0)), (mi.to_3x3() @ Vector((0, 0, -1))).normalized())
@@ -179,7 +186,7 @@ def station(st):
             dist = (loc - CAM).length; area = pa * dist * dist / max(.15, -d.dot(nrm))
             spots.append((loc.x, loc.y, loc.z, dist, area, px, py))
     if spots and not os.path.exists(cache): np.savez(cache, key=key, spots=np.array(spots))
-    print(f'SFILL {k}: {len(spots)} ground samples', flush=True)
+    tick(f'{k}: {len(spots)} ground samples')
     cover = lambda x, y: wf.fbm(np.array([x / 7.0]), np.array([y / 7.0]), 3, SEED + 7)[0]     # tufts gather in patches ~5-10 m
     woods = lambda x, y: wf.fbm(np.array([x / 60.0]), np.array([y / 60.0]), 4, SEED + 11)[0]
     zones = lambda x, y: wf.fbm(np.array([x / 45.0]), np.array([y / 45.0]), 3, SEED + 21)[0]
@@ -207,7 +214,7 @@ def station(st):
             soft = any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray', 'water', 'pool', 'rapids', 'river'))
             if not soft and nrm.z > .3 and ob.type == 'MESH' and not ob.name.startswith(('tree', 'snag')) and top_.name not in ('site.fill', 'site.stationfill') and ob not in out \
                     and top_.name in ('site.falls', 'site.bridge') and ('ground' in ob.name or nrm.z > .6):   # the falls' own land and the cliff's ledges: ground too
-                GSET.add(ob); BV.append((BVHTree.FromObject(ob, dg), ob.matrix_world.copy(), ob.matrix_world.inverted())); return loc
+                GSET.add(ob); BV.append((BVHTree.FromObject(ob, dg), ob.matrix_world.copy(), ob.matrix_world.inverted())); GZ.clear(); return loc
             o_ = loc + d * .02
         return None
     PATHS = []                                                          # bare trodden strips, as world segments
@@ -260,7 +267,7 @@ def station(st):
         print(f'SFILL hero fit: {h_px:.0f} px tall, x{min_px / h_px if 0 < h_px < min_px else 1:.2f}, hidden {bool(hit and ob in GSET)}', flush=True)
     for it in (PLAN or {}).get('items', []):
         g = ground_at(it['px'], it['py'])
-        if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); continue
+        if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); NOGROUND.append((k, it['kind'], it['px'], it['py'])); continue
         if wet(g.x, g.y, 1.5) and not it.get('edge'):                  # on the water or the ice: to the nearest bank (edge items stay in the shallows)
             for r_ in np.arange(1.0, 12.0, 1.0):
                 bk = next(((g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_)) for a_ in np.linspace(0, 6.283, 16, endpoint=False) if not wet(g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_), 1.5)), None)
@@ -365,8 +372,8 @@ def station(st):
 floaters(); bury_cones([Vector(st['pos']) for st in site['stations'] if st['id'] != 'summit' and (not ONLY or st['id'] in ONLY)])
 for st in site['stations']:
     if st['id'] == 'summit' or (ONLY and st['id'] not in ONLY) or st['id'] not in PLACE: continue
-    station(st)
-instance_far()
+    tick(f"{st['id']} start"); station(st); tick(f"{st['id']} placed")
+instance_far(); tick('far instances')
 root = bpy.data.objects.new('site.stationfill', None); sc.collection.objects.link(root)
 for o in out:
     if not o.users_collection: sc.collection.objects.link(o)
@@ -374,3 +381,12 @@ for o in out:
 print(f'SFILL placed {len(out)} objects in all', flush=True)
 if os.environ.get('SAVE_ST'):
     f_ = os.path.join(OUT, 's5', 'stage5_st.blend'); bpy.ops.wm.save_as_mainfile(filepath=f_, copy=True); print('SFILL saved', f_, flush=True)
+
+if os.environ.get('SFILL_CHECK'):                                          # the 1-minute check before a render: is the plan there, did it land
+    for st in site['stations']:
+        k = st['id']
+        if st['id'] == 'summit' or (ONLY and k not in ONLY): continue
+        pf = os.environ.get('PLAN', '').replace('{k}', k)
+        print(f'CHECK {k}: plan {"found" if pf and os.path.exists(pf) else "MISSING: " + pf}', flush=True)
+    print(f'CHECK placed {len(out)} objects; no ground for {len(NOGROUND)} plan items {NOGROUND[:8]}', flush=True)
+    raise SystemExit
