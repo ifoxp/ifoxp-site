@@ -6,6 +6,8 @@ Read this first in every new session. Keep it short and current; update it befor
 - Repo: `/home/ifoxp/my-projects/ifoxp-site`, branch `site-fire-fox` (since 2026-12-01 the one working folder; the old
   `ifoxp-site-fox` worktree is gone). The old site (branch `master`, still live on ifoxp.top) and the 3D islands
   (branch `redesign-3d-islands`, with their renders and builds) are archived as files in `AllInfoProjects/Архів/`.
+- «Усі проєкти» portal page (the main portfolio content now): `spikes/portal/` — chosen variant C «Мапа» in `spikes/portal/c/`;
+  state, review page and tomorrow's list in `docs/DESIGN-STATUS.md` (section 2026-11-30); screenshots via `spikes/portal/tools/shoot.sh`.
 - Scene scripts: `spikes/north/` — `lib.py` (noise, materials, `use_gpu`, `append_objects`, `snow_on_materials`, land/water materials), `blockout.py` (the whole world + camera route + stations + modes: `map|hero|intro|hops|encode|all|keys|check|art`; `art` = current art pass; `FILM=1` renders clips).
 - Approved blockout page (route, 6 stations, review mode): https://claude.ai/artifact/4ECzFUuRxgGqc9Ur8Msp36 (source `spikes/blockout/`).
 - Current art look (critic 4/10): https://claude.ai/artifact/JAVBQiJ5LY85day6ZoJo4m
@@ -881,3 +883,8 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   then plans for tower, falls, portal, hut the same way. The ray stage (8 min) could be cached per station.
   Watchdog: pc/renderwatch.sh with every render (memory render-watchdog); renders with PROFILE=1.
   OWNER (2026-11-30, end of day): "кадр v9 гарний" - the plan approach is the way; finish it tomorrow (full run).
+- STONES DONE-ish (2026-12-02): v12 the owner "мені подобається"; v13/v14 the bridge aged (agebridge.py, AGE=1.5:
+  streaks, grime, moss/lichen, worn edges, silver timbers, faded ochre, blocks settled + a few top stones gone);
+  owner on v14 "по візуалу кайф". Known: a horizontal fog-box line across the hill behind the bridge (fix later).
+  The owner's red/green marks on v11 applied to plans/plan_stones.json. Ray stage cached (out/site/rays_<k>_<step>.npz).
+  NEXT: the same method for tower, falls, portal, hut (memory station-dressing-method).
