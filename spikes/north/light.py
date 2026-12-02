@@ -91,10 +91,10 @@ FOG = {'summit': 1.0, 'house': float(os.environ.get('HOUSE_FOG', .1)), 'f120': 1
 EXPO = {'falls': .3, 'summit': -.35, 'house': -.05, 'f120': .05, 'f430': .2, 'f600': .2, 'gorge': .3, 'tower': .3, 'wide': .3, 'side': .3, 'west': .3, 'stones': -.45, 'portal': .1, 'hut': .1}   # a warm key a stop over the fill: the snow cream, not white   # +1 stop on the old values: those were tuned on frames a muted Sun Beams node had doubled
 SUNK = {'f120': 1.15}                                               # the forest's sun stronger: gold pools, not grey
 HAZEK = {'house': float(os.environ.get('HOUSE_HAZE', .5))}                                                          # the world haze alone, per shot (thinner only if a shot sees far past 6 km)
-DFOG = {'f120': .2, 'summit': float(os.environ.get('VISTA_AIR', 0)), 'house': float(os.environ.get('VISTA_AIR', 0))}   # the vistas too: aerial perspective, blue-grey past the near ground (the refs: all far forms lift into the air)
+DFOG = {'f120': .2, 'stones': .2, 'summit': float(os.environ.get('VISTA_AIR', 0)), 'house': float(os.environ.get('VISTA_AIR', 0))}   # the vistas too: aerial perspective, blue-grey past the near ground (the refs: all far forms lift into the air)
 VOLB = {k: int(os.environ.get('VISTA_VB', 2)) for k in ('summit', 'house')}   # volume bounces: the vistas' fog banks soft (single scatter lit them as glowing rims); the passes none (they warmed the wood's shade)
 VOLB['falls'] = 1                                                   # the spray lit by the sky too, not only by the sun it rarely sees
-DRANGE = {'summit': (350.0, 6000.0), 'house': (150.0, 4000.0)}                                                # warm air between the trunks (the back rows read as depth, not navy)
+DRANGE = {'summit': (350.0, 6000.0), 'house': (150.0, 4000.0), 'stones': (45.0, 500.0)}   # warm air between the trunks; the stones: hill, bridge and tower drop back (the critic: no depth)
 PITCH = {'house': 4.0, 'summit': float(os.environ.get('SUMMIT_PITCH', 3 if PRESET == 'film' else 0))}                                              # degrees the camera tilts up: the sun off the top edge, the hero cloud whole
 VSUN = {}                                                           # the vistas' sun, per frame, when one needs it moved
 SKYK = {'house': float(os.environ.get('HOUSE_SKY', .8))}                                              # more sky fill: the house's shadowed snow pale blue, not navy   # per shot: vistas darker (gold kept), passes brighter (sunny)

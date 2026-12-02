@@ -9,7 +9,7 @@
 import bpy, sys, os, math, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from mathutils import Vector, Quaternion
+from mathutils import Vector, Quaternion, Matrix
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
@@ -67,7 +67,7 @@ rng = np.random.default_rng(SEED); POOL = dress.Pool(rng); out = []
 if vg._srcs is None: vg._srcs = boulder.sources()
 LOGS = props.scans(props.LOGS)
 if vg._branches is None: vg._branches = props.scans(props.BRANCHES)
-GRASS = ['tuft', 'tuft', 'matted', 'plume', 'umbel', 'bracken']            # dry grass leads (the refs: gold tufts through snow)
+GRASS = ['tuft', 'tuft', 'tuft', 'matted', 'matted', 'plume', 'bracken', 'tuft', 'matted', 'plume', 'bracken', 'umbel']   # dry grass leads (the refs: gold tufts through snow); umbels rare (the critic: 80 identical puffs read as tiling)
 SHRUB = ['bush', 'juniper', 'rosehip', 'dwarf', 'lingon', 'sapling']
 POOLN = {'tuft': 12, 'matted': 6, 'plume': 4, 'umbel': 4, 'bracken': 4, 'bush': 6, 'juniper': 5, 'rosehip': 4, 'dwarf': 4, 'lingon': 4, 'sapling': 3}
 def build(kind):
@@ -161,7 +161,10 @@ def station(st):
     def own(x, y): return FOOT[k] and math.hypot(x - pc.x, y - pc.y) < FOOT[k]
     # the bare ground in frame: a ray every STEP px, kept where the first hit is the ground and not too steep
     spots = []; pa = (2 * TX / WPX * STEP) ** 2
-    for py in range(STEP // 2, HPX, STEP):
+    cache = os.path.join(OUT, 'site', f'rays_{k}_{STEP}.npz'); key = np.array([*CAM, *Q, st['lens'], STEP], np.float64)   # the ray stage takes 8 min:
+    if os.path.exists(cache) and np.allclose(np.load(cache)['key'], key):                                                 # kept per camera and step
+        spots = [tuple(r_) for r_ in np.load(cache)['spots']]; print(f'SFILL {k}: rays from the cache', flush=True)
+    for py in (range(STEP // 2, HPX, STEP) if not spots else ()):
         if py % (HPX // 4) < STEP: print(f'SFILL {k}: rays at row {py}/{HPX}', flush=True)
         for px in range(STEP // 2, WPX, STEP):
             d = (FWD + RT * ((px / WPX * 2 - 1) * TX) + UP * ((1 - py / HPX * 2) * TY)).normalized()
@@ -169,6 +172,7 @@ def station(st):
             if not hit or ob not in GSET or nrm.z < .35: continue          # steep slopes too (the hill right of the bridge stood bare)
             dist = (loc - CAM).length; area = pa * dist * dist / max(.15, -d.dot(nrm))
             spots.append((loc.x, loc.y, loc.z, dist, area, px, py))
+    if spots and not os.path.exists(cache): np.savez(cache, key=key, spots=np.array(spots))
     print(f'SFILL {k}: {len(spots)} ground samples', flush=True)
     cover = lambda x, y: wf.fbm(np.array([x / 7.0]), np.array([y / 7.0]), 3, SEED + 7)[0]     # tufts gather in patches ~5-10 m
     woods = lambda x, y: wf.fbm(np.array([x / 60.0]), np.array([y / 60.0]), 4, SEED + 11)[0]
@@ -223,6 +227,25 @@ def station(st):
         if not t: return
         s2 = H / max(t.dimensions.z, 1.0); o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .45)
         o.rotation_euler = (0, 0, rng.uniform(0, 6.283)); o.scale = tuple(v * s2 for v in t.scale); out.append(o); taken.take(x, y, 1.5)
+    def hero_fit(objs, base, min_px):
+        """A hero must read: at least min_px tall on screen (scaled up round its base, at most x3) and its top seen from
+        the lens (raised a third of its height if the slope or a tree hides it). v10's hill rocks came out as pebbles."""
+        def box_():
+            P_ = [dress.wm(o_) @ Vector(b_) for o_ in objs if o_.type == 'MESH' for b_ in o_.bound_box]
+            return P_, max(p_.z for p_ in P_), min(p_.z for p_ in P_)
+        roots = [o_ for o_ in objs if o_.parent is None or o_.parent not in objs]
+        def move(M_):
+            for o_ in roots: o_.matrix_basis = M_ @ o_.matrix_basis
+        P_, top, bot = box_(); c_ = sum(P_, Vector()) / len(P_)
+        a_, b_ = to_px((c_.x, c_.y, bot)), to_px((c_.x, c_.y, top)); h_px = (a_[1] - b_[1]) if a_ and b_ else 0
+        if 0 < h_px < min_px:
+            f_ = min(3.0, min_px / h_px); B_ = Vector((base.x, base.y, bot))
+            move(Matrix.Translation(B_) @ Matrix.Diagonal((f_, f_, f_, 1)) @ Matrix.Translation(-B_))
+            P_, top, bot = box_()
+        dg_ = bpy.context.evaluated_depsgraph_get(); tp = Vector((c_.x, c_.y, top - .1)); d_ = (tp - CAM)
+        hit, loc, _n, _i, ob, _m = sc.ray_cast(dg_, CAM, d_.normalized(), distance=d_.length - .2)
+        if hit and ob in GSET: move(Matrix.Translation((0, 0, (top - bot) / 3)))
+        print(f'SFILL hero fit: {h_px:.0f} px tall, x{min_px / h_px if 0 < h_px < min_px else 1:.2f}, hidden {bool(hit and ob in GSET)}', flush=True)
     for it in (PLAN or {}).get('items', []):
         g = ground_at(it['px'], it['py'])
         if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); continue
@@ -251,6 +274,7 @@ def station(st):
         elif kd in ('shrubs', 'grass', 'fern'): cluster(kd, x, y, cnt, spr, dist)
         elif kd == 'drift':
             m_ = plants.mound(f'plandrift{len(out)}', SEED + len(out), sz * .5, .3, res=.06); dress.settle([m_], x, y, rng.uniform(0, 6.283), land, .02); out.append(m_)
+        if kd in ('boulder', 'outcrop') and len(out) > n0: hero_fit(out[n0:], g, 70 if kd == 'outcrop' else 45)
         if kd in ('boulder', 'outcrop', 'log', 'fir', 'larch') and len(out) > n0:
             o_ = out[n0]; bb = [dress.wm(o_) @ Vector(b_) for b_ in o_.bound_box]
             print(f'SFILL plan {kd} at {it["px"]},{it["py"]}: {o_.name} ground z {gz(x, y):.1f}, box z {min(p_.z for p_ in bb):.1f}..{max(p_.z for p_ in bb):.1f}, {len(out) - n0} pieces', flush=True)
@@ -314,7 +338,7 @@ def station(st):
             if dist < 150 and rng.uniform() < .006 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.5, 2.5):
                 put('boulder', x, y, 3.0, .2, target=rng.uniform(1.2, 2.6)); n['rock'] += 1
     for j, (a_, b_, r_, h_) in enumerate(stones_):                        # a drift banked against every stone, longer on the uphill side
-        m_ = plants.mound(f'stonedrift{j}', SEED + j, r_ + rng.uniform(.25, .45), rng.uniform(.1, .2) * min(1.0, h_ / 2), res=.05)   # low: the v7 ones rose as dunes
+        m_ = plants.mound(f'stonedrift{j}', SEED + j, r_ + rng.uniform(.4, .6), rng.uniform(.22, .35) * min(1.0, h_ / 2), res=.05)   # reads at 30 m (v10's were lost), lower than v7's dunes
         dress.settle([m_], a_, b_, rng.uniform(0, 6.283), land, .02); out.append(m_)
     # the place sits in the land: cover and rocks in a ring just outside its footprint, on the camera's side
     if FOOT[k]:
