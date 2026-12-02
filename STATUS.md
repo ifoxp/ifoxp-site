@@ -888,3 +888,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   owner on v14 "по візуалу кайф". Known: a horizontal fog-box line across the hill behind the bridge (fix later).
   The owner's red/green marks on v11 applied to plans/plan_stones.json. Ray stage cached (out/site/rays_<k>_<step>.npz).
   NEXT: the same method for tower, falls, portal, hut (memory station-dressing-method).
+- ALL STATIONS DRESSED (2026-12-02, the owner: "все виглядає чотко"): stones v14 (aged bridge), tower v1, falls draft v4,
+  portal draft v2, hut draft v2 - frames in G:\Claude\кадри\<Руни|Вежа|Водоспад|Портал|Хата>. Fast rounds via
+  pc/station.sh (memory fast-station-rounds): ~6 min a station instead of ~20. Plans in spikes/north/plans/.
+  Open small items: the fog-box line on the hill behind the bridge (stones); the blue rune seam under the stones
+  (owner to decide); falls cliff top a bit bare (4 plan items found no ground).
+  NEXT (plan step 2): the flight zones - dress what the flight camera sees (banks/grass at the bridge, the tunnel,
+  the wood after the tunnel exit, the per-frame review notes), check with every-30th-frame drafts.
