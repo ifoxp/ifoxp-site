@@ -19,6 +19,7 @@ export function initFx() {
   tb.innerHTML = '<button type="button" data-b>сніг швидко</button><button type="button" data-c>очистити</button>'; document.body.append(tb);
   tb.querySelector('[data-b]').onclick = (e) => { boost = boost === 1 ? 25 : 1; e.target.textContent = boost === 1 ? 'сніг швидко' : 'сніг: звичайно'; };
   tb.querySelector('[data-c]').onclick = () => caps.clear();
+  window.__snow = () => ({ fall: fall.length, caps: caps.size, total: [...caps.values()].reduce((s_, c) => s_ + c.reduce((t_, col) => t_ + col.reduce((u, v) => u + v, 0), 0), 0), letters: letters().map((q) => [q.el.textContent, q.P.S.filter((c) => c.length).length, Math.round(q.base), Math.round(q.l)]) });   // dev
   if (new URLSearchParams(location.search).has('snowtest')) tb.querySelector('[data-b]').click();   // ?snowtest: start fast (headless checks)
   addEventListener('resize', size); size();
   addEventListener('pointermove', (e) => {
