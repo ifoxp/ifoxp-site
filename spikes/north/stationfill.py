@@ -298,7 +298,7 @@ def station(st):
         elif kd == 'juniper': put('juniper', x, y, .6, .03, target=sz)
         elif kd in ('shrubs', 'grass', 'fern'): cluster(kd, x, y, cnt, spr, dist)
         elif kd == 'drift':
-            rr = [gz(x + sz * .5 * math.cos(a_), y + sz * .5 * math.sin(a_)) for a_ in np.linspace(0, 6.283, 8, endpoint=False)]
+            rr = [gz(x + r_ * math.cos(a_), y + r_ * math.sin(a_)) for r_ in (sz * .5, sz * 1.7) for a_ in np.linspace(0, 6.283, 12, endpoint=False)]   # the mound's apron reaches 3.4x its radius
             if max(rr) - min(rr) > .35 * sz: print('SFILL plan: drift on a cliff skipped at', it['px'], it['py'], flush=True); continue   # bent onto a cliff it hung down the wall as a white sheet (falls draft)
             m_ = plants.mound(f'plandrift{len(out)}', SEED + len(out), sz * .5, .3, res=.06); dress.settle([m_], x, y, rng.uniform(0, 6.283), land, .02); out.append(m_)
         if kd in ('boulder', 'outcrop') and len(out) > n0: hero_fit(out[n0:], g, 70 if kd == 'outcrop' else 45)
