@@ -193,6 +193,15 @@ for name, (p_, q_) in sc['shots'].items():
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
         if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
     if RIG and not same: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
+    if look_ == 'k*':                                              # a fog box whose face passes within 8 m of the lens shows that face edge-on as
+        for o_ in sc.objects:                                         # a dark line across the sky (k600, k810): such a box sits this frame out
+            if o_.type != 'MESH' or not o_.name.startswith(('fog_low', 'fog_mid', 'river_mist', 'fog_lakes')): continue
+            lc = o_.matrix_world.inverted() @ cam.location; bb = [Vector(b_) for b_ in o_.bound_box]
+            lo_, hi_ = Vector([min(b_[i] for b_ in bb) for i in range(3)]), Vector([max(b_[i] for b_ in bb) for i in range(3)])
+            sc_ = o_.matrix_world.to_scale(); near = min(min(abs(lc[i] - lo_[i]), abs(hi_[i] - lc[i])) * sc_[i] for i in range(3))
+            inside = all(lo_[i] - 8 / sc_[i] < lc[i] < hi_[i] + 8 / sc_[i] for i in range(3))
+            hide_ = inside and near < 8.0
+            if o_.hide_render != hide_: o_.hide_render = hide_
     if RIG and look_ == 'k*':                                      # the climb out of the valley: its fog boxes thin away (flown 3 m past, their faces drew lines in the sky); back at the cut, under the flash
         kf_ = int(shot_name[1:]); fk_ = 1.0 - min(1.0, max(0.0, (kf_ - 795) / 35.0))
         if RIG.get('fogk') != fk_: RIG['fogk'] = fk_; atmos.fog_mul(FOG.get(name, 1.0) * fk_, HAZEK.get(name, 1.0))

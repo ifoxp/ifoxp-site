@@ -54,7 +54,18 @@ for o in water:
 WK = KDTree(max(1, len(wk)))
 for i, p in enumerate(wk): WK.insert((p[0], p[1], 0.0), i)
 WK.balance()
-def wet(x, y, r): return bool(wk) and WK.find((x, y, 0.0))[2] < r
+WBV = [(BVHTree.FromObject(o, dg), o.matrix_world.copy(), o.matrix_world.inverted()) for o in water]
+def water_z(x, y):                                                      # the water's surface over (x, y), or None
+    best = None
+    for t, mw, mi in WBV:
+        h = t.ray_cast(mi @ Vector((x, y, 3000.0)), (mi.to_3x3() @ Vector((0, 0, -1))).normalized())
+        if h[0] is None: h = t.ray_cast(mi @ Vector((x, y, -3000.0)), (mi.to_3x3() @ Vector((0, 0, 1))).normalized())   # (some water meshes face down)
+        if h[0] is not None: z = (mw @ h[0]).z; best = z if best is None else max(best, z)
+    return best
+def wet(x, y, r):                                                       # on the water (its surface over the land) or within r of its vertices
+    w_ = water_z(x, y)
+    if w_ is not None and w_ > gz(x, y) - .05: return True
+    return bool(wk) and WK.find((x, y, 0.0))[2] < r
 
 def box(o):
     ms = [c for c in o.children_recursive if c.type == 'MESH' and not c.hide_render] or [o]
@@ -97,14 +108,14 @@ if FLIGHT_K:                                                            # the fl
     for i_, p_ in enumerate(low_): ROUTE_K.insert((p_[0], p_[1], 0.0), i_)
     ROUTE_K.balance()
 def in_lane(x, y, r=0.0): return ROUTE_K is not None and ROUTE_K.find((x, y, 0.0))[2] < 5.0 + r
-def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min'):
+def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
     if in_lane(x, y, r): return
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead
     sink += .03
     if target: scale = target / max(size, .05)
-    dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale, mode); out.extend(objs); taken.take(x, y, r)
+    dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, ground or land, sink, scale, mode); out.extend(objs); taken.take(x, y, r)
 
 FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
 def far_put(kind, x, y, s, sink=.03):
@@ -289,12 +300,18 @@ def station(st):
     for it in (PLAN or {}).get('items', []):
         g = ground_at(it['px'], it['py'])
         if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); NOGROUND.append((k, it['kind'], it['px'], it['py'])); continue
-        if wet(g.x, g.y, 1.5) and not it.get('edge'):                  # on the water or the ice: to the nearest bank (edge items stay in the shallows)
+        if wet(g.x, g.y, 1.5) and not it.get('edge') and it['kind'] not in ('boulder', 'outcrop', 'scree'):   # on the water: to the nearest bank (rocks and edge items stay in it)
             for r_ in np.arange(1.0, 12.0, 1.0):
                 bk = next(((g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_)) for a_ in np.linspace(0, 6.283, 16, endpoint=False) if not wet(g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_), 1.5)), None)
                 if bk: g = Vector((bk[0], bk[1], gz(*bk))); break
         n0 = len(out)
         x, y = g.x, g.y; kd = it['kind']; sz = float(it.get('size', 1.0)); cnt = int(it.get('count', 1)); spr = float(it.get('spread', 0) or 2.0); dist = (g - CAM).length
+        wz_ = water_z(x, y) if kd in ('boulder', 'outcrop', 'scree') else None
+        if wz_ is not None and wz_ > gz(x, y) - .05:            # a rock in the river: it rises from the bed and stands well out of the water
+            sz = max(sz, 1.6); wet_land = lambda xs, ys, w=wz_, k=sz: np.maximum(land(xs, ys), w - .35 * k)
+            for j in range(int(rng.integers(2, 5)) if kd != 'boulder' else 1):
+                a_, r_ = rng.uniform(0, 6.283), rng.uniform(0, sz * .5 if kd != 'boulder' else 0); put('boulder', x + r_ * math.cos(a_), y + r_ * math.sin(a_), .5, 0, target=sz * rng.uniform(.6, 1.1), mode='median', ground=wet_land)
+            print(f'SFILL plan {kd} in the river at {it["px"]},{it["py"]}: water z {wz_:.1f}', flush=True); continue
         if kd == 'boulder':
             put('boulder', x, y, sz * .6, sz * .04, target=sz * 1.3, mode='median'); cluster('grass', x, y, rng.integers(5, 12), sz * 1.2, dist); cluster('boulder', x, y, rng.integers(3, 8), sz * 1.4, dist)   # median, barely sunk: v8's heroes sank to their tops on the slopes
         elif kd == 'outcrop':
