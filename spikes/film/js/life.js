@@ -1,5 +1,7 @@
 // The living frame (docs/INTERACTIVE.md): falling snow and drifting mist over the station still, in quality tiers so
-// a weak machine gets the still alone. Tier 2 full, 1 half the snow and no mist drift, 0 nothing (reduced motion,
+// a weak machine gets the still alone. Tier 2: real flakes - each one its own six-armed crystal (drawn once, 40 of
+// them), tumbling as it falls (it turns edge-on and glints), the near ones big and out of focus; tier 1: soft dots;
+// 0 nothing (reduced motion,
 // data saver, few cores or little memory, or a frame rate that can't hold 45 fps in the first 2 s). The canvas draws
 // at device pixel ratio 1 and stops while the tab is hidden. Water flow and wind on the grass come later from the
 // final renders' masks (stations/<id>.mask.webp): setStation() is where they plug in.
@@ -18,16 +20,19 @@ export function initLife(filmEl) {
   filmEl.querySelector('.scrim').before(mist, cv);
   const x = cv.getContext('2d', { alpha: true });
   let W = 0, H = 0, flakes = [], raf = 0, last = 0, look = LOOK.summit, wind = 0;
+  const CRYSTALS = Array.from({ length: 40 }, (_, i) => crystal(i));
   function size() {
     W = cv.width = filmEl.clientWidth; H = cv.height = filmEl.clientHeight;
-    const n = Math.round(W * H / 9000 * look[0] * (tier === 2 ? 1 : .5));
+    const n = Math.round(W * H / 9000 * look[0] * (tier === 2 ? .8 : 1));
     while (flakes.length < n) flakes.push(flake(true));
     flakes.length = n;
   }
   function flake(anywhere) {                                // three depths: near ones big, fast and soft; far ones fine and slow
     const z = Math.random(); const d = z < .15 ? 2 : z < .5 ? 1 : 0;
     return { x: Math.random() * W, y: anywhere ? Math.random() * H : -10, d, r: [.7, 1.3, 2.6][d] * (.7 + Math.random() * .6),
-      v: [18, 34, 70][d] * (.8 + Math.random() * .4), ph: Math.random() * 6.28, a: [.35, .55, .4][d] };
+      v: [18, 34, 70][d] * (.8 + Math.random() * .4), ph: Math.random() * 6.28, a: [.35, .55, .4][d],
+      c: (Math.random() * CRYSTALS.length) | 0, s: [5, 10, 24][d] * (.7 + Math.random() * .7),   // its crystal and size (px)
+      rot: Math.random() * 6.28, spin: (Math.random() - .5) * 2.4, tilt: Math.random() * 6.28, tumble: .8 + Math.random() * 2.2 };
   }
   function frame(t) {
     raf = requestAnimationFrame(frame);
@@ -38,8 +43,35 @@ export function initLife(filmEl) {
       f.y += f.v * dt; f.x += (wind * (f.d + 1) * .5 + Math.sin(t / 900 + f.ph) * 6) * dt;
       if (f.y > H + 10) Object.assign(f, flake(false));
       if (f.x > W + 10) f.x -= W + 20; else if (f.x < -10) f.x += W + 20;
-      x.globalAlpha = f.a; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fillStyle = '#f4f7fb'; x.fill();
+      if (tier < 2) { x.globalAlpha = f.a; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fillStyle = '#f4f7fb'; x.fill(); continue; }
+      f.rot += f.spin * dt; f.tilt += f.tumble * dt;            // it spins in its plane and tumbles about an axis across it
+      const face = Math.cos(f.tilt), k = CRYSTALS[f.c][f.d];       // edge-on it thins to a line; flat to the eye it glints
+      x.setTransform(1, 0, 0, 1, f.x, f.y); x.rotate(f.rot); x.scale(1, Math.max(.08, Math.abs(face)));
+      x.globalAlpha = f.a * (.55 + .45 * Math.abs(face)) * (1 + .6 * Math.max(0, face) ** 12);
+      x.drawImage(k, -f.s, -f.s, 2 * f.s, 2 * f.s); x.setTransform(1, 0, 0, 1, 0, 0);
     }
+  }
+  // a snow crystal: six arms with side branches (dendrite) or a hexagonal plate with ribs, each one different; drawn
+  // three times - sharp (far), sharp (mid), out of focus (near, the lens is focused on the place, not on the air)
+  function crystal(seed) {
+    let q = seed * 9301 + 49297; const rnd = () => ((q = (q * 9301 + 49297) % 233280) / 233280);
+    const plate = rnd() < .3, br = [], nb = 2 + ((rnd() * 4) | 0);
+    for (let i = 0; i < nb; i++) br.push([.25 + rnd() * .6, .12 + rnd() * .35 * (1 - i / nb), 45 + rnd() * 25]);
+    return [0, .6, 3.5].map((blur) => {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+      g.translate(32, 32); g.filter = blur ? `blur(${blur}px)` : 'none';
+      g.strokeStyle = '#f6f9ff'; g.fillStyle = 'rgba(246,249,255,.35)'; g.lineCap = 'round';
+      if (plate) { g.beginPath(); for (let a = 0; a < 6; a++) g.lineTo(Math.cos(a * Math.PI / 3) * 13, Math.sin(a * Math.PI / 3) * 13); g.closePath(); g.fill(); }
+      for (let a = 0; a < 6; a++) {
+        g.save(); g.rotate(a * Math.PI / 3); g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(28, 0); g.stroke(); g.lineWidth = 1.4;
+        for (const [at, len, ang] of br) {
+          const px = at * 28, l = len * 28, an = ang * Math.PI / 180;
+          g.beginPath(); g.moveTo(px, 0); g.lineTo(px + Math.cos(an) * l, Math.sin(an) * l); g.moveTo(px, 0); g.lineTo(px + Math.cos(an) * l, -Math.sin(an) * l); g.stroke();
+        }
+        g.restore();
+      }
+      return c;
+    });
   }
   function run(on) { if (on && !raf && tier > 0) { last = 0; raf = requestAnimationFrame(frame); } else if (!on && raf) { cancelAnimationFrame(raf); raf = 0; } }
   function apply() {
