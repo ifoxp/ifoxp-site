@@ -14,7 +14,6 @@ const forced = new URLSearchParams(location.search).get('life');
 const weak = (navigator.connection && navigator.connection.saveData) || (navigator.deviceMemory && navigator.deviceMemory < 4)
   || (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4);
 // per station: how thick the snow is and how much mist hangs (the falls breathe spray, the summit is clear air)
-import { nightSky } from './night.js';
 const LOOK = { summit: [.6, .15], stones: [1, .35], tower: [.8, .3], falls: [.7, .8], portal: [1, .45], house: [1.2, .3] };
 
 export function initLife(filmEl) {
@@ -30,17 +29,18 @@ export function initLife(filmEl) {
   addEventListener('pointerleave', () => { hx = hy = -1e4; });
   const steam = [];                                        // where a flake melted: a breath of vapour rising
   let pull = null;                                          // hovering a place's marker on the summit: a gust runs to it {x, y, until}
-  document.addEventListener('pointerover', (e) => { const m = e.target.closest?.('.marker'); if (!m) return; const a = m.getBoundingClientRect(), r = cv.getBoundingClientRect();
-    pull = { x: a.left + a.width / 2 - r.left, y: a.top + a.height / 2 - r.top, until: performance.now() + 1400 }; });
-  const flying = () => document.documentElement.classList.contains('flying');
-  const night = nightSky(x, () => [W, H, LW, LH]);
+  let dwell = 0;                                            // only after the pointer rests on a marker for 0.4 s (a pass over it is not a wish)
+  document.addEventListener('pointerover', (e) => { const m = e.target.closest?.('.marker'); clearTimeout(dwell); if (!m) return;
+    dwell = setTimeout(() => { const a = m.getBoundingClientRect(), r = cv.getBoundingClientRect();
+      pull = { x: a.left + a.width / 2 - r.left, y: a.top + a.height / 2 - r.top, until: performance.now() + 1400 }; }, 400); });
+
   function readFrame() {                                   // where the frame is bright a flake hardly shows, on dark wood and rock it does
     const im = filmEl.querySelector('.still.on'); if (!im || !im.naturalWidth) return;
     const c = document.createElement('canvas'); c.width = LW; c.height = LH; const g = c.getContext('2d', { willReadFrequently: true });
     const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;   // object-fit: cover
     const cs = getComputedStyle(document.documentElement), px = +cs.getPropertyValue('--opx') || .5, py = +cs.getPropertyValue('--opy') || .5;
     g.drawImage(im, (W - dw) * px * LW / W, (H - dh) * py * LH / H, dw * LW / W, dh * LH / H);
-    try { const d = g.getImageData(0, 0, LW, LH).data; lum = new Float32Array(LW * LH); for (let i = 0; i < lum.length; i++) lum[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255; night.read(d); } catch { lum = null; }
+    try { const d = g.getImageData(0, 0, LW, LH).data; lum = new Float32Array(LW * LH); for (let i = 0; i < lum.length; i++) lum[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255; } catch { lum = null; }
   }
   const seen = (fx, fy) => { if (!lum) return 1; const i = Math.min(LH - 1, Math.max(0, (fy / H * LH) | 0)) * LW + Math.min(LW - 1, Math.max(0, (fx / W * LW) | 0)); return Math.max(.12, 1.3 - 1.15 * lum[i]); };
   const gust = (t, fx) => 16 * Math.sin(t / 2900 - fx / W * 2.6) + 7 * Math.sin(t / 1150 - fx / W * 6.5 + 1.3);   // gusts travel across the valley
@@ -72,8 +72,6 @@ export function initLife(filmEl) {
     wind += (Math.sin(t / 3700) * 8 - wind) * dt;           // the slow drift of the whole air
     ox += (mx * 22 - ox) * dt * 2; oy += (my * 10 - oy) * dt * 2;   // the pointer leans the view: near snow moves more than far (parallax)
     x.clearRect(0, 0, W, H);
-    night.draw(t);                                          // stars, aurora and lit windows when the clock says night (js/night.js)
-    const fly = flying();
     x.fillStyle = '#eef3fa';
     for (const f of dust) {                                  // the far snow first: it is behind everything near
       f.y += f.v * dt; f.x += ((wind + gust(t, f.x)) * f.v / 40 + Math.sin(t / 1300 + f.ph) * 1.5) * dt;   // far flakes drift less on screen
@@ -94,14 +92,7 @@ export function initLife(filmEl) {
       if (f.x > W + 10) f.x -= W + 20; else if (f.x < -10) f.x += W + 20;
       if (pull && t < pull.until) {                         // the gust carries the near snow toward the hovered place
         const ax = pull.x - f.x, ay = pull.y - f.y, al = Math.hypot(ax, ay) + 1, k_ = (pull.until - t) / 1400 * (f.d + 1);
-        f.x += ax / al * 120 * k_ * dt; f.y += ay / al * 60 * k_ * dt;
-      }
-      if (fly) {                                            // a hop: the snow rushes at the lens from the centre, as streaks
-        const ax = f.x - W / 2, ay = f.y - H / 2, al = Math.hypot(ax, ay) + 1, sp = (200 + al * 2.2) * (f.d + 1) * dt;
-        f.x += ax / al * sp; f.y += ay / al * sp;
-        if (f.x < -20 || f.x > W + 20 || f.y < -20 || f.y > H + 20) { Object.assign(f, flake(true)); f.x = W / 2 + (Math.random() - .5) * W * .3; f.y = H / 2 + (Math.random() - .5) * H * .3; }
-        x.globalAlpha = f.a * .8; x.strokeStyle = '#f4f7fb'; x.lineWidth = f.r * (f.d + 1) * .6; x.beginPath(); x.moveTo(f.x, f.y); x.lineTo(f.x - ax / al * sp * 3, f.y - ay / al * sp * 3); x.stroke();
-        continue;
+        f.x += ax / al * 40 * k_ * dt; f.y += ay / al * 20 * k_ * dt;   // a breath, not a storm
       }
       let sx = f.x + ox * (f.d + 1), sy = f.y + oy * (f.d + 1);
       const ddx = sx - hx, ddy = sy - hy, dd = Math.hypot(ddx, ddy), R = 70 + f.d * 25;   // the hand's heat: the warm air rises and pushes
