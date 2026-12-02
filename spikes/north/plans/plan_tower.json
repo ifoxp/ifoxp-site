@@ -1,0 +1,564 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 830,
+   "py": 830,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO rubble apron: fallen tower blocks heaped on the slope at the left wall's foot, snow-capped, mossy"
+  },
+  {
+   "kind": "boulder",
+   "px": 775,
+   "py": 790,
+   "size": 2.0,
+   "count": 1,
+   "spread": 0,
+   "note": "fallen block rolled downslope from the apron"
+  },
+  {
+   "kind": "boulder",
+   "px": 850,
+   "py": 700,
+   "size": 2.5,
+   "count": 1,
+   "spread": 0,
+   "note": "block lying against the left wall higher up the slope"
+  },
+  {
+   "kind": "scree",
+   "px": 800,
+   "py": 860,
+   "size": 0.4,
+   "count": 25,
+   "spread": 8,
+   "note": "chips and small blocks spilling from the apron toward the gorge"
+  },
+  {
+   "kind": "grass",
+   "px": 760,
+   "py": 760,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2,
+   "note": "dry tufts at the apron's upslope side"
+  },
+  {
+   "kind": "juniper",
+   "px": 855,
+   "py": 770,
+   "size": 1.1,
+   "count": 1,
+   "spread": 0,
+   "note": "dark shrub tucked between apron and wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 735,
+   "py": 915,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "bank rocks at the gorge floor beside the tower; also hides the teal artifact plane (x700-770 y885-910)",
+   "edge": 1
+  },
+  {
+   "kind": "outcrop",
+   "px": 800,
+   "py": 1055,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "low snow-capped rock group on the bank under the tower's left corner, cut by the frame bottom; grounds the corner",
+   "edge": 1
+  },
+  {
+   "kind": "grass",
+   "px": 760,
+   "py": 1035,
+   "size": 0.7,
+   "count": 6,
+   "spread": 2.5,
+   "note": "tufts at the bank group"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1890,
+   "py": 1050,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "rubble group at the hall's right wall foot, cut by the frame edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 1870,
+   "py": 880,
+   "size": 2.2,
+   "count": 1,
+   "spread": 0,
+   "note": "fallen block at the right wall"
+  },
+  {
+   "kind": "scree",
+   "px": 1880,
+   "py": 960,
+   "size": 0.35,
+   "count": 18,
+   "spread": 6,
+   "note": "fallen masonry chips along the right wall foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1905,
+   "py": 800,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts at the wall end"
+  },
+  {
+   "kind": "snag",
+   "px": 1905,
+   "py": 730,
+   "size": 8,
+   "count": 1,
+   "spread": 0,
+   "note": "grey dead tree at the hall's far corner, frames the right edge"
+  },
+  {
+   "kind": "drift",
+   "px": 1560,
+   "py": 790,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "drift banked inside the roofless hall against the front wall"
+  },
+  {
+   "kind": "grass",
+   "px": 1520,
+   "py": 775,
+   "size": 0.5,
+   "count": 6,
+   "spread": 2,
+   "note": "sparse tufts poking through the hall floor"
+  },
+  {
+   "kind": "snag",
+   "px": 1630,
+   "py": 760,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "dead sapling grown up in the roofless hall"
+  },
+  {
+   "kind": "juniper",
+   "px": 1665,
+   "py": 705,
+   "size": 0.9,
+   "count": 1,
+   "spread": 0,
+   "note": "shrub in the hall's back corner"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1560,
+   "py": 330,
+   "size": 7,
+   "count": 1,
+   "spread": 0,
+   "note": "snow-capped rock group on the cliff rim right of the falls lip"
+  },
+  {
+   "kind": "snag",
+   "px": 1640,
+   "py": 318,
+   "size": 12,
+   "count": 1,
+   "spread": 0,
+   "note": "grey snag between the rim firs, breaks the even row"
+  },
+  {
+   "kind": "larch",
+   "px": 1760,
+   "py": 322,
+   "size": 15,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO far: golden larch among the dark rim firs, warm accent near the falls"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1880,
+   "py": 332,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "rim rocks at the right edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 1450,
+   "py": 345,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "rock at the upper falls lip (bank, not in the water)",
+   "edge": 1
+  },
+  {
+   "kind": "outcrop",
+   "px": 1700,
+   "py": 462,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "rock group on the snow ledge of the falls' second step"
+  },
+  {
+   "kind": "scree",
+   "px": 1780,
+   "py": 470,
+   "size": 0.5,
+   "count": 15,
+   "spread": 8,
+   "note": "scree along the ledge"
+  },
+  {
+   "kind": "snag",
+   "px": 1880,
+   "py": 462,
+   "size": 9,
+   "count": 1,
+   "spread": 0,
+   "note": "snag on the ledge end, silhouette against the cliff"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1300,
+   "py": 338,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "rock group on the plateau rim behind the ruin"
+  },
+  {
+   "kind": "snag",
+   "px": 1385,
+   "py": 330,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "grey snag on the plateau rim"
+  },
+  {
+   "kind": "outcrop",
+   "px": 700,
+   "py": 720,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "mossy rock group on the open mid slope (left side: one calm accent)"
+  },
+  {
+   "kind": "juniper",
+   "px": 735,
+   "py": 738,
+   "size": 1.1,
+   "count": 1,
+   "spread": 0,
+   "note": "shrub at the rock group's foot"
+  },
+  {
+   "kind": "grass",
+   "px": 670,
+   "py": 735,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts at the rock group's foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 780,
+   "py": 560,
+   "size": 2.5,
+   "count": 1,
+   "spread": 0,
+   "note": "lone boulder higher on the slope"
+  },
+  {
+   "kind": "grass",
+   "px": 800,
+   "py": 575,
+   "size": 0.5,
+   "count": 4,
+   "spread": 1.5,
+   "note": "few tufts at it"
+  },
+  {
+   "kind": "snag",
+   "px": 720,
+   "py": 470,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "grey snag among the thin trees on the slope"
+  },
+  {
+   "kind": "log",
+   "px": 560,
+   "py": 620,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "fallen trunk on the slope below the wood",
+   "aim_px": [
+    660,
+    600
+   ]
+  },
+  {
+   "kind": "outcrop",
+   "px": 540,
+   "py": 325,
+   "size": 7,
+   "count": 1,
+   "spread": 0,
+   "note": "big rock group on the bare far hill (owner: no dead empty slopes)"
+  },
+  {
+   "kind": "larch",
+   "px": 500,
+   "py": 345,
+   "size": 14,
+   "count": 1,
+   "spread": 0,
+   "note": "golden larch at the far rock group"
+  },
+  {
+   "kind": "scree",
+   "px": 565,
+   "py": 350,
+   "size": 0.6,
+   "count": 20,
+   "spread": 12,
+   "note": "scree fan below the far rocks"
+  },
+  {
+   "kind": "outcrop",
+   "px": 800,
+   "py": 320,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "rock group on the far hill right of the fir clump"
+  },
+  {
+   "kind": "snag",
+   "px": 760,
+   "py": 300,
+   "size": 11,
+   "count": 1,
+   "spread": 0,
+   "note": "snag on the far hill"
+  },
+  {
+   "kind": "fir",
+   "px": 840,
+   "py": 300,
+   "size": 15,
+   "count": 1,
+   "spread": 0,
+   "note": "dark fir beside the far rocks, keeps clear of the tower edge (x~880)"
+  },
+  {
+   "kind": "boulder",
+   "px": 380,
+   "py": 880,
+   "size": 2.0,
+   "count": 1,
+   "spread": 0,
+   "note": "one mossy boulder at the wood edge"
+  },
+  {
+   "kind": "stump",
+   "px": 240,
+   "py": 930,
+   "size": 0.7,
+   "count": 1,
+   "spread": 0,
+   "note": "old stump between the trunks"
+  },
+  {
+   "kind": "log",
+   "px": 120,
+   "py": 960,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "fallen trunk at the wood edge, leans toward the gorge",
+   "aim_px": [
+    300,
+    990
+   ]
+  },
+  {
+   "kind": "outcrop",
+   "px": 140,
+   "py": 1065,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO foreground: low half-buried rock group cut by the bottom-left corner; dark base for the text"
+  },
+  {
+   "kind": "grass",
+   "px": 250,
+   "py": 1050,
+   "size": 0.7,
+   "count": 5,
+   "spread": 3,
+   "note": "tufts at the corner rocks"
+  },
+  {
+   "kind": "juniper",
+   "px": 290,
+   "py": 1072,
+   "size": 1.2,
+   "count": 1,
+   "spread": 0,
+   "note": "shrub at the corner rocks"
+  },
+  {
+   "kind": "drift",
+   "px": 420,
+   "py": 1010,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "wind drift shaping the calm foreground snow"
+  },
+  {
+   "kind": "boulder",
+   "px": 610,
+   "py": 905,
+   "size": 2.0,
+   "count": 1,
+   "spread": 0,
+   "note": "rim stone at the gorge edge on the shadowed mound"
+  },
+  {
+   "kind": "scree",
+   "px": 650,
+   "py": 950,
+   "size": 0.35,
+   "count": 8,
+   "spread": 4,
+   "note": "small stones at the gorge lip"
+  }
+ ],
+ "paths": [
+  [
+   [
+    600,
+    420
+   ],
+   [
+    650,
+    500
+   ],
+   [
+    700,
+    590
+   ],
+   [
+    750,
+    670
+   ],
+   [
+    790,
+    750
+   ]
+  ]
+ ],
+ "density": [
+  {
+   "px": 250,
+   "py": 640,
+   "radius_px": 260,
+   "level": 0,
+   "note": "left wood floor: sparse (owner's stones note)"
+  },
+  {
+   "px": 320,
+   "py": 1000,
+   "radius_px": 220,
+   "level": 1,
+   "note": "text foreground: calm"
+  },
+  {
+   "px": 810,
+   "py": 830,
+   "radius_px": 130,
+   "level": 3,
+   "note": "tower left foot rubble"
+  },
+  {
+   "px": 1880,
+   "py": 950,
+   "radius_px": 120,
+   "level": 3,
+   "note": "tower right foot"
+  },
+  {
+   "px": 700,
+   "py": 620,
+   "radius_px": 160,
+   "level": 1
+  },
+  {
+   "px": 650,
+   "py": 340,
+   "radius_px": 220,
+   "level": 1,
+   "note": "far hill"
+  },
+  {
+   "px": 1700,
+   "py": 330,
+   "radius_px": 230,
+   "level": 2,
+   "note": "cliff rim"
+  },
+  {
+   "px": 1760,
+   "py": 465,
+   "radius_px": 120,
+   "level": 2
+  },
+  {
+   "px": 1570,
+   "py": 760,
+   "radius_px": 110,
+   "level": 1,
+   "note": "hall floor"
+  },
+  {
+   "px": 1300,
+   "py": 335,
+   "radius_px": 150,
+   "level": 1
+  },
+  {
+   "px": 760,
+   "py": 1040,
+   "radius_px": 110,
+   "level": 2
+  }
+ ]
+}

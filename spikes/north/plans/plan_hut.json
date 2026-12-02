@@ -1,0 +1,392 @@
+{
+ "items": [
+  {
+   "kind": "drift",
+   "px": 1080,
+   "py": 872,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "drift against the wall left of the door, softens the knife line"
+  },
+  {
+   "kind": "drift",
+   "px": 1610,
+   "py": 876,
+   "size": 7,
+   "count": 1,
+   "spread": 0,
+   "note": "drift under the window"
+  },
+  {
+   "kind": "fern",
+   "px": 1160,
+   "py": 880,
+   "size": 0.6,
+   "count": 3,
+   "spread": 1.2,
+   "note": "dry ferns at the wall base"
+  },
+  {
+   "kind": "scree",
+   "px": 1490,
+   "py": 882,
+   "size": 0.25,
+   "count": 6,
+   "spread": 2,
+   "note": "footing stones spilled into the snow"
+  },
+  {
+   "kind": "stump",
+   "px": 985,
+   "py": 895,
+   "size": 0.7,
+   "count": 1,
+   "spread": 0,
+   "note": "chopping block in front of the woodpile (axe in it)"
+  },
+  {
+   "kind": "stump",
+   "px": 905,
+   "py": 905,
+   "size": 0.5,
+   "count": 1,
+   "spread": 0,
+   "note": "second, older stump"
+  },
+  {
+   "kind": "log",
+   "px": 835,
+   "py": 922,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "unsplit log waiting by the woodpile",
+   "aim_px": [
+    1000,
+    935
+   ]
+  },
+  {
+   "kind": "scree",
+   "px": 930,
+   "py": 885,
+   "size": 0.12,
+   "count": 8,
+   "spread": 1.5,
+   "note": "wood chips/bark round the block"
+  },
+  {
+   "kind": "grass",
+   "px": 810,
+   "py": 872,
+   "size": 0.5,
+   "count": 4,
+   "spread": 1,
+   "note": "tufts at the woodpile corner"
+  },
+  {
+   "kind": "boulder",
+   "px": 690,
+   "py": 878,
+   "size": 1.0,
+   "count": 1,
+   "spread": 0,
+   "note": "low stone at the steps' foot"
+  },
+  {
+   "kind": "scree",
+   "px": 735,
+   "py": 872,
+   "size": 0.25,
+   "count": 6,
+   "spread": 1.5,
+   "note": "small stones by the steps"
+  },
+  {
+   "kind": "grass",
+   "px": 640,
+   "py": 876,
+   "size": 0.5,
+   "count": 3,
+   "spread": 1,
+   "note": "tufts by the steps"
+  },
+  {
+   "kind": "grass",
+   "px": 1700,
+   "py": 882,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts between the window wall and the barrels"
+  },
+  {
+   "kind": "juniper",
+   "px": 1765,
+   "py": 895,
+   "size": 0.9,
+   "count": 1,
+   "spread": 0,
+   "note": "juniper at the barrel stand"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1885,
+   "py": 882,
+   "size": 1,
+   "count": 2,
+   "spread": 1.5,
+   "note": "bushes against the barrel stand, right edge"
+  },
+  {
+   "kind": "grass",
+   "px": 1430,
+   "py": 932,
+   "size": 0.5,
+   "count": 4,
+   "spread": 1.5,
+   "note": "tufts on the path's right edge"
+  },
+  {
+   "kind": "grass",
+   "px": 1195,
+   "py": 962,
+   "size": 0.5,
+   "count": 3,
+   "spread": 1.2,
+   "note": "tufts on the path's left edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 1490,
+   "py": 992,
+   "size": 0.8,
+   "count": 1,
+   "spread": 0,
+   "note": "path-side stone marking the approach"
+  },
+  {
+   "kind": "grass",
+   "px": 1515,
+   "py": 1005,
+   "size": 0.5,
+   "count": 3,
+   "spread": 1,
+   "note": "tufts at the stone"
+  },
+  {
+   "kind": "stump",
+   "px": 1610,
+   "py": 965,
+   "size": 0.5,
+   "count": 1,
+   "spread": 0,
+   "note": "old felled stump in the yard"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1835,
+   "py": 1062,
+   "size": 3,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO foreground: low rock group cut by the bottom-right edge, the one right framing element"
+  },
+  {
+   "kind": "grass",
+   "px": 1715,
+   "py": 1050,
+   "size": 0.7,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts round the corner rocks"
+  },
+  {
+   "kind": "drift",
+   "px": 1760,
+   "py": 1076,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "drift against the corner rocks"
+  },
+  {
+   "kind": "drift",
+   "px": 820,
+   "py": 1010,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "soft wind wave in the open snow, shape without clutter"
+  },
+  {
+   "kind": "drift",
+   "px": 300,
+   "py": 960,
+   "size": 8,
+   "count": 1,
+   "spread": 0,
+   "note": "snow banked along the lower fence rail"
+  },
+  {
+   "kind": "grass",
+   "px": 360,
+   "py": 1015,
+   "size": 0.5,
+   "count": 4,
+   "spread": 1,
+   "note": "tufts at the near fence post"
+  },
+  {
+   "kind": "grass",
+   "px": 625,
+   "py": 868,
+   "size": 0.5,
+   "count": 3,
+   "spread": 1,
+   "note": "tufts at the far fence post"
+  },
+  {
+   "kind": "log",
+   "px": 560,
+   "py": 860,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "fallen trunk at the knoll edge behind the fence",
+   "aim_px": [
+    430,
+    872
+   ]
+  },
+  {
+   "kind": "boulder",
+   "px": 200,
+   "py": 870,
+   "size": 1.6,
+   "count": 1,
+   "spread": 0,
+   "note": "dim mossy boulder far left (critic: something far left)"
+  },
+  {
+   "kind": "grass",
+   "px": 240,
+   "py": 878,
+   "size": 0.5,
+   "count": 4,
+   "spread": 1.5,
+   "note": "tufts at its foot"
+  },
+  {
+   "kind": "larch",
+   "px": 290,
+   "py": 840,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "golden larch among the far left firs"
+  },
+  {
+   "kind": "larch",
+   "px": 660,
+   "py": 790,
+   "size": 8,
+   "count": 1,
+   "spread": 0,
+   "note": "small larch on the far terrace between the fir and the gable"
+  }
+ ],
+ "paths": [
+  [
+   [
+    1320,
+    868
+   ],
+   [
+    1300,
+    912
+   ],
+   [
+    1250,
+    970
+   ],
+   [
+    1170,
+    1030
+   ],
+   [
+    1100,
+    1080
+   ]
+  ],
+  [
+   [
+    1265,
+    945
+   ],
+   [
+    1120,
+    925
+   ],
+   [
+    1010,
+    905
+   ]
+  ]
+ ],
+ "density": [
+  {
+   "px": 450,
+   "py": 1000,
+   "radius_px": 260,
+   "level": 0,
+   "note": "fence foreground under the text: calm"
+  },
+  {
+   "px": 950,
+   "py": 1010,
+   "radius_px": 200,
+   "level": 0,
+   "note": "open snow"
+  },
+  {
+   "px": 1260,
+   "py": 975,
+   "radius_px": 80,
+   "level": 0,
+   "note": "path"
+  },
+  {
+   "px": 900,
+   "py": 895,
+   "radius_px": 120,
+   "level": 2,
+   "note": "woodpile"
+  },
+  {
+   "px": 1680,
+   "py": 885,
+   "radius_px": 150,
+   "level": 2
+  },
+  {
+   "px": 1800,
+   "py": 1050,
+   "radius_px": 130,
+   "level": 2
+  },
+  {
+   "px": 300,
+   "py": 865,
+   "radius_px": 200,
+   "level": 1
+  },
+  {
+   "px": 700,
+   "py": 875,
+   "radius_px": 80,
+   "level": 1
+  }
+ ]
+}

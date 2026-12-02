@@ -1,0 +1,508 @@
+{
+ "items": [
+  {
+   "kind": "fir",
+   "px": 45,
+   "py": 118,
+   "size": 13,
+   "count": 1,
+   "spread": 0,
+   "note": "fir on the cliff top, left group (silhouette)"
+  },
+  {
+   "kind": "fir",
+   "px": 85,
+   "py": 112,
+   "size": 9,
+   "count": 1,
+   "spread": 0,
+   "note": "young fir paired with it"
+  },
+  {
+   "kind": "outcrop",
+   "px": 300,
+   "py": 132,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "snow-capped rocks breaking the flat cliff top"
+  },
+  {
+   "kind": "larch",
+   "px": 380,
+   "py": 132,
+   "size": 12,
+   "count": 1,
+   "spread": 0,
+   "note": "golden larch on the top line, warm accent against the sky"
+  },
+  {
+   "kind": "fir",
+   "px": 600,
+   "py": 150,
+   "size": 15,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO top line: tall dark fir, middle group"
+  },
+  {
+   "kind": "fir",
+   "px": 650,
+   "py": 152,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "its smaller partner"
+  },
+  {
+   "kind": "larch",
+   "px": 730,
+   "py": 155,
+   "size": 13,
+   "count": 1,
+   "spread": 0,
+   "note": "golden larch in the middle group"
+  },
+  {
+   "kind": "drift",
+   "px": 520,
+   "py": 145,
+   "size": 12,
+   "count": 1,
+   "spread": 0,
+   "note": "cornice of snow along the lip"
+  },
+  {
+   "kind": "snag",
+   "px": 880,
+   "py": 138,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "grey snag between groups"
+  },
+  {
+   "kind": "fir",
+   "px": 990,
+   "py": 130,
+   "size": 14,
+   "count": 1,
+   "spread": 0,
+   "note": "fir near the falls, frames the upper step from the left"
+  },
+  {
+   "kind": "fir",
+   "px": 1050,
+   "py": 140,
+   "size": 9,
+   "count": 1,
+   "spread": 0,
+   "note": "small fir at the lip"
+  },
+  {
+   "kind": "larch",
+   "px": 1100,
+   "py": 160,
+   "size": 11,
+   "count": 1,
+   "spread": 0,
+   "note": "larch near the falls lip (stays left of the water x>1160)"
+  },
+  {
+   "kind": "juniper",
+   "px": 950,
+   "py": 135,
+   "size": 1.5,
+   "count": 1,
+   "spread": 0,
+   "note": "shrub on the top rim"
+  },
+  {
+   "kind": "fir",
+   "px": 250,
+   "py": 262,
+   "size": 7,
+   "count": 1,
+   "spread": 0,
+   "note": "clinging fir on the upper sloping ledge"
+  },
+  {
+   "kind": "fir",
+   "px": 560,
+   "py": 224,
+   "size": 8,
+   "count": 1,
+   "spread": 0,
+   "note": "clinging fir on the upper ledge"
+  },
+  {
+   "kind": "shrubs",
+   "px": 420,
+   "py": 226,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "shrubs on the upper ledge"
+  },
+  {
+   "kind": "fir",
+   "px": 830,
+   "py": 428,
+   "size": 7,
+   "count": 1,
+   "spread": 0,
+   "note": "clinging fir on the ledge at the wall's corner"
+  },
+  {
+   "kind": "grass",
+   "px": 800,
+   "py": 425,
+   "size": 0.7,
+   "count": 6,
+   "spread": 2,
+   "note": "dry grass on the corner ledge"
+  },
+  {
+   "kind": "shrubs",
+   "px": 180,
+   "py": 612,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "shrubs on the mid ledge"
+  },
+  {
+   "kind": "grass",
+   "px": 400,
+   "py": 612,
+   "size": 0.7,
+   "count": 7,
+   "spread": 4,
+   "note": "dry grass on the mid ledge"
+  },
+  {
+   "kind": "fir",
+   "px": 640,
+   "py": 610,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "small clinging fir on the mid ledge"
+  },
+  {
+   "kind": "fir",
+   "px": 1060,
+   "py": 312,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "small fir on the ledge beside the lower step, against the spray"
+  },
+  {
+   "kind": "grass",
+   "px": 1010,
+   "py": 310,
+   "size": 0.7,
+   "count": 5,
+   "spread": 2,
+   "note": "tufts beside it"
+  },
+  {
+   "kind": "grass",
+   "px": 480,
+   "py": 975,
+   "size": 0.6,
+   "count": 6,
+   "spread": 3,
+   "note": "dry grass on the low ledge"
+  },
+  {
+   "kind": "juniper",
+   "px": 620,
+   "py": 975,
+   "size": 1.2,
+   "count": 1,
+   "spread": 0,
+   "note": "juniper on the low ledge"
+  },
+  {
+   "kind": "fir",
+   "px": 1420,
+   "py": 198,
+   "size": 8,
+   "count": 1,
+   "spread": 0,
+   "note": "clinging fir on the right wall's snowy ledge"
+  },
+  {
+   "kind": "juniper",
+   "px": 1485,
+   "py": 192,
+   "size": 1.3,
+   "count": 1,
+   "spread": 0,
+   "note": "shrub on the same ledge"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1810,
+   "py": 880,
+   "size": 1,
+   "count": 2,
+   "spread": 1.5,
+   "note": "shrubs on the right wall's low ledge"
+  },
+  {
+   "kind": "outcrop",
+   "px": 90,
+   "py": 1068,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO foreground: low half-buried rock group cut by the bottom-left corner; dark base for the text"
+  },
+  {
+   "kind": "grass",
+   "px": 230,
+   "py": 1060,
+   "size": 0.7,
+   "count": 6,
+   "spread": 3,
+   "note": "tufts at the corner rocks"
+  },
+  {
+   "kind": "scree",
+   "px": 200,
+   "py": 1010,
+   "size": 0.5,
+   "count": 30,
+   "spread": 10,
+   "note": "rockslide fan at the left wall's foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 300,
+   "py": 1000,
+   "size": 2.2,
+   "count": 1,
+   "spread": 0,
+   "note": "big block from the rockslide"
+  },
+  {
+   "kind": "log",
+   "px": 420,
+   "py": 1020,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "driftwood trunk under the wall, parallel to the shore",
+   "aim_px": [
+    300,
+    1012
+   ]
+  },
+  {
+   "kind": "boulder",
+   "px": 620,
+   "py": 1070,
+   "size": 1.5,
+   "count": 1,
+   "spread": 0,
+   "note": "low stone below the path"
+  },
+  {
+   "kind": "grass",
+   "px": 530,
+   "py": 1068,
+   "size": 0.6,
+   "count": 5,
+   "spread": 2,
+   "note": "tufts along the path edge"
+  },
+  {
+   "kind": "grass",
+   "px": 700,
+   "py": 1035,
+   "size": 0.8,
+   "count": 10,
+   "spread": 3,
+   "note": "dry reeds at the pool edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 790,
+   "py": 1045,
+   "size": 2.0,
+   "count": 1,
+   "spread": 0,
+   "note": "ice-glazed rock at the pool's edge",
+   "edge": 1
+  },
+  {
+   "kind": "boulder",
+   "px": 815,
+   "py": 1068,
+   "size": 1.2,
+   "count": 1,
+   "spread": 0,
+   "note": "smaller rock in the shallows",
+   "edge": 1
+  },
+  {
+   "kind": "boulder",
+   "px": 880,
+   "py": 955,
+   "size": 3,
+   "count": 1,
+   "spread": 0,
+   "note": "ice-glazed boulder on the mound where the falls land (left)",
+   "edge": 1
+  },
+  {
+   "kind": "boulder",
+   "px": 930,
+   "py": 985,
+   "size": 1.5,
+   "count": 1,
+   "spread": 0,
+   "note": "its partner",
+   "edge": 1
+  },
+  {
+   "kind": "outcrop",
+   "px": 1720,
+   "py": 1040,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "snow-capped rock group on the right mound beside the side stream",
+   "edge": 1
+  },
+  {
+   "kind": "boulder",
+   "px": 1640,
+   "py": 1010,
+   "size": 2.5,
+   "count": 1,
+   "spread": 0,
+   "note": "rock at the side stream's foot",
+   "edge": 1
+  },
+  {
+   "kind": "outcrop",
+   "px": 1870,
+   "py": 1065,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "rock group at the right wall foot, cut by the frame edge",
+   "edge": 1
+  },
+  {
+   "kind": "grass",
+   "px": 1790,
+   "py": 1060,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "reeds between the right rocks"
+  },
+  {
+   "kind": "log",
+   "px": 1600,
+   "py": 1065,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "driftwood jammed at the right shore",
+   "aim_px": [
+    1760,
+    1075
+   ]
+  },
+  {
+   "kind": "drift",
+   "px": 400,
+   "py": 1045,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "soft drift shaping the shore"
+  }
+ ],
+ "paths": [
+  [
+   [
+    260,
+    1080
+   ],
+   [
+    480,
+    1050
+   ],
+   [
+    680,
+    1030
+   ],
+   [
+    780,
+    1010
+   ]
+  ]
+ ],
+ "density": [
+  {
+   "px": 380,
+   "py": 600,
+   "radius_px": 330,
+   "level": 1,
+   "note": "left wall: text side, few clinging plants"
+  },
+  {
+   "px": 600,
+   "py": 140,
+   "radius_px": 420,
+   "level": 2,
+   "note": "cliff top line"
+  },
+  {
+   "px": 1250,
+   "py": 1010,
+   "radius_px": 260,
+   "level": 0,
+   "note": "falls landing: spray/foam/water, keep clear"
+  },
+  {
+   "px": 300,
+   "py": 1045,
+   "radius_px": 260,
+   "level": 2,
+   "note": "shore foreground"
+  },
+  {
+   "px": 780,
+   "py": 1045,
+   "radius_px": 90,
+   "level": 2
+  },
+  {
+   "px": 890,
+   "py": 965,
+   "radius_px": 70,
+   "level": 2
+  },
+  {
+   "px": 1790,
+   "py": 1050,
+   "radius_px": 150,
+   "level": 3,
+   "note": "right foot"
+  },
+  {
+   "px": 1440,
+   "py": 196,
+   "radius_px": 90,
+   "level": 1
+  }
+ ]
+}

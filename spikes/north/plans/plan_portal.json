@@ -1,0 +1,405 @@
+{
+ "items": [
+  {
+   "kind": "boulder",
+   "px": 850,
+   "py": 1068,
+   "size": 1.2,
+   "count": 1,
+   "spread": 0,
+   "note": "seat the plinth: broken block at its left foot (hides the ghost-plate edge)"
+  },
+  {
+   "kind": "scree",
+   "px": 900,
+   "py": 1072,
+   "size": 0.3,
+   "count": 12,
+   "spread": 2.5,
+   "note": "rubble spilled from the plinth, left"
+  },
+  {
+   "kind": "drift",
+   "px": 960,
+   "py": 1074,
+   "size": 3,
+   "count": 1,
+   "spread": 0,
+   "note": "drift banked against the left base"
+  },
+  {
+   "kind": "grass",
+   "px": 800,
+   "py": 1066,
+   "size": 0.6,
+   "count": 5,
+   "spread": 1.5,
+   "note": "dry tufts at the left foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 1665,
+   "py": 1065,
+   "size": 1.4,
+   "count": 1,
+   "spread": 0,
+   "note": "block fallen at the right plinth foot"
+  },
+  {
+   "kind": "scree",
+   "px": 1630,
+   "py": 1072,
+   "size": 0.3,
+   "count": 10,
+   "spread": 2.5,
+   "note": "rubble at the right foot"
+  },
+  {
+   "kind": "drift",
+   "px": 1590,
+   "py": 1075,
+   "size": 3.5,
+   "count": 1,
+   "spread": 0,
+   "note": "drift against the right base"
+  },
+  {
+   "kind": "juniper",
+   "px": 1755,
+   "py": 1058,
+   "size": 1.0,
+   "count": 1,
+   "spread": 0,
+   "note": "dark shrub between the plinth and the corner rocks"
+  },
+  {
+   "kind": "grass",
+   "px": 1710,
+   "py": 1068,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2,
+   "note": "tufts at the right foot"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1850,
+   "py": 1045,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO foreground: low rock group cut by the bottom-right edge, the one right framing element"
+  },
+  {
+   "kind": "drift",
+   "px": 1790,
+   "py": 1076,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "drift against the corner rocks"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1775,
+   "py": 790,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO mid-right: snow-capped mossy rock group on the knoll's right slope"
+  },
+  {
+   "kind": "juniper",
+   "px": 1685,
+   "py": 805,
+   "size": 1.2,
+   "count": 1,
+   "spread": 0,
+   "note": "shrub at the outcrop's left foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1725,
+   "py": 818,
+   "size": 0.7,
+   "count": 8,
+   "spread": 2.5,
+   "note": "golden tufts at its feet"
+  },
+  {
+   "kind": "scree",
+   "px": 1745,
+   "py": 838,
+   "size": 0.3,
+   "count": 10,
+   "spread": 3,
+   "note": "scree fan below the outcrop"
+  },
+  {
+   "kind": "log",
+   "px": 1700,
+   "py": 905,
+   "size": 5,
+   "count": 1,
+   "spread": 0,
+   "note": "snowy deadfall across the lower right slope, its line leads back to the arch",
+   "aim_px": [
+    1900,
+    870
+   ]
+  },
+  {
+   "kind": "grass",
+   "px": 1760,
+   "py": 900,
+   "size": 0.6,
+   "count": 5,
+   "spread": 2,
+   "note": "tufts at the log's end"
+  },
+  {
+   "kind": "fern",
+   "px": 1695,
+   "py": 735,
+   "size": 0.6,
+   "count": 4,
+   "spread": 1.5,
+   "note": "dry ferns at the existing fallen snag's foot"
+  },
+  {
+   "kind": "stump",
+   "px": 1585,
+   "py": 700,
+   "size": 0.7,
+   "count": 1,
+   "spread": 0,
+   "note": "old stump near the arch's right shoulder, low"
+  },
+  {
+   "kind": "boulder",
+   "px": 1880,
+   "py": 690,
+   "size": 2.0,
+   "count": 1,
+   "spread": 0,
+   "note": "boulder at the right edge mid-slope"
+  },
+  {
+   "kind": "grass",
+   "px": 1860,
+   "py": 705,
+   "size": 0.6,
+   "count": 5,
+   "spread": 2,
+   "note": "tufts at its foot"
+  },
+  {
+   "kind": "larch",
+   "px": 1565,
+   "py": 592,
+   "size": 12,
+   "count": 1,
+   "spread": 0,
+   "note": "golden larch in the far fir band on the ridge"
+  },
+  {
+   "kind": "larch",
+   "px": 1870,
+   "py": 578,
+   "size": 14,
+   "count": 1,
+   "spread": 0,
+   "note": "second larch, colour rhyme on the ridge"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1690,
+   "py": 600,
+   "size": 6,
+   "count": 1,
+   "spread": 0,
+   "note": "rocks breaking the far ridge line among the firs"
+  },
+  {
+   "kind": "shrubs",
+   "px": 1640,
+   "py": 608,
+   "size": 1,
+   "count": 4,
+   "spread": 4,
+   "note": "bushes at the ridge rocks"
+  },
+  {
+   "kind": "grass",
+   "px": 1770,
+   "py": 600,
+   "size": 0.7,
+   "count": 10,
+   "spread": 5,
+   "note": "grass along the ridge"
+  },
+  {
+   "kind": "scree",
+   "px": 1710,
+   "py": 620,
+   "size": 0.4,
+   "count": 12,
+   "spread": 5,
+   "note": "scree below the ridge rocks"
+  },
+  {
+   "kind": "boulder",
+   "px": 600,
+   "py": 830,
+   "size": 1.4,
+   "count": 1,
+   "spread": 0,
+   "note": "single quiet boulder on the left mound crest, silhouetted on the dark firs"
+  },
+  {
+   "kind": "grass",
+   "px": 635,
+   "py": 842,
+   "size": 0.5,
+   "count": 3,
+   "spread": 1.5,
+   "note": "sparse tufts at its foot"
+  },
+  {
+   "kind": "drift",
+   "px": 450,
+   "py": 990,
+   "size": 9,
+   "count": 1,
+   "spread": 0,
+   "note": "soft wind drift shaping the left mound (text sits here)"
+  },
+  {
+   "kind": "outcrop",
+   "px": 110,
+   "py": 1055,
+   "size": 4,
+   "count": 1,
+   "spread": 0,
+   "note": "HERO foreground: low half-buried rock group cut by the bottom-left edge; dark base for the text"
+  },
+  {
+   "kind": "grass",
+   "px": 230,
+   "py": 1040,
+   "size": 0.6,
+   "count": 4,
+   "spread": 2,
+   "note": "tufts at the corner rocks"
+  },
+  {
+   "kind": "juniper",
+   "px": 185,
+   "py": 940,
+   "size": 0.9,
+   "count": 1,
+   "spread": 0,
+   "note": "low shrub by the existing driftwood stump"
+  },
+  {
+   "kind": "grass",
+   "px": 100,
+   "py": 975,
+   "size": 0.5,
+   "count": 4,
+   "spread": 1.5,
+   "note": "tufts at the driftwood"
+  },
+  {
+   "kind": "larch",
+   "px": 380,
+   "py": 655,
+   "size": 10,
+   "count": 1,
+   "spread": 0,
+   "note": "far gold larch on the cliff top among the small firs (mid-distance accent)"
+  }
+ ],
+ "paths": [
+  [
+   [
+    420,
+    1080
+   ],
+   [
+    640,
+    1072
+   ],
+   [
+    820,
+    1076
+   ],
+   [
+    1000,
+    1079
+   ],
+   [
+    1240,
+    1080
+   ]
+  ]
+ ],
+ "density": [
+  {
+   "px": 500,
+   "py": 950,
+   "radius_px": 300,
+   "level": 0,
+   "note": "left mound under the text: calm"
+  },
+  {
+   "px": 1240,
+   "py": 1075,
+   "radius_px": 160,
+   "level": 0,
+   "note": "in front of the door: clear"
+  },
+  {
+   "px": 880,
+   "py": 1066,
+   "radius_px": 110,
+   "level": 2
+  },
+  {
+   "px": 1650,
+   "py": 1066,
+   "radius_px": 110,
+   "level": 2
+  },
+  {
+   "px": 1745,
+   "py": 810,
+   "radius_px": 150,
+   "level": 2
+  },
+  {
+   "px": 1710,
+   "py": 605,
+   "radius_px": 180,
+   "level": 2
+  },
+  {
+   "px": 1830,
+   "py": 1050,
+   "radius_px": 130,
+   "level": 2
+  },
+  {
+   "px": 120,
+   "py": 1045,
+   "radius_px": 130,
+   "level": 1
+  },
+  {
+   "px": 1600,
+   "py": 740,
+   "radius_px": 90,
+   "level": 1
+  }
+ ]
+}
