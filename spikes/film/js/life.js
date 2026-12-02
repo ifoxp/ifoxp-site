@@ -24,7 +24,10 @@ export function initLife(filmEl) {
   const x = cv.getContext('2d', { alpha: true });
   let W = 0, H = 0, flakes = [], dust = [], raf = 0, last = 0, look = LOOK.summit, wind = 0;
   let lum = null, LW = 96, LH = 54, mx = 0, my = 0, ox = 0, oy = 0;   // the frame's brightness (small map) and the pointer's pull
-  addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }, { passive: true });
+  let hx = -1e4, hy = -1e4;                                 // the fire hand (js/fire.js): its heat melts and lifts the snow round it
+  addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; const r = cv.getBoundingClientRect(); hx = e.clientX - r.left; hy = e.clientY - r.top; }, { passive: true });
+  addEventListener('pointerleave', () => { hx = hy = -1e4; });
+  const steam = [];                                        // where a flake melted: a breath of vapour rising
   function readFrame() {                                   // where the frame is bright a flake hardly shows, on dark wood and rock it does
     const im = filmEl.querySelector('.still.on'); if (!im || !im.naturalWidth) return;
     const c = document.createElement('canvas'); c.width = LW; c.height = LH; const g = c.getContext('2d', { willReadFrequently: true });
@@ -71,11 +74,24 @@ export function initLife(filmEl) {
       const sx = f.x + ox * f.v / 60, sy = f.y + oy * f.v / 60;
       x.globalAlpha = f.a * seen(sx, sy); x.fillRect(sx, sy, f.r * 2, f.r * 2);
     }
+    for (let i = steam.length - 1; i >= 0; i--) {             // the vapour of melted flakes: a soft puff that rises and fades in a second
+      const p_ = steam[i]; p_.y -= 28 * dt; p_.r += 14 * dt; p_.a -= .6 * dt;
+      if (p_.a <= 0) { steam.splice(i, 1); continue; }
+      const g_ = x.createRadialGradient(p_.x, p_.y, 0, p_.x, p_.y, p_.r); g_.addColorStop(0, 'rgba(236,240,246,.5)'); g_.addColorStop(1, 'rgba(236,240,246,0)');
+      x.globalAlpha = p_.a; x.fillStyle = g_; x.beginPath(); x.arc(p_.x, p_.y, p_.r, 0, 6.283); x.fill();
+    }
     for (const f of flakes) {
       f.y += f.v * dt; f.x += ((wind + gust(t, f.x)) * (f.d + 1) * .45 + Math.sin(t / 900 + f.ph) * 6) * dt;
       if (f.y > H + 10) Object.assign(f, flake(false));
       if (f.x > W + 10) f.x -= W + 20; else if (f.x < -10) f.x += W + 20;
-      const sx = f.x + ox * (f.d + 1), sy = f.y + oy * (f.d + 1), vis = seen(sx, sy);
+      let sx = f.x + ox * (f.d + 1), sy = f.y + oy * (f.d + 1);
+      const ddx = sx - hx, ddy = sy - hy, dd = Math.hypot(ddx, ddy), R = 70 + f.d * 25;   // the hand's heat: the warm air rises and pushes
+      if (dd < R) {
+        const k_ = 1 - dd / R; f.x += ddx / (dd + 1) * k_ * 160 * dt; f.y -= k_ * (f.v + 90) * dt;   // flakes swerve out and up round it
+        if (dd < R * .35) { if (tier === 2 && steam.length < 60) steam.push({ x: sx, y: sy, a: .5, r: f.s * .6 + 2 }); Object.assign(f, flake(false)); continue; }   // too close: it melts
+        sx = f.x + ox * (f.d + 1); sy = f.y + oy * (f.d + 1);
+      }
+      const vis = seen(sx, sy);
       if (tier < 2) { x.globalAlpha = f.a * vis; x.beginPath(); x.arc(sx, sy, f.r, 0, 6.283); x.fillStyle = '#f4f7fb'; x.fill(); continue; }
       f.rot += f.spin * dt; f.tilt += f.tumble * dt;            // it spins in its plane and tumbles about an axis across it
       const face = Math.cos(f.tilt), k = CRYSTALS[f.c][f.d];       // edge-on it thins to a line; flat to the eye it glints
