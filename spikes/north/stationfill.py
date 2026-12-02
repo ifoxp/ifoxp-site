@@ -102,14 +102,20 @@ def build(kind):
     if kind == 'snag': return POOL.get('snag', 4, lambda sd: (lambda tp, H: ([tp[0], *tp[1]], H))(*trees_.SPECIES['snag'](sd % 99 + 1)))
     return POOL.get(kind, POOLN.get(kind, 4), lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
 ROUTE_K = None
-if FLIGHT_K:                                                            # the flight must not hit what we dress for it: a 5 m corridor round the
-    low_ = [p_ for p_ in fc_['pos'] if p_[2] - gz(p_[0], p_[1]) < 15.0]  # camera's path where it flies low (vistafill: firs in the lane turned frames black)
-    ROUTE_K = KDTree(len(low_))
-    for i_, p_ in enumerate(low_): ROUTE_K.insert((p_[0], p_[1], 0.0), i_)
-    ROUTE_K.balance()
-def in_lane(x, y, r=0.0): return ROUTE_K is not None and ROUTE_K.find((x, y, 0.0))[2] < 5.0 + r
+if FLIGHT_K:                                                            # the flight must not hit what we dress for it - but only what rises into its
+    PATH = fc_['pos']                                                   # way: the lane is 3D (low cover under the camera is fine; the first lane kept
+    ROUTE_K, ROUTE2 = KDTree(len(PATH)), KDTree(len(PATH))              # the whole floor 5 m round the path bare, the wood and the gorge read empty)
+    for i_, p_ in enumerate(PATH): ROUTE_K.insert(tuple(p_), i_); ROUTE2.insert((p_[0], p_[1], 0.0), i_)
+    ROUTE_K.balance(); ROUTE2.balance()
+def in_lane(x, y, r=0.0, top=None):
+    """Would a piece at (x, y) with radius r and top height `top` (world z) stand in the camera's way? Near the path
+    in plan (5 m + r) it may stay only if its top is 1.2 m under the camera; nothing within 4 m + r of the lens at all."""
+    if ROUTE_K is None: return False
+    z = gz(x, y) if top is None else top
+    if ROUTE_K.find((x, y, z))[2] < 4.0 + r: return True
+    return any(d_ < 5.0 + r and z > PATH[i_][2] - 1.2 for _c, i_, d_ in ROUTE2.find_range((x, y, 0.0), 5.0 + r))
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
-    if in_lane(x, y, r): return
+    if in_lane(x, y, r, gz(x, y) + (target or 1.0 * scale) * .9): return
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead
@@ -119,7 +125,7 @@ def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', gr
 
 FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
 def far_put(kind, x, y, s, sink=.03):
-    if not in_lane(x, y, s): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
+    if not in_lane(x, y, s * .3, gz(x, y) + s * .8): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
 SIZED = ('boulder', 'log', 'stump')                                    # their scale is a size in m: divided by the variant's own size
 def instance_far(nvar=3):
     """The far cover as Geometry Nodes instances: a point cloud per (kind, variant), each point a whole plant from a
@@ -274,7 +280,7 @@ def station(st):
             if kd == 'boulder': put('boulder', xx, yy, .3, .05, target=rng.uniform(.12, .5))
             else: put(kd, xx, yy, .15, .01, rng.uniform(.7, 1.4) * (1.0 + dist / 30.0))
     def tree_at(x, y, H):
-        if in_lane(x, y, 2.0): return
+        if in_lane(x, y, 2.0, gz(x, y) + H): return
         t = max(TPL, key=lambda t_: -abs(t_.dimensions.z - H)) if TPL else None
         if not t: return
         s2 = H / max(t.dimensions.z, 1.0); o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .45)
