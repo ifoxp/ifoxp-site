@@ -906,3 +906,13 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   brightness-aware, pointer parallax, faint trail on the nearest), drifting mist, tiers ?life=0|1|2. PROMISED to the
   owner once the final stills export depth: far flakes hidden behind nearer trees/rock by depth, and a snow veil
   thickening with distance (docs/INTERACTIVE.md).
+- FLIGHT ZONES round 5 (2026-12-02, evening; STOPPED - the owner wants the PC free, no renders until he says):
+  FRAMES=180,210,570,600,630,660,690,810 ./flightdraft.sh dress with the 3D height-aware lane. Done: k180 131 s,
+  k210 78 s, k570 114 s, k600 24 s -> G:\Claude\кадри\Проліт\чернетка_v7 (only these 4; stale copies removed).
+  k630 hung at "Sample 0/16" for 12+ min (GPU 100%, 10 GB, ~50 W, Blender 15.5 GB RAM) -> killed blender.exe only.
+  Not clean, not shown: k180 the wood floor still bare snow (the lane fix alone did not bring cover - check the plan
+  pixels / ground hits there); k570 gorge floor still mostly bare + a thin dark line across the frame (rope/edge?).
+  NEXT when the PC is free: 1) k630 hang - likely the gorge mist volume around the lens (as the falls spray hang):
+  try volstep / hide river_mist for k* frames within ~15 m, render k630 alone with PROFILE=1 + watchdog;
+  2) k180/210 floor + k570 gorge floor (pixprobe the plan pixels); 3) rerun 630/660/690/810; show only when clean.
+  Then: final stills from stage5_dressed with masks/depth/emission, hops overnight, the 900-frame flight on OK.
