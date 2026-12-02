@@ -3,7 +3,8 @@
 #   an error in the log, Blender gone (finished or crashed), no new saved frame for STALL minutes, the GPU idle.
 # Every check prints one status line. The owner's rule (2026-11-30): never wait 70 minutes on a hung render.
 #   spikes/north/pc/renderwatch.sh <log on the PC, relative to /mnt/g/Claude/ff> [STALL minutes, default 10]
-# Render with PROFILE=1 (light.py): its "Sample n/N" lines tell the watch that Cycles started (the idle-GPU check waits for them).
+# Render with PROFILE=1 (light.py): its "Sample n/N" lines since the last "Read blend" tell the watch that Cycles started in
+# the current Blender (the idle-GPU check waits for them; a log of several Blender runs in a row starts over each time).
 LOG=$1; STALL=${2:-10}; EVERY=${EVERY:-120}; IDLE=0
 while true; do
   R=$(ssh pc-render "cd /mnt/g/Claude/ff; \
@@ -12,7 +13,7 @@ while true; do
     S=\$(grep -ca 'Saved:' $LOG 2>/dev/null); \
     A=\$(( \$(date +%s) - \$(stat -c %Y $LOG 2>/dev/null || date +%s) )); \
     L=\$(grep -a 'Saved:' $LOG 2>/dev/null | tail -1 | grep -o \"[^\\\\\\\\]*'\$\" | tr -d \"'\"); \
-    P=\$(grep -caE 'Sample [0-9]+/' $LOG 2>/dev/null); \
+    P=\$(tac $LOG 2>/dev/null | sed '/Read blend/q' | grep -caE 'Sample [0-9]+/'); \
     G=\$(/usr/lib/wsl/lib/nvidia-smi --query-gpu=utilization.gpu,memory.used,power.draw --format=csv,noheader,nounits | tr -d ' '); \
     echo \"\$B|\$E|\$S|\$A|\$L|\$G|\$P\"")
   IFS='|' read -r B E S A L G P <<< "$R"; U=${G%%,*}
