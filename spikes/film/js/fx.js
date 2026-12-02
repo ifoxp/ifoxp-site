@@ -19,6 +19,7 @@ export function initFx() {
   tb.innerHTML = '<button type="button" data-b>сніг швидко</button><button type="button" data-c>очистити</button>'; document.body.append(tb);
   tb.querySelector('[data-b]').onclick = (e) => { boost = boost === 1 ? 25 : 1; e.target.textContent = boost === 1 ? 'сніг швидко' : 'сніг: звичайно'; };
   tb.querySelector('[data-c]').onclick = () => caps.clear();
+  if (new URLSearchParams(location.search).has('snowtest')) tb.querySelector('[data-b]').click();   // ?snowtest: start fast (headless checks)
   addEventListener('resize', size); size();
   addEventListener('pointermove', (e) => {
     const sp = Math.hypot(e.clientX - px, e.clientY - py); px = hx = e.clientX; py = hy = e.clientY;
