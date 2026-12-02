@@ -1,0 +1,146 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 600,
+   "py": 480,
+   "size": 5,
+   "note": "HERO: snow-capped outcrop on the sunlit bank top"
+  },
+  {
+   "kind": "larch",
+   "px": 400,
+   "py": 520,
+   "size": 14,
+   "note": "golden larch among the bank firs"
+  },
+  {
+   "kind": "boulder",
+   "px": 120,
+   "py": 640,
+   "size": 2.5,
+   "note": "snow-capped boulder on the bank lip"
+  },
+  {
+   "kind": "grass",
+   "px": 440,
+   "py": 500,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the bank top"
+  },
+  {
+   "kind": "deadfall",
+   "px": 760,
+   "py": 430,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks on the bank top"
+  },
+  {
+   "kind": "snag",
+   "px": 840,
+   "py": 400,
+   "size": 9,
+   "note": "grey snag at the right end of the bank"
+  },
+  {
+   "kind": "shrubs",
+   "px": 200,
+   "py": 660,
+   "size": 1,
+   "count": 3,
+   "spread": 3,
+   "note": "bushes on the lip"
+  },
+  {
+   "kind": "outcrop",
+   "px": 840,
+   "py": 660,
+   "size": 4,
+   "note": "rocks at the bank's cliff foot on the frozen floor"
+  },
+  {
+   "kind": "log",
+   "px": 300,
+   "py": 840,
+   "size": 6,
+   "aim_px": [
+    520,
+    800
+   ],
+   "note": "fallen trunk on the floor, catches light"
+  },
+  {
+   "kind": "grass",
+   "px": 720,
+   "py": 690,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass at the cliff foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 120,
+   "py": 840,
+   "size": 2,
+   "note": "boulder on the left floor"
+  },
+  {
+   "kind": "scree",
+   "px": 500,
+   "py": 760,
+   "size": 0.3,
+   "count": 10,
+   "spread": 3,
+   "note": "stones on the floor"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1840,
+   "py": 600,
+   "size": 4,
+   "note": "snow-capped rocks on the right floor"
+  },
+  {
+   "kind": "grass",
+   "px": 1800,
+   "py": 700,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "grass at the right rocks"
+  },
+  {
+   "kind": "boulder",
+   "px": 1840,
+   "py": 900,
+   "size": 1.5,
+   "note": "boulder lower right"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 450,
+   "py": 500,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 600,
+   "py": 760,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1820,
+   "py": 700,
+   "radius_px": 150,
+   "level": 2
+  }
+ ]
+}

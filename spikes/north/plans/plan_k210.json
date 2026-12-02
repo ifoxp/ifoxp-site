@@ -1,0 +1,151 @@
+{
+ "items": [
+  {
+   "kind": "deadfall",
+   "px": 500,
+   "py": 760,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "crossed fallen trunks between the left trunks"
+  },
+  {
+   "kind": "boulder",
+   "px": 1120,
+   "py": 740,
+   "size": 2,
+   "note": "snow-capped boulder in the gap ahead"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1700,
+   "py": 840,
+   "size": 4,
+   "note": "snow-capped mossy rocks on the right floor"
+  },
+  {
+   "kind": "scree",
+   "px": 1760,
+   "py": 880,
+   "size": 0.3,
+   "count": 10,
+   "spread": 3,
+   "note": "stones at its foot"
+  },
+  {
+   "kind": "stump",
+   "px": 640,
+   "py": 820,
+   "size": 0.9,
+   "note": "stump at a trunk foot"
+  },
+  {
+   "kind": "stump",
+   "px": 1380,
+   "py": 910,
+   "size": 0.8,
+   "note": "stump at the right trunk foot"
+  },
+  {
+   "kind": "juniper",
+   "px": 260,
+   "py": 750,
+   "size": 1.2,
+   "note": "juniper under the left trees"
+  },
+  {
+   "kind": "juniper",
+   "px": 1800,
+   "py": 920,
+   "size": 1.1,
+   "note": "juniper on the right"
+  },
+  {
+   "kind": "fern",
+   "px": 700,
+   "py": 830,
+   "size": 0.8,
+   "count": 6,
+   "spread": 2,
+   "note": "ferns at the trunk feet"
+  },
+  {
+   "kind": "fern",
+   "px": 1520,
+   "py": 990,
+   "size": 0.8,
+   "count": 6,
+   "spread": 2,
+   "note": "ferns at the right trunk foot"
+  },
+  {
+   "kind": "snag",
+   "px": 1200,
+   "py": 700,
+   "size": 9,
+   "note": "grey snag in the gap"
+  },
+  {
+   "kind": "log",
+   "px": 960,
+   "py": 880,
+   "size": 6,
+   "aim_px": [
+    1240,
+    860
+   ],
+   "note": "fallen trunk on the floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 120,
+   "py": 840,
+   "size": 1.5,
+   "note": "boulder at the left edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 400,
+   "py": 940,
+   "size": 1,
+   "note": "small snow-capped rock"
+  },
+  {
+   "kind": "grass",
+   "px": 1280,
+   "py": 800,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2.5,
+   "note": "sparse dry tufts"
+  },
+  {
+   "kind": "larch",
+   "px": 1120,
+   "py": 680,
+   "size": 12,
+   "note": "golden larch in the gap ahead"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 600,
+   "py": 800,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1550,
+   "py": 880,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 1100,
+   "py": 760,
+   "radius_px": 200,
+   "level": 1
+  }
+ ]
+}

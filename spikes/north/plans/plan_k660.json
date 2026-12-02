@@ -1,0 +1,154 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 1040,
+   "py": 600,
+   "size": 5,
+   "note": "HERO floor: snow-capped outcrop mid-gorge"
+  },
+  {
+   "kind": "boulder",
+   "px": 1200,
+   "py": 640,
+   "size": 2,
+   "note": "boulder field"
+  },
+  {
+   "kind": "boulder",
+   "px": 900,
+   "py": 720,
+   "size": 1.5,
+   "note": "boulder field"
+  },
+  {
+   "kind": "scree",
+   "px": 1120,
+   "py": 660,
+   "size": 0.4,
+   "count": 14,
+   "spread": 6,
+   "note": "boulder field stones"
+  },
+  {
+   "kind": "drift",
+   "px": 1600,
+   "py": 550,
+   "size": 12,
+   "note": "drift banked against the right wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1840,
+   "py": 540,
+   "size": 4,
+   "note": "rocks at the right wall foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1400,
+   "py": 540,
+   "size": 0.7,
+   "count": 10,
+   "spread": 4,
+   "note": "grass along the right wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1680,
+   "py": 760,
+   "size": 3,
+   "note": "ice-glazed rock on the floor"
+  },
+  {
+   "kind": "grass",
+   "px": 760,
+   "py": 660,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass at the left cliff foot"
+  },
+  {
+   "kind": "deadfall",
+   "px": 840,
+   "py": 600,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks at the left cliff foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1760,
+   "py": 960,
+   "size": 0.6,
+   "count": 6,
+   "spread": 3,
+   "note": "sparse tufts lower right"
+  },
+  {
+   "kind": "larch",
+   "px": 240,
+   "py": 510,
+   "size": 14,
+   "note": "golden larch on the left rim"
+  },
+  {
+   "kind": "outcrop",
+   "px": 120,
+   "py": 510,
+   "size": 4,
+   "note": "rocks on the left rim"
+  },
+  {
+   "kind": "boulder",
+   "px": 400,
+   "py": 530,
+   "size": 2,
+   "note": "boulder on the left rim"
+  },
+  {
+   "kind": "larch",
+   "px": 1400,
+   "py": 340,
+   "size": 14,
+   "note": "golden larch on the right rim slope"
+  },
+  {
+   "kind": "fir",
+   "px": 1520,
+   "py": 260,
+   "size": 14,
+   "note": "fir on the right rim"
+  },
+  {
+   "kind": "larch",
+   "px": 800,
+   "py": 560,
+   "size": 16,
+   "note": "larch at the far end of the gorge"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 1100,
+   "py": 650,
+   "radius_px": 400,
+   "level": 2
+  },
+  {
+   "px": 1650,
+   "py": 600,
+   "radius_px": 250,
+   "level": 2
+  },
+  {
+   "px": 250,
+   "py": 520,
+   "radius_px": 220,
+   "level": 2
+  }
+ ]
+}

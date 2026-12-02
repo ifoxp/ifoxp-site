@@ -47,14 +47,6 @@
    "note": "bushes at the tree feet"
   },
   {
-   "kind": "outcrop",
-   "px": 780,
-   "py": 570,
-   "size": 5,
-   "edge": 1,
-   "note": "rocks at the far water edge, gate into the gorge"
-  },
-  {
    "kind": "fir",
    "px": 660,
    "py": 524,
@@ -99,14 +91,6 @@
    "note": "rock on the right ledge"
   },
   {
-   "kind": "outcrop",
-   "px": 1640,
-   "py": 540,
-   "size": 4,
-   "edge": 1,
-   "note": "rocks on the right low shelf at the water"
-  },
-  {
    "kind": "grass",
    "px": 1760,
    "py": 550,
@@ -116,35 +100,133 @@
    "note": "dry grass on the low shelf"
   },
   {
+   "kind": "outcrop",
+   "px": 900,
+   "py": 580,
+   "size": 6,
+   "note": "far floor outcrop at the gorge end"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1120,
+   "py": 600,
+   "size": 5,
+   "note": "snow-capped outcrop on the floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1300,
+   "py": 640,
+   "size": 2,
+   "note": "boulder field"
+  },
+  {
    "kind": "scree",
-   "px": 1560,
+   "px": 1200,
+   "py": 680,
+   "size": 0.4,
+   "count": 14,
+   "spread": 6,
+   "note": "boulder field stones"
+  },
+  {
+   "kind": "drift",
+   "px": 1440,
    "py": 560,
-   "size": 0.3,
+   "size": 10,
+   "note": "drift banked against the right wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1760,
+   "py": 580,
+   "size": 4,
+   "note": "rocks at the right wall foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1520,
+   "py": 570,
+   "size": 0.7,
    "count": 10,
    "spread": 3,
-   "edge": 1,
-   "note": "stones at the shelf edge"
+   "note": "grass along the right wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1400,
+   "py": 760,
+   "size": 3,
+   "note": "ice-glazed rock mid-floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1000,
+   "py": 700,
+   "size": 2,
+   "note": "boulder on the floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1640,
+   "py": 840,
+   "size": 1.5,
+   "note": "boulder on the floor right"
+  },
+  {
+   "kind": "grass",
+   "px": 660,
+   "py": 660,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass at the left cliff foot"
+  },
+  {
+   "kind": "boulder",
+   "px": 760,
+   "py": 640,
+   "size": 1.5,
+   "note": "rock at the left cliff foot"
+  },
+  {
+   "kind": "deadfall",
+   "px": 840,
+   "py": 620,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks at the left cliff foot"
+  },
+  {
+   "kind": "grass",
+   "px": 500,
+   "py": 900,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "tufts at the near left edge"
   }
  ],
  "paths": [],
  "density": [
   {
+   "px": 1100,
+   "py": 650,
+   "radius_px": 450,
+   "level": 2
+  },
+  {
+   "px": 1550,
+   "py": 580,
+   "radius_px": 250,
+   "level": 2
+  },
+  {
    "px": 350,
    "py": 570,
    "radius_px": 300,
    "level": 2
-  },
-  {
-   "px": 1750,
-   "py": 400,
-   "radius_px": 300,
-   "level": 2
-  },
-  {
-   "px": 650,
-   "py": 530,
-   "radius_px": 150,
-   "level": 1
   }
  ]
 }

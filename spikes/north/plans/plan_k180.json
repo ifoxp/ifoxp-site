@@ -1,142 +1,156 @@
 {
  "items": [
   {
-   "kind": "outcrop",
-   "px": 1120,
-   "py": 640,
-   "size": 4,
-   "note": "HERO: rock group on the near crest, silhouette against the far bright snow"
-  },
-  {
-   "kind": "grass",
-   "px": 1060,
-   "py": 660,
-   "size": 0.7,
-   "count": 10,
-   "spread": 2.5,
-   "note": "dry grass on the crest at the rocks"
+   "kind": "boulder",
+   "px": 360,
+   "py": 900,
+   "size": 1.5,
+   "note": "snow-capped boulder on the left of the near mound"
   },
   {
    "kind": "deadfall",
-   "px": 1520,
-   "py": 550,
+   "px": 600,
+   "py": 760,
    "size": 6,
    "count": 2,
    "spread": 6,
-   "note": "fallen trunks along the crest under the right trees"
+   "note": "fallen trunks across the mound, in front of the crest"
+  },
+  {
+   "kind": "log",
+   "px": 1300,
+   "py": 680,
+   "size": 7,
+   "aim_px": [
+    1620,
+    620
+   ],
+   "note": "long fallen trunk below the crest, catches the light"
+  },
+  {
+   "kind": "boulder",
+   "px": 1040,
+   "py": 720,
+   "size": 2,
+   "note": "snow-capped boulder below the crest"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1600,
+   "py": 600,
+   "size": 4,
+   "note": "mossy rock group at the feet of the right trunks"
+  },
+  {
+   "kind": "stump",
+   "px": 1440,
+   "py": 620,
+   "size": 0.9,
+   "note": "stump by the right trunks"
+  },
+  {
+   "kind": "juniper",
+   "px": 1760,
+   "py": 540,
+   "size": 1.2,
+   "note": "juniper at a trunk foot"
+  },
+  {
+   "kind": "juniper",
+   "px": 840,
+   "py": 720,
+   "size": 1.1,
+   "note": "juniper on the mound"
+  },
+  {
+   "kind": "fern",
+   "px": 1380,
+   "py": 600,
+   "size": 0.8,
+   "count": 6,
+   "spread": 2,
+   "note": "ferns at the trunk feet"
+  },
+  {
+   "kind": "snag",
+   "px": 1160,
+   "py": 660,
+   "size": 9,
+   "note": "grey snag on the crest"
+  },
+  {
+   "kind": "boulder",
+   "px": 200,
+   "py": 940,
+   "size": 1.2,
+   "note": "low rock at the left edge"
+  },
+  {
+   "kind": "grass",
+   "px": 500,
+   "py": 840,
+   "size": 0.6,
+   "count": 6,
+   "spread": 2.5,
+   "note": "dry grass tufts"
+  },
+  {
+   "kind": "boulder",
+   "px": 1800,
+   "py": 680,
+   "size": 1.5,
+   "note": "snow-capped boulder on the right slope"
+  },
+  {
+   "kind": "fern",
+   "px": 1600,
+   "py": 720,
+   "size": 0.8,
+   "count": 5,
+   "spread": 2,
+   "note": "ferns on the right slope"
   },
   {
    "kind": "larch",
    "px": 1000,
    "py": 600,
    "size": 14,
-   "note": "golden larch in the far clearing, against bright snow"
-  },
-  {
-   "kind": "outcrop",
-   "px": 1700,
-   "py": 490,
-   "size": 4,
-   "note": "rocks on the right slope under the trees"
-  },
-  {
-   "kind": "boulder",
-   "px": 1400,
-   "py": 540,
-   "size": 2,
-   "note": "boulder under the right trunks"
-  },
-  {
-   "kind": "larch",
-   "px": 660,
-   "py": 710,
-   "size": 12,
-   "note": "larch among the left dark trees"
-  },
-  {
-   "kind": "boulder",
-   "px": 300,
-   "py": 800,
-   "size": 2,
-   "note": "mossy boulder on the left floor under the trees"
+   "note": "golden larch in the far clearing"
   },
   {
    "kind": "stump",
-   "px": 440,
-   "py": 780,
-   "size": 0.8,
-   "note": "stump between the left trunks"
-  },
-  {
-   "kind": "snag",
-   "px": 120,
-   "py": 720,
-   "size": 9,
-   "note": "grey snag on the left"
-  },
-  {
-   "kind": "log",
-   "px": 380,
+   "px": 260,
    "py": 760,
-   "size": 5,
-   "aim_px": [
-    560,
-    700
-   ],
-   "note": "fallen trunk under the left trees"
-  },
-  {
-   "kind": "fern",
-   "px": 520,
-   "py": 720,
    "size": 0.8,
-   "count": 6,
-   "spread": 2.5,
-   "note": "ferns at the left tree feet"
+   "note": "stump under the left trees"
   },
   {
-   "kind": "juniper",
-   "px": 1260,
-   "py": 600,
-   "size": 1.2,
-   "note": "dark shrub on the crest"
-  },
-  {
-   "kind": "grass",
-   "px": 1800,
-   "py": 900,
-   "size": 0.6,
-   "count": 6,
-   "spread": 2,
-   "note": "tufts at the right edge of the near mound"
-  },
-  {
-   "kind": "scree",
-   "px": 1180,
-   "py": 660,
-   "size": 0.3,
-   "count": 10,
-   "spread": 3,
-   "note": "stones round the crest rocks"
+   "kind": "deadfall",
+   "px": 320,
+   "py": 720,
+   "size": 5,
+   "count": 2,
+   "spread": 5,
+   "note": "fallen trunks under the left trees"
   }
  ],
  "paths": [],
  "density": [
   {
-   "px": 1150,
+   "px": 900,
+   "py": 720,
+   "radius_px": 450,
+   "level": 1
+  },
+  {
+   "px": 1550,
    "py": 620,
    "radius_px": 250,
    "level": 2
   },
   {
-   "px": 350,
-   "py": 760,
-   "radius_px": 250,
-   "level": 1
-  },
-  {
-   "px": 1550,
-   "py": 520,
+   "px": 320,
+   "py": 780,
    "radius_px": 220,
    "level": 1
   }

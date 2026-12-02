@@ -5,7 +5,7 @@
    "px": 260,
    "py": 430,
    "size": 6,
-   "note": "HERO: snow-capped outcrop on the left dome slope"
+   "note": "snow-capped outcrop on the left dome slope"
   },
   {
    "kind": "larch",
@@ -15,18 +15,11 @@
    "note": "golden larch on the dome"
   },
   {
-   "kind": "fir",
-   "px": 400,
-   "py": 480,
-   "size": 12,
-   "note": "dark fir on the dome shoulder"
-  },
-  {
    "kind": "grass",
    "px": 600,
    "py": 540,
    "size": 0.7,
-   "count": 10,
+   "count": 8,
    "spread": 4,
    "note": "dry grass along the plateau lip"
   },
@@ -38,113 +31,140 @@
    "note": "boulder on the lip"
   },
   {
-   "kind": "deadfall",
-   "px": 720,
-   "py": 530,
-   "size": 6,
-   "count": 2,
-   "spread": 6,
-   "note": "fallen trunks on the plateau"
-  },
-  {
    "kind": "fir",
-   "px": 600,
-   "py": 490,
+   "px": 660,
+   "py": 530,
    "size": 16,
-   "note": "fir group start on the far plain"
+   "note": "fir on the far snow floor at the gorge end (moved onto ground)"
   },
   {
    "kind": "larch",
-   "px": 760,
-   "py": 480,
+   "px": 900,
+   "py": 525,
    "size": 16,
-   "note": "golden larch on the far plain, against the mountains"
+   "note": "golden larch on the far snow floor (moved onto ground)"
   },
   {
    "kind": "outcrop",
-   "px": 880,
-   "py": 500,
-   "size": 7,
-   "note": "big far outcrop on the plain"
-  },
-  {
-   "kind": "grass",
-   "px": 950,
-   "py": 500,
-   "size": 0.7,
-   "count": 8,
-   "spread": 3,
-   "note": "grass round the existing snag"
-  },
-  {
-   "kind": "scree",
-   "px": 860,
-   "py": 600,
-   "size": 0.3,
-   "count": 10,
-   "spread": 4,
-   "edge": 1,
-   "note": "stones at the left cliff foot"
+   "px": 1000,
+   "py": 570,
+   "size": 6,
+   "note": "far outcrop at the gorge end"
   },
   {
    "kind": "outcrop",
-   "px": 1600,
-   "py": 560,
-   "size": 4,
-   "edge": 1,
-   "note": "rocks on the right low shelf at the water"
+   "px": 1240,
+   "py": 620,
+   "size": 5,
+   "note": "HERO floor: snow-capped outcrop on the frozen floor"
   },
   {
    "kind": "boulder",
-   "px": 1760,
-   "py": 630,
+   "px": 1040,
+   "py": 600,
    "size": 2,
-   "edge": 1,
-   "note": "boulder stepping into the shallows"
+   "note": "boulder field"
+  },
+  {
+   "kind": "scree",
+   "px": 1400,
+   "py": 640,
+   "size": 0.4,
+   "count": 14,
+   "spread": 6,
+   "note": "boulder field stones"
+  },
+  {
+   "kind": "drift",
+   "px": 1560,
+   "py": 620,
+   "size": 10,
+   "note": "drift banked against the right wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1760,
+   "py": 640,
+   "size": 4,
+   "note": "rocks at the right wall foot"
   },
   {
    "kind": "grass",
-   "px": 1700,
-   "py": 600,
+   "px": 1440,
+   "py": 610,
    "size": 0.7,
    "count": 10,
    "spread": 3,
-   "note": "dry grass on the right shelf"
+   "note": "grass along the right wall"
   },
   {
-   "kind": "shrubs",
-   "px": 1820,
-   "py": 590,
-   "size": 1,
-   "count": 3,
+   "kind": "outcrop",
+   "px": 1120,
+   "py": 760,
+   "size": 3,
+   "note": "ice-glazed rock mid-floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1560,
+   "py": 840,
+   "size": 1.5,
+   "note": "boulder on the floor"
+  },
+  {
+   "kind": "grass",
+   "px": 840,
+   "py": 640,
+   "size": 0.7,
+   "count": 10,
    "spread": 3,
-   "note": "bushes on the right shelf"
+   "note": "grass at the left cliff foot"
   },
   {
-   "kind": "fir",
-   "px": 1840,
-   "py": 350,
-   "size": 12,
-   "note": "fir on the upper right ledge"
+   "kind": "deadfall",
+   "px": 960,
+   "py": 600,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks at the left cliff foot"
+  },
+  {
+   "kind": "grass",
+   "px": 400,
+   "py": 900,
+   "size": 0.6,
+   "count": 6,
+   "spread": 3,
+   "note": "tufts at the near left edge"
+  },
+  {
+   "kind": "grass",
+   "px": 1880,
+   "py": 360,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "grass on the upper right ledge"
   }
  ],
  "paths": [],
  "density": [
   {
+   "px": 1200,
+   "py": 650,
+   "radius_px": 450,
+   "level": 2
+  },
+  {
+   "px": 1650,
+   "py": 630,
+   "radius_px": 250,
+   "level": 2
+  },
+  {
    "px": 400,
    "py": 450,
-   "radius_px": 300,
-   "level": 2
-  },
-  {
-   "px": 800,
-   "py": 500,
-   "radius_px": 200,
-   "level": 2
-  },
-  {
-   "px": 1700,
-   "py": 600,
    "radius_px": 250,
    "level": 2
   }

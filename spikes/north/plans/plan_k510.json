@@ -2,148 +2,139 @@
  "items": [
   {
    "kind": "outcrop",
-   "px": 1200,
-   "py": 120,
-   "size": 5,
-   "note": "HERO: snow-capped rocks on the bank top above the cliff face"
-  },
-  {
-   "kind": "grass",
-   "px": 1400,
-   "py": 100,
-   "size": 0.7,
-   "count": 12,
-   "spread": 4,
-   "note": "dry grass along the bank top"
-  },
-  {
-   "kind": "boulder",
-   "px": 1700,
-   "py": 60,
-   "size": 2.5,
-   "note": "boulder on the bank top"
-  },
-  {
-   "kind": "shrubs",
-   "px": 980,
-   "py": 140,
-   "size": 1.2,
-   "count": 3,
-   "spread": 3,
-   "note": "bushes on the bank lip"
-  },
-  {
-   "kind": "grass",
-   "px": 600,
-   "py": 260,
-   "size": 0.6,
-   "count": 8,
-   "spread": 3,
-   "note": "tufts on the snow overhang"
+   "px": 960,
+   "py": 660,
+   "size": 6,
+   "note": "HERO: big snow-capped rocks at the cliff foot, snow tops catch the light"
   },
   {
    "kind": "outcrop",
-   "px": 1520,
-   "py": 640,
-   "size": 5,
-   "edge": 1,
-   "note": "rocks at the cliff foot stepping into the shallows"
-  },
-  {
-   "kind": "boulder",
-   "px": 1000,
+   "px": 1600,
    "py": 670,
-   "size": 3,
-   "edge": 1,
-   "note": "big boulder at the water's edge under the cliff"
-  },
-  {
-   "kind": "scree",
-   "px": 1240,
-   "py": 680,
-   "size": 0.4,
-   "count": 14,
-   "spread": 5,
-   "edge": 1,
-   "note": "scree at the cliff foot, stops at the water"
+   "size": 5,
+   "note": "second rock group at the cliff foot right"
   },
   {
    "kind": "boulder",
-   "px": 580,
-   "py": 720,
+   "px": 1200,
+   "py": 780,
    "size": 2,
-   "edge": 1,
-   "note": "rock at the bridge pillar foot"
+   "note": "boulder on the frozen floor"
   },
   {
-   "kind": "scree",
-   "px": 640,
-   "py": 700,
-   "size": 0.3,
-   "count": 8,
-   "spread": 3,
-   "edge": 1,
-   "note": "small stones round the pillar foot"
+   "kind": "boulder",
+   "px": 760,
+   "py": 720,
+   "size": 2.5,
+   "note": "snow-capped boulder by the bridge pillar"
+  },
+  {
+   "kind": "log",
+   "px": 1400,
+   "py": 760,
+   "size": 8,
+   "aim_px": [
+    1760,
+    740
+   ],
+   "note": "fallen trunk on the floor along the wall, catches light"
+  },
+  {
+   "kind": "deadfall",
+   "px": 1760,
+   "py": 800,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "broken trunks right"
   },
   {
    "kind": "grass",
-   "px": 1760,
-   "py": 620,
+   "px": 1120,
+   "py": 690,
+   "size": 0.7,
+   "count": 12,
+   "spread": 3,
+   "note": "dry grass at the hero's foot"
+  },
+  {
+   "kind": "grass",
+   "px": 1800,
+   "py": 700,
    "size": 0.7,
    "count": 10,
    "spread": 3,
-   "note": "dry grass on the right snow shelf"
-  },
-  {
-   "kind": "boulder",
-   "px": 1840,
-   "py": 600,
-   "size": 1.5,
-   "note": "rock on the right shelf"
-  },
-  {
-   "kind": "juniper",
-   "px": 1680,
-   "py": 600,
-   "size": 1.2,
-   "note": "dark shrub on the shelf"
+   "note": "dry grass at the right rocks"
   },
   {
    "kind": "grass",
-   "px": 60,
-   "py": 960,
-   "size": 0.6,
-   "count": 6,
-   "spread": 2,
-   "note": "tufts on the left bank corner"
+   "px": 660,
+   "py": 700,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass at the pillar foot"
   },
   {
-   "kind": "fern",
-   "px": 1100,
-   "py": 150,
-   "size": 0.8,
-   "count": 6,
+   "kind": "scree",
+   "px": 1300,
+   "py": 690,
+   "size": 0.4,
+   "count": 14,
+   "spread": 5,
+   "note": "scree along the cliff foot"
+  },
+  {
+   "kind": "shrubs",
+   "px": 840,
+   "py": 680,
+   "size": 1.2,
+   "count": 3,
    "spread": 3,
-   "note": "golden ferns on the bank top by the hero rocks"
+   "note": "dry bushes at the cliff foot"
+  },
+  {
+   "kind": "drift",
+   "px": 1400,
+   "py": 680,
+   "size": 8,
+   "note": "snow drift banked against the wall"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1120,
+   "py": 120,
+   "size": 5,
+   "note": "rocks on the bank top"
+  },
+  {
+   "kind": "grass",
+   "px": 1500,
+   "py": 60,
+   "size": 0.7,
+   "count": 10,
+   "spread": 4,
+   "note": "grass on the bank top"
+  },
+  {
+   "kind": "boulder",
+   "px": 120,
+   "py": 920,
+   "size": 1.5,
+   "note": "rock in the left floor corner"
   }
  ],
  "paths": [],
  "density": [
   {
-   "px": 1300,
-   "py": 100,
-   "radius_px": 300,
-   "level": 2
-  },
-  {
    "px": 1250,
-   "py": 660,
-   "radius_px": 300,
+   "py": 700,
+   "radius_px": 400,
    "level": 2
   },
   {
-   "px": 1780,
-   "py": 610,
+   "px": 700,
+   "py": 710,
    "radius_px": 150,
    "level": 2
   }

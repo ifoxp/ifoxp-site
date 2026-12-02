@@ -1,0 +1,151 @@
+{
+ "items": [
+  {
+   "kind": "outcrop",
+   "px": 1240,
+   "py": 580,
+   "size": 5,
+   "note": "HERO: snow-capped outcrop at the right cliff foot"
+  },
+  {
+   "kind": "scree",
+   "px": 1400,
+   "py": 600,
+   "size": 0.4,
+   "count": 14,
+   "spread": 6,
+   "note": "boulder scree along the cliff foot"
+  },
+  {
+   "kind": "drift",
+   "px": 1560,
+   "py": 640,
+   "size": 10,
+   "note": "drift banked against the cliff"
+  },
+  {
+   "kind": "grass",
+   "px": 1120,
+   "py": 620,
+   "size": 0.7,
+   "count": 10,
+   "spread": 3,
+   "note": "grass at the cliff foot"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1800,
+   "py": 660,
+   "size": 4,
+   "note": "rocks on the bright right shelf"
+  },
+  {
+   "kind": "grass",
+   "px": 1700,
+   "py": 700,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "grass on the shelf"
+  },
+  {
+   "kind": "outcrop",
+   "px": 840,
+   "py": 660,
+   "size": 5,
+   "note": "rock group mid-floor, ice-glazed"
+  },
+  {
+   "kind": "boulder",
+   "px": 660,
+   "py": 710,
+   "size": 2,
+   "note": "boulder on the floor"
+  },
+  {
+   "kind": "deadfall",
+   "px": 1000,
+   "py": 760,
+   "size": 6,
+   "count": 2,
+   "spread": 6,
+   "note": "fallen trunks on the floor"
+  },
+  {
+   "kind": "larch",
+   "px": 200,
+   "py": 690,
+   "size": 14,
+   "note": "golden larch on the left rim"
+  },
+  {
+   "kind": "fir",
+   "px": 360,
+   "py": 690,
+   "size": 12,
+   "note": "fir on the left rim"
+  },
+  {
+   "kind": "grass",
+   "px": 300,
+   "py": 700,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "grass on the left rim"
+  },
+  {
+   "kind": "grass",
+   "px": 500,
+   "py": 860,
+   "size": 0.7,
+   "count": 8,
+   "spread": 3,
+   "note": "tufts along the left floor edge"
+  },
+  {
+   "kind": "boulder",
+   "px": 600,
+   "py": 920,
+   "size": 1.5,
+   "note": "rock lower left"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1520,
+   "py": 220,
+   "size": 5,
+   "note": "rocks on the right rim among the firs"
+  },
+  {
+   "kind": "scree",
+   "px": 1120,
+   "py": 660,
+   "size": 0.3,
+   "count": 10,
+   "spread": 4,
+   "note": "stones on the floor"
+  }
+ ],
+ "paths": [],
+ "density": [
+  {
+   "px": 1300,
+   "py": 620,
+   "radius_px": 350,
+   "level": 2
+  },
+  {
+   "px": 800,
+   "py": 700,
+   "radius_px": 300,
+   "level": 2
+  },
+  {
+   "px": 300,
+   "py": 700,
+   "radius_px": 200,
+   "level": 2
+  }
+ ]
+}
