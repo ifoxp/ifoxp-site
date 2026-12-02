@@ -81,7 +81,12 @@ export function initLife(filmEl) {
       const face = Math.cos(f.tilt), k = CRYSTALS[f.c][f.d];       // edge-on it thins to a line; flat to the eye it glints
       x.setTransform(1, 0, 0, 1, sx, sy); x.rotate(f.rot); x.scale(1, Math.max(.08, Math.abs(face)));
       x.globalAlpha = f.a * vis * (.55 + .45 * Math.abs(face)) * (1 + .6 * Math.max(0, face) ** 12);
-      x.drawImage(k, -f.s, -f.s, 2 * f.s, 2 * f.s); x.setTransform(1, 0, 0, 1, 0, 0);
+      x.drawImage(k, -f.s, -f.s, 2 * f.s, 2 * f.s);
+      if (f.d === 2) {                                       // the nearest flakes smear a little along their fall (1/50 s shutter): a faint trail,
+        x.setTransform(1, 0, 0, 1, sx, sy - f.v * .02); x.rotate(f.rot); x.scale(1, Math.max(.08, Math.abs(face)));   // never a streak (that reads as rain)
+        x.globalAlpha *= .35; x.drawImage(k, -f.s, -f.s, 2 * f.s, 2 * f.s);
+      }
+      x.setTransform(1, 0, 0, 1, 0, 0);
     }
   }
   // a snow crystal: six arms with side branches (dendrite) or a hexagonal plate with ribs, each one different; drawn
