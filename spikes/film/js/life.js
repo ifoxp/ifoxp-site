@@ -19,13 +19,16 @@ export function initLife(filmEl) {
   const mist = document.createElement('div'); mist.className = 'mist'; mist.setAttribute('aria-hidden', 'true');
   filmEl.querySelector('.scrim').before(mist, cv);
   const x = cv.getContext('2d', { alpha: true });
-  let W = 0, H = 0, flakes = [], raf = 0, last = 0, look = LOOK.summit, wind = 0;
+  let W = 0, H = 0, flakes = [], dust = [], raf = 0, last = 0, look = LOOK.summit, wind = 0;
   const CRYSTALS = Array.from({ length: 40 }, (_, i) => crystal(i));
   function size() {
     W = cv.width = filmEl.clientWidth; H = cv.height = filmEl.clientHeight;
     const n = Math.round(W * H / 9000 * look[0] * (tier === 2 ? .8 : 1));
     while (flakes.length < n) flakes.push(flake(true));
     flakes.length = n;
+    const m = Math.round(W * H / 700 * look[0] * (tier === 2 ? 1 : .5));   // the valley's snow: fine and far, all the way to the ridges
+    while (dust.length < m) dust.push(mote(true));
+    dust.length = m;
   }
   function flake(anywhere) {                                // three depths: near ones big, fast and soft; far ones fine and slow
     const z = Math.random(); const d = z < .15 ? 2 : z < .5 ? 1 : 0;
@@ -34,11 +37,23 @@ export function initLife(filmEl) {
       c: (Math.random() * CRYSTALS.length) | 0, s: [5, 10, 24][d] * (.7 + Math.random() * .7),   // its crystal and size (px)
       rot: Math.random() * 6.28, spin: (Math.random() - .5) * 2.4, tilt: Math.random() * 6.28, tumble: .8 + Math.random() * 2.2 };
   }
+  function mote(anywhere) {                                 // a flake 50-500 m off: under a pixel to two, slow on screen, half lost in the air
+    const far = Math.random();
+    return { x: Math.random() * W, y: anywhere ? Math.random() * H : -4, r: .35 + (1 - far) * .75, v: 5 + (1 - far) * 16,
+      a: .12 + (1 - far) * .38, ph: Math.random() * 6.28 };
+  }
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
     wind += (Math.sin(t / 3700) * 14 - wind) * dt;          // a slow gust
     x.clearRect(0, 0, W, H);
+    x.fillStyle = '#eef3fa';
+    for (const f of dust) {                                  // the far snow first: it is behind everything near
+      f.y += f.v * dt; f.x += (wind * .15 + Math.sin(t / 1300 + f.ph) * 1.5) * dt;
+      if (f.y > H + 4) Object.assign(f, mote(false));
+      if (f.x > W + 4) f.x -= W + 8; else if (f.x < -4) f.x += W + 8;
+      x.globalAlpha = f.a; x.fillRect(f.x, f.y, f.r * 2, f.r * 2);
+    }
     for (const f of flakes) {
       f.y += f.v * dt; f.x += (wind * (f.d + 1) * .5 + Math.sin(t / 900 + f.ph) * 6) * dt;
       if (f.y > H + 10) Object.assign(f, flake(false));
