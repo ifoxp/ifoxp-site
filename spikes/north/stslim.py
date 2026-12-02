@@ -19,7 +19,8 @@ def seen(o):
 def top(o):
     while o.parent is not None: o = o.parent
     return o
-gone = []
+bpy.context.view_layer.update()                                         # the dressing set matrix_basis only: matrix_world was stale (at the
+gone = []                                                               # origin) and every new piece read as out of view - the drafts lost them
 for o in sc.objects:
     if o.type in ('CAMERA', 'LIGHT') or o.get('kind') == 'ground' or o.name.startswith(('Grid', 'snowpatch')): continue
     if o.type == 'EMPTY' or max(o.dimensions) > 40.0: continue          # roots and the big shadow casters stay
