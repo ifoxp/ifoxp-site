@@ -188,7 +188,7 @@ for name, (p_, q_) in sc['shots'].items():
             if src_: src_.visible_camera = not vista_
         for o_ in sc.objects:
             if o_.name.startswith('ridge') and not o_.name.endswith('_cut'): o_.visible_camera = name in ('summit', 'house')   # the rings round the summit's eye: half cut by a pass's clip they stood as a slab in the sky
-    if RIG and not same: import cumulus; cumulus.show(sc, name not in SUN)
+    if RIG and not same: import cumulus; cumulus.show(sc, name not in SUN and look_ != 'k*')   # the flight under the summit: no cloud plane (from the valley it showed edge-on as a line across the sky, k600/k810)
     for o_ in (sc.objects if not same else ()):
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
         if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
