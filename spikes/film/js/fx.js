@@ -15,6 +15,11 @@ export function initFx() {
   let W = 0, H = 0, hx = -1e4, hy = -1e4, px = 0, py = 0, last = 0, raf = 0;
   const fall = [], embers = [], puffs = [], caps = new Map();        // caps: letter -> snow heights (px) in 3 px bins across its top
   function size() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  let boost = 1;                                            // the test button: snow x8, falling 3x faster; "clear" melts it all
+  const tb = document.createElement('div'); tb.className = 'snow-test';
+  tb.innerHTML = '<button type="button" data-b>сніг ×8</button><button type="button" data-c>очистити</button>'; document.body.append(tb);
+  tb.querySelector('[data-b]').onclick = (e) => { boost = boost === 1 ? 8 : 1; e.target.textContent = boost === 1 ? 'сніг ×8' : 'сніг: звичайно'; };
+  tb.querySelector('[data-c]').onclick = () => caps.clear();
   addEventListener('resize', size); size();
   addEventListener('pointermove', (e) => {
     const sp = Math.hypot(e.clientX - px, e.clientY - py); px = hx = e.clientX; py = hy = e.clientY;
@@ -59,11 +64,11 @@ export function initFx() {
     if (root.dataset.life === '0') return;
     const L = letters();
     // a few flakes fall over the titles and land on the letter under them
-    if (L.length && fall.length < 30 && Math.random() < dt * 10) { const a = L[(Math.random() * L.length) | 0];
+    if (L.length && fall.length < 30 * boost && Math.random() < dt * 10 * boost) { const a = L[(Math.random() * L.length) | 0];
       fall.push({ x: a.l + Math.random() * (a.r - a.l), y: a.top - 40 - Math.random() * 160, v: 20 + Math.random() * 18, r: .9 + Math.random() * 1.1 }); }
     x.fillStyle = '#f4f8fd';
     for (let i = fall.length - 1; i >= 0; i--) {
-      const f = fall[i]; f.y += f.v * dt; f.x += Math.sin(t / 700 + i) * 6 * dt;
+      const f = fall[i]; f.y += f.v * dt * (boost > 1 ? 3 : 1); f.x += Math.sin(t / 700 + i) * 6 * dt;
       if (Math.hypot(f.x - hx, f.y - hy) < 40) { puff(f.x, f.y); fall.splice(i, 1); continue; }
       const a = L.find((q) => { if (f.x < q.l || f.x >= q.r) return false; const tp = q.P.top[(f.x - q.l) | 0]; return !isNaN(tp) && f.y >= q.base + tp - 1 && f.y < q.base + tp + 4; });
       if (a && !a.burnt) { let c = caps.get(a.el); if (!c || c.length !== a.P.w) caps.set(a.el, c = new Float32Array(a.P.w));
