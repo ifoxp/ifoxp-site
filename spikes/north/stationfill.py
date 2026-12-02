@@ -60,6 +60,11 @@ def box(o):
     ms = [c for c in o.children_recursive if c.type == 'MESH' and not c.hide_render] or [o]
     return [c.matrix_world @ Vector(b) for c in ms for b in c.bound_box]
 PLACE = {'stones': 'site.stones', 'tower': 'site.tower', 'falls': 'site.falls', 'portal': 'site.portal', 'house': 'site.house'}
+FLIGHT_K = [int(f) for f in os.environ.get('FLIGHT_K', '').split(',') if f]   # flight frames dressed like stations: their camera from flight_cam.npz
+if FLIGHT_K:
+    fc_ = np.load(os.path.join(OUT, 'blockout', 'flight_cam.npz')); FL_LENS = float(os.environ.get('FL_LENS', sc.camera.data.lens if sc.camera else 20.0))
+    site['stations'] = [{'id': f'k{f}', 'pos': list(map(float, fc_['pos'][f])), 'quat': list(map(float, fc_['quat'][f])), 'lens': FL_LENS} for f in FLIGHT_K]
+    ONLY = set(st_['id'] for st_ in site['stations'])
 FOOT = {'stones': 0.0, 'tower': 14.0, 'falls': 0.0, 'portal': 3.0, 'house': 7.0}   # the place's own ground (nothing grows on it); the stones: an oval round each instead
 
 templates = {}
@@ -85,7 +90,15 @@ def build(kind):
     if kind == 'stump': return POOL.get('stump', 3, lambda sd: (lambda o, ps, sz: ([o, *ps], sz))(*props.stump(sd)))
     if kind == 'snag': return POOL.get('snag', 4, lambda sd: (lambda tp, H: ([tp[0], *tp[1]], H))(*trees_.SPECIES['snag'](sd % 99 + 1)))
     return POOL.get(kind, POOLN.get(kind, 4), lambda sd, k_=kind: (lambda o, ps, sz: ([o, *ps], sz))(*getattr(plants, k_)(sd)))
+ROUTE_K = None
+if FLIGHT_K:                                                            # the flight must not hit what we dress for it: a 5 m corridor round the
+    low_ = [p_ for p_ in fc_['pos'] if p_[2] - gz(p_[0], p_[1]) < 15.0]  # camera's path where it flies low (vistafill: firs in the lane turned frames black)
+    ROUTE_K = KDTree(len(low_))
+    for i_, p_ in enumerate(low_): ROUTE_K.insert((p_[0], p_[1], 0.0), i_)
+    ROUTE_K.balance()
+def in_lane(x, y, r=0.0): return ROUTE_K is not None and ROUTE_K.find((x, y, 0.0))[2] < 5.0 + r
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min'):
+    if in_lane(x, y, r): return
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead
@@ -94,7 +107,8 @@ def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min'):
     dress.settle(objs, x, y, rng.uniform(0, 2 * math.pi) if rz is None else rz, land, sink, scale, mode); out.extend(objs); taken.take(x, y, r)
 
 FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
-def far_put(kind, x, y, s, sink=.03): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
+def far_put(kind, x, y, s, sink=.03):
+    if not in_lane(x, y, s): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
 SIZED = ('boulder', 'log', 'stump')                                    # their scale is a size in m: divided by the variant's own size
 def instance_far(nvar=3):
     """The far cover as Geometry Nodes instances: a point cloud per (kind, variant), each point a whole plant from a
@@ -157,7 +171,7 @@ def station(st):
     def to_px(p):
         d = Vector(p) - CAM; z = d.dot(FWD)
         return None if z <= .1 else (WPX / 2 * (1 + d.dot(RT) / z / TX), HPX / 2 * (1 - d.dot(UP) / z / TY), z)
-    po = sc.objects.get(PLACE[k]); pts = box(po) if po else []
+    po = sc.objects.get(PLACE.get(k, '')); pts = box(po) if po else []
     pc = sum(pts, Vector()) / len(pts) if pts else CAM + FWD * 30
     px_ = [q for q in (to_px(p) for p in pts) if q]
     SUB = (min(q[0] for q in px_) - 30, max(q[0] for q in px_) + 30, min(q[1] for q in px_) - 30, max(q[1] for q in px_) + 10, min(q[2] for q in px_)) if px_ else None
@@ -168,7 +182,7 @@ def station(st):
         w = max(3.0, r / a[2] / TX * WPX / 2)
         x0, x1, y0, y1, d = SUB
         return a[2] < d and a[0] + w > x0 and a[0] - w < x1 and b[1] < y1 and a[1] > y0
-    def own(x, y): return FOOT[k] and math.hypot(x - pc.x, y - pc.y) < FOOT[k]
+    def own(x, y): return FOOT.get(k, 0) and math.hypot(x - pc.x, y - pc.y) < FOOT[k]
     # the bare ground in frame: a ray every STEP px, kept where the first hit is the ground and not too steep
     spots = []; pa = (2 * TX / WPX * STEP) ** 2
     cache = os.path.join(OUT, 'site', f'rays_{k}_{STEP}.npz'); key = np.array([*CAM, *Q, st['lens'], STEP], np.float64)   # the ray stage takes 8 min:
@@ -203,7 +217,7 @@ def station(st):
         """The owner (2026-11-30): detail everywhere in frame, but at different strengths - bare snow, sparse (v1),
         medium (v2), dense (v3) round the ruins - so the land stays a snowfield, not a meadow."""
         zv = zones(x, y); lv = 0 if abs(zv - .5) < .012 else 1 if zv < .47 else 2 if zv < .54 else 3   # bare snow only along thin winding strips (paths); the rest at least sparse
-        if math.hypot(x - pc.x, y - pc.y) < FOOT[k] + 12 + (14 if k == 'stones' else 0): lv = max(lv, 2)
+        if po and math.hypot(x - pc.x, y - pc.y) < FOOT.get(k, 0) + 12 + (14 if k == 'stones' else 0): lv = max(lv, 2)
         return lv
     def clear(x, y): return any(math.hypot(x - a_, y - b_) < r_ + (1.5 if h_ > 1.6 else 2.6) for a_, b_, r_, h_ in stones_)   # an oval of snow round every stone, wider round the small ones: all nine read
     LEVEL = (0.0, .8, 2.5, 5.0)                                         # tufts a m2 inside a patch, per level (v10's left read overgrown: the owner)
@@ -248,6 +262,7 @@ def station(st):
             if kd == 'boulder': put('boulder', xx, yy, .3, .05, target=rng.uniform(.12, .5))
             else: put(kd, xx, yy, .15, .01, rng.uniform(.7, 1.4) * (1.0 + dist / 30.0))
     def tree_at(x, y, H):
+        if in_lane(x, y, 2.0): return
         t = max(TPL, key=lambda t_: -abs(t_.dimensions.z - H)) if TPL else None
         if not t: return
         s2 = H / max(t.dimensions.z, 1.0); o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .45)
@@ -368,7 +383,7 @@ def station(st):
         m_ = plants.mound(f'stonedrift{j}', SEED + j, r_ + rng.uniform(.4, .6), rng.uniform(.22, .35) * min(1.0, h_ / 2), res=.05)   # reads at 30 m (v10's were lost), lower than v7's dunes
         dress.settle([m_], a_, b_, rng.uniform(0, 6.283), land, .02); out.append(m_)
     # the place sits in the land: cover and rocks in a ring just outside its footprint, on the camera's side
-    if FOOT[k]:
+    if FOOT.get(k, 0):
         for j in range(140):
             a_ = rng.uniform(0, 6.283); r_ = FOOT[k] + abs(rng.normal(0, 2.2)) - .8
             x, y = pc.x + r_ * math.cos(a_), pc.y + r_ * math.sin(a_)
@@ -379,7 +394,7 @@ def station(st):
 
 floaters(); bury_cones([Vector(st['pos']) for st in site['stations'] if st['id'] != 'summit' and (not ONLY or st['id'] in ONLY)])
 for st in site['stations']:
-    if st['id'] == 'summit' or (ONLY and st['id'] not in ONLY) or st['id'] not in PLACE: continue
+    if st['id'] == 'summit' or (ONLY and st['id'] not in ONLY) or (st['id'] not in PLACE and not FLIGHT_K): continue
     tick(f"{st['id']} start"); station(st); tick(f"{st['id']} placed")
 instance_far(); tick('far instances')
 root = bpy.data.objects.new('site.stationfill', None); sc.collection.objects.link(root)
