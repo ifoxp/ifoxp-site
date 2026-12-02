@@ -1,22 +1,6 @@
 {
  "items": [
   {
-   "kind": "boulder",
-   "px": 360,
-   "py": 900,
-   "size": 1.5,
-   "note": "snow-capped boulder on the left of the near mound"
-  },
-  {
-   "kind": "deadfall",
-   "px": 600,
-   "py": 760,
-   "size": 6,
-   "count": 2,
-   "spread": 6,
-   "note": "fallen trunks across the mound, in front of the crest"
-  },
-  {
    "kind": "log",
    "px": 1300,
    "py": 680,
@@ -28,25 +12,11 @@
    "note": "long fallen trunk below the crest, catches the light"
   },
   {
-   "kind": "boulder",
-   "px": 1040,
-   "py": 720,
-   "size": 2,
-   "note": "snow-capped boulder below the crest"
-  },
-  {
    "kind": "outcrop",
    "px": 1600,
    "py": 600,
    "size": 4,
    "note": "mossy rock group at the feet of the right trunks"
-  },
-  {
-   "kind": "stump",
-   "px": 1440,
-   "py": 620,
-   "size": 0.9,
-   "note": "stump by the right trunks"
   },
   {
    "kind": "juniper",
@@ -79,29 +49,6 @@
    "note": "grey snag on the crest"
   },
   {
-   "kind": "boulder",
-   "px": 200,
-   "py": 940,
-   "size": 1.2,
-   "note": "low rock at the left edge"
-  },
-  {
-   "kind": "grass",
-   "px": 500,
-   "py": 840,
-   "size": 0.6,
-   "count": 6,
-   "spread": 2.5,
-   "note": "dry grass tufts"
-  },
-  {
-   "kind": "boulder",
-   "px": 1800,
-   "py": 680,
-   "size": 1.5,
-   "note": "snow-capped boulder on the right slope"
-  },
-  {
    "kind": "fern",
    "px": 1600,
    "py": 720,
@@ -118,20 +65,74 @@
    "note": "golden larch in the far clearing"
   },
   {
-   "kind": "stump",
-   "px": 260,
-   "py": 760,
-   "size": 0.8,
-   "note": "stump under the left trees"
+   "kind": "outcrop",
+   "px": 400,
+   "py": 880,
+   "size": 6,
+   "note": "HERO near-left: big snow-capped mossy outcrop on the mound, lower frame"
   },
   {
-   "kind": "deadfall",
-   "px": 320,
+   "kind": "outcrop",
+   "px": 1560,
    "py": 720,
+   "size": 7,
+   "note": "HERO right: big snow-capped outcrop below the right trunks"
+  },
+  {
+   "kind": "outcrop",
+   "px": 880,
+   "py": 840,
    "size": 5,
-   "count": 2,
-   "spread": 5,
-   "note": "fallen trunks under the left trees"
+   "note": "snow-capped outcrop mid-mound"
+  },
+  {
+   "kind": "log",
+   "px": 300,
+   "py": 720,
+   "size": 10,
+   "aim_px": [
+    700,
+    600
+   ],
+   "note": "long fallen trunk crossing the floor diagonally"
+  },
+  {
+   "kind": "log",
+   "px": 1180,
+   "py": 820,
+   "size": 9,
+   "aim_px": [
+    1500,
+    650
+   ],
+   "note": "second long trunk crossing diagonally"
+  },
+  {
+   "kind": "grass",
+   "px": 1300,
+   "py": 640,
+   "size": 0.8,
+   "count": 12,
+   "spread": 3,
+   "note": "dry grass on the lit crest (brightest snow in this frame)"
+  },
+  {
+   "kind": "grass",
+   "px": 1100,
+   "py": 600,
+   "size": 0.8,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the crest"
+  },
+  {
+   "kind": "scree",
+   "px": 480,
+   "py": 920,
+   "size": 0.4,
+   "count": 10,
+   "spread": 3,
+   "note": "stones at the near hero's foot"
   }
  ],
  "paths": [],

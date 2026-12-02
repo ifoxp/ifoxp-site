@@ -146,6 +146,38 @@
    "count": 8,
    "spread": 3,
    "note": "grass on the upper right ledge"
+  },
+  {
+   "kind": "boulder",
+   "px": 700,
+   "py": 760,
+   "size": 4,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1000,
+   "py": 900,
+   "size": 3,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1400,
+   "py": 760,
+   "size": 3.5,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1700,
+   "py": 1000,
+   "size": 3,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
   }
  ],
  "paths": [],

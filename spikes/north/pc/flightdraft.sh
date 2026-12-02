@@ -18,7 +18,7 @@ if [ "$1" = dress ]; then
 fi
 SCENE=${SCENE:-stage5_slim}; [ -z "$SCENE_SET" ] && [ -f out/s5/stage5_dressed.blend ] && SCENE=stage5_dressed
 if [ "$1" = draft ] || [ "$1" = rebuild ] || [ "$1" = dress ]; then
-  F=$(seq -s, 0 30 870),899; K=$(echo $F | sed 's/\([0-9]*\)/k\1/g')
+  F=${FRAMES:-$(seq -s, 0 30 870),899}; K=$(echo $F | sed 's/\([0-9]*\)/k\1/g')   # FRAMES=180,210,...: only those (a targeted round)
   FLIGHT_CAM=1 ROUTE_FRAMES=$F PERF=tex2k,adaptive,nomb,cull PROFILE=1 SKY=kloppenheim_06_puresky_4k GRADE_NOGLOW=1 CLEAN_SKY=.85 SKY_SOFT=0 RANGE_PULL=.45 RANGE_LOW=.28 RIDGE_K=.6 SUN_AZ=8 SAMPLES=16 RES=960x540 VISTA=-150.1,34.0,70,24,-9 SUMMIT_LENS=20 SUMMIT_PITCH=0 CLEAR_TO=-118.5,316.5,39.5 ~/ff/blw -b out/s5/$SCENE.blend -P ranges.py -P routeshots.py -P clearline.py -P lenshide.py -P light.py -- film $K < /dev/null >> $LOG 2>&1
   D="/mnt/g/Claude/кадри/Проліт"; n=1; while [ -e "$D/чернетка_v$n" ]; do n=$((n+1)); done; mkdir -p "$D/чернетка_v$n"
   for k in $(echo $K | tr , ' '); do [ -f out/light/film_$k.png ] && cp out/light/film_$k.png "$D/чернетка_v$n/кадр_$(printf %03d ${k#k}).png"; done

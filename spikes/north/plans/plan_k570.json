@@ -150,6 +150,38 @@
    "count": 8,
    "spread": 3,
    "note": "reeds along the water edge left"
+  },
+  {
+   "kind": "boulder",
+   "px": 300,
+   "py": 640,
+   "size": 4,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 700,
+   "py": 900,
+   "size": 3,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1100,
+   "py": 960,
+   "size": 3.5,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
+  },
+  {
+   "kind": "boulder",
+   "px": 1400,
+   "py": 860,
+   "size": 4,
+   "edge": 1,
+   "note": "big snow-capped rock standing in the river, breaks the white floor"
   }
  ],
  "paths": [],

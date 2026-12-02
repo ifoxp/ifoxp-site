@@ -1,22 +1,6 @@
 {
  "items": [
   {
-   "kind": "deadfall",
-   "px": 500,
-   "py": 760,
-   "size": 6,
-   "count": 2,
-   "spread": 6,
-   "note": "crossed fallen trunks between the left trunks"
-  },
-  {
-   "kind": "boulder",
-   "px": 1120,
-   "py": 740,
-   "size": 2,
-   "note": "snow-capped boulder in the gap ahead"
-  },
-  {
    "kind": "outcrop",
    "px": 1700,
    "py": 840,
@@ -86,45 +70,81 @@
    "note": "grey snag in the gap"
   },
   {
-   "kind": "log",
-   "px": 960,
-   "py": 880,
-   "size": 6,
-   "aim_px": [
-    1240,
-    860
-   ],
-   "note": "fallen trunk on the floor"
-  },
-  {
-   "kind": "boulder",
-   "px": 120,
-   "py": 840,
-   "size": 1.5,
-   "note": "boulder at the left edge"
-  },
-  {
-   "kind": "boulder",
-   "px": 400,
-   "py": 940,
-   "size": 1,
-   "note": "small snow-capped rock"
-  },
-  {
-   "kind": "grass",
-   "px": 1280,
-   "py": 800,
-   "size": 0.6,
-   "count": 6,
-   "spread": 2.5,
-   "note": "sparse dry tufts"
-  },
-  {
    "kind": "larch",
    "px": 1120,
    "py": 680,
    "size": 12,
    "note": "golden larch in the gap ahead"
+  },
+  {
+   "kind": "outcrop",
+   "px": 460,
+   "py": 860,
+   "size": 6,
+   "note": "HERO left: big snow-capped outcrop in front of the left trunks"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1740,
+   "py": 940,
+   "size": 5,
+   "note": "HERO right: snow-capped outcrop in the sunlit patch"
+  },
+  {
+   "kind": "outcrop",
+   "px": 1200,
+   "py": 900,
+   "size": 5,
+   "note": "snow-capped outcrop on the near floor"
+  },
+  {
+   "kind": "log",
+   "px": 500,
+   "py": 820,
+   "size": 10,
+   "aim_px": [
+    860,
+    740
+   ],
+   "note": "long fallen trunk crossing the floor diagonally"
+  },
+  {
+   "kind": "log",
+   "px": 1300,
+   "py": 880,
+   "size": 9,
+   "aim_px": [
+    1600,
+    780
+   ],
+   "note": "second long trunk diagonally toward the right trunks"
+  },
+  {
+   "kind": "grass",
+   "px": 1500,
+   "py": 1000,
+   "size": 0.8,
+   "count": 12,
+   "spread": 3,
+   "note": "dry grass on the sunlit snow"
+  },
+  {
+   "kind": "grass",
+   "px": 1840,
+   "py": 990,
+   "size": 0.8,
+   "count": 10,
+   "spread": 3,
+   "note": "dry grass on the sunlit snow right"
+  },
+  {
+   "kind": "deadfall",
+   "px": 300,
+   "py": 760,
+   "size": 7,
+   "count": 2,
+   "spread": 7,
+   "note": "crossed trunks under the left trees"
   }
  ],
  "paths": [],
