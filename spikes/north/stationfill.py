@@ -121,7 +121,11 @@ def in_lane(x, y, r=0.0, top=None):
 LANE = {}                                                               # kind -> pieces the lane turned away (printed per station)
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
     h_ = .8 if kind == 'log' else .25 * scale if kind == 'twig' else (target or 1.0 * scale) * .9   # a log's target is its length, a twig lies too (every planned log read as a 9 m post and the lane dropped it)
-    if in_lane(x, y, r, gz(x, y) + h_): LANE[kind] = LANE.get(kind, 0) + 1; return
+    if in_lane(x, y, r, gz(x, y) + h_):
+        if kind in ('boulder', 'log', 'stump', 'snag', 'juniper', 'sapling') or target or in_lane(x, y, r, gz(x, y) + h_ * .45):
+            LANE[kind] = LANE.get(kind, 0) + 1; return
+        scale *= .45                                                    # low cover under the camera's path: a smaller tuft, not none (k180: the camera
+                                                                        # skims 1.2 m over the hero pad - every tuft there was turned away, the floor read bare)
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead

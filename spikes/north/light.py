@@ -128,6 +128,8 @@ T('presets defined'); PRESETS[PRESET](sc); T(f'preset {PRESET} done')
 for o_ in (sc.objects if os.environ.get('HIDE') else ()):           # tests: HIDE=fog_low,river_mist hides those (by name prefix)
     if o_.name.startswith(tuple(os.environ['HIDE'].split(','))): o_.hide_render = True
 cam.rotation_mode = 'QUATERNION'
+PASS_DIR = None
+if os.environ.get('PASSES'): import passes; PASS_DIR = passes.setup(sc)   # depth, emission, object index for the site (final stills and hops)
 if os.environ.get('PROFILE'):                                       # where a frame's time goes: each change of Blender's render status, timed
     _pf = {'k': None, 't0': time.time()}
     def _stats(st):
@@ -192,14 +194,18 @@ if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}
 SHOT_WHITE = sc['shot_white'].to_dict() if 'shot_white' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
 T('render settings done (perf, culling)')
+HOPMIX = sc['hop_mix'].to_dict() if 'hop_mix' in sc else {}          # hopshots.py: {shot: [from, to, t]} - the look blended along a hop
+def _want(n_): return not ONLY or n_ in ONLY or any(o_.endswith('*') and n_.startswith(o_[:-1]) for o_ in ONLY)   # H.stones-tower.* : a whole hop
 for name, (p_, q_) in sc['shots'].items():
-    if ONLY and name not in ONLY: continue
+    if not _want(name): continue
     T(f'shot {name}: prep starts')
     shot_name = name                                                # the flight's frames after the flash cut are the summit view settling: they take its look
     if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
-    RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(name, RIG['lens'])
+    hop_ = HOPMIX.get(shot_name)
+    if hop_: name = hop_[0] if hop_[2] < .5 else hop_[1]             # a hop frame: what shows and hides from the nearer station; its numbers blended below
+    RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(shot_name, LENS.get(name, RIG['lens']))   # a hop frame's own blended lens (hopshots.py)
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(shot_name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
-    look_ = 'k*' if name[:1] == 'k' and name[1:].isdigit() else name   # the flight's frames share one look: set it once, not before every frame (each set re-synced Cycles: 5-15 s of idle GPU a frame)
+    look_ = 'k*' if name[:1] == 'k' and name[1:].isdigit() else shot_name if hop_ else name   # the flight's frames share one look: set it once, not before every frame (each set re-synced Cycles: 5-15 s of idle GPU a frame)
     same = RIG.get('look') == look_; RIG['look'] = look_
     if RIG:                                                        # the sun of this chapter: low in frame at the vistas, high and raking in the passes
         saz, sel = tuple(map(float, os.environ['SUN_OVR'].split(','))) if os.environ.get('SUN_OVR') else SUN.get(name, VSUN.get(name, (RIG['az'], RIG['el'])))   # SUN_OVR='az,el': try a sun on every shot
@@ -243,13 +249,28 @@ for name, (p_, q_) in sc['shots'].items():
         if RIG.get('fogk') != fk_: RIG['fogk'] = fk_; atmos.fog_mul(FOG.get(name, 1.0) * fk_, HAZEK.get(name, 1.0))
     elif RIG: RIG['fogk'] = None
     if RIG and not same: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
+    if hop_ and RIG:                                                # the hop's light: every number from one station's to the next's (no jump at mid-hop)
+        a_, b_, t_ = hop_
+        def mix_(D, dflt):
+            va, vb = D.get(a_, dflt), D.get(b_, dflt)
+            return va + (vb - va) * t_ if isinstance(va, (int, float)) else tuple(x + (y - x) * t_ for x, y in zip(va, vb))
+        def sun_(k_): return SUN.get(k_, VSUN.get(k_, (RIG['az'], RIG['el'])))
+        sa_, sb_ = sun_(a_), sun_(b_); daz = (sb_[0] - sa_[0] + 180) % 360 - 180
+        saz, sel = sa_[0] + daz * t_, sa_[1] + (sb_[1] - sa_[1]) * t_; atmos.move_sun(sc, saz, sel)
+        atmos.beams(sc, cam, saz, sel if name not in SUN and not os.environ.get('NOBEAMS') else -90)
+        sc.view_settings.exposure = mix_(EXPO, RIG['expo0']) + float(os.environ.get('EXPO_SHIFT', 0))
+        so_ = bpy.data.objects.get('sun'); so_.data.energy = RIG['energy'] * mix_(SUNK, 1.0); so_.data.color = mix_(SUNRGB, tuple(atmos.SUN_COLOR))
+        atmos.set_fill(mix_(FILLRGB, tuple(atmos.FILL_TINT))); bg_.inputs['Strength'].default_value = RIG['sky'] * mix_(SKYK, 1.0)
+        atmos.fog_mul(mix_(FOG, 1.0), mix_(HAZEK, 1.0)); atmos.dfog(sc, mix_(DFOG, 0.0), *mix_(DRANGE, (40.0, 200.0)))
     T(f'shot {name}: fog rules done')
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
         cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away
     T(f'shot {name}: focus done, render starts')
     sc.render.filepath = os.path.join(OUT, f'{PRESET}_{shot_name}.png'); t0 = time.time()
-    if not os.environ.get('MEASURE_ONLY'): bpy.ops.render.render(write_still=True)
+    if not os.environ.get('MEASURE_ONLY'):
+        bpy.ops.render.render(write_still=True)
+        if PASS_DIR: passes.save(sc, os.path.join(PASS_DIR, f'{PRESET}_{shot_name}.exr'))
     dt = time.time() - t0; print('LIGHT', PRESET, shot_name, round(dt, 1), 's', flush=True)
     if CHECK: BAD += measure(sc.render.filepath, shot_name, dt)
 if CHECK: print('ATMOS OK' if not BAD else '\n'.join('ATMOS FAIL ' + b for b in BAD), flush=True)
