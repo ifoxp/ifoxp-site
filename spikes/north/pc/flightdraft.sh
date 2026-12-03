@@ -14,12 +14,12 @@ if [ "$1" = rebuild ]; then
 fi
 if [ "$1" = dress ]; then
   KEYS=$(ls out/site/plan_k*.json | sed 's/.*plan_k\([0-9]*\).json/\1/' | sort -n | paste -sd,)
-  SAVE_ST=1 SFILL_SAVE=stage5_dressed ONLY=stones,tower,falls,portal,house FLIGHT_K=$KEYS PLAN=G:/Claude/ff/out/site/plan_{k}.json AGE=1.5 PROFILE=1 ~/ff/blw -b out/s5/stage5_slim.blend -P banksnow.py -P stationfill.py -P agebridge.py < /dev/null >> $LOG 2>&1
+  SAVE_ST=1 SFILL_SAVE=stage5_dressed ONLY=stones,tower,falls,portal,house FLIGHT_K=$KEYS PLAN=G:/Claude/ff/out/site/plan_{k}.json AGE=1.5 PROFILE=1 ~/ff/blw -b out/s5/stage5_slim.blend -P banksnow.py -P stationfill.py -P agebridge.py -P slim.py -- heavy=60000 target=30000 save=stage5_dressed < /dev/null >> $LOG 2>&1   # slim: the dressed world light enough for the GPU (2026-12-03)
 fi
 SCENE=${SCENE:-stage5_slim}; [ -z "$SCENE_SET" ] && [ -f out/s5/stage5_dressed.blend ] && SCENE=stage5_dressed
 if [ "$1" = draft ] || [ "$1" = rebuild ] || [ "$1" = dress ]; then
   F=${FRAMES:-$(seq -s, 0 30 870),899}; K=$(echo $F | sed 's/\([0-9]*\)/k\1/g')   # FRAMES=180,210,...: only those (a targeted round)
-  FLIGHT_CAM=1 ROUTE_FRAMES=$F PERF=tex2k,adaptive,nomb,cull PROFILE=1 SKY=kloppenheim_06_puresky_4k GRADE_NOGLOW=1 CLEAN_SKY=.85 SKY_SOFT=0 RANGE_PULL=.45 RANGE_LOW=.28 RIDGE_K=.6 SUN_AZ=8 SAMPLES=16 RES=960x540 VISTA=-150.1,34.0,70,24,-9 SUMMIT_LENS=20 SUMMIT_PITCH=0 CLEAR_TO=-118.5,316.5,39.5 ~/ff/blw -b out/s5/$SCENE.blend -P ranges.py -P routeshots.py -P clearline.py -P lenshide.py -P light.py -- film $K < /dev/null >> $LOG 2>&1
+  FLIGHT_CAM=1 ROUTE_FRAMES=$F PERF=tex2k,adaptive,nomb,cull,cullwide,nolamp,sub3 PROFILE=1 SKY=kloppenheim_06_puresky_4k GRADE_NOGLOW=1 CLEAN_SKY=.85 SKY_SOFT=0 RANGE_PULL=.45 RANGE_LOW=.28 RIDGE_K=.6 SUN_AZ=8 SAMPLES=16 RES=960x540 VISTA=-150.1,34.0,70,24,-9 SUMMIT_LENS=20 SUMMIT_PITCH=0 CLEAR_TO=-118.5,316.5,39.5 ~/ff/blw -b out/s5/$SCENE.blend -P ranges.py -P routeshots.py -P clearline.py -P lenshide.py -P light.py -- film $K < /dev/null >> $LOG 2>&1
   D="/mnt/g/Claude/кадри/Проліт"; n=1; while [ -e "$D/чернетка_v$n" ]; do n=$((n+1)); done; mkdir -p "$D/чернетка_v$n"
   for k in $(echo $K | tr , ' '); do [ out/light/film_$k.png -nt out/site/.flight_t0 ] && cp out/light/film_$k.png "$D/чернетка_v$n/кадр_$(printf %03d ${k#k}).png"; done
   echo "FLIGHT saved $D/чернетка_v$n" | tee -a $LOG

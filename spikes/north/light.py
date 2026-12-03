@@ -6,6 +6,9 @@
 #   env: SAMPLES (24), HALF=1 (960 x 432 for rounds), SUN_AZ / SUN_EL (degrees: azimuth from +y towards +x, elevation)
 import bpy, sys, os, time, math
 T_START = time.time()
+def T(label):                                                         # PROFILE: where the minutes before a render go (the clock, and since light.py began)
+    if os.environ.get('PROFILE'): print(f'TIME {time.strftime("%H:%M:%S")} {time.time() - T_START:6.1f} s  {label}', flush=True)
+T('light.py starts (the blend read, ranges, routeshots, clearline, lenshide before this)')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector, Quaternion
 import atmos, lib
@@ -108,20 +111,20 @@ SUNRGB = {k: (1.0, .91, .78) for k in ('f120', 'f430', 'f600') + STATIONS5}     
 FILLRGB = {k: (.66, .8, 1.12) for k in ('f120', 'f430', 'f600') + STATIONS5}      # and a clearly blue sky in their shade       # per chapter; the vistas keep the rig's sun (-28 / 11, in frame)   # per shot; in the film this becomes a curve keyed along the scroll
 def film(sc):
     """The film's rig (atmos.py), deep focus for the zone's vistas."""
-    RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0
+    RIG.update(atmos.apply(sc, cam)); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 11.0; T('film: atmos.apply')
     wood = [Vector(sc['shots'][k][0]) for k in ('f120', 'house') if k in sc['shots']]   # the wood the film flies through
-    atmos.shafts(sc, wood); atmos.snow(sc)
-    import backdrop; RIG['clip'] = cam.data.clip_end; RIG['ridges'] = bool(backdrop.ridges(sc, (RIG['az'], RIG['el'])))
+    atmos.shafts(sc, wood); T('film: shafts'); atmos.snow(sc); T('film: snow')
+    import backdrop; RIG['clip'] = cam.data.clip_end; RIG['ridges'] = bool(backdrop.ridges(sc, (RIG['az'], RIG['el']))); T('film: ridges')
     if not os.environ.get('NOTUBE'): atmos.tube_sleeves(sc)        # the gorge's stepped fog boxes as one tube
-    atmos.bank_lips(sc)                                              # snow on the river banks' bare top rims (a thin dark line along the gorge)
+    atmos.bank_lips(sc); T('film: tubes, bank lips')                 # snow on the river banks' bare top rims (a thin dark line along the gorge)
     if os.environ.get('SOFT_FOG'): atmos.soft_box(sc)             # off: a textured density makes the fog heterogeneous, every frame +20 s
-    atmos.rim(sc, RIG['az'], RIG['el']); atmos.conifers(sc)                    # gold on the backlit crests; teal-green, not black, in the spruces   # the ranges behind the ranges, lighter and bluer
+    atmos.rim(sc, RIG['az'], RIG['el']); atmos.conifers(sc); T('film: rim, conifers')                    # gold on the backlit crests; teal-green, not black, in the spruces   # the ranges behind the ranges, lighter and bluer
 
 FILM_ENV = {'SKY': 'kloppenheim_06_puresky', 'SKY_SUN': '1', 'SKY_EL': '12', 'SKY_STRENGTH': '.385', 'SUMMIT_PITCH': '3'}   # the owner's sky (2026-11-27): its own sun behind a cloud, rays
 if PRESET == 'film':
     for k_, v_ in FILM_ENV.items(): os.environ.setdefault(k_, v_)
 PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
-PRESETS[PRESET](sc)
+T('presets defined'); PRESETS[PRESET](sc); T(f'preset {PRESET} done')
 for o_ in (sc.objects if os.environ.get('HIDE') else ()):           # tests: HIDE=fog_low,river_mist hides those (by name prefix)
     if o_.name.startswith(tuple(os.environ['HIDE'].split(','))): o_.hide_render = True
 cam.rotation_mode = 'QUATERNION'
@@ -139,6 +142,12 @@ sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising 
 PERF = set(filter(None, os.environ.get('PERF', '').split(',')))        # render economy, measured on flight frames (the owner: as good, much faster)
 if 'tex2k' in PERF: sc.render.use_simplify = True; sc.cycles.texture_limit_render = '2048'   # image textures at most 2k in the render: the scans' 4-8k ate the VRAM
 if 'tex1k' in PERF: sc.render.use_simplify = True; sc.cycles.texture_limit_render = '1024'
+if 'nolamp' in PERF:                                                   # a glow seen, never sampled as a lamp (atmos.no_light): the ground's, the water's and
+    LAMPS = ('coal', 'char', 'spark', 'flame', 'fire', 'sign', 'glyph', 'line', 'portal')   # the runes' emission made the light tree 1 009 425 emitters
+    nl_ = [m.name for m in bpy.data.materials if m.node_tree and not m.name.lower().startswith(LAMPS)   # (Cycles' log, k570) - every frame sampled them all;
+           and any(n.type == 'EMISSION' or (n.type == 'BSDF_PRINCIPLED' and (n.inputs['Emission Strength'].links or n.inputs['Emission Strength'].default_value > 0)) for n in m.node_tree.nodes)]
+    for n_ in nl_: atmos.no_light(bpy.data.materials[n_])           # the fires, sparks, signs and glyphs still light their corners
+    print('PERF nolamp', len(nl_), nl_[:12], flush=True)
 if PERF & {'nofill', 'nofar'}:                                         # profiling the dressed world: stationfill's pieces (nofill) / only its instanced far cover (nofar)
     def _fill(o_):
         while o_ is not None:
@@ -149,6 +158,9 @@ if PERF & {'nofill', 'nofar'}:                                         # profili
     for o_ in sc.objects:
         if o_.name.startswith('sfill.far.') or ('nofill' in PERF and _fill(o_)): o_.hide_render = True; n_ += 1
     print('PERF hid', n_, 'fill objects', flush=True)
+if 'sub3' in PERF:                                                     # post.v11's subdivision at 4 levels: 7 k -> 1.86 M triangles; 3 is as smooth on screen
+    for o_ in sc.objects:
+        for m_ in (m_ for m_ in getattr(o_, 'modifiers', []) if m_.type == 'SUBSURF' and m_.render_levels > 3): m_.render_levels = 3; print('PERF sub3', o_.name, flush=True)
 if 'adaptive' in PERF: sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = float(os.environ.get('ADAPT', .02))
 if 'scramble' in PERF: sc.cycles.auto_scrambling_distance = True       # neighbouring pixels share random numbers: coherent rays, a GPU works them faster
 if 'volstep' in PERF: sc.cycles.volume_step_rate = float(os.environ.get('VOLSTEP', 4.0))   # longer ray-march steps through the soft fog
@@ -156,12 +168,18 @@ if 'nomb' in PERF: sc.render.use_motion_blur = False                    # a stil
 if 'cull' in PERF:                                                     # small scatter outside the view is not built at all (its shadow off-frame never shows)
     def _in_site(o_):                                                  # a building's own pieces stay (their shadows and the stations' stills)
         while o_ is not None:
-            if o_.name.startswith('site.') and o_.name not in ('site.fill', 'site.river', 'site.rapids'): return True
+            if o_.name.startswith('site.') and o_.name not in ('site.fill', 'site.river', 'site.rapids') + WIDE: return True
             o_ = o_.parent
         return False
-    sc.cycles.use_camera_cull = True; sc.cycles.camera_cull_margin = .15; sc.cycles.use_distance_cull = True; sc.cycles.distance_cull_margin = 40.0; n_ = 0
+    WIDE = ('site.broken', 'site.stationfill') if 'cullwide' in PERF else ()   # cullwide: the broken wood and the dressing at any size - 12 + 6 M unique
+    def _wide(o_):                                                     # triangles, all of them built for every frame (k570 sees none of the broken wood)
+        while o_ is not None:
+            if o_.name in WIDE: return True
+            o_ = o_.parent
+        return False
+    sc.cycles.use_camera_cull = True; sc.cycles.camera_cull_margin = .15; sc.cycles.use_distance_cull = True; sc.cycles.distance_cull_margin = 60.0 if WIDE else 40.0; n_ = 0
     for o_ in sc.objects:
-        if o_.type in ('MESH', 'CURVE') and not o_.hide_render and max(o_.dimensions) < 6.0 and not _in_site(o_):
+        if o_.type in ('MESH', 'CURVE') and not o_.hide_render and (max(o_.dimensions) < 6.0 or _wide(o_)) and not _in_site(o_):
             o_.cycles.use_camera_cull = True; o_.cycles.use_distance_cull = True; n_ += 1
     print('PERF culling', n_, 'small pieces', flush=True)
 if os.environ.get('MEMLOG'):                                           # Cycles' own memory figures, every MEMLOG seconds while it renders
@@ -173,8 +191,10 @@ if os.environ.get('RES'): sc.render.resolution_x, sc.render.resolution_y = map(i
 if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}
 SHOT_WHITE = sc['shot_white'].to_dict() if 'shot_white' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
+T('render settings done (perf, culling)')
 for name, (p_, q_) in sc['shots'].items():
     if ONLY and name not in ONLY: continue
+    T(f'shot {name}: prep starts')
     shot_name = name                                                # the flight's frames after the flash cut are the summit view settling: they take its look
     if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
     RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(name, RIG['lens'])
@@ -208,7 +228,7 @@ for name, (p_, q_) in sc['shots'].items():
         if o_.name.startswith('shafts'): o_.hide_render = name == 'summit'     # the wood's sun shafts read from the summit as a glowing blot (the owner)
         if o_.name.startswith('fog_lakes'): o_.hide_render = name == 'summit'  # its box's edge passes 20-40 m from the summit's lens: a pale wedge and a dark wisp in the corner
     if RIG and not same: sc.cycles.volume_bounces = VOLB.get(name, 0); sc.cycles.max_bounces = 8 + sc.cycles.volume_bounces            # clouds only at the vistas (the passes see no sky)
-    atmos.tube_fade(cam.location)                                  # the gorge's fog sleeves thin as the lens nears their tops (edge-on, a line across the frame)
+    T(f'shot {name}: look set'); atmos.tube_fade(cam.location)                                  # the gorge's fog sleeves thin as the lens nears their tops (edge-on, a line across the frame)
     if look_ == 'k*':                                              # a fog box whose face passes within 8 m of the lens shows that face edge-on as
         for o_ in sc.objects:                                         # a dark line across the sky (k600, k810): such a box sits this frame out
             if o_.type != 'MESH' or not o_.name.startswith(('fog_low', 'fog_mid', 'river_mist', 'fog_lakes')) or o_.name.startswith(tuple(filter(None, os.environ.get('HIDE', '').split(',')))) and os.environ.get('HIDE'): continue
@@ -223,9 +243,11 @@ for name, (p_, q_) in sc['shots'].items():
         if RIG.get('fogk') != fk_: RIG['fogk'] = fk_; atmos.fog_mul(FOG.get(name, 1.0) * fk_, HAZEK.get(name, 1.0))
     elif RIG: RIG['fogk'] = None
     if RIG and not same: atmos.fog_mul(FOG.get(name, 1.0), HAZEK.get(name, 1.0)); atmos.dfog(sc, float(os.environ.get('DFOG', DFOG.get(name, 0.0))), *DRANGE.get(name, (40.0, 200.0)))                      # thick in the passes, light on the vistas
+    T(f'shot {name}: fog rules done')
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))
         cam.data.dof.focus_distance = max((loc_ - cam.location).length, 15.0) if hit else 1000.0   # never on a post a step away
+    T(f'shot {name}: focus done, render starts')
     sc.render.filepath = os.path.join(OUT, f'{PRESET}_{shot_name}.png'); t0 = time.time()
     if not os.environ.get('MEASURE_ONLY'): bpy.ops.render.render(write_still=True)
     dt = time.time() - t0; print('LIGHT', PRESET, shot_name, round(dt, 1), 's', flush=True)

@@ -49,7 +49,7 @@ def sky(sc, name, az, strength=.55):
     root = os.environ.get('FF_ROOT', os.path.expanduser('~/ff'))
     w = sc.world or bpy.data.worlds.new('world'); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
     out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); env = N('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(next(f for f in (os.path.join(root, 'hdri', f'{name}{x}') for x in ('.hdr', '.exr')) if os.path.exists(f)))
-    W_, H_ = env.image.size; px = np.array(env.image.pixels[:], np.float32).reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)
+    W_, H_ = env.image.size; px = np.empty(W_ * H_ * 4, np.float32); env.image.pixels.foreach_get(px); px = px.reshape(H_, W_, 4); lum = px[..., :3].sum(-1); vy, ux = np.unravel_index(lum.argmax(), lum.shape)   # foreach_get: pixels[:] on the 4k photo was ~35 s of every run's setup
     a_img = -((ux + .5) / W_ - .5) * 2 * math.pi; e_img = ((vy + .5) / H_ - .5) * math.pi
     SKYSUN.update(a=a_img, e=e_img); rot, e_img = sky_rot(az)
     tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.label = 'skymap'; mp.inputs['Rotation'].default_value = rot
@@ -383,11 +383,14 @@ def banks(sc, n=None, y_edge=1450.0, x_span=(-1350.0, 1350.0), seed=7):
     cl = N('ShaderNodeMath'); cl.operation = 'MAXIMUM'; L(sub.outputs[0], cl.inputs[0]); cl.inputs[1].default_value = 0.0
     dm = N('ShaderNodeMath'); dm.operation = 'MULTIPLY'; L(cl.outputs[0], dm.inputs[0]); dm.inputs[1].default_value = dens; fog_track(dm.inputs[1], dens)
     L(dm.outputs[0], vs.inputs['Density']); L(vs.outputs[0], out.inputs['Volume']); m.cycles.volume_step_rate = 2.0
+    import bmesh
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)   # one sphere shared by all: bpy.ops.mesh.primitive_uv_sphere_add
+    me = bpy.data.meshes.new('fog_bank'); bm.to_mesh(me); bm.free(); me.materials.append(m)        # updated the whole 56 000-object scene each call - 35 s of every run
     for i in range(n):
         x = x_span[0] + (x_span[1] - x_span[0]) * (i + rng.uniform(.1, .9)) / n
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0); o = bpy.context.active_object; o.name = f'bank{i}'
+        o = bpy.data.objects.new(f'bank{i}', me); sc.collection.objects.link(o)
         o.location = (x, y_edge + rng.uniform(-400, 250), 25 + rng.uniform(0, 20)); o.scale = (rng.uniform(300, 560), rng.uniform(220, 420), rng.uniform(55, 110))   # down on the plateau: its far half buried
-        o.rotation_euler = (0, 0, rng.uniform(-.4, .4)); o.data.materials.append(m); obs.append(o)
+        o.rotation_euler = (0, 0, rng.uniform(-.4, .4)); obs.append(o)
     return obs
 
 def mist(sc, k=1.0):
@@ -561,14 +564,18 @@ def apply(sc, cam=None, sun_az=None, sun_el=None, exposure=None):
     """The whole rig. sun_az / sun_el default to SUN_AZ / SUN_EL in the environment, else -28 / 11."""
     az = float(sun_az if sun_az is not None else os.environ.get('SUN_AZ', -28))   # over the house and the summit view
     el = float(sun_el if sun_el is not None else os.environ.get('SUN_EL', 11))    # low: long blue shadows (the stations sit high)
-    s = sun(sc, az, el)
+    import time; t_ = [time.time()]
+    def T(label):                                                      # PROFILE: which step of the rig takes the setup's 36 s
+        if os.environ.get('PROFILE'): print(f'TIME   atmos {label}: {time.time() - t_[0]:.1f} s', flush=True)
+        t_[0] = time.time()
+    s = sun(sc, az, el); T('sun')
     if os.environ.get('SKY'):
         e_img = sky(sc, os.environ['SKY'], az, float(os.environ.get('SKY_STRENGTH', .385)))
         if os.environ.get('SKY_SUN'): el = e_img; move_sun(sc, az, el)   # the lamp stands where the photo's sun is (SKY_TURN must stay 0)
-    sky_tint(sc)
+    T('sky'); sky_tint(sc); T('sky_tint')
     if not os.environ.get('SKY_SUN'): sun_disc(sc, az, el)                # with the photo's own sun kept, no second disc
-    cycles(sc); haze(sc, float(os.environ.get('HAZE_D0', 1e-4)), float(os.environ.get('HAZE_H', 800))); lakes(sc); banks(sc); mist(sc); ng = grade(sc)   # research: thick enough at the ranges' height (scale height 800 m; 2.5e-4 x 1.2 km milked everything)
-    depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1)))
+    cycles(sc); T('cycles'); haze(sc, float(os.environ.get('HAZE_D0', 1e-4)), float(os.environ.get('HAZE_H', 800))); T('haze'); lakes(sc); T('lakes'); banks(sc); T('banks'); mist(sc); T('mist'); ng = grade(sc); T('grade')   # research: thick enough at the ranges' height (scale height 800 m; 2.5e-4 x 1.2 km milked everything)
+    depth_fog(sc, ng, level=float(os.environ.get('DFOG_L', 1.1))); T('depth_fog')
     if os.environ.get('CLOUDS', '0') != '0': clouds(sc, az, el)        # after cycles(): the clouds need their volume bounces (off until the cloud stage passes)
     sc.view_settings.view_transform = 'AgX'
     for look in (os.environ.get('LOOK', 'AgX - High Contrast'), 'AgX - Medium High Contrast', 'Medium High Contrast'):   # Punchy darkened the sky into dusk

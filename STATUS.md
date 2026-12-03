@@ -948,3 +948,22 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   SPEED (the owner: "find what slows it"): dressed drafts 960x540 16 spp take 60-146 s a frame (the undressed world
   did Full HD 24 spp in 50-100 s) -> pc/perfvar.sh: k180 + k570 per variant base/novol/nofar/nofill/tex1k, time and
   VRAM peak -> out/perf/summary.txt (light.py PERF tokens nofill, nofar, tex1k added; blw passes NOTUBE).
+- SPEED + VRAM (2026-12-03, 10:00-11:00; the owner: "find what slows it, the scene must fit the card"):
+  measured with pc/perfvar.sh (variants, VRAM trace every 2 s) + Cycles' own stats (`-- film kNNN --cycles-print-stats`
+  goes AFTER `--`; CYARGS= in perfvar). Found: (1) the scene did not fit (Cycles 12.4 GB, 11.5-11.7 of 12 GB on the
+  card, times jumping 2-8x run to run); (2) 1 009 425 emitters in the light tree - the ground's, the water's and the
+  runes' glow sampled as lamps; (3) the broken wood (1276 unique pieces, 12 M tris) and stationfill (5.8 M) never culled
+  (light.py's _in_site counted them as stations); (4) post.v11 subdivided x4 (7 k -> 1.86 M); (5) 54 duplicate image
+  loads; (6) setup: lenshide 4 min per run (k frames far from the summit don't need it), atmos.banks 35 s (24 x
+  bpy.ops sphere_add in a 56 000-object scene). An empty cube scene takes 2.2 GB (0.9 GB is Windows).
+  Fixed: slim.py `-- heavy=60000 target=30000 save=...` (protects riverbank/pitpad/fallground, x4 within 12 m of the
+  path) now runs at the end of flightdraft.sh dress; light.py PERF tokens nolamp / cullwide / sub3 (+ nofill nofar tex1k
+  for profiling) - flightdraft + every30 use cull,cullwide,nolamp,sub3 (station.sh NOT yet: check the runes first);
+  lenshide skips shots < k800; atmos.banks via bmesh + bpy.data; atmos.sky reads the HDRI with foreach_get; light.py /
+  atmos.apply print TIME lines with PROFILE=1. All checked pixel-to-pixel (pixdiff: mean <1.2/255, worst blocks = noise)
+  and by eye; pairs for the owner in G:\Claude\кадри\Оптимізація\ (до / після / поруч).
+  Results (960x540 16 spp): k180 104 -> 48 s, k570 42 -> 16 s (2nd frame in a run; the 1st pays ~35 s of sync);
+  times now steady (k180 48.3/49.3/49.4); one-frame test run 477 s -> 97 s. Cycles k570: geometry 1.40 GB, textures
+  1.62 GB, the rest (OptiX BVH, path states - bigger with volumes -, denoiser, context) ~6 GB; VRAM peak k570 11.65 ->
+  10.06 GB with cullwide; k180 (beside the broken wood) still 11.59 - the next lever if it hangs: decimate the broken
+  wood's far pieces.
