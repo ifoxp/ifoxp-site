@@ -14,7 +14,8 @@ if [ "$1" = rebuild ]; then
 fi
 if [ "$1" = dress ]; then
   KEYS=$(ls out/site/plan_k*.json | sed 's/.*plan_k\([0-9]*\).json/\1/' | sort -n | paste -sd,)
-  SAVE_ST=1 SFILL_SAVE=stage5_dressed ONLY=stones,tower,falls,portal,house FLIGHT_K=$KEYS PLAN=G:/Claude/ff/out/site/plan_{k}.json AGE=1.5 PROFILE=1 ~/ff/blw -b out/s5/stage5_slim.blend -P banksnow.py -P stationfill.py -P agebridge.py -P slim.py -- heavy=60000 target=30000 save=stage5_dressed < /dev/null >> $LOG 2>&1   # slim: the dressed world light enough for the GPU (2026-12-03)
+  HOPS="summit>stones,stones>tower,tower>falls,falls>portal,portal>house,tower>summit,falls>summit,portal>summit,house>summit" HOP_CAMS_OUT=G:/Claude/ff/out/site/hop_cams.json HOP_CAMS=G:/Claude/ff/out/site/hop_cams.json \
+  SAVE_ST=1 SFILL_SAVE=stage5_dressed ONLY=stones,tower,falls,portal,house FLIGHT_K=$KEYS PLAN=G:/Claude/ff/out/site/plan_{k}.json AGE=1.5 PROFILE=1 ~/ff/blw -b out/s5/stage5_slim.blend -P banksnow.py -P hopshots.py -P stationfill.py -P agebridge.py -P slim.py -- heavy=60000 target=30000 save=stage5_dressed < /dev/null >> $LOG 2>&1   # slim: the dressed world light enough for the GPU (2026-12-03)
 fi
 SCENE=${SCENE:-stage5_slim}; [ -z "$SCENE_SET" ] && [ -f out/s5/stage5_dressed.blend ] && SCENE=stage5_dressed
 if [ "$1" = draft ] || [ "$1" = rebuild ] || [ "$1" = dress ]; then

@@ -79,6 +79,10 @@ if FLIGHT_K:
     fc_ = np.load(os.path.join(OUT, 'blockout', 'flight_cam.npz')); FL_LENS = float(os.environ.get('FL_LENS', sc.camera.data.lens if sc.camera else 20.0))
     site['stations'] += [{'id': f'k{f}', 'pos': list(map(float, fc_['pos'][f])), 'quat': list(map(float, fc_['quat'][f])), 'lens': FL_LENS} for f in FLIGHT_K]
     if ONLY: ONLY |= {f'k{f}' for f in FLIGHT_K}                         # the stations named in ONLY dressed too: one world for stills, hops and the flight
+HOP_LANE = np.zeros((0, 3))
+if FLIGHT_K and os.environ.get('HOP_CAMS') and os.path.exists(os.environ['HOP_CAMS']):   # hopshots.py HOP_CAMS_OUT: the hops' cameras dressed last (the
+    hc_ = json.load(open(os.environ['HOP_CAMS'])); site['stations'] += hc_['cams']; HOP_LANE = np.array(hc_['lane'])   # stations' and the flight's draws
+    if ONLY: ONLY |= {c['id'] for c in hc_['cams']}                     # stay theirs) and their lanes kept clear like the flight's
 FOOT = {'stones': 0.0, 'tower': 14.0, 'falls': 0.0, 'portal': 3.0, 'house': 7.0}   # the place's own ground (nothing grows on it); the stones: an oval round each instead
 
 templates = {}
@@ -91,6 +95,7 @@ TK = KDTree(max(1, len(TREES_XY)))
 for i, p in enumerate(TREES_XY): TK.insert((p[0], p[1], 0.0), i)
 TK.balance()
 rng = np.random.default_rng(SEED); POOL = dress.Pool(rng); out = []
+HRNG, FAR_N = np.random.default_rng(SEED + 1000), {}                    # the hops' own numbers for their far variants; FAR's sizes before the hops
 if vg._srcs is None: vg._srcs = boulder.sources()
 LOGS = props.scans(props.LOGS)
 if vg._branches is None: vg._branches = props.scans(props.BRANCHES)
@@ -110,6 +115,14 @@ if FLIGHT_K:                                                            # the fl
     ROUTE_K, ROUTE2 = KDTree(len(PATH)), KDTree(len(PATH))              # the whole floor 5 m round the path bare, the wood and the gorge read empty)
     for i_, p_ in enumerate(PATH): ROUTE_K.insert(tuple(p_), i_); ROUTE2.insert((p_[0], p_[1], 0.0), i_)
     ROUTE_K.balance(); ROUTE2.balance()
+HOP_K = None
+if len(HOP_LANE):                                                       # the hops' lanes: kept clear by the flight's and the hops' own dressing, not the
+    HOP_K, HOP2 = KDTree(len(HOP_LANE)), KDTree(len(HOP_LANE))          # stations' (a hop starts at a station's lens - its own grass would go)
+    for i_, p_ in enumerate(HOP_LANE): HOP_K.insert(tuple(p_), i_); HOP2.insert((p_[0], p_[1], 0.0), i_)
+    HOP_K.balance(); HOP2.balance()
+def lane_hit(K3, K2, P, x, y, z, g, r):
+    if K3.find((x, y, z))[2] < 1.2 + r: return True
+    return any(d_ < 5.0 + r and z > P[i_][2] - min(1.2, .5 * max(0.0, P[i_][2] - g)) for _c, i_, d_ in K2.find_range((x, y, 0.0), 5.0 + r))
 def in_lane(x, y, r=0.0, top=None):
     """Would a piece at (x, y) with radius r and top height `top` (world z) stand in the camera's way? Near the path
     in plan (5 m + r) it may stay only if its top is under the camera by half the camera's height over this ground (at
@@ -117,10 +130,10 @@ def in_lane(x, y, r=0.0, top=None):
     did a flat 1.2 m: the camera skims 1.2 m over the pad there - nothing at all could stand under it.)"""
     if ROUTE_K is None or CUR['plan']: return False
     g = gz(x, y); z = g if top is None else top
-    if ROUTE_K.find((x, y, z))[2] < 1.2 + r: return True
-    return any(d_ < 5.0 + r and z > PATH[i_][2] - min(1.2, .5 * max(0.0, PATH[i_][2] - g)) for _c, i_, d_ in ROUTE2.find_range((x, y, 0.0), 5.0 + r))
+    return lane_hit(ROUTE_K, ROUTE2, PATH, x, y, z, g, r) or (HOP_K is not None and CUR['k'] not in PLACE and lane_hit(HOP_K, HOP2, HOP_LANE, x, y, z, g, r))
 LANE = {}                                                               # kind -> pieces the lane turned away (printed per station)
-VIEWS, CUR = {}, {'k': None, 'plan': False}                                            # the station cameras: one world dresses every station and flight frame, so a
+VIEWS, CUR = {}, {'k': None, 'plan': False}
+HOP_OF = lambda k: str(k).startswith('H.')                              # hopshots.py's cameras: H.<a>-<b>.<iii>                                            # the station cameras: one world dresses every station and flight frame, so a
 def view_guard(st):                                                     # piece placed for one frame must stay out of the OTHER stations' frames in front
     CAM_ = Vector(st['pos']); Q_ = Quaternion(st['quat']); TX_ = 18.0 / st['lens']; TY_ = TX_ * HPX / WPX   # of their place (the portal's low camera
     F_, R_, U_ = Q_ @ Vector((0, 0, -1)), Q_ @ Vector((1, 0, 0)), Q_ @ Vector((0, 1, 0))                       # saw a wall of umbels; the stones lost their bridge)
@@ -144,6 +157,7 @@ def view_guard(st):                                                     # piece 
         return any(-40 - pad < q[0] < WPX + 40 + pad and -40 - pad < q[1] < HPX + 40 + pad for q in qs)
     return inside
 def others_see(x, y, z, h, r=.5, deep=40.0):                         # a station's own dressing only keeps off the others' lenses and places (it turned
+    if HOP_OF(CUR['k']): deep = 1e9                                     # a hop's dressing keeps out of the stations' frames at any depth (v8: a hop's fir stood in the portal's)
     return any(f(x, y, z, h, r, deep, CUR['k'] in PLACE) for k_, f in VIEWS.items() if k_ != CUR['k'])   # away the hut's stumps, and every draw after shifted)
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
     h_ = .8 if kind == 'log' else .25 * scale if kind == 'twig' else (target or 1.0 * scale) * .9   # a log's target is its length, a twig lies too (every planned log read as a 9 m post and the lane dropped it)
@@ -172,7 +186,8 @@ def instance_far(nvar=3):
     src = bpy.data.collections.new('sfill.src'); sc.collection.children.link(src)
     bpy.context.view_layer.layer_collection.children[src.name].exclude = True
     for kind, pts in FAR.items():
-        P = np.array(pts, np.float32); part = rng.integers(0, nvar, len(P))
+        P = np.array(pts, np.float32); n0 = FAR_N.get(kind, len(P))     # the hops' points draw their variants apart: the stations' and the flight's keep theirs
+        part = np.concatenate([rng.integers(0, nvar, n0), HRNG.integers(0, nvar, len(P) - n0)])
         for v in range(nvar):
             Q_ = P[part == v]
             if not len(Q_): continue
@@ -242,7 +257,8 @@ def station(st):
     # the bare ground in frame: a ray every STEP px, kept where the first hit is the ground and not too steep
     spots = []; pa = (2 * TX / WPX * STEP) ** 2
     cache = os.path.join(OUT, 'site', f'rays_{k}_{STEP}.npz'); key = np.array([*CAM, *Q, st['lens'], STEP], np.float64)   # the ray stage takes 8 min:
-    if os.path.exists(cache) and np.allclose(np.load(cache)['key'], key):                                                 # kept per camera and step
+    hit_ = os.path.exists(cache) and np.allclose(np.load(cache)['key'], key)
+    if hit_:                                                 # kept per camera and step
         spots = [tuple(r_) for r_ in np.load(cache)['spots']]; print(f'SFILL {k}: rays from the cache', flush=True)
     for py in (range(STEP // 2, HPX, STEP) if not spots else ()):
         if py % (HPX // 4) < STEP: print(f'SFILL {k}: rays at row {py}/{HPX}', flush=True)
@@ -261,7 +277,7 @@ def station(st):
             if hit and ob not in GSET and not SOFT(ob): continue        # (a fog box in front does not hide it)
             dist = (loc - CAM).length; area = pa * dist * dist / max(.15, -d.dot(nrm))
             spots.append((loc.x, loc.y, loc.z, dist, area, px, py))
-    if spots and not os.path.exists(cache): np.savez(cache, key=key, spots=np.array(spots))
+    if spots and not hit_: np.savez(cache, key=key, spots=np.array(spots))   # a moved camera (a hop's new path) writes its rays anew
     tick(f'{k}: {len(spots)} ground samples')
     cover = lambda x, y: wf.fbm(np.array([x / 7.0]), np.array([y / 7.0]), 3, SEED + 7)[0]     # tufts gather in patches ~5-10 m
     woods = lambda x, y: wf.fbm(np.array([x / 60.0]), np.array([y / 60.0]), 4, SEED + 11)[0]
@@ -446,7 +462,7 @@ def station(st):
             far_put('twig', x, y, min(3.0, s_) * rng.uniform(.8, 1.2), .04); n['far'] += 1; continue
         if dist < 260:
             w_ = kit.smoothstep(.46, .54, woods(x, y))
-            if TPL and rng.uniform() < .03 * area * w_ and taken.free(x, y, 2.2) and not blocks(x, y, z, 18, 3) and not wet(x, y, 12.0):
+            if TPL and rng.uniform() < .03 * area * w_ and taken.free(x, y, 2.2) and not blocks(x, y, z, 18, 3) and not wet(x, y, 12.0) and not (HOP_OF(k) and others_see(x, y, z, 18, 3)):
                 t = TPL[int(rng.integers(len(TPL)))]; s2 = rng.uniform(.75, 1.25)
                 o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .3); o.rotation_euler = (0, 0, rng.uniform(0, 6.283)); o.scale = tuple(v * s2 for v in t.scale)
                 out.append(o); taken.take(x, y, 2.2 * s2); n['tree'] += 1; continue
@@ -467,13 +483,15 @@ def station(st):
             else: put(str(rng.choice(GRASS + ['twig'])), x, y, .16, .01, rng.uniform(.9, 1.3))
     print(f'SFILL {k}: ' + ', '.join(f'{v} {q}' for q, v in n.items()) + (f'; the lane turned away {LANE}' if LANE else ''), flush=True); LANE.clear()
 
-floaters(); bury_cones([Vector(st['pos']) for st in site['stations'] if st['id'] != 'summit' and (not ONLY or st['id'] in ONLY)])
+floaters(); bury_cones([Vector(st['pos']) for st in site['stations'] if st['id'] != 'summit' and not HOP_OF(st['id']) and (not ONLY or st['id'] in ONLY)])
 VIEWS.update({st['id']: view_guard(st) for st in site['stations'] if st['id'] in PLACE and (not ONLY or st['id'] in ONLY)})
 RNG0 = rng.bit_generator.state                                         # each station draws the numbers of its own solo run (station.sh, approved): in
 for st in site['stations']:                                             # one world the earlier stations' draws had swapped its rocks and reeds
     if st['id'] == 'summit' or (ONLY and st['id'] not in ONLY) or (st['id'] not in PLACE and not FLIGHT_K): continue
     if st['id'] in PLACE: rng.bit_generator.state = RNG0; POOL.v = {}
+    if HOP_OF(st['id']) and not FAR_N: FAR_N.update({k_: len(v_) for k_, v_ in FAR.items()}); RNG_HOP = rng.bit_generator.state   # the hops come last: what follows
     tick(f"{st['id']} start"); station(st); tick(f"{st['id']} placed")
+if FAR_N: rng.bit_generator.state = RNG_HOP                             # (the far variants) draws as without them - the stations stay as approved
 instance_far(); tick('far instances')
 root = bpy.data.objects.new('site.stationfill', None); sc.collection.objects.link(root)
 for o in out:

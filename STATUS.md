@@ -1030,3 +1030,25 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   sheet.py: contact sheets of hop drafts (OIIO). pixprobe.py takes H.<a>-<b>.<iii> after hopshots.py.
   Critic v1-4 hops 4-7: systemic = bank wall (fixed now), white snow wedge = fallground + terrain slope by the falls
   canyon (untextured, open), ground-to-height jumps at ground stations, red smoke wisp in the western sky (open).
+- HOPS round v6 -> v7 (2026-12-03 night, autonomous). v6 findings: (1) the hop cameras' dressing changed the approved
+  stations (portal got a fir and bracken; tower/stones 5-10 % pixels) - stationfill: hop cams (ids 'H.*') keep out of
+  the stations' frames at ANY depth, their trees too (template trees had no view guard at all); their far points draw
+  variants from their own rng (HRNG) and the main rng is restored after them (FAR_N/RNG_HOP), so instance_far gives the
+  stations' and the flight's points the same variants as without hops; bury_cones skips hop cams; the ray cache is
+  rewritten when a camera moved (was: only when missing -> every hop cam re-cast, 27 x 2.5 min = most of the dress hour).
+  (2) The drafts were EVERY frame, not every 4th: the dressed blend keeps the dress run's sc['shots'] - hopshots now
+  drops a hop's old frames first, so HOP_STEP works. (3) The hops were 16-31 frames at 30 fps (0.5-1 s, ~230 m/s):
+  frame to frame a cut. stations.py + site.json: n = clip(d/5, 24, 48) -> 25-49 frames, 660 for all 18 (was 434).
+  hopshots.py now: horizontal ease5 ("crane": up first) or ease ("sideways"); out-and-back courses (cubic: off along
+  a's view axis, onto b backing out along b's, k .5/1 x the subject depth <= 40 m) with optional level ends (g .12: the
+  first/last 12 % a dolly at lens height - the hut's lens sits under a fir's crown, nothing reaches it from above);
+  clearance 2.5 m, but by a lens .5 + dist/6; collisions are real surfaces (closest_point_on_mesh; boxes alone made
+  portal>house rise 330-499 m: a crown is a cone), faceless objects (towerstones1 instances) still by box; the view keeps
+  the departure's subject (look-at blend, 1 -> 0 over t 0-.4) and finds the destination's (0 -> 1 over .6-1), exactly the
+  station's own view at both ends. Solved: portal>house 101 m out-and-back level (over the tower), house>summit 41 m,
+  falls>portal 27, tower>falls 27, others as before. HOP_DEBUG=1/2 prints every option / the worst sample.
+  light.py on a hop: fog lakes + wood shafts stay and fade toward the summit (atmos LAKE_SCALED/SHAFT_SCALED, fog_mul
+  lake_k), clouds/beams/volume bounces the same all along the hop (either end's), and where the far rings + clip switch
+  (every summit hop, at m = ceil(n/2)) frames m-3..m+3 render twice ('<shot>~' with the other end's state) and
+  hopblend.py dissolves them (hopdraft.sh runs it). Final estimate: 660 frames x ~72 s (FHD 16 spp) = ~13 h.
+  NOTE: never pipe a PC blw run into `head` - Blender keeps running after the pipe closes (a 13 GB stray one).

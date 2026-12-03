@@ -16,6 +16,7 @@ for s in os.environ['PIX'].split(';'):
     o_ = CAM.copy()
     for _ in range(20):
         hit, loc, nrm, _, ob, _ = sc.ray_cast(dg, o_, d, distance=2000)
+        if hit and os.environ.get('PIX_ALL') and not ob.hide_render: print('PROBE  passes', ob.name, 'at', round((loc - CAM).length, 1), flush=True)   # PIX_ALL=1: the volumes on the way too
         if not hit or not (ob.hide_render or any(t_ in ob.name for t_ in ('fog', 'haze', 'shafts', 'cloud', 'mist', 'spray'))): break
         o_ = loc + d * .01
     top = ob

@@ -64,10 +64,10 @@ def hop(a, b, n, lift=0.0):
     return fr
 HOPS = {}
 for a, b in zip(ORDER[:-1], ORDER[1:]):
-    d = (ST[a][0] - ST[b][0]).length; n = int(np.clip(d / 6.0, 15, 30))          # ~180 m/s top, 0.5-1 s
+    d = (ST[a][0] - ST[b][0]).length; n = int(np.clip(d / 5.0, 24, 48))          # 0.8-1.6 s at 30 fps (at 0.5-1 s, 230 m/s: frame to frame a cut)
     HOPS[f'{a}>{b}'] = hop(a, b, n, lift=min(25.0, d * .12)); HOPS[f'{b}>{a}'] = hop(b, a, n, lift=min(25.0, d * .12))
 for k in ORDER[1:]:
-    d = (ST[k][0] - SUMMIT).length; n = int(np.clip(d / 9.0, 15, 30))
+    d = (ST[k][0] - SUMMIT).length; n = int(np.clip(d / 5.0, 24, 48))
     HOPS[f'{k}>summit'] = hop(k, 'summit', n, lift=d * .15); HOPS[f'summit>{k}'] = hop('summit', k, n, lift=d * .15)
 # --- the minimap: where each place stands in frame 900
 cam = sc.camera or bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
