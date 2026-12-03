@@ -967,3 +967,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   1.62 GB, the rest (OptiX BVH, path states - bigger with volumes -, denoiser, context) ~6 GB; VRAM peak k570 11.65 ->
   10.06 GB with cullwide; k180 (beside the broken wood) still 11.59 - the next lever if it hangs: decimate the broken
   wood's far pieces.
+- AUTONOMOUS (owner, 2026-12-03 ~11:00, away): "в автономному плані доходь до 5 - переходи між станціями, рендер
+  уночі". No questions; critic >= 7 before anything is shown; research every 3 failed tries; park at 6+ after 7.
+  Order: (1) flight round 11 (dress 10:58 with slim + k180 lane, 8 frames) -> review + critic; (2) fix the flat blue
+  patches on the snowy river (k570/600/660) and k810's dark bottom blob + 2 sky specks; (3) Full HD 24 spp timing:
+  3-5 consecutive frames in the wood (k180..) and the gorge -> the flight's real estimate + VRAM at FHD; (4) station
+  stills from stage5_dressed (final, with masks/depth/emission passes) - check nolamp on the runes (stones) before
+  station.sh gets the new PERF; (5) the hops from stage5_dressed overnight (stations.py; old 18 clips were on the
+  simplified world, Cycles 8 spp 960x540 persistent data). Telegram summary at the end.
