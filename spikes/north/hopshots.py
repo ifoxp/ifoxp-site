@@ -18,11 +18,11 @@ def path(a, b, n):                                                      # statio
 want = [h for h in os.environ.get('HOPS', '').split(',') if h] or list(site['hops'])
 step = int(os.environ.get('HOP_STEP', 1))
 shots = sc['shots'].to_dict() if 'shots' in sc else {}; lens = sc['shot_lens'].to_dict() if 'shot_lens' in sc else {}
-mix = sc['hop_mix'].to_dict() if 'hop_mix' in sc else {}
+mix = json.loads(sc['hop_mix']) if 'hop_mix' in sc else {}
 for h in want:
     a, b = h.split('>'); n = site['hops'][h] - 1; fr = path(a, b, n)
     for i, (p, q, l, t) in enumerate(fr):
         if i % step and i != n: continue
         k = f'H.{a}-{b}.{i:03d}'; shots[k] = (list(p), list(q)); lens[k] = l; mix[k] = [NAME.get(a, a), NAME.get(b, b), ease(t)]
-sc['shots'] = shots; sc['shot_lens'] = lens; sc['hop_mix'] = mix
+sc['shots'] = shots; sc['shot_lens'] = lens; sc['hop_mix'] = json.dumps(mix)   # JSON: an ID property list takes no strings
 print('HOPSHOTS', {h: site['hops'][h] for h in want}, 'frames, every', step, flush=True)

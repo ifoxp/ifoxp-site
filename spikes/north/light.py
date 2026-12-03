@@ -4,7 +4,7 @@
 #   blender -b out/blockout/art_scene.blend -P light.py -- [preset] [shot,shot...]   # -> out/light/<preset>_<shot>.png
 #   presets: base (the scene as built); gold (low warm sun from the side, cool sky, bloom, teal/gold grade, vignette, DOF)
 #   env: SAMPLES (24), HALF=1 (960 x 432 for rounds), SUN_AZ / SUN_EL (degrees: azimuth from +y towards +x, elevation)
-import bpy, sys, os, time, math
+import bpy, sys, os, time, math, json
 T_START = time.time()
 def T(label):                                                         # PROFILE: where the minutes before a render go (the clock, and since light.py began)
     if os.environ.get('PROFILE'): print(f'TIME {time.strftime("%H:%M:%S")} {time.time() - T_START:6.1f} s  {label}', flush=True)
@@ -194,7 +194,7 @@ if os.environ.get('HALF'): sc.render.resolution_percentage = 50
 SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}
 SHOT_WHITE = sc['shot_white'].to_dict() if 'shot_white' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
 T('render settings done (perf, culling)')
-HOPMIX = sc['hop_mix'].to_dict() if 'hop_mix' in sc else {}          # hopshots.py: {shot: [from, to, t]} - the look blended along a hop
+HOPMIX = json.loads(sc['hop_mix']) if 'hop_mix' in sc else {}          # hopshots.py: {shot: [from, to, t]} - the look blended along a hop
 def _want(n_): return not ONLY or n_ in ONLY or any(o_.endswith('*') and n_.startswith(o_[:-1]) for o_ in ONLY)   # H.stones-tower.* : a whole hop
 for name, (p_, q_) in sc['shots'].items():
     if not _want(name): continue

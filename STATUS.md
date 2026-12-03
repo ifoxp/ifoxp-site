@@ -991,3 +991,12 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   840-940,340-470; (5) a hollow "barrel" log with a pink inside (600 555-605,155-190; 570 95-155,165-200); pyramid
   low-poly far peaks (600/630); 630 flat snow slab with a dark rectangle 683-700,155-185 + red dots ~930,30; 690 black
   cave mouth, a vertical seam x~690 y230-275, oversaturated red specks; 210 log end face flat pale orange.
+- HOPS + PASSES (2026-12-03, autonomous): passes.py (PASSES=1 in light.py): z, emit, object index -> out/passes/
+  <preset>_<shot>.exr (half DWAA multilayer, Render Result save_render) + out/passes/ids.json (1 water, 2 falls water,
+  3 vegetation, 10+i each runestone with its crust, 20 tower, 30 portal, 40 house, 50 bridge); passview.py (OIIO) ->
+  .depth/.emit/.index/.idN PNGs. hopshots.py: site.json's hops (stations.py's eased line + lift arc, slerp, lens) as
+  light.py shots H.<a>-<b>.<iii> + sc['hop_mix'] (JSON) -> light.py blends sun / exposure / sun colour+energy / fill /
+  sky / fog / haze / depth-fog / lens along the hop; show/hide logic from the nearer station. light.py ONLY takes
+  'H.stones-tower.*' prefixes. PC: hopdraft.sh (HOPS=a>b,c>d HOP_STEP=4 SAMPLES RES PASSES) -> out/light/film_H.*.png;
+  blw passes PASSES HOPS HOP_STEP NOTUBE. OPEN for the owner: scene time during hops (water shaders on #frame, grass
+  wind) - frame_set per hop frame would also move the portal's assembly animation (stations.py renders it at 150).

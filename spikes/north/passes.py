@@ -28,10 +28,12 @@ def setup(sc):
         vl.use_pass_z = True; vl.use_pass_emit = True; vl.use_pass_object_index = True
     ids = {1: 'water', 2: 'falls water', 3: 'vegetation'}; n = {}
     st = sc.objects.get('site.stones')
-    stones = sorted([c for c in st.children if any(m.type == 'MESH' for m in [c] + list(c.children_recursive))],
-                    key=lambda c: (c.matrix_world.translation.x, c.matrix_world.translation.y)) if st else []
-    for i, c in enumerate(stones):
-        ids[10 + i] = f'stone {i}: {c.name} at {tuple(round(v, 1) for v in c.matrix_world.translation)}'
+    groups = {}                                                         # a stone and its crust (runeagents, runeagents.c0): one id
+    for c in (st.children if st else []):
+        if any(m.type == 'MESH' for m in [c] + list(c.children_recursive)): groups.setdefault(c.name.split('.')[0], []).append(c)
+    stones = sorted(groups.values(), key=lambda g: (g[0].matrix_world.translation.x, g[0].matrix_world.translation.y))
+    for i, g in enumerate(stones):
+        ids[10 + i] = f'stone {i}: {g[0].name.split(".")[0]} at {tuple(round(v, 1) for v in g[0].matrix_world.translation)}'
     ids.update({v: k for k, v in SITES.items()})
     for o in sc.objects:
         if o.type not in ('MESH', 'CURVE', 'CURVES') or o.hide_render: continue
@@ -42,8 +44,8 @@ def setup(sc):
         elif any(m.startswith(FALLS_WATER) for m in mats): idx = 2
         elif low.startswith(VEG): idx = 3
         else:
-            for i, c in enumerate(stones):
-                if _under(o, c.name): idx = 10 + i; break
+            for i, g in enumerate(stones):
+                if any(_under(o, c.name) for c in g): idx = 10 + i; break
             if not idx: idx = SITES.get(_root(o).name, 0)
         if idx: o.pass_index = idx; n[idx] = n.get(idx, 0) + 1
     out = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out', 'passes'); os.makedirs(out, exist_ok=True)
