@@ -269,8 +269,8 @@ for name, (p_, q_) in sc['shots'].items():
     T(f'shot {name}: focus done, render starts')
     sc.render.filepath = os.path.join(OUT, f'{PRESET}_{shot_name}.png'); t0 = time.time()
     if not os.environ.get('MEASURE_ONLY'):
+        if PASS_DIR: passes.shot(sc, f'{PRESET}_{shot_name}')
         bpy.ops.render.render(write_still=True)
-        if PASS_DIR: passes.save(sc, os.path.join(PASS_DIR, f'{PRESET}_{shot_name}.exr'))
     dt = time.time() - t0; print('LIGHT', PRESET, shot_name, round(dt, 1), 's', flush=True)
     if CHECK: BAD += measure(sc.render.filepath, shot_name, dt)
 if CHECK: print('ATMOS OK' if not BAD else '\n'.join('ATMOS FAIL ' + b for b in BAD), flush=True)

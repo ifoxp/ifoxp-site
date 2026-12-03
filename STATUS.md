@@ -1000,3 +1000,13 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   'H.stones-tower.*' prefixes. PC: hopdraft.sh (HOPS=a>b,c>d HOP_STEP=4 SAMPLES RES PASSES) -> out/light/film_H.*.png;
   blw passes PASSES HOPS HOP_STEP NOTUBE. OPEN for the owner: scene time during hops (water shaders on #frame, grass
   wind) - frame_set per hop frame would also move the portal's assembly animation (stations.py renders it at 150).
+- ONE-WORLD STILLS (2026-12-03 afternoon, autonomous): stills.sh renders the 5 stations from stage5_dressed (falls alone
+  with volstep - on the others it thickened the haze). stationfill: VIEWS/others_see - a piece dressed for one frame
+  stays out of the OTHER stations' frames (counted as 'view:<kind>'), with its reach (a far plume beside the portal's lens
+  leant over the frame: v2 blocked) and a 2 m+ zone round each lens, but pieces under 30 px there stay (all the tower's
+  grass had gone); KEEP = {'stones': site.bridge} - the own far tufts (1-5x) may not cover it (a reed bed did, v3);
+  a station's own PLAN beats the flight lane (CUR['plan']): the flight passes 2.3 m from the hut's lens (frame 59, path
+  1.3 m over the ground) and had flattened its framing rocks. FLIGHT TODO at the return: lift the path over the hut's
+  corner rocks (frames ~40-70). Critic v3: portal 8, tower 7, falls 7, stones 6, hut 6.
+- OWNER 2026-12-03: before any final render, compare 1920x1080 at 16 vs 32 samples (time + quality side by side) on a
+  station and a hop frame; he picks.

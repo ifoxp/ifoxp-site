@@ -73,6 +73,7 @@ def box(o):
     ms = [c for c in o.children_recursive if c.type == 'MESH' and not c.hide_render] or [o]
     return [c.matrix_world @ Vector(b) for c in ms for b in c.bound_box]
 PLACE = {'stones': 'site.stones', 'tower': 'site.tower', 'falls': 'site.falls', 'portal': 'site.portal', 'house': 'site.house'}
+KEEP = {'stones': ('site.bridge',)}                                     # what else a frame must keep in sight (the stones' old bridge)
 FLIGHT_K = [int(f) for f in os.environ.get('FLIGHT_K', '').split(',') if f]   # flight frames dressed like stations: their camera from flight_cam.npz
 if FLIGHT_K:
     fc_ = np.load(os.path.join(OUT, 'blockout', 'flight_cam.npz')); FL_LENS = float(os.environ.get('FL_LENS', sc.camera.data.lens if sc.camera else 20.0))
@@ -114,11 +115,36 @@ def in_lane(x, y, r=0.0, top=None):
     in plan (5 m + r) it may stay only if its top is under the camera by half the camera's height over this ground (at
     most 1.2 m); nothing within 1.2 m + r of the lens at all. (4 m, then 2.2 m, swept the hero pad bare at k180, and so
     did a flat 1.2 m: the camera skims 1.2 m over the pad there - nothing at all could stand under it.)"""
-    if ROUTE_K is None: return False
+    if ROUTE_K is None or CUR['plan']: return False
     g = gz(x, y); z = g if top is None else top
     if ROUTE_K.find((x, y, z))[2] < 1.2 + r: return True
     return any(d_ < 5.0 + r and z > PATH[i_][2] - min(1.2, .5 * max(0.0, PATH[i_][2] - g)) for _c, i_, d_ in ROUTE2.find_range((x, y, 0.0), 5.0 + r))
 LANE = {}                                                               # kind -> pieces the lane turned away (printed per station)
+VIEWS, CUR = {}, {'k': None, 'plan': False}                                            # the station cameras: one world dresses every station and flight frame, so a
+def view_guard(st):                                                     # piece placed for one frame must stay out of the OTHER stations' frames in front
+    CAM_ = Vector(st['pos']); Q_ = Quaternion(st['quat']); TX_ = 18.0 / st['lens']; TY_ = TX_ * HPX / WPX   # of their place (the portal's low camera
+    F_, R_, U_ = Q_ @ Vector((0, 0, -1)), Q_ @ Vector((1, 0, 0)), Q_ @ Vector((0, 1, 0))                       # saw a wall of umbels; the stones lost their bridge)
+    def to_px(p):
+        d = Vector(p) - CAM_; z = d.dot(F_)
+        return None if z <= .1 else (WPX / 2 * (1 + d.dot(R_) / z / TX_), HPX / 2 * (1 - d.dot(U_) / z / TY_), z)
+    po = sc.objects.get(PLACE.get(st['id'], '')); dmax = max([q[2] for q in (to_px(p) for p in (box(po) if po else [])) if q] or [25.0]) + 15.0
+    subs = []                                                           # the screen boxes of its place and what it keeps (the stones' bridge)
+    for o in [po] + [sc.objects.get(n_) for n_ in KEEP.get(st['id'], ())]:
+        q_ = [q for q in (to_px(p) for p in (box(o) if o else [])) if q]
+        if q_: subs.append((min(q[0] for q in q_) - 30, max(q[0] for q in q_) + 30, min(q[1] for q in q_) - 30, max(q[1] for q in q_) + 10, max(q[2] for q in q_)))
+    def inside(x, y, z, h, r=.5, deep=40.0, subj=False):               # r: the piece's reach - a far plume beside the portal's lens leant its
+        if (Vector((x, y, z + h * .5)) - CAM_).length < 2.0 + r + h * .5: return True   # leaves over the frame though its base and top were out
+        a_, b_ = to_px((x, y, z)), to_px((x, y, z + h)); qs = [q for q in (a_, b_) if q]
+        if not qs: return False
+        pad = r * WPX / 2 / TX_ / min(q[2] for q in qs)                 # the reach in pixels at that depth
+        if subj:                                                        # another station's own piece: only if it stands in front of this one's place
+            return bool(a_ and b_) and any(a_[2] < d and a_[0] + pad > x0 and a_[0] - pad < x1 and b_[1] < y1 and a_[1] > y0 for x0, x1, y0, y1, d in subs)
+        if min(q[2] for q in qs) > max(dmax, deep): return False        # plants: 250 m (at 40 the flight's far reeds, 3-4 m at 50-70 m, stood in the portal's frame); trees and rocks 40 (at 250 the stones lost the wood behind their bridge)
+        if len(qs) == 2 and abs(qs[0][1] - qs[1][1]) + 2 * pad < 30: return False   # too small there to hide anything (all the tower's grass went, seen far off from the stones)
+        return any(-40 - pad < q[0] < WPX + 40 + pad and -40 - pad < q[1] < HPX + 40 + pad for q in qs)
+    return inside
+def others_see(x, y, z, h, r=.5, deep=40.0):                         # a station's own dressing only keeps off the others' lenses and places (it turned
+    return any(f(x, y, z, h, r, deep, CUR['k'] in PLACE) for k_, f in VIEWS.items() if k_ != CUR['k'])   # away the hut's stumps, and every draw after shifted)
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
     h_ = .8 if kind == 'log' else .25 * scale if kind == 'twig' else (target or 1.0 * scale) * .9   # a log's target is its length, a twig lies too (every planned log read as a 9 m post and the lane dropped it)
     if in_lane(x, y, r, gz(x, y) + h_):
@@ -126,6 +152,7 @@ def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', gr
             LANE[kind] = LANE.get(kind, 0) + 1; return
         scale *= .45                                                    # low cover under the camera's path: a smaller tuft, not none (k180: the camera
                                                                         # skims 1.2 m over the hero pad - every tuft there was turned away, the floor read bare)
+    if others_see(x, y, gz(x, y), h_, r + .3 * h_, 40.0 if kind in ('boulder', 'log', 'stump', 'snag') else 250.0): LANE['view:' + kind] = LANE.get('view:' + kind, 0) + 1; return
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead
@@ -135,7 +162,9 @@ def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', gr
 
 FAR = {}                                                              # kind -> [(x, y, z, rz, scale)]: the far tufts, instanced
 def far_put(kind, x, y, s, sink=.03):
-    if not in_lane(x, y, s * .3, gz(x, y) + s * .8): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rng.uniform(0, 6.283), s))
+    rz = rng.uniform(0, 6.283)                                          # drawn first: a turned-away tuft must not shift the station's later draws
+    if kind == 'plume': s = min(s, 1.8)                                  # the tall reed: at 3-4x (50 m off) it stood 3 m - a reed bed by the stones
+    if not in_lane(x, y, s * .3, gz(x, y) + s * .8) and not others_see(x, y, gz(x, y), s * .8, s * .5, 40.0 if kind in ('boulder', 'log', 'stump', 'snag') else 250.0): FAR.setdefault(kind, []).append((x, y, gz(x, y) - sink * s, rz, s))
 SIZED = ('boulder', 'log', 'stump')                                    # their scale is a size in m: divided by the variant's own size
 def instance_far(nvar=3):
     """The far cover as Geometry Nodes instances: a point cloud per (kind, variant), each point a whole plant from a
@@ -193,22 +222,22 @@ def bury_cones(cams, near=90.0, d=.45):
 SOFT = lambda ob: ob not in GSET and (any(t_ in ob.name.lower() for t_ in ('fog', 'mist', 'haze', 'shaft', 'cloud', 'spray')) or (ob.type == 'MESH' and ob.data.materials and ob.data.materials[0] and ob.data.materials[0].node_tree and any(n.type == 'OUTPUT_MATERIAL' and n.inputs['Volume'].links and not n.inputs['Surface'].links for n in ob.data.materials[0].node_tree.nodes)))   # volumes only (never the ground: its material carries a volume output too - every ray went through it, 0 samples)
 
 def station(st):
-    k = st['id']; CAM = Vector(st['pos']); Q = Quaternion(st['quat']); TX = 18.0 / st['lens']; TY = TX * HPX / WPX
+    k = st['id']; CUR['k'] = k; CAM = Vector(st['pos']); Q = Quaternion(st['quat']); TX = 18.0 / st['lens']; TY = TX * HPX / WPX
     FWD, RT, UP = Q @ Vector((0, 0, -1)), Q @ Vector((1, 0, 0)), Q @ Vector((0, 1, 0))
     def to_px(p):
         d = Vector(p) - CAM; z = d.dot(FWD)
         return None if z <= .1 else (WPX / 2 * (1 + d.dot(RT) / z / TX), HPX / 2 * (1 - d.dot(UP) / z / TY), z)
     po = sc.objects.get(PLACE.get(k, '')); pts = box(po) if po else []
     pc = sum(pts, Vector()) / len(pts) if pts else CAM + FWD * 30
-    px_ = [q for q in (to_px(p) for p in pts) if q]
-    SUB = (min(q[0] for q in px_) - 30, max(q[0] for q in px_) + 30, min(q[1] for q in px_) - 30, max(q[1] for q in px_) + 10, min(q[2] for q in px_)) if px_ else None
-    def blocks(x, y, z, h, r):                                          # would it stand in front of the place on screen?
-        if not SUB: return False
+    def sub_box(o, far=False):                                          # the screen box of a thing to keep in sight, and how deep it lies
+        px_ = [q for q in (to_px(p) for p in box(o)) if q]
+        return (min(q[0] for q in px_) - 30, max(q[0] for q in px_) + 30, min(q[1] for q in px_) - 30, max(q[1] for q in px_) + 10, (max if far else min)(q[2] for q in px_)) if px_ else None
+    SUBS = [b_ for b_ in [sub_box(po) if po else None] + [sub_box(sc.objects[n_], True) for n_ in KEEP.get(k, ()) if n_ in sc.objects] if b_]
+    def blocks(x, y, z, h, r):                                          # would it stand in front of the place (or what the frame keeps) on screen?
         a, b = to_px((x, y, z)), to_px((x, y, z + h))
         if not a or not b: return False
         w = max(3.0, r / a[2] / TX * WPX / 2)
-        x0, x1, y0, y1, d = SUB
-        return a[2] < d and a[0] + w > x0 and a[0] - w < x1 and b[1] < y1 and a[1] > y0
+        return any(a[2] < d and a[0] + w > x0 and a[0] - w < x1 and b[1] < y1 and a[1] > y0 for x0, x1, y0, y1, d in SUBS)
     def own(x, y): return FOOT.get(k, 0) and math.hypot(x - pc.x, y - pc.y) < FOOT[k]
     # the bare ground in frame: a ray every STEP px, kept where the first hit is the ground and not too steep
     spots = []; pa = (2 * TX / WPX * STEP) ** 2
@@ -290,7 +319,7 @@ def station(st):
             if kd == 'boulder': put('boulder', xx, yy, .3, .05, target=rng.uniform(.12, .5))
             else: put(kd, xx, yy, .15, .01, rng.uniform(.7, 1.4) * (1.0 + dist / 30.0))
     def tree_at(x, y, H):
-        if in_lane(x, y, 2.0, gz(x, y) + H): return
+        if in_lane(x, y, 2.0, gz(x, y) + H) or others_see(x, y, gz(x, y), H, H * .3): return
         t = max(TPL, key=lambda t_: -abs(t_.dimensions.z - H)) if TPL else None
         if not t: return
         s2 = H / max(t.dimensions.z, 1.0); o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .45)
@@ -314,7 +343,8 @@ def station(st):
         hit, loc, _n, _i, ob, _m = sc.ray_cast(dg_, CAM, d_.normalized(), distance=d_.length - .2)
         if hit and ob in GSET: move(Matrix.Translation((0, 0, (top - bot) / 3)))
         print(f'SFILL hero fit: {h_px:.0f} px tall, x{min_px / h_px if 0 < h_px < min_px else 1:.2f}, hidden {bool(hit and ob in GSET)}', flush=True)
-    for it in (PLAN or {}).get('items', []):
+    CUR['plan'] = k in PLACE                                            # a station's own plan beats the flight lane: the flight passes 2.3 m from the
+    for it in (PLAN or {}).get('items', []):                            # hut's lens and flattened its framing rocks - the flight rises over them instead
         g = ground_at(it['px'], it['py'])
         if g is None: print('SFILL plan: no ground at', it['px'], it['py'], it['kind'], flush=True); NOGROUND.append((k, it['kind'], it['px'], it['py'])); continue
         if wet(g.x, g.y, 1.5) and not it.get('edge') and it['kind'] not in ('boulder', 'outcrop', 'scree'):   # on the water: to the nearest bank (rocks and edge items stay in it)
@@ -362,6 +392,7 @@ def station(st):
         if kd in ('boulder', 'outcrop', 'log', 'fir', 'larch') and len(out) > n0:
             o_ = out[n0]; bb = [dress.wm(o_) @ Vector(b_) for b_ in o_.bound_box]
             print(f'SFILL plan {kd} at {it["px"]},{it["py"]}: {o_.name} ground z {gz(x, y):.1f}, box z {min(p_.z for p_ in bb):.1f}..{max(p_.z for p_ in bb):.1f}, {len(out) - n0} pieces', flush=True)
+    CUR['plan'] = False
     if PLAN: print(f'SFILL {k}: plan placed, {len(PATHS)} path segments', flush=True)
     n = dict(grass=0, shrub=0, rock=0, log=0, snag=0, tree=0, twig=0, far=0)
     for i in rng.permutation(len(spots)):
@@ -393,10 +424,12 @@ def station(st):
             continue
         s_ = min(5.0, 1.0 + dist / 25.0)                                # far: instanced tufts, scaled so they still read; a little fewer as they grow
         if n['far'] < 80000 and rng.uniform() < 4.0 * g_ * area / s_:
-            far_put(str(rng.choice(GRASS)), x, y, s_ * rng.uniform(.7, 1.4)); n['far'] += 1
+            kf = str(rng.choice(GRASS)); f_ = s_ * rng.uniform(.7, 1.4)    # (the draws in the solo run's order) a far tuft is 1-5x: a reed bed hid the bridge
+            if not blocks(x, y, z, f_ * .8, f_ * .4): far_put(kf, x, y, f_); n['far'] += 1
             continue
         if dist < 300 and rng.uniform() < .1 * area * (.2 + lv / 3) / s_:
-            far_put(str(rng.choice(SHRUB)), x, y, min(3.0, s_) * rng.uniform(.8, 1.3)); n['far'] += 1
+            kf = str(rng.choice(SHRUB)); f_ = min(3.0, s_) * rng.uniform(.8, 1.3)
+            if not blocks(x, y, z, f_ * .8, f_ * .5): far_put(kf, x, y, f_); n['far'] += 1
             continue
         if PLAN: continue                                                 # a plan places the far rocks, logs and trees itself
         if rng.uniform() < .03 * area * (.15 + rk) and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.0, 2.0):   # stony ground: boulder groups (the owner: our rocks never reached the background)
@@ -435,8 +468,11 @@ def station(st):
     print(f'SFILL {k}: ' + ', '.join(f'{v} {q}' for q, v in n.items()) + (f'; the lane turned away {LANE}' if LANE else ''), flush=True); LANE.clear()
 
 floaters(); bury_cones([Vector(st['pos']) for st in site['stations'] if st['id'] != 'summit' and (not ONLY or st['id'] in ONLY)])
-for st in site['stations']:
+VIEWS.update({st['id']: view_guard(st) for st in site['stations'] if st['id'] in PLACE and (not ONLY or st['id'] in ONLY)})
+RNG0 = rng.bit_generator.state                                         # each station draws the numbers of its own solo run (station.sh, approved): in
+for st in site['stations']:                                             # one world the earlier stations' draws had swapped its rocks and reeds
     if st['id'] == 'summit' or (ONLY and st['id'] not in ONLY) or (st['id'] not in PLACE and not FLIGHT_K): continue
+    if st['id'] in PLACE: rng.bit_generator.state = RNG0; POOL.v = {}
     tick(f"{st['id']} start"); station(st); tick(f"{st['id']} placed")
 instance_far(); tick('far instances')
 root = bpy.data.objects.new('site.stationfill', None); sc.collection.objects.link(root)
