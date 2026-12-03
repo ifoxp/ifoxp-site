@@ -1,4 +1,4 @@
-# which object is at these pixels of a station frame: PIX='x,y;x,y' STATION=stones
+# which object is at these pixels of a station frame: PIX='x,y;x,y' STATION=stones (or k570, or H.falls-summit.008 after hopshots.py)
 import bpy, os, json
 from mathutils import Vector, Quaternion
 sc = bpy.context.scene; OUT = os.path.join(os.environ.get('FF_ROOT', os.path.expanduser('~/ff')), 'out')
@@ -6,6 +6,7 @@ K = os.environ['STATION']
 if K.startswith('k'):
     import numpy as np; fc = np.load(os.path.join(OUT, 'blockout', 'flight_cam.npz')); f = int(K[1:])
     st = {'pos': list(fc['pos'][f]), 'quat': list(fc['quat'][f]), 'lens': float(os.environ.get('FL_LENS', sc.camera.data.lens * 36.0 / sc.camera.data.sensor_width))}; print('PROBE lens', st['lens'], flush=True)
+elif K.startswith('H.'): st = {'pos': list(sc['shots'][K][0]), 'quat': list(sc['shots'][K][1]), 'lens': sc['shot_lens'][K]}   # a hop frame (after hopshots.py)
 else: st = next(s for s in json.load(open(os.path.join(OUT, 'site', 'site.json')))['stations'] if s['id'] == os.environ['STATION'])
 CAM = Vector(st['pos']); Q = Quaternion(st['quat']); TX = 18.0 / st['lens']; TY = TX * 1080 / 1920
 F, R, U = Q @ Vector((0, 0, -1)), Q @ Vector((1, 0, 0)), Q @ Vector((0, 1, 0)); dg = bpy.context.evaluated_depsgraph_get()

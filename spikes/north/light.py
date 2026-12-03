@@ -195,6 +195,7 @@ SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}
 SHOT_WHITE = sc['shot_white'].to_dict() if 'shot_white' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
 T('render settings done (perf, culling)')
 HOPMIX = json.loads(sc['hop_mix']) if 'hop_mix' in sc else {}          # hopshots.py: {shot: [from, to, t]} - the look blended along a hop
+F0 = sc.frame_current                                                  # the stations' frame (114: the portal built); a hop's frame i is F0 + i
 def _want(n_): return not ONLY or n_ in ONLY or any(o_.endswith('*') and n_.startswith(o_[:-1]) for o_ in ONLY)   # H.stones-tower.* : a whole hop
 for name, (p_, q_) in sc['shots'].items():
     if not _want(name): continue
@@ -203,6 +204,7 @@ for name, (p_, q_) in sc['shots'].items():
     if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
     hop_ = HOPMIX.get(shot_name)
     if hop_: name = hop_[0] if hop_[2] < .5 else hop_[1]             # a hop frame: what shows and hides from the nearer station; its numbers blended below
+    if hop_: sc.frame_set(F0 + int(shot_name.rsplit('.', 1)[1]))       # the world moves along a hop (the owner): the rapids flow, the sparks fly
     RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(shot_name, LENS.get(name, RIG['lens']))   # a hop frame's own blended lens (hopshots.py)
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(shot_name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     look_ = 'k*' if name[:1] == 'k' and name[1:].isdigit() else shot_name if hop_ else name   # the flight's frames share one look: set it once, not before every frame (each set re-synced Cycles: 5-15 s of idle GPU a frame)
@@ -261,7 +263,7 @@ for name, (p_, q_) in sc['shots'].items():
         sc.view_settings.exposure = mix_(EXPO, RIG['expo0']) + float(os.environ.get('EXPO_SHIFT', 0))
         so_ = bpy.data.objects.get('sun'); so_.data.energy = RIG['energy'] * mix_(SUNK, 1.0); so_.data.color = mix_(SUNRGB, tuple(atmos.SUN_COLOR))
         atmos.set_fill(mix_(FILLRGB, tuple(atmos.FILL_TINT))); bg_.inputs['Strength'].default_value = RIG['sky'] * mix_(SKYK, 1.0)
-        atmos.fog_mul(mix_(FOG, 1.0), mix_(HAZEK, 1.0)); atmos.dfog(sc, mix_(DFOG, 0.0), *mix_(DRANGE, (40.0, 200.0)))
+        atmos.fog_mul(mix_(FOG, 1.0), mix_(HAZEK, 1.0), 1.0 - .67 * min(1.0, hop_[3] / 40.0) if len(hop_) > 3 else 1.0); atmos.dfog(sc, mix_(DFOG, 0.0), *mix_(DRANGE, (40.0, 200.0)))   # the rim's banks thin as the hop climbs (hop_[3]: metres over the line)
     T(f'shot {name}: fog rules done')
     if cam.data.dof.use_dof:                                       # focus on what sits in the middle of the frame
         hit, loc_, *_ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), cam.location, cam.rotation_quaternion @ Vector((0, 0, -1)))

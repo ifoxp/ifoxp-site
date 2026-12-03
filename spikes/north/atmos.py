@@ -357,7 +357,7 @@ def lakes(sc, r_in=None, z0=-70.0, top=None, dens=None, amp=None):
     bk = N('ShaderNodeTexNoise'); bk.inputs['Scale'].default_value = 1 / 350; bk.inputs['Detail'].default_value = 4.0; bk.inputs['Roughness'].default_value = .55; L(gm.outputs['Position'], bk.inputs['Vector'])   # the banks' tops, ~350 m
     zb = N('ShaderNodeMath'); zb.operation = 'MULTIPLY_ADD'; L(bk.outputs['Fac'], zb.inputs[0]); zb.inputs[1].default_value = -2 * amp; L(sp.outputs['Z'], zb.inputs[2])   # z less the bank's rise
     zc = N('ShaderNodeMath'); zc.operation = 'ADD'; L(zb.outputs[0], zc.inputs[0]); zc.inputs[1].default_value = amp
-    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = top - 30; hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(zc.outputs[0], hz.inputs['Value']); fog_track(hz.inputs['To Min'], dens)   # a soft but real top, 30 m deep
+    hz = N('ShaderNodeMapRange'); hz.interpolation_type = 'SMOOTHSTEP'; hz.inputs['From Min'].default_value = top - float(os.environ.get('LAKE_SOFT', 30)); hz.inputs['From Max'].default_value = top; hz.inputs['To Min'].default_value = dens; hz.inputs['To Max'].default_value = 0.0; L(zc.outputs[0], hz.inputs['Value']); fog_track(hz.inputs['To Min'], dens)   # a soft but real top, 30 m deep
     rr = N('ShaderNodeVectorMath'); rr.operation = 'LENGTH'; cxy = N('ShaderNodeCombineXYZ'); L(sp.outputs['X'], cxy.inputs['X']); sub = N('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L(sp.outputs['Y'], sub.inputs[0]); sub.inputs[1].default_value = 250; L(sub.outputs[0], cxy.inputs['Y']); L(cxy.outputs[0], rr.inputs[0])
     ring = N('ShaderNodeMapRange'); ring.interpolation_type = 'SMOOTHSTEP'; ring.inputs['From Min'].default_value = r_in; ring.inputs['From Max'].default_value = r_in + 900; L(rr.outputs['Value'], ring.inputs['Value'])   # none in the bowl itself
     mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L(hz.outputs['Result'], mu.inputs[0]); L(ring.outputs['Result'], mu.inputs[1])
@@ -381,7 +381,7 @@ def banks(sc, n=None, y_edge=1450.0, x_span=(-1350.0, 1350.0), seed=7):
     nr = N('ShaderNodeMapRange'); nr.interpolation_type = 'SMOOTHSTEP'; nr.inputs['From Min'].default_value = .38; nr.inputs['From Max'].default_value = .62; L(nz.outputs['Fac'], nr.inputs['Value'])   # billows, not a ball
     sub = N('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L(sh.outputs['Result'], sub.inputs[0]); mi = N('ShaderNodeMath'); mi.operation = 'SUBTRACT'; mi.inputs[0].default_value = 1.0; L(nr.outputs['Result'], mi.inputs[1]); L(mi.outputs[0], sub.inputs[1])
     cl = N('ShaderNodeMath'); cl.operation = 'MAXIMUM'; L(sub.outputs[0], cl.inputs[0]); cl.inputs[1].default_value = 0.0
-    dm = N('ShaderNodeMath'); dm.operation = 'MULTIPLY'; L(cl.outputs[0], dm.inputs[0]); dm.inputs[1].default_value = dens; fog_track(dm.inputs[1], dens)
+    dm = N('ShaderNodeMath'); dm.operation = 'MULTIPLY'; L(cl.outputs[0], dm.inputs[0]); dm.inputs[1].default_value = dens; fog_track(dm.inputs[1], dens); BANK_SCALED.append(dm.inputs[1])
     L(dm.outputs[0], vs.inputs['Density']); L(vs.outputs[0], out.inputs['Volume']); m.cycles.volume_step_rate = 2.0
     import bmesh
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)   # one sphere shared by all: bpy.ops.mesh.primitive_uv_sphere_add
@@ -410,6 +410,7 @@ def fog_track(sock_, base):
     FOG_SCALED.append((sock_, base))
 
 HAZE_SCALED = []                   # the world haze alone, which haze_mul() scales on top
+BANK_SCALED = []                   # the rim's fog banks, thinned on top of fog_mul() high on a hop (bank_k)
 def soft_box(sc, names=('fog_low', 'fog_mid', 'river_mist'), edge=14.0, top=.6):
     """The valley's fog boxes thinned to nothing over `edge` metres at their sides and over the top `top` of their
     height: flying close past one (the climb after the tunnel, 3 m off their faces) their hard faces drew dark lines
@@ -501,10 +502,11 @@ def bank_lips(sc, depth=.6):
             nt.links.new(mm.outputs[0], mx.inputs[0])
     print('ATMOS bank lips', n_, flush=True)
 
-def fog_mul(k, haze_k=1.0):
+def fog_mul(k, haze_k=1.0, bank_k=1.0):
     """Fog strength for this shot (the owner: thick as we fly through, light when the frame opens onto a vista); haze_k
-    thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too)."""
-    for s_, base in FOG_SCALED: s_.default_value = base * (haze_k if s_ in HAZE_SCALED else k)   # the world haze by haze_k alone: a shot's thin mist must not empty the air
+    thins the world haze alone (the summit sees 25 km of it, and thinning it all took the fog lakes too); bank_k the rim's
+    banks (from a hop's height they lay along the plateau's edge as a dark wall)."""
+    for s_, base in FOG_SCALED: s_.default_value = base * (haze_k if s_ in HAZE_SCALED else k) * (bank_k if s_ in BANK_SCALED else 1.0)   # the world haze by haze_k alone: a shot's thin mist must not empty the air
 
 def no_light(m):
     """A glow seen, never sampled as a lamp: 1.6 M emitting triangles made every frame twice as slow."""

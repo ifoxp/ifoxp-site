@@ -1010,3 +1010,23 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   corner rocks (frames ~40-70). Critic v3: portal 8, tower 7, falls 7, stones 6, hut 6.
 - OWNER 2026-12-03: before any final render, compare 1920x1080 at 16 vs 32 samples (time + quality side by side) on a
   station and a hop frame; he picks.
+- STATION ROUNDS v1-v7 (2026-12-03, one world): critic v7 tower 7, falls 7, portal 7, hut 7 -> showable; STONES 6 after
+  7 tries -> PARKED with the critic's list: bottom-left boulder too tall with a blown-out snow pillow (0-215,340-540),
+  dry grass/seedhead clump behind the stones (350-470,140-270; plan density level 2 at 840,440 px asks for grass there),
+  over-bright snow wedge top centre (640-770,10-140, the wood behind the bridge is gone since v6), small clutter left
+  mid-ground, the rune line broken in three. (The haze is NOT the perf switches: hazetest without cullwide/nolamp/sub3 is
+  identical.) Station drafts: G:\Claude\кадри\Станції\<shot>_чернетка_v7.png. Next: hop drafts (hopdraft.sh: DRAFT=,
+  VOL=1 for the falls hops -> G:\Claude\кадри\Переходи\<draft>\<a>-<b>.<iii>.png; B>A = A>B mirrored).
+- HOPS round (2026-12-03 evening, autonomous; the owner: "autonomous until the final hops start", 16 samples, the world
+  moves along a hop). hopshots.py: the path solver raises the arc over every solid box the lens would enter (1.5 m
+  clearance; pieces under 1.2 m ignored), tries steeper "crane" arcs (sin^e, e 1/.7/.5/.35) and sideways bends (+-30/60/90 m)
+  and keeps the cheapest clear one (height + .7 x bend): portal>house 48 m with a 30 m bend (was 110 m over the tower),
+  falls>portal 30 m; the extra height tilts the view down (atan(extra/120)); hop_mix carries the metres over the line ->
+  light.py thins the rim's fog banks (atmos BANK_SCALED, fog_mul bank_k = 1 - .67 min(1, up/40)): from a hop's height they
+  lay as a dark wall along the plateau's edge (test: BANKS=0 clean, BANK_D .002 soft). The fog lakes are NOT it (LAKE_SOFT
+  env added, no change). light.py: a hop's frame i renders at scene frame 114 + i (the rapids flow, the sparks fly;
+  the portal is built by 114) -> B>A is no longer A>B reversed: hopfinal.sh renders all 18 (434 frames, 16 samples).
+  Samples test (G:\Claude\кадри\Тест_семплів): 16 vs 32 nearly equal at 1:1, 32 is 15-30 % slower -> 16.
+  sheet.py: contact sheets of hop drafts (OIIO). pixprobe.py takes H.<a>-<b>.<iii> after hopshots.py.
+  Critic v1-4 hops 4-7: systemic = bank wall (fixed now), white snow wedge = fallground + terrain slope by the falls
+  canyon (untextured, open), ground-to-height jumps at ground stations, red smoke wisp in the western sky (open).
