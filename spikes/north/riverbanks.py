@@ -65,12 +65,12 @@ def bank(side, seed):
             n2 /= np.linalg.norm(n2, axis=1)[:, None]; zt = np.interp(t, sl, top[idx]) + .3
             ramp = np.minimum(t, t[-1] - t) / 6.0                                    # the face dies into the slope at each end of a stretch
             zt = WATER + (zt - WATER) * np.clip(ramp, .15, 1); z0 = np.full_like(zt, WATER - 1.8)
-            Z, S, d, kb = wf.strata_face(P2, n2, t, z0, zt, seed + len(out) * 13, .45)
+            Z, S, d, kb = wf.strata_face(P2, n2, t, z0, zt, seed + len(out) * 13, .45, round_top=True)
             X = P2[None, :, 0] + n2[None, :, 0] * d; Y = P2[None, :, 1] + n2[None, :, 1] * d
             wet = np.clip(1 - (Z - WATER) / 2.2, 0, 1)                             # soaked at the waterline, dark; dry and snowy above
             tone = .78 + .45 * wf.vnoise(kb * 7.3, S / 30, seed + 5)
             o = wf.grid_mesh(f'riverbank.{"L" if side > 0 else "R"}{len(out)}', np.stack([X, Y, Z], -1), wf.rock_material(), {'wet': wet, 'tone': tone}, np.stack([S, Z], -1) / 6.0)
-            out.append(o); print(f'RIVER bank {"left" if side > 0 else "right"} {len(out)}: {t[-1]:.0f} m, {float(zt.max() - WATER):.1f} m high', flush=True)
+            o['rounded'] = 1; out.append(o); print(f'RIVER bank {"left" if side > 0 else "right"} {len(out)}: {t[-1]:.0f} m, {float(zt.max() - WATER):.1f} m high', flush=True)
         run = []
     return out, P, foot
 

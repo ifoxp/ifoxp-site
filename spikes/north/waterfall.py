@@ -136,7 +136,7 @@ def terrain(name, x0=-90, x1=90, y0=-200, y1=110, res=.5):
     P = np.stack([xs, ys, ground(xs, ys)], -1)
     return grid_mesh(name, P, vg.ground_material())
 
-def strata_face(P2, n, s, z0, zt, seed, k=1.0, lean=None, dz=.4):
+def strata_face(P2, n, s, z0, zt, seed, k=1.0, lean=None, dz=.4, round_top=False):
     """A rock face standing on a foot line P2 (normals n into the low ground, arc length s) from z0 up to zt: pushed
     out into the low ground by strata (each band out or back by its own amount: ledges where snow lies, overhangs in
     shadow), offset from pillar to pillar, buttresses and bays, optionally leaning back (lean: metres per column);
@@ -156,6 +156,7 @@ def strata_face(P2, n, s, z0, zt, seed, k=1.0, lean=None, dz=.4):
     d = d + 2.6 * k * vnoise(kc * 5.7, Z / 26, seed + 8)                      # pillars split by the joints: blocks out and back with sharp sides
     if lean is not None: d = d + lean[None, :] * (1 - (Z - z0[None, :]) / (zt - z0)[None, :])   # here and there the face leans back: a steep broken slope, not a wall
     tp = sm(zt - 2.6 * min(k * 2, 1), zt, Z)
+    if round_top: tp = np.clip(1 - (zt - Z) / (2.6 * min(k * 2, 1)), 0, 1) ** 2   # flattest at the very top: smoothstep ends level, its last row a 60 deg strip facing off the low sun - a dark line along the river banks (k570)
     d = np.maximum(d, -.9) * (1 - tp) - 4.3 * min(k * 2, 1) * tp
     return Z, S, d, kb
 

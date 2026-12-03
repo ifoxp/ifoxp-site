@@ -931,3 +931,20 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   2) k180's foreground still bare (134 grass placed somewhere else): pixprobe after the round, see where the fill
   spots on pitpad go (ray cache key has no ground set; check spots on pitpad exist; maybe plan_level 0 there).
   Tools: scratchpad crop.py / shadowprobe.py / bboxprobe.py / stackprobe.py were ad hoc (copies on the PC in ff/).
+- FLIGHT ZONES round 10 (2026-12-03 morning) -> G:\Claude\кадри\Проліт\чернетка_v15 (all 8; v12-v14 = line tests).
+  THE DARK LINE along the gorge banks FIXED: it was riverbank's own top quad strip - strata_face tucks the face back
+  into the land with a smoothstep, whose end is level, so the last row stood ~60 deg steep facing off the low sun
+  (HIDE=riverbank: gone; riverbanks with no shadow: still there; probes: line rows = the first riverbank rows).
+  Now u^2 (flattest at the rim): strata_face(round_top=True) in riverbanks.py, and banksnow.round_tops() re-shapes the
+  existing faces (o['rounded']). The falls' wall keeps the old profile.
+  k180: the camera skims only 1.2 m over the hero pad (path z 15.9, pad 14.7), so the lane's flat "1.2 m under the
+  camera" left nothing - now half the camera's height over the ground (<= 1.2 m); logs' target is a length (they read
+  as 9 m posts), twigs lie (.25 m); plan heroes in the lane step aside (up to 8 m) instead of being dropped; stationfill
+  prints what the lane turned away per frame. NOT yet in stage5_dressed (next dress).
+  k630 hung again in the 8-frame batch (VRAM 10.8-11.5 of 12 GB) - alone it renders. renderwatch HANG 240 -> 600 s
+  (Cycles logs nothing between "Sample 0" and "Finished": slow frames looked hung).
+  Still to fix: flat dark-blue patches on the snowy river (k570, k600, k660 - submerged rocks?), k810 a dark blob along
+  the bottom edge + 2 black specks in the sky top-left.
+  SPEED (the owner: "find what slows it"): dressed drafts 960x540 16 spp take 60-146 s a frame (the undressed world
+  did Full HD 24 spp in 50-100 s) -> pc/perfvar.sh: k180 + k570 per variant base/novol/nofar/nofill/tex1k, time and
+  VRAM peak -> out/perf/summary.txt (light.py PERF tokens nofill, nofar, tex1k added; blw passes NOTUBE).

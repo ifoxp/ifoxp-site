@@ -111,14 +111,17 @@ if FLIGHT_K:                                                            # the fl
     ROUTE_K.balance(); ROUTE2.balance()
 def in_lane(x, y, r=0.0, top=None):
     """Would a piece at (x, y) with radius r and top height `top` (world z) stand in the camera's way? Near the path
-    in plan (5 m + r) it may stay only if its top is 1.2 m under the camera; nothing within 1.2 m + r of the lens at all
-    (4 m, then 2.2 m, swept the hero pad bare at k180: the camera flies 2.5 m over it, every tuft was "near the lens")."""
+    in plan (5 m + r) it may stay only if its top is under the camera by half the camera's height over this ground (at
+    most 1.2 m); nothing within 1.2 m + r of the lens at all. (4 m, then 2.2 m, swept the hero pad bare at k180, and so
+    did a flat 1.2 m: the camera skims 1.2 m over the pad there - nothing at all could stand under it.)"""
     if ROUTE_K is None: return False
-    z = gz(x, y) if top is None else top
+    g = gz(x, y); z = g if top is None else top
     if ROUTE_K.find((x, y, z))[2] < 1.2 + r: return True
-    return any(d_ < 5.0 + r and z > PATH[i_][2] - 1.2 for _c, i_, d_ in ROUTE2.find_range((x, y, 0.0), 5.0 + r))
+    return any(d_ < 5.0 + r and z > PATH[i_][2] - min(1.2, .5 * max(0.0, PATH[i_][2] - g)) for _c, i_, d_ in ROUTE2.find_range((x, y, 0.0), 5.0 + r))
+LANE = {}                                                               # kind -> pieces the lane turned away (printed per station)
 def put(kind, x, y, r, sink=.02, scale=1.0, rz=None, target=None, mode='min', ground=None):
-    if in_lane(x, y, r, gz(x, y) + (target or 1.0 * scale) * .9): return
+    h_ = .8 if kind == 'log' else .25 * scale if kind == 'twig' else (target or 1.0 * scale) * .9   # a log's target is its length, a twig lies too (every planned log read as a 9 m post and the lane dropped it)
+    if in_lane(x, y, r, gz(x, y) + h_): LANE[kind] = LANE.get(kind, 0) + 1; return
     objs, size = build(kind)                                           # target: the piece's size in m (boulders come in any size)
     for o in [o for o in objs if any(t_ in o.name for t_ in ('mound', 'sheet', 'drift', 'collar'))]:   # no snow skirts: they read as flat white plates
         objs.remove(o); bpy.data.objects.remove(o)                       # round every plant (the owner, v7); sunk a little deeper instead
@@ -315,6 +318,14 @@ def station(st):
                 bk = next(((g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_)) for a_ in np.linspace(0, 6.283, 16, endpoint=False) if not wet(g.x + r_ * math.cos(a_), g.y + r_ * math.sin(a_), 1.5)), None)
                 if bk: g = Vector((bk[0], bk[1], gz(*bk))); break
         n0 = len(out)
+        HT = {'boulder': 1.3, 'outcrop': .8, 'fir': 1.0, 'larch': 1.0, 'snag': 1.0, 'juniper': 1.0}   # top over the ground, x size
+        if ROUTE_K is not None and it['kind'] in HT and not wet(g.x, g.y, 1.5):   # a hero in the camera's lane steps aside, away from the path (k180: the camera
+            sz_ = float(it.get('size', 1.0)); h_ = HT[it['kind']] * sz_; r_ = sz_ * .4   # flies 2.5 m over the pad - every planned rock there was dropped)
+            for _ in range(16):
+                if not in_lane(g.x, g.y, r_, gz(g.x, g.y) + h_): break
+                q_ = PATH[ROUTE2.find((g.x, g.y, 0.0))[1]]; a_ = Vector((g.x - q_[0], g.y - q_[1])); a_ = a_.normalized() if a_.length > .01 else Vector((1, 0))
+                g = Vector((g.x + a_.x * .5, g.y + a_.y * .5, 0)); g.z = gz(g.x, g.y)
+            else: print('SFILL plan: no room beside the lane for', it['kind'], it['px'], it['py'], flush=True)
         x, y = g.x, g.y; kd = it['kind']; sz = float(it.get('size', 1.0)); cnt = int(it.get('count', 1)); spr = float(it.get('spread', 0) or 2.0); dist = (g - CAM).length
         wz_ = water_z(x, y) if kd in ('boulder', 'outcrop', 'scree') else None
         if wz_ is not None and wz_ > gz(x, y) - .05:            # a rock in the river: it rises from the bed and stands well out of the water
@@ -417,7 +428,7 @@ def station(st):
             if wet(x, y, 2.0) or not taken.free(x, y, .16): continue
             if j % 9 == 0 and not blocks(x, y, gz(x, y), 1.0, .6): put('boulder', x, y, .5, .08, target=rng.uniform(.3, .8))
             else: put(str(rng.choice(GRASS + ['twig'])), x, y, .16, .01, rng.uniform(.9, 1.3))
-    print(f'SFILL {k}: ' + ', '.join(f'{v} {q}' for q, v in n.items()), flush=True)
+    print(f'SFILL {k}: ' + ', '.join(f'{v} {q}' for q, v in n.items()) + (f'; the lane turned away {LANE}' if LANE else ''), flush=True); LANE.clear()
 
 floaters(); bury_cones([Vector(st['pos']) for st in site['stations'] if st['id'] != 'summit' and (not ONLY or st['id'] in ONLY)])
 for st in site['stations']:

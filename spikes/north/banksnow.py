@@ -18,6 +18,18 @@ def world(o):
     co = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     mw = np.array(o.matrix_world); return co @ mw[:3, :3].T + mw[:3, 3]
 
+def round_tops(o, k=.45):
+    """riverbanks.py's faces built before strata_face(round_top=True): the tuck into the land over the top 2.34 m
+    re-shaped from smoothstep to u^2 (each point moved along its column between the tuck's foot and the rim) - the
+    rim's last row stood ~60 deg steep, a dark line under the low sun all along the gorge (k570, k600)."""
+    H = 2.6 * min(k * 2, 1); me = o.data; C = me.polygons[0].vertices[3]
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); P = co.reshape(-1, C, 3)
+    zt = P[-1, :, 2]; u = np.clip(1 - (zt[None, :] - P[..., 2]) / H, 0, 1)
+    a = np.argmin(np.abs(P[..., 2] - (zt - H)[None, :]), 0); A = P[a, np.arange(C)]; B = P[-1]
+    P[..., :2] += (B - A)[None, :, :2] * (u * u - u * u * (3 - 2 * u))[..., None]
+    me.vertices.foreach_set('co', P.ravel()); me.update(); o['rounded'] = 1
+
+for o in [o for o in sc.objects if o.type == 'MESH' and o.name.startswith('riverbank.') and not o.get('rounded')]: round_tops(o)
 if G and banks and water:
     wv = np.concatenate([world(o)[::4] for o in water]); WK = KDTree(len(wv))
     for i, p in enumerate(wv): WK.insert((p[0], p[1], 0.0), i)

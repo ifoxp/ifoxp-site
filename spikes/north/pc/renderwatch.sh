@@ -23,7 +23,7 @@ while true; do
   echo "$(date +%T) blender=$B saved=$S (last: ${L:-none}, ${QUIET} min ago) errors=$E gpu(util,MiB,W)=$G"
   [ "${E:-0}" -gt 0 ] && { echo "RENDERWATCH: errors in $LOG"; ssh pc-render "grep -E 'Traceback|out of GPU|Error: ' -A3 /mnt/g/Claude/ff/$LOG | head -12"; exit 1; }
   [ "${B:-0}" -eq 0 ] && { echo "RENDERWATCH: Blender is gone (finished or crashed), $S frames saved"; exit 0; }
-  [ "${P:-0}" -gt 0 ] && [ "${A:-0}" -ge "${HANG:-240}" ] && { echo "RENDERWATCH: Cycles started but the log has not moved for ${A} s - stuck on a sample"; exit 4; }   # k630 sat on "Sample 0/16" for 12 min at 100% GPU
+  [ "${P:-0}" -gt 0 ] && [ "${A:-0}" -ge "${HANG:-600}" ] && { echo "RENDERWATCH: Cycles started but the log has not moved for ${A} s - stuck on a sample"; exit 4; }   # k630 sat on "Sample 0/16" for 12 min at 100% GPU
   [ "$QUIET" -ge "$STALL" ] && { echo "RENDERWATCH: no new frame for $QUIET min - hung or far too slow"; exit 2; }
   if [ "${P:-0}" -gt 0 ] && [ "${U:-0}" -lt 20 ]; then IDLE=$((IDLE + 1)); else IDLE=0; fi   # only once Cycles samples: scene setup and scatter run on the CPU
   [ "$IDLE" -ge 3 ] && { echo "RENDERWATCH: GPU idle for 3 checks while Blender runs"; exit 3; }

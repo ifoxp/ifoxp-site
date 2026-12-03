@@ -138,6 +138,17 @@ if os.environ.get('NOCLEAN') and 'clean' in sc.view_layers: atmos.dfog = lambda 
 sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
 PERF = set(filter(None, os.environ.get('PERF', '').split(',')))        # render economy, measured on flight frames (the owner: as good, much faster)
 if 'tex2k' in PERF: sc.render.use_simplify = True; sc.cycles.texture_limit_render = '2048'   # image textures at most 2k in the render: the scans' 4-8k ate the VRAM
+if 'tex1k' in PERF: sc.render.use_simplify = True; sc.cycles.texture_limit_render = '1024'
+if PERF & {'nofill', 'nofar'}:                                         # profiling the dressed world: stationfill's pieces (nofill) / only its instanced far cover (nofar)
+    def _fill(o_):
+        while o_ is not None:
+            if o_.name == 'site.stationfill': return True
+            o_ = o_.parent
+        return False
+    n_ = 0
+    for o_ in sc.objects:
+        if o_.name.startswith('sfill.far.') or ('nofill' in PERF and _fill(o_)): o_.hide_render = True; n_ += 1
+    print('PERF hid', n_, 'fill objects', flush=True)
 if 'adaptive' in PERF: sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = float(os.environ.get('ADAPT', .02))
 if 'scramble' in PERF: sc.cycles.auto_scrambling_distance = True       # neighbouring pixels share random numbers: coherent rays, a GPU works them faster
 if 'volstep' in PERF: sc.cycles.volume_step_rate = float(os.environ.get('VOLSTEP', 4.0))   # longer ray-march steps through the soft fog
