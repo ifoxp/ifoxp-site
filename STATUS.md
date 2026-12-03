@@ -975,3 +975,7 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   stills from stage5_dressed (final, with masks/depth/emission passes) - check nolamp on the runes (stones) before
   station.sh gets the new PERF; (5) the hops from stage5_dressed overnight (stations.py; old 18 clips were on the
   simplified world, Cycles 8 spp 960x540 persistent data). Telegram summary at the end.
+  OWNER (2026-12-03 ~11:05) refined: the site first (stations + hops), the 900-frame flight video LAST. Do NOT render
+  the FINAL hops without his OK - prepare everything, test drafts + critic, then ask in Telegram. Hops MUST carry the
+  masks for a living site (depth; water / grass / snow / emission masks) like the final stills. Hops cross two
+  stations' looks (light.py SUN / EXPO / DFOG / LENS per station): blend the look along the hop, no jump.
