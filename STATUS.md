@@ -979,3 +979,15 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   the FINAL hops without his OK - prepare everything, test drafts + critic, then ask in Telegram. Hops MUST carry the
   masks for a living site (depth; water / grass / snow / emission masks) like the final stills. Hops cross two
   stations' looks (light.py SUN / EXPO / DFOG / LENS per station): blend the look along the hop, no jump.
+- FLIGHT ROUND 12 (2026-12-03 11:24, all 8 frames in one Blender, no hang: k180 55 s first, others 4.6-17 s) ->
+  G:\Claude\кадри\Проліт\чернетка_v17. Lane: low cover under the path (scale x.45 instead of none). Line + blue holes in
+  570/600 gone. CRITIC 5.6/10 (690: 7; 180 5, 210 6, 570 5, 600 6, 630 6, 660 6, 810 4). PARKED (the owner: site
+  first, flight last) - the critic's list for the return: (1) flat unshaded "holes": 660 blue spoon 695-915,475-540 +
+  rock tail 535-605,415-450; 810 black trapezoid 80-460,510-540 (= rapids water in shade, probe: rapids at 32-44 m,
+  normals down); 180 black leaf/stick cards 250-830,270-500 (smaller, brown, buried); (2) the river reads as a white
+  snow road in 570/660 - carry the ice/water channel of 630/690 down the gorge; 570 bank wall = stockade striations,
+  world edge 0-40,180-230; same-blob rocks; (3) 810: 2/3 empty sky, grass band = hedge (vary height); (4) forest
+  left halves crushed black (180/210: thin mist/bounce); smooth pillow mound 10-215,370-540 (180); translucent tuft
+  840-940,340-470; (5) a hollow "barrel" log with a pink inside (600 555-605,155-190; 570 95-155,165-200); pyramid
+  low-poly far peaks (600/630); 630 flat snow slab with a dark rectangle 683-700,155-185 + red dots ~930,30; 690 black
+  cave mouth, a vertical seam x~690 y230-275, oversaturated red specks; 210 log end face flat pale orange.
