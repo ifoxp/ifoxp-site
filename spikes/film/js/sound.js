@@ -1,19 +1,20 @@
 // Sound, off by default (a button turns it on; browsers allow audio only after a click): field recordings of the real
 // thing (sound/LICENSES.md - public domain, radio aporee via the Internet Archive), each a 36 s seamless loop, mixed per
-// station - the summit's blizzard wind, cold forest by the stones and the tower, the brook under snow, the falls' roar,
+// station - the summit's wind (its mic rumble under 300 Hz cut away), cold forest by the stones and the tower, the brook under snow, the falls' roar,
 // the hut's hearth - and a soft gust on every move between stations. Made here: the fire's crackle while the hand burns
 // the text and a low hum of the runes at the portal. A quiet music theme comes later (real instrument samples, no AI).
 // The switch is the speaker icon next to the language switch (index.html .sound-btn): aria-pressed says on / off.
 const LOOPS = ['wind', 'forest', 'stream', 'waterfall', 'hearth'];
 const LOOP_S = 36.0;                                        // every loop's length; mp3 pads its ends, the loop points skip that
-const MIX = {                                               // each layer's level where we stand (0..1); missing = silent
-  summit: { wind: .9, forest: .15 },
-  stones: { wind: .5, forest: .5, stream: .1 },
-  tower: { forest: .7, stream: .35, wind: .2 },
-  falls: { waterfall: 1, stream: .3, wind: .1 },
-  portal: { forest: .5, wind: .3, hum: .25 },
-  house: { hearth: .9, wind: .25 },
+const MIX = {                                               // each layer's level where we stand (0..1); missing = silent. Nature is the
+  summit: { wind: .55, forest: .3 },                        // back of the sound, the music theme (to come) its front (the owner: the
+  stones: { wind: .35, forest: .45, stream: .1 },           // summit's wind roared like a blown microphone under a calm sky)
+  tower: { forest: .55, stream: .3, wind: .15 },
+  falls: { waterfall: .7, stream: .25, wind: .1 },
+  portal: { forest: .4, wind: .2, hum: .25 },
+  house: { hearth: .7, wind: .15 },
 };
+const VOLUME = .3;                                          // the whole at most this loud, behind a limiter: under the visitor's own music
 export function initSound() {
   const btn = document.querySelector('.sound-btn'); if (!btn) return;
   let ac = null, on = false, master, gains = {}, whoosh = null, at = null;
@@ -36,7 +37,9 @@ export function initSound() {
     s.connect(g).connect(master); s.start();
   }
   function start() {
-    ac = new AudioContext(); master = ac.createGain(); master.gain.value = .7; master.connect(ac.destination);
+    ac = new AudioContext(); master = ac.createGain(); master.gain.value = VOLUME;
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -24; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .005; lim.release.value = .3;
+    master.connect(lim).connect(ac.destination);
     for (const name of [...LOOPS, 'hum']) { gains[name] = ac.createGain(); gains[name].gain.value = 0; gains[name].connect(master); }
     LOOPS.forEach((name) => load(name).then((buf) => buf && loop(name, buf)));
     load('whoosh').then((buf) => { whoosh = buf; });
@@ -59,7 +62,7 @@ export function initSound() {
     // iOS: the context is made and resumed inside the tap (its rule for audio); 'playback' lets a visitor who turned
     // the sound on hear it with the phone's silent switch on (Safari's default for web audio is to obey the switch)
     if (on === false && navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
-    if (!ac) start(); on = !on; master.gain.setTargetAtTime(on ? .7 : 0, ac.currentTime, .3);
+    if (!ac) start(); on = !on; master.gain.setTargetAtTime(on ? VOLUME : 0, ac.currentTime, .3);
     if (on && ac.state === 'suspended') ac.resume();
     btn.setAttribute('aria-pressed', String(on));
   });

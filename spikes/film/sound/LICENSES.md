@@ -82,3 +82,8 @@ Required attribution if `forest_backup` is used:
   credited to non-federal partners (MSU Acoustic Atlas, J. Job), so they are not clearly public domain.
 - Wikimedia Commons: almost all the suitable wind, waterfall and forest audio is CC BY-SA. The few PD/CC0 files
   were weaker.
+
+
+## 2026-12-04, after the owner listened
+
+wind and forest: the microphone's wind rumble cut - looped 3x, high-pass 300 Hz twice (24 dB/oct), low-pass 7 kHz, the middle copy kept (a clean seam), loudness -26 LUFS; opus 96k + mp3 128k.
