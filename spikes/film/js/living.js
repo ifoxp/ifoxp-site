@@ -42,7 +42,7 @@ void main() {
   }
   if (sky > .004) {                                                 // clouds: a soft warp whose pattern travels with the wind
     vec2 q = v * vec2(3., 1.7);
-    d += sky * vec2(n(q + vec2(-t * .015, t * .004)) - .5, (n(q * 1.3 + vec2(5.2 - t * .012, 1.3)) - .5) * .5) * vec2(12., 6.);
+    d += sky * vec2(n(q + vec2(-t * .03, t * .008)) - .5, (n(q * 1.3 + vec2(5.2 - t * .024, 1.3)) - .5) * .5) * vec2(18., 8.);
   }
   if (b.r > .02) d.x += b.r * (n(v * vec2(500., 160.) + vec2(0., t * 6.)) - .5) * 1.6;   // a flame licks: a little sideways shiver rising
   vec2 u = v - d * PX;
@@ -115,7 +115,7 @@ export function build({ depth, ids, glow }, px) {
       y = y1 - 1;
     }
   }
-  const sw0 = new Float32Array(N); for (let i = 0; i < N; i++) sw0[i] = veg[i] ? hgt[i] * Math.min(1, 15 / m[i]) : 0;   // 3 px at 15 m, 1 px at 45 m
+  const sw0 = new Float32Array(N); for (let i = 0; i < N; i++) sw0[i] = veg[i] ? hgt[i] * Math.min(1, Math.max(15 / m[i], .4)) : 0;   // 3 px at 15 m, 1 px at 45 m and on: a far forest still waves
   const sw = blur(dilate(blur(sw0, 1), 2), 2);                      // smooth, and reaching a few px past the plant (it swings into the air)
   const vd = new Float32Array(N); for (let i = 0; i < N; i++) vd[i] = veg[i] ? depth[i] : 0;
   const vdn = dilate(vd, 5);
