@@ -1118,3 +1118,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   still = a tiny plant (ids 3, 40-110 m from the lens, still px ~1541-1553 x 349-359): RETOUCHED in summit.jpg + maps
   only - TODO before the flight: find it by a ray from the summit lens and hide it in the world. House marker lifted
   above the roof (site.json minimap.house .3255,.4285; was on the hut).
+- 2026-12-04 evening, the owner's ORDER: final hops -> the flight -> then the 3-second living loops per station (real
+  Blender animation: trees bending in the wind, the falls/river flowing, fire) - the 2D living layer is a stopgap; the
+  owner wanted "motion like in the game". ?tune=1 on the film page = TEMPORARY sliders for the 2D sway (remove later).
+- Waterbending at the falls (js/water.js): hovering each of the 5 game cards, a stream leaves the big fall and draws the
+  project's sign in the fall's own water (its foam carried along the rope, owner: "має виглядати як з водопаду") -
+  Leyfall ring + block, ai_racing circuit + racing drop, NFC cartridge + waves, QuickStack arrow into a chest, jams cup +
+  star; leaving the card it falls. The falls' «Ігри» hotspot removed (owner: not needed).

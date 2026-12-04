@@ -3,6 +3,7 @@
 import { createFilm, route } from './film.js';
 import { initLife } from './life.js';
 import { initLiving } from './living.js';
+import { initWater } from './water.js';
 import { initFx } from './fx.js';
 import { initSound } from './sound.js';
 import { initUI, frost } from './ui.js';
@@ -38,6 +39,7 @@ const filmEl = document.querySelector('.film');
 const film = createFilm(filmEl, site);
 const life = initLife(filmEl);                            // snow and mist over the frame, in quality tiers (js/life.js)
 const living = initLiving(filmEl);                        // the still itself alive: sway, water, glow, sky (js/living.js)
+initWater(filmEl);                                        // the falls draw each game card's sign in water (js/water.js)
 const sections = Object.fromEntries([...document.querySelectorAll('.station')].map((s) => [s.dataset.id, s]));
 const markers = [...document.querySelectorAll('.marker')];
 const hots = [...document.querySelectorAll('.hot')];
