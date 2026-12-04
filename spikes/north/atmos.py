@@ -251,7 +251,7 @@ def depth_fog(sc, ng, color=(.72, .84, 1.0), level=.5, near=40.0, far=200.0):   
     vl0 = sc.view_layers[0]; vl = sc.view_layers.get('clean') or sc.view_layers.new('clean')
     for lc0, lc in zip(vl0.layer_collection.children, vl.layer_collection.children):   # the same collections as the film's layer
         lc.exclude = lc0.exclude
-    vl.use_volumes = False; vl.use_pass_mist = True; vl.samples = int(os.environ.get('CLEAN_SPP', 16)); vl.use = False
+    vl.use_volumes = False; vl.use_pass_mist = True; vl.samples = int(os.environ.get('CLEAN_SPP', 4)); vl.use = False
     try: vl.cycles.use_denoising = False
     except Exception as e: print('atmos clean denoise', e)
     ms = sc.world.mist_settings; ms.start = near; ms.depth = far - near; ms.falloff = 'LINEAR'

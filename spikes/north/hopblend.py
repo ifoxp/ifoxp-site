@@ -6,11 +6,11 @@ import sys, os, glob, json, math
 import numpy as np
 import OpenImageIO as oiio
 
-a = sys.argv[sys.argv.index('--') + 1:]; d, hops = a[0], json.load(open(a[1], encoding='utf-8'))['hops']; TWIN = 6                       # hopshots.py's TWIN (3: a 0.23 s dissolve read as a grade step, tower>summit v7)
+a = sys.argv[sys.argv.index('--') + 1:]; d, hops = a[0], json.load(open(a[1], encoding='utf-8'))['hops']; TWIN = 6                       # hopshots.py's TWIN, a quarter of a long hop (v10: over 13 of 42 frames the haze stepped, portal>summit) (3: a 0.23 s dissolve read as a grade step, tower>summit v7)
 def rd(f): return oiio.ImageBuf(f).get_pixels(oiio.FLOAT)
 for tw in sorted(glob.glob(os.path.join(d, 'film_H.*~.png'))):
     pr = tw[:-5] + '.png'; hop, i = os.path.basename(pr)[7:-4].rsplit('.', 1); i = int(i)
-    n = hops[hop.replace('-', '>')] - 1; m = math.ceil(n / 2); wb = (i - (m - TWIN) + .5) / (2 * TWIN + 1); wb = wb * wb * (3 - 2 * wb)
+    n = hops[hop.replace('-', '>')] - 1; m = math.ceil(n / 2); tw_ = max(TWIN, (n + 1) // 4); wb = (i - (m - tw_) + .5) / (2 * tw_ + 1); wb = wb * wb * (3 - 2 * wb)
     if not os.path.exists(pr): print('HOPBLEND no pair for', tw, flush=True); continue
     P, A = rd(pr), rd(tw); w = wb if i < m else 1.0 - wb                 # the twin is the far end's side before m, the near end's after
     o = P * (1 - w) + A * w; sp = oiio.ImageSpec(o.shape[1], o.shape[0], o.shape[2], 'uint8')
