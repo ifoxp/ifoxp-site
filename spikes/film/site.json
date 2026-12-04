@@ -61,24 +61,24 @@
   ]
  },
  "hops": {
-  "summit>stones": 16,
-  "stones>summit": 16,
-  "stones>tower": 16,
-  "tower>stones": 16,
-  "tower>falls": 29,
-  "falls>tower": 29,
-  "falls>portal": 18,
-  "portal>falls": 18,
-  "portal>house": 31,
-  "house>portal": 31,
-  "summit>tower": 16,
-  "tower>summit": 16,
-  "summit>falls": 31,
-  "falls>summit": 31,
-  "summit>portal": 22,
-  "portal>summit": 22,
-  "summit>house": 29,
-  "house>summit": 29
+  "summit>stones": 25,
+  "stones>summit": 25,
+  "stones>tower": 25,
+  "tower>stones": 25,
+  "tower>falls": 42,
+  "falls>tower": 42,
+  "falls>portal": 27,
+  "portal>falls": 27,
+  "portal>house": 46,
+  "house>portal": 46,
+  "summit>tower": 25,
+  "tower>summit": 25,
+  "summit>falls": 49,
+  "falls>summit": 49,
+  "summit>portal": 42,
+  "portal>summit": 42,
+  "summit>house": 49,
+  "house>summit": 49
  },
- "clips": false
+ "clips": true
 }
