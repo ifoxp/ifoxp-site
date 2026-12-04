@@ -1,0 +1,22 @@
+{
+ "1": "water",
+ "2": "falls water",
+ "3": "vegetation",
+ "20": "site.tower",
+ "30": "site.portal",
+ "40": "site.house",
+ "50": "site.bridge",
+ "100": "stone 0: runesmall0 at (-95.2, 140.2, 9.5)",
+ "101": "stone 1: runeagents at (-92.1, 137.8, 9.5)",
+ "102": "stone 2: runesmall1 at (-89.1, 139.2, 9.5)",
+ "103": "stone 3: runeplanning at (-87.5, 135.7, 9.5)",
+ "104": "stone 4: runeline0 at (-85.0, 135.0, 9.5)",
+ "105": "stone 5: runeline1 at (-85.0, 135.0, 9.5)",
+ "106": "stone 6: runeline2 at (-85.0, 135.0, 9.5)",
+ "107": "stone 7: runesmall2 at (-84.4, 137.5, 9.5)",
+ "108": "stone 8: runelep at (-82.5, 134.3, 9.5)",
+ "109": "stone 9: runesmall3 at (-79.4, 136.7, 9.5)",
+ "110": "stone 10: runevolumes at (-77.4, 133.9, 9.5)",
+ "111": "stone 11: runesmall4 at (-73.9, 134.3, 9.5)",
+ "112": "stone 12: runesmall5 at (-73.0, 131.2, 9.5)"
+}
