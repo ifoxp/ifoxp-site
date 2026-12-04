@@ -127,6 +127,18 @@ PRESETS = {'base': lambda sc: None, 'gold': gold, 'film': film}
 T('presets defined'); PRESETS[PRESET](sc); T(f'preset {PRESET} done')
 for o_ in (sc.objects if os.environ.get('HIDE') else ()):           # tests: HIDE=fog_low,river_mist hides those (by name prefix)
     if o_.name.startswith(tuple(os.environ['HIDE'].split(','))): o_.hide_render = True
+HUT_FIRS = 'tree.628,tree.942,tree.262,tree.752,tree.780,tree.1011,tree.568,tree.712,tree.231,tree.2332,tree.2375,tree.2642,tree.884'   # the firs on
+for o_ in sc.objects:                                                   # the slope between the summit and the hut: it hid whole under them (the owner,
+    if o_.name in os.environ.get('HIDE_EXACT', HUT_FIRS).split(','):  # 2026-12-04; hutpix.py: hidden one by one, 0 -> 98 of 1620 rays reach the hut);
+        for c_ in [o_, *o_.children_recursive]: c_.hide_render = True  # every render - one world; after hopshots: the hop paths stay
+if float(os.environ.get('TRIM_FAR', 0)):                            # the far cover past TRIM_FAR m off the valley: plants 3-4 km out on the far land
+    import bmesh                                                        # specked the plain over the ranges from the summit (the owner, 2026-12-04)
+    for o_ in sc.objects:
+        if o_.type != 'MESH' or not o_.data.name.startswith('sfill.pts.'): continue
+        bm = bmesh.new(); bm.from_mesh(o_.data); mw_ = o_.matrix_world; R_ = float(os.environ['TRIM_FAR'])
+        gone = [v for v in bm.verts if math.hypot(*((mw_ @ v.co).xy - Vector((0.0, 170.0)))) > R_]
+        if gone: bmesh.ops.delete(bm, geom=gone, context='VERTS'); bm.to_mesh(o_.data); print('TRIM_FAR', o_.name, len(gone), 'of', len(gone) + len(bm.verts), flush=True)
+        bm.free()
 cam.rotation_mode = 'QUATERNION'
 PASS_DIR = None
 if os.environ.get('PASSES'): import passes; PASS_DIR = passes.setup(sc)   # depth, emission, object index for the site (final stills and hops)

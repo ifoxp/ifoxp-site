@@ -8,7 +8,7 @@
 # are skipped (light.py RESUME), the twins already dissolved too (out/site/hopblend_done.txt). "hopfinal.sh 16 fresh" starts over.
 cd /mnt/g/Claude/ff; S=${1:-16}; M=out/site/.hopfinal_t0
 { [ "$2" = fresh ] || [ ! -f $M ]; } && { touch $M; : > out/site/hopblend_done.txt; echo "HOPFINAL fresh start"; } || echo "HOPFINAL resume"
-export DRAFT=фінал_$S RES=1920x1080 SAMPLES=$S HOP_STEP=1 PASSES=1 RESUME=$M T0=$M
+export DRAFT=фінал_$S RES=1920x1080 SAMPLES=$S HOP_STEP=1 PASSES=1 RESUME=$M T0=$M VOLSTEP_ALL=1 TRIM_FAR=1500   # far cover past 1.5 km off (specks over the ranges); the coarse volume step on every hop (tower>summit 417 -> 177 s a frame, mean diff 0.6/255)
 HOPS="summit>stones,stones>summit,stones>tower,tower>stones,portal>house,house>portal,tower>summit,summit>tower,portal>summit,summit>portal,house>summit,summit>house" ./hopdraft.sh
 VOL=1 HOPS="tower>falls,falls>tower,falls>portal,portal>falls,falls>summit,summit>falls" ./hopdraft.sh   # the falls spray: the coarse volume step
 mv $M out/site/.hopfinal_last; echo "HOPFINAL done: $(ls "/mnt/g/Claude/кадри/Переходи/фінал_$S" | wc -l) frames"
