@@ -15,6 +15,7 @@ for tw in sorted(glob.glob(os.path.join(d, 'film_H.*~.png'))):
     P, A = rd(pr), rd(tw); w = wb if i < m else 1.0 - wb                 # the twin is the far end's side before m, the near end's after
     o = P * (1 - w) + A * w; sp = oiio.ImageSpec(o.shape[1], o.shape[0], o.shape[2], 'uint8')
     out = oiio.ImageOutput.create(pr); out.open(pr, sp); out.write_image((np.clip(o, 0, 1) * 255 + .5).astype(np.uint8)); out.close()
+    open(os.path.join(os.path.dirname(os.path.abspath(a[1])), 'hopblend_done.txt'), 'a', encoding='utf-8').write(os.path.basename(tw)[:-4] + '\n')   # a resumed final renders it not again
     os.remove(tw); ex = os.path.join(os.path.dirname(os.path.abspath(d)), 'passes', os.path.basename(tw)[:-4] + '.exr')
     if os.path.exists(ex): os.remove(ex)                                 # the passes: the nearer end's alone
     print(f'HOPBLEND {hop}.{i:03d}: {w:.2f} of the twin', flush=True)

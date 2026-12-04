@@ -1078,3 +1078,21 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   v9: stationfill keeps template trees out of the hop lanes (non-station frames); hopshots: the gliding point reaches
   b's subject by t=.6 (HOP_GLIDE), mid-hop never more than 25 deg down (HOP_DOWN), clearance 5 m (HOP_CLEAR; by a lens
   still .5 + dist/6), turn angle q/-q fixed (351 deg was 9). Round v9 launched 07:2x (PC clock).
+- 2026-12-04, the owner's rule: dress the world ONCE (stage5_dressed, saved 09:01 Kyiv by the v9 dress) - hops, flight and
+  stills all render from it; no re-dress per round (~87 min each: stations 18 min + 27 hop points 68 min).
+- Critic v9: summit-stones 7, stones-tower 7, tower-falls 7, tower-summit 7 (FROZEN on their v9 paths, both ways:
+  HOP_FROZEN), falls-portal 3, portal-house 5, portal-summit 6, house-summit 5, falls-summit 6.
+- v10 (the weak five only): the frame-0 whip was the look point sliding past the camera (falls>portal flipped 104 deg in a
+  frame, the smoothing smeared it to 13.6 everywhere) - now the bearing turns (yaw/pitch interpolated), look points 40 m
+  out on the lens axes, push-in arrivals from behind b's lens (k < 0; k > 0 flew into a's subject), quaternion signs
+  aligned, raw view kept at the ends; where looking at the subjects turns a full circle (falls>portal, house>portal: both
+  lenses face one way) the headings blend instead. HOP_DEBUG=3 prints the turns per stage. Critic v10: falls-portal 6,
+  portal-summit 6, falls-summit 6, house-summit 5, portal-house 4 (the hut sits low among firs: every arrival comes down
+  over the roof or rises 100+ m; needs a hand-made path). A ray-grid screen check (hopshots crowd()) finds nothing within
+  20 m on these paths - kept, 24 m max. All 18 directions dry: turn max <= 3.8 deg/frame.
+- The owner (13:xx): final now, as is, no motion blur. Clean layer at 4 spp (identical by eye; ~4 s instead of 10-46 s).
+  blw forwards only listed env vars - CLEAN_SPP, HOP_*, RESUME added (the first samples test silently ran at 16).
+  The far-ring dissolve is a quarter of a long hop (portal-summit 10, house/falls-summit 12; the 25-frame ones keep 6).
+- The final is stoppable: G:\Claude\Пауза рендеру.bat / Продовжити рендер.bat (or pc/hoppause.sh, hopfinal.sh again):
+  frames saved since out/site/.hopfinal_t0 are skipped (light.py RESUME), dissolved twins too (hopblend_done.txt);
+  "hopfinal.sh 16 fresh" starts over. Tested: paused after 3 renders, the resume skipped 3, rendered 5, blended 3.

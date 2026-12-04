@@ -197,8 +197,15 @@ T('render settings done (perf, culling)')
 HOPMIX = json.loads(sc['hop_mix']) if 'hop_mix' in sc else {}          # hopshots.py: {shot: [from, to, t]} - the look blended along a hop
 F0 = sc.frame_current                                                  # the stations' frame (114: the portal built); a hop's frame i is F0 + i
 def _want(n_): return not ONLY or n_ in ONLY or any(o_.endswith('*') and n_.startswith(o_[:-1]) for o_ in ONLY)   # H.stones-tower.* : a whole hop
+RESUME = os.environ.get('RESUME')                                       # the final hops stopped and started again (the owner plays on the PC):
+_BLENDED = set(open(os.path.join(os.environ.get('FF_ROOT', '.'), 'out/site/hopblend_done.txt'), encoding='utf-8').read().split()) if RESUME and os.path.exists(os.path.join(os.environ.get('FF_ROOT', '.'), 'out/site/hopblend_done.txt')) else set()
+def _done(n_):                                                          # a frame saved since the final began is not rendered again, nor a twin
+    if not RESUME: return False                                         # hopblend.py has already dissolved in and deleted
+    f_ = os.path.join(OUT, f'{PRESET}_{n_}.png'); t_ = os.path.join(os.environ.get('FF_ROOT', '.'), RESUME)
+    return f'{PRESET}_{n_}' in _BLENDED or (os.path.exists(f_) and os.path.getsize(f_) > 0 and os.path.getmtime(f_) > os.path.getmtime(t_))
 for name, (p_, q_) in sc['shots'].items():
     if not _want(name): continue
+    if _done(name): print('RESUME skip', name, flush=True); continue
     T(f'shot {name}: prep starts')
     shot_name = name                                                # the flight's frames after the flash cut are the summit view settling: they take its look
     if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
