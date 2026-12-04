@@ -1111,3 +1111,10 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   hung at 11/12 GB VRAM), JPGs + maps (stations/maps, README) on the test site; the living layer (js/living.js) live.
   The final hops restarted FRESH at 17:24 Kyiv (stills and hops one world); publish_hops.py (scratchpad) puts each finished
   hop on the test site every 20 min; renderreport.py sends the owner a status every 15 min.
+- 2026-12-04 ~19:00, the owner on the summit: "only the falls move, a little". From the summit every plant is 100-300 m
+  off and swayed under a pixel; now sway 2-5 px at 1080p (floor .45 of 5 px at any depth), falls at least .35 speed,
+  clouds 2x (the strict ridge mask kept - a looser one set the far ranges trembling). Under the render load life.js may
+  drop the tier (fps test): ?life=2&alive=2 forces it. A black "triangle" over the fog right of the falls in the summit
+  still = a tiny plant (ids 3, 40-110 m from the lens, still px ~1541-1553 x 349-359): RETOUCHED in summit.jpg + maps
+  only - TODO before the flight: find it by a ray from the summit lens and hide it in the world. House marker lifted
+  above the roof (site.json minimap.house .3255,.4285; was on the hut).

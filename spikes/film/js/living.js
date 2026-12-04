@@ -1,7 +1,7 @@
 // The living still: one WebGL canvas exactly over the station still (same cover box as css/film.css), drawing the
 // still again only where something lives, from the station's maps (js/maps.js) - everywhere else it is transparent,
 // so rock, wood, buildings and text stay the real pixels. A living painting, never a warped image:
-//   vegetation (ids 3) sways 0-3 px at 1080p: a slow wind field that travels across the frame with gusts, each tree its
+//   vegetation (ids 3) sways 2-5 px at 1080p: a slow wind field that travels across the frame with gusts, each tree its
 //     own phase, near firs a fine flutter; scaled by height in the plant (the top moves, the foot doesn't) and by depth;
 //   the falls (ids 2) stream down (a two-phase flow map with desynced cycles), the river (1) drifts in a faint ripple;
 //   glow: fires flicker (and their light on the snow round them), runes, the portal and its mist breathe slowly;
@@ -34,7 +34,7 @@ void main() {
     float wv = n(v * vec2(5., 3.) + vec2(-t * .22, t * .03)) - .5;
     float sway = gust * (.55 * sin(t * 1.7 + ph) + 1.1 * wv);
     float fl = (n(v * vec2(110., 62.) + vec2(t * 1.6, t * .5)) - .5) * smoothstep(.5, 1., a.r);   // near firs: needles flutter
-    d.x += sw * 3. * clamp(sway + fl * .5, -1., 1.); d.y += sw * fl * .8;
+    d.x += sw * 5. * clamp(sway + fl * .5, -1., 1.); d.y += sw * fl * 1.2;
   }
   if (a.g > .004) {                                                 // the river: a slow ripple drifting along
     float r1 = n(v * vec2(70., 160.) + vec2(t * .5, 0.)) - .5, r2 = n(v * vec2(90., 220.) + vec2(-t * .3, t * .4) + 9.) - .5;
@@ -115,7 +115,7 @@ export function build({ depth, ids, glow }, px) {
       y = y1 - 1;
     }
   }
-  const sw0 = new Float32Array(N); for (let i = 0; i < N; i++) sw0[i] = veg[i] ? hgt[i] * Math.min(1, Math.max(15 / m[i], .4)) : 0;   // 3 px at 15 m, 1 px at 45 m and on: a far forest still waves
+  const sw0 = new Float32Array(N); for (let i = 0; i < N; i++) sw0[i] = veg[i] ? hgt[i] * Math.min(1, Math.max(20 / m[i], .45)) : 0;   // 5 px up to 20 m, never under ~2 px: a far forest still waves
   const sw = blur(dilate(blur(sw0, 1), 2), 2);                      // smooth, and reaching a few px past the plant (it swings into the air)
   const vd = new Float32Array(N); for (let i = 0; i < N; i++) vd[i] = veg[i] ? depth[i] : 0;
   const vdn = dilate(vd, 5);
@@ -136,7 +136,7 @@ export function build({ depth, ids, glow }, px) {
   // the falls: a clean mask (the spray speckles it), and how far below each fall's lip a pixel is (the lip holds, the sheet flows)
   const fs0 = blur(Float32Array.from(ids, (k) => (k === 2 ? 1 : 0)), 2), fcl = new Float32Array(N);
   const fm = [], rm = []; for (let i = 0; i < N; i += 7) { if (ids[i] === 2 && depth[i]) fm.push(m[i]); else if (ids[i] === 1 && depth[i]) rm.push(m[i]); }
-  const fallsK = Math.max(.12, Math.min(1, 60 / (median(fm) || 1e9))), ramp = 25 * fallsK + 3;
+  const fallsK = Math.max(.35, Math.min(1, 60 / (median(fm) || 1e9))), ramp = 25 * fallsK + 3;
   for (let x = 0; x < MW; x++) { let top = -1; for (let y = 0; y < MH; y++) { const i = y * MW + x;
     if (fs0[i] > .35) { if (top < 0) top = y; fcl[i] = Math.min(1, fs0[i] * 1.5) * Math.sqrt(cl((y - top) / ramp)); } else top = -1; } }
   const falls = blur(fcl, 1);
