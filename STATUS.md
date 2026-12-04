@@ -1125,3 +1125,8 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   project's sign in the fall's own water (its foam carried along the rope, owner: "має виглядати як з водопаду") -
   Leyfall ring + block, ai_racing circuit + racing drop, NFC cartridge + waves, QuickStack arrow into a chest, jams cup +
   star; leaving the card it falls. The falls' «Ігри» hotspot removed (owner: not needed).
+- 2026-12-04 19:54 the owner chose «Робимо в Blender пізніше» for the falls water: the real thing = a 3D liquid in the
+  falls scene itself (Blender: per card a 3-4 s clip - streams peel off the sheet with its flow at several places and
+  draw the sign, a holding loop, the fall-back), played over the still on hover; js/water.js (WebGL screen-space fluid,
+  v2) stays on the test site as the stand-in until then. QUEUE on the PC: final hops -> the flight -> the station loops
+  -> the falls water clips. Render reports now only at 50 / 75 / 100 % (renderreport.py).
