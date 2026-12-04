@@ -1105,3 +1105,9 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   cleaner/quieter nature beds (or fewer layers), drop or soften the crackle, his pick of theme A/B.
 - Test site also has: phone pass (sideways layout, «Далі», 44 px targets, touch ignores the fire hand), the station stills
   from the dressed world (v11 drafts 960x540), hop clips OFF until the final hops. Deploy: FILM_ONLY=1 tools/deploy-test.sh
+- 2026-12-04 evening (autonomous): the hut opened to the summit - light.py HUT_FIRS hides 13 firs on the slope (hutpix.py),
+  TRIM_FAR=1500 drops far cover 3-4 km out (the specks over the ranges); VOLSTEP_ALL on every hop (tower>summit 417 ->
+  177 s a frame, mean diff 0.6/255). All 6 stills redone (FHD 32 spp, one Blender per still - in one process the stones
+  hung at 11/12 GB VRAM), JPGs + maps (stations/maps, README) on the test site; the living layer (js/living.js) live.
+  The final hops restarted FRESH at 17:24 Kyiv (stills and hops one world); publish_hops.py (scratchpad) puts each finished
+  hop on the test site every 20 min; renderreport.py sends the owner a status every 15 min.
