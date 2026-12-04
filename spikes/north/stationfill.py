@@ -462,10 +462,10 @@ def station(st):
             far_put('twig', x, y, min(3.0, s_) * rng.uniform(.8, 1.2), .04); n['far'] += 1; continue
         if dist < 260:
             w_ = kit.smoothstep(.46, .54, woods(x, y))
-            if TPL and rng.uniform() < .03 * area * w_ and taken.free(x, y, 2.2) and not blocks(x, y, z, 18, 3) and not wet(x, y, 12.0) and not (HOP_OF(k) and others_see(x, y, z, 18, 3)):
+            if TPL and rng.uniform() < .03 * area * w_ and taken.free(x, y, 2.2) and not blocks(x, y, z, 18, 3) and not wet(x, y, 12.0) and not (HOP_OF(k) and others_see(x, y, z, 18, 3)) and not (HOP_K is not None and k not in PLACE and lane_hit(HOP_K, HOP2, HOP_LANE, x, y, gz(x, y) + 18.0, gz(x, y), 3.0)):
                 t = TPL[int(rng.integers(len(TPL)))]; s2 = rng.uniform(.75, 1.25)
                 o = t.copy(); sc.collection.objects.link(o); o.location = (x, y, gz(x, y) - .3); o.rotation_euler = (0, 0, rng.uniform(0, 6.283)); o.scale = tuple(v * s2 for v in t.scale)
-                out.append(o); taken.take(x, y, 2.2 * s2); n['tree'] += 1; continue
+                out.append(o); taken.take(x, y, 2.2 * s2); n['tree'] += 1; continue   # (a tree in a hop's lane sent portal>house 55 -> 171 m up, v8)
             if rng.uniform() < .002 * area and taken.free(x, y, 2.0) and not blocks(x, y, z, 12, 1):
                 put('snag', x, y, 2.0, .3, rng.uniform(.8, 1.2)); n['snag'] += 1; continue
             if dist < 150 and rng.uniform() < .006 * area and taken.free(x, y, 3.0) and not blocks(x, y, z, 2.5, 2.5):

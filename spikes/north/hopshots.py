@@ -12,6 +12,7 @@ NAME = {'house': 'hut'}                                                 # light.
 ST = {s['id']: (Vector(s['pos']), Quaternion(s['quat']), s['lens']) for s in site['stations']}
 def ease(t): return t * t * (3 - 2 * t)
 def ease5(t): return t * t * t * (t * (6 * t - 15) + 10)               # slower off and onto a station than ease(): with ease() lifting, a crane - up first, then away
+def turn(q1, q2): a_ = math.degrees(q1.rotation_difference(q2).angle); return min(a_, 360.0 - a_)   # q and -q: one view (351 deg read as a whip)
 def sstep(a, b, t): x = min(1.0, max(0.0, (t - a) / (b - a))); return x * x * (3 - 2 * x)
 PLACE = {'stones': 'site.stones', 'tower': 'site.tower', 'falls': 'site.falls', 'portal': 'site.portal', 'house': 'site.house'}   # stationfill.py's
 def target(k):
@@ -38,7 +39,8 @@ for d_ in DG.object_instances:                                          # a node
     if d_.is_instance and d_.parent and d_.parent.original.name in BARE:   # tower's 7302 stones as one 60 x 41 x 46 m box sent portal>house 101 m up)
         c = np.array([tuple(d_.matrix_world @ Vector(v)) for v in d_.object.bound_box]); BOX.append((c.min(0), c.max(0))); NAMES.append(d_.parent.original.name); OBJS.append(None)
 BOX = (np.array([b_[0] for b_ in BOX]), np.array([b_[1] for b_ in BOX])) if BOX else None
-M, SMOOTH, CAP = 2.5, int(os.environ.get('HOP_SMOOTH', 12)), float(os.environ.get('HOP_CAP', 3.0))   # clearance round the lens (1.5: a fir filled a third of portal>summit, branches crossed house>summit)
+M, SMOOTH, CAP = float(os.environ.get('HOP_CLEAR', 5.0)), int(os.environ.get('HOP_SMOOTH', 12)), float(os.environ.get('HOP_CAP', 3.0))
+GLIDE, DOWN = float(os.environ.get('HOP_GLIDE', .6)), math.radians(float(os.environ.get('HOP_DOWN', 25)))   # (v8: branches and walls filled the frame at 2.5 m)   # clearance round the lens (1.5: a fir filled a third of portal>summit, branches crossed house>summit)
 def need(p, m=M):
     """How far the camera at p must rise to clear the boxes it is in (0 when clear); m: the clearance there."""
     if BOX is None: return 0.0
@@ -100,18 +102,20 @@ def path(a, b, n):                                                      # statio
     print(f'HOPSHOTS {a}>{b}: lift {lift:.1f} m, arc power {e}, {"crane" if hz is ease5 else "sideways"}, ' + (f'out-and-back {k}' + (f', level {g}' if g else '') if k else f'bend {w:+.0f} m'), 'CLEAR' if worst <= 0 else 'NOT CLEAR', sorted(WHY.items(), key=lambda kv: -kv[1])[:6], flush=True); WHY.clear()
     ta, tb = target(a), target(b)
     def view(t):                                                        # the eye on one point gliding from a's subject to b's (v7: a slerp of the two
-        p = pt(t, lift); g = ta.lerp(tb, sstep(.05, .95, t))            # views with look-at blends whipped 30-60 deg in a frame and stared at
-        if (g - p).length < 25.0: g = p + (g - p).normalized() * 25.0 if (g - p).length > 1e-3 else tb   # blank slopes)
+        p = pt(t, lift); g = ta.lerp(tb, sstep(0.0, GLIDE, t))         # views with look-at blends whipped 30-60 deg in a frame and stared at
+        if (g - p).length < 25.0: g = p + (g - p).normalized() * 25.0 if (g - p).length > 1e-3 else tb   # blank slopes); onto b's subject by
+        d_ = g - p; hz_ = math.hypot(d_.x, d_.y); pit = math.atan2(d_.z, max(hz_, 1e-3)); w_ = sstep(0.0, .15, t) * (1 - sstep(.85, 1.0, t))   # GLIDE (v8: at .95 the
+        if pit < -DOWN and hz_ > 1e-3: g = p + Vector((d_.x, d_.y, math.tan(pit + (-DOWN - pit) * w_) * hz_))   # portal came in at 12/14); mid-hop never more than DOWN under the horizon (v8: blank snow)
         return aim(p, g, a).slerp(aim(p, g, b), ease(t))                # each end's own roll: exactly its view at its lens
     P_ = [pt(i / n, lift) for i in range(n + 1)]; Q_ = [view(i / n) for i in range(n + 1)]
     for _ in range(SMOOTH):                                             # no more turn in a frame than the frames round it (the ends pinned: the stills)
         Q_ = [Q_[0]] + [Q_[i].slerp(Q_[i - 1].slerp(Q_[i + 1], .5), .5) for i in range(1, n)] + [Q_[n]]
     for _ in range(400):                                                # then where it still turns over CAP deg a frame (by a lens the gliding point
-        rot = [math.degrees(Q_[i].rotation_difference(Q_[i + 1]).angle) for i in range(n)]   # passes under the camera: 6-10 deg, v7 dry run), there only
+        rot = [turn(Q_[i], Q_[i + 1]) for i in range(n)]   # passes under the camera: 6-10 deg, v7 dry run), there only
         hot = sorted({j for i, r_ in enumerate(rot) if r_ > CAP for j in (i - 1, i, i + 1, i + 2) if 0 < j < n})
         if not hot: break
         for i in hot: Q_[i] = Q_[i].slerp(Q_[i - 1].slerp(Q_[i + 1], .5), .5)
-    rot = [math.degrees(Q_[i].rotation_difference(Q_[i + 1]).angle) for i in range(n)]; dz = [abs(P_[i + 1].z - P_[i].z) for i in range(n)]
+    rot = [turn(Q_[i], Q_[i + 1]) for i in range(n)]; dz = [abs(P_[i + 1].z - P_[i].z) for i in range(n)]
     print(f'HOPSHOTS {a}>{b}: {n + 1} frames, turn max {max(rot):.1f} deg/frame (frame {rot.index(max(rot))}), climb max {max(dz):.1f} m/frame (frame {dz.index(max(dz))})', flush=True)
     return [(P_[i], Q_[i], la + (lb - la) * ease(i / n), i / n, lift * arc(i / n)) for i in range(n + 1)]
 VISTA, TWIN = ('summit', 'house'), 6                                    # light.py's vistas (the far rings, the long clip); frames m-6..m+6 dissolve (hopblend.py's TWIN)

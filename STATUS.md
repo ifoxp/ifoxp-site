@@ -1070,3 +1070,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   per hop. TWIN 3 -> 6 with a smoothstep share (hopblend.py). Final now ~660 + ~130 twins = ~790 renders x 72 s = ~16 h.
   Open (asset pass): the teal rectangle = the end of 'rapids' (water, index 1) poking out of the snow at (-23, 221)
   ~130 m from the tower's lens; the red HDRI wisp; far range white rim; the tower's flat grey stones; milky falls haze.
+- Critic on hops v8: summit-stones 6, stones-tower 6, tower-falls 6, falls-portal 5, tower-summit 6, portal-summit 5,
+  house-summit 5, falls-summit 6 (portal-house not judged: dressing put trees tree.5011/5015 into its lane and the
+  render-time solver rose to 171 m). Whips gone. Its "arrival pop" claim was wrong (house-summit 046 vs 048 identical:
+  sheets mislead - check full frames). The mid-hop "grade step" is the far ranges rising into the sky as the camera
+  sinks (their cut-out look - asset pass), NOT the clip: a long clip on hops changed nothing (tested, reverted).
+  v9: stationfill keeps template trees out of the hop lanes (non-station frames); hopshots: the gliding point reaches
+  b's subject by t=.6 (HOP_GLIDE), mid-hop never more than 25 deg down (HOP_DOWN), clearance 5 m (HOP_CLEAR; by a lens
+  still .5 + dist/6), turn angle q/-q fixed (351 deg was 9). Round v9 launched 07:2x (PC clock).
