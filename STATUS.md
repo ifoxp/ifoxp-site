@@ -1052,3 +1052,21 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   (every summit hop, at m = ceil(n/2)) frames m-3..m+3 render twice ('<shot>~' with the other end's state) and
   hopblend.py dissolves them (hopdraft.sh runs it). Final estimate: 660 frames x ~72 s (FHD 16 spp) = ~13 h.
   NOTE: never pipe a PC blw run into `head` - Blender keeps running after the pipe closes (a 13 GB stray one).
+- Round v7 (dress 22:37 -> 00:10, stills 00:16, hops 00:17 -> ~01:35): station stills v9 vs v7 still differ 2.5-5 % px
+  (portal 5.0, tower 4.5, stones 2.5; falls/hut ~0) - grass/bracken/shrubs swapped places, not new pieces (v8 vs v7 was
+  5-10 %, so the hop guard helped). Cause NOT found: the diff c8d9a2e..HEAD leaves the stations' draws alone (RNG0 reset,
+  stations first in the loop, ray cache hit, VIEWS = PLACE only, the hop lane only for non-PLACE frames); the v7 dress
+  log is gone (flight.log is overwritten - keep flight_dress_last.log per run). Rule meanwhile: the FINAL stills and the
+  FINAL hops render from ONE stage5_dressed.blend (never re-dress between them) - then each hop's ends match its stills.
+  A watchdog on hops.log false-alarms when hopdraft moves on to hops_falls.log - watch each log in turn.
+- Critic on hops v7 (sheets, step 2): summit-stones 6, stones-tower 5, tower-falls 6, falls-portal 4, portal-house 3,
+  tower-summit 6, portal-summit 5, house-summit 4, falls-summit 6 - none at 7. Main faults: whip turns (30-60 deg in a
+  frame where the look-at blends handed over; portal-house 036->038 a drop + swing in 1/15 s), staring at blank slopes,
+  the flat plain (portal-house, house-summit), the mid-hop dissolve too short (7 frames = a grade step). Fixes (v8):
+  hopshots - node-built pieces with no faces (towerstones1: 7302 stones; bridgestones1) collide per instance box, not
+  one 60 m box (portal>house 101 -> 55 m, straight); the view looks at ONE point gliding from a's subject to b's
+  (sstep .05-.95, never nearer than 25 m), each end's roll slerped in -> exactly the stills at both ends; 12 smoothing
+  passes, then a local cap of 3 deg/frame (HOP_CAP; the dry run had 6-10 deg by the lenses); it prints turn/climb maxima
+  per hop. TWIN 3 -> 6 with a smoothstep share (hopblend.py). Final now ~660 + ~130 twins = ~790 renders x 72 s = ~16 h.
+  Open (asset pass): the teal rectangle = the end of 'rapids' (water, index 1) poking out of the snow at (-23, 221)
+  ~130 m from the tower's lens; the red HDRI wisp; far range white rim; the tower's flat grey stones; milky falls haze.
