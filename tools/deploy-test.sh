@@ -4,13 +4,18 @@
 #   /test/portal/  - spikes/portal: c/ (the projects page in progress, without its review shots), data/, media/
 # with noindex, no long cache. The live pages are untouched; the previous image is kept as ifoxp-site:prev.
 #   tools/deploy-test.sh            (from the repo folder; ~1 min, the site restarts for a few seconds)
+#   FILM_ONLY=1 tools/deploy-test.sh  (the film page only; /test/portal stays as it is live)
 set -e
 cd "$(dirname "$0")/.."
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/test/portal"
 rsync -a --exclude '*.md' spikes/film/ "$W/test/film/"
-rsync -a --exclude shots --exclude '*.md' spikes/portal/c/ "$W/test/portal/c/"
-rsync -a --exclude '*.md' spikes/portal/data spikes/portal/media "$W/test/portal/"
+if [ -n "$FILM_ONLY" ]; then                                            # FILM_ONLY=1: the projects page as it is live now (its
+  C=$(docker create ifoxp-site:latest); docker cp "$C:/usr/share/nginx/html/test/portal/." "$W/test/portal/"; docker rm "$C" > /dev/null   # session may be mid-work)
+else
+  rsync -a --exclude shots --exclude '*.md' spikes/portal/c/ "$W/test/portal/c/"
+  rsync -a --exclude '*.md' spikes/portal/data spikes/portal/media "$W/test/portal/"
+fi
 printf '<!doctype html><meta http-equiv="refresh" content="0; url=film/"><meta name="robots" content="noindex">\n' > "$W/test/index.html"
 docker run --rm --entrypoint cat ifoxp-site:prev /etc/nginx/conf.d/default.conf > "$W/default.conf" 2>/dev/null || docker run --rm --entrypoint cat ifoxp-site:latest /etc/nginx/conf.d/default.conf > "$W/default.conf"
 grep -q 'location ^~ /test/' "$W/default.conf" || python3 - "$W/default.conf" <<'PY'
