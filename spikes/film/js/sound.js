@@ -2,10 +2,13 @@
 // thing (sound/LICENSES.md - public domain, radio aporee via the Internet Archive), each a 36 s seamless loop, mixed per
 // station - the summit's wind (its mic rumble under 300 Hz cut away), cold forest by the stones and the tower, the brook under snow, the falls' roar,
 // the hut's hearth - and a soft gust on every move between stations. Made here: the fire's crackle while the hand burns
-// the text and a low hum of the runes at the portal. A quiet music theme comes later (real instrument samples, no AI).
+// the text and a low hum of the runes at the portal. In front: a quiet theme in D, 80 s looped, composed note by note and
+// played from recordings of real instruments (VSCO 2 CE, CC0 - sound/THEME.md); ?theme=b for the violin-and-horn one.
 // The switch is the speaker icon next to the language switch (index.html .sound-btn): aria-pressed says on / off.
 const LOOPS = ['wind', 'forest', 'stream', 'waterfall', 'hearth'];
-const LOOP_S = 36.0;                                        // every loop's length; mp3 pads its ends, the loop points skip that
+const LOOP_S = 36.0, THEME_S = 80.0;                        // the loops' lengths; mp3 pads its ends, the loop points skip that
+const THEME = new URLSearchParams(location.search).get('theme') === 'b' ? 'theme_b' : 'theme_a';
+const THEME_AT = { falls: .6 };                             // the music's level (1 elsewhere): a little under the falls' roar
 const MIX = {                                               // each layer's level where we stand (0..1); missing = silent. Nature is the
   summit: { wind: .55, forest: .3 },                        // back of the sound, the music theme (to come) its front (the owner: the
   stones: { wind: .35, forest: .45, stream: .1 },           // summit's wind roared like a blown microphone under a calm sky)
@@ -21,15 +24,15 @@ export function initSound() {
   let ext = new Audio().canPlayType('audio/ogg; codecs=opus') ? 'ogg' : 'mp3';
   const get = (name, e) => fetch(`sound/${name}.${e}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b));
   const load = (name) => get(name, ext).catch(() => (ext === 'ogg' ? get(name, (ext = 'mp3')) : null)).catch(() => null);   // a Safari that says it plays opus but can't decode it: the mp3
-  function loop(name, buf) {                                 // a layer: its buffer looping from its gain node, silent until mixed in
+  function loop(name, buf, len = LOOP_S, from = Math.random() * 20) {   // a layer: its buffer looping from its gain node, silent until mixed in
     const s = ac.createBufferSource(); s.buffer = buf; s.loop = true;
-    const pad = buf.duration - LOOP_S > .03 ? .02506 : 0;    // an mp3 (36.05 s): LAME's 1105-sample delay at the head
-    s.loopStart = pad; s.loopEnd = Math.min(buf.duration, pad + LOOP_S);
-    s.connect(gains[name]); s.start(0, pad + Math.random() * 20);   // a random start: the stations never sound in step
+    const pad = buf.duration - len > .03 ? .02506 : 0;      // an mp3 (36.05 s): LAME's 1105-sample delay at the head
+    s.loopStart = pad; s.loopEnd = Math.min(buf.duration, pad + len);
+    s.connect(gains[name]); s.start(0, pad + from);          // the nature loops start anywhere: the stations never sound in step
   }
   function mix(id, t = 1.6) {                                // glide every layer to the station's level
     const m = MIX[id] || {};
-    for (const [name, g] of Object.entries(gains)) g.gain.setTargetAtTime(m[name] || 0, ac.currentTime, t / 3);
+    for (const [name, g] of Object.entries(gains)) g.gain.setTargetAtTime(name === 'theme' ? THEME_AT[id] ?? 1 : m[name] || 0, ac.currentTime, t / 3);
   }
   function gust() {                                          // the soft air of the camera moving on
     if (!whoosh || !on) return;
@@ -40,8 +43,9 @@ export function initSound() {
     ac = new AudioContext(); master = ac.createGain(); master.gain.value = VOLUME;
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -24; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .005; lim.release.value = .3;
     master.connect(lim).connect(ac.destination);
-    for (const name of [...LOOPS, 'hum']) { gains[name] = ac.createGain(); gains[name].gain.value = 0; gains[name].connect(master); }
+    for (const name of [...LOOPS, 'hum', 'theme']) { gains[name] = ac.createGain(); gains[name].gain.value = 0; gains[name].connect(master); }
     LOOPS.forEach((name) => load(name).then((buf) => buf && loop(name, buf)));
+    load(THEME).then((buf) => buf && loop('theme', buf, THEME_S, 0));   // the theme from its first bar (it opens on the drone)
     load('whoosh').then((buf) => { whoosh = buf; });
     const hum = ac.createGain(); hum.gain.value = .06; hum.connect(gains.hum);   // the runes: a low fifth breathing slowly
     for (const f of [55, 82.5]) { const o = ac.createOscillator(); o.frequency.value = f; o.connect(hum); o.start(); }
