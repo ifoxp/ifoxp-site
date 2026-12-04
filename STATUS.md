@@ -1096,3 +1096,12 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
 - The final is stoppable: G:\Claude\Пауза рендеру.bat / Продовжити рендер.bat (or pc/hoppause.sh, hopfinal.sh again):
   frames saved since out/site/.hopfinal_t0 are skipped (light.py RESUME), dissolved twins too (hopblend_done.txt);
   "hopfinal.sh 16 fresh" starts over. Tested: paused after 3 renders, the resume skipped 3, rendered 5, blended 3.
+- SOUND (2026-12-04, film page): real field recordings (public domain, radio aporee/Internet Archive: spikes/film/sound/
+  LICENSES.md) + a quiet theme composed note by note from real instrument samples (VSCO 2 CE, CC0; sound/THEME.md;
+  re-render: /home/ifoxp/.cache/ifoxp-theme/build.sh), NO AI audio (the owner). js/sound.js: 3D - the falls, brook,
+  hearth and rune hum are HRTF panners at their world spots, the listener = the station's camera (gliding on a move), air
+  low-pass by distance; wind/forest a quiet bed; VOLUME .3 + limiter; ?theme=a|b. The owner (evening): still "noisy",
+  and the crackle (the hand's fire crackle and/or the hearth) - not sure he likes it; "think about it later". Open:
+  cleaner/quieter nature beds (or fewer layers), drop or soften the crackle, his pick of theme A/B.
+- Test site also has: phone pass (sideways layout, «Далі», 44 px targets, touch ignores the fire hand), the station stills
+  from the dressed world (v11 drafts 960x540), hop clips OFF until the final hops. Deploy: FILM_ONLY=1 tools/deploy-test.sh
