@@ -13,7 +13,7 @@ import { watchLayoutShift } from './dev.js';
 const root = document.documentElement;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const phone = matchMedia('(max-width: 760px)');
+const phone = matchMedia('(max-width: 760px) and (max-aspect-ratio: 4 / 3)');   // the bottom-sheet layout (css/film.css §5); a phone on its side keeps the side panel
 
 const FALLBACK = {
   fps: 30, order: ['summit', 'stones', 'tower', 'falls', 'portal', 'house'],

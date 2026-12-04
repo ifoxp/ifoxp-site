@@ -35,6 +35,8 @@ h1, h2 { text-wrap: balance; }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
 html.js, html.js body { overflow: hidden; overscroll-behavior: none; }
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* phones: no double-tap zoom (pinch still works), no font boost on turning */
+a, button { -webkit-tap-highlight-color: transparent; }   /* the grey tap flash; focus and :active still show */
 body { margin: 0; background: var(--bg); color: var(--bone); font: 400 var(--fs-body)/1.6 var(--f-body); -webkit-font-smoothing: antialiased; }
 a, button { color: inherit; font: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -289,6 +291,17 @@ a.ember:is(:hover, :focus-visible)::after, .btn.ghost:is(:hover, :focus-visible)
 .btn.copy[data-copied] .l1 { opacity: 0; transform: translateY(-4px); }
 .btn.copy[data-copied] .l2 { opacity: 1; transform: none; }
 
+/* «Далі · <next place>» at the end of a station's text: on touch screens, where nothing else says a swipe goes on */
+.next-st { display: none; }
+@media (pointer: coarse) {
+  .next-st { display: inline-grid; margin-top: 22px; width: 100%; }
+  .next-st b { font-weight: 600; color: var(--frost); }
+  .next-st .pip { display: inline-block; width: 1em; margin-right: .5em; font: 400 15px/1 var(--f-rune); font-style: normal; color: var(--rune); text-shadow: 0 0 8px rgb(143 208 255 / .5); }
+  .links a { display: inline-block; padding-block: 14px; }   /* GitHub: a finger-tall target */
+  .btn.copy { min-height: 40px; }
+}
+html.no-js .next-st { display: none; }
+
 /* ============ Portal + house ============ */
 .stack-list { margin: 0 0 18px; display: grid; gap: 10px; }
 .stack-list div { padding-top: 10px; border-top: 1px solid var(--edge); }
@@ -313,7 +326,7 @@ a.ember:is(:hover, :focus-visible)::after, .btn.ghost:is(:hover, :focus-visible)
 html.flying .panel, html.flying .places { pointer-events: none; }
 
 /* ============ 5. Phones: the panel becomes a bottom sheet ============ */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (max-aspect-ratio: 4 / 3) {   /* js/main.js «phone» is the same query */
   :root { --panel-w: 100vw; --fs-hero: clamp(36px, 11vw, 52px); --fs-h2: clamp(28px, 8.4vw, 38px); }
   .frame-box { bottom: auto; height: 46svh; }   /* the frame sits above the sheet */
   .scrim { background: linear-gradient(180deg, rgb(6 9 13 / .55), rgb(6 9 13 / 0) 90px),
@@ -322,7 +335,7 @@ html.flying .panel, html.flying .places { pointer-events: none; }
   .station { padding-block: 0; mask: linear-gradient(#0000, #000 20px, #000 calc(100% - 24px), #0000); }
   .sheet { margin-block: 0 auto; border-inline: 0; border-bottom: 0; border-radius: 16px 16px 0 0;
     padding: 22px max(20px, env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-right));
-    background: linear-gradient(180deg, rgb(12 16 22 / .9), rgb(8 11 16 / .97) 40%); min-height: 100%; }
+    background: linear-gradient(180deg, rgb(12 16 22 / .9), rgb(8 11 16 / .97) 40%); min-height: 100%; flex-shrink: 0; }   /* (a flex item with min-height 100% shrank to the panel: the text ran out of its sheet and lost the bottom padding) */
   .brand { display: none; }
   .rail { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; right: auto; translate: -50% 0; }
   .rail ol { grid-auto-flow: column; gap: 2px; padding: 3px 6px; border-radius: 999px; background: rgb(8 11 16 / .55); border: 1px solid var(--edge); }
@@ -430,6 +443,9 @@ html.no-js .film { position: fixed; }
   .summit .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .summit .actions { align-self: flex-start; }
 }
+/* phones: the minimap's lowest place (the stones, y .81) would sit on the numbers - it stays --clear-b above the
+   screen's bottom edge (screen y = the stage's offset (cover maths) + top), so the bottom band never covers a marker */
+html.summit-frame .marker { top: min(calc(var(--y) * 100%), calc(100cqh - (100cqh - var(--h)) * var(--opy) - var(--clear-b, -100vh))); }
 /* the stones sit just above the bottom band: their label opens upwards */
 .marker[data-go="stones"] .label { top: auto; bottom: 100%; translate: -50% -8px; }
 .marker[data-go="stones"]::after { top: auto; bottom: calc(50% + 17px); transform-origin: bottom;
@@ -440,13 +456,25 @@ html.no-js .film { position: fixed; }
 html[data-at="summit"] .brand { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
 
 /* ============ HUD additions: language switch, «next» hint ============ */
-.lang { position: absolute; top: calc(15px + env(safe-area-inset-top, 0px)); right: calc(max(28px, env(safe-area-inset-right)) + 92px);
-  display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgb(8 11 16 / .6); border: 1px solid var(--edge); }
-.lang button { padding: 6px 9px; border-radius: 999px; font: 600 11.5px/1 var(--f-body); letter-spacing: .08em; color: var(--bone-dim);
+.tools { position: absolute; top: calc(15px + env(safe-area-inset-top, 0px)); right: calc(max(28px, env(safe-area-inset-right)) + 92px);
+  display: flex; align-items: center; gap: 6px; }
+.lang { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgb(8 11 16 / .6); border: 1px solid var(--edge); }
+.lang button { position: relative; padding: 6px 9px; border-radius: 999px; font: 600 11.5px/1 var(--f-body); letter-spacing: .08em; color: var(--bone-dim);
   transition: color .25s, background-color .25s; }
 .lang button:hover { color: var(--bone); }
 .lang button[aria-pressed="true"] { color: #1b1206; background: var(--gold); }
 .lang button:focus-visible { outline-offset: 1px; }
+/* sound switch: a speaker in the same pill language as the language switch; waves when on, a cross when off */
+.sound-btn { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: rgb(8 11 16 / .6); border: 1px solid var(--edge); color: var(--bone-dim); transition: color .25s, border-color .25s; }
+.sound-btn:hover { color: var(--bone); }
+.sound-btn[aria-pressed="true"] { color: var(--gold); border-color: rgb(255 196 107 / .45); }
+.sound-btn .waves, .sound-btn[aria-pressed="true"] .mute { display: none; }
+.sound-btn[aria-pressed="true"] .waves { display: inline; }
+/* finger-sized hit areas (44 px) around the small HUD pills, without changing how they look */
+:is(.lang button, .sound-btn)::before { content: ""; position: absolute; inset: -10px -2px; }
+.sound-btn::before { inset: -7px; }
+html.no-js .tools { display: none; }
 
 .hint-next { position: absolute; margin: 0; right: max(24px, env(safe-area-inset-right)); top: calc(100svh - 62px - env(safe-area-inset-bottom, 0px));
   display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px;
@@ -488,12 +516,18 @@ html[data-at]:not([data-at="house"]) .hint-next { opacity: 1; transition: opacit
 html.fire-hand, html.fire-hand * { cursor: var(--fire-cur, auto) !important; }   /* the burning arrow is the real cursor: no lag */
 
 /* ============ Phones: the summit keeps the top / bottom idea over a full-height frame ============ */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (max-aspect-ratio: 4 / 3) {
   html.summit-frame .frame-box { height: 100svh; }
   .count { display: none; }
   .rail { left: max(12px, env(safe-area-inset-left)); translate: none; }
   .rail button { width: 34px; height: 34px; }
-  .lang { right: max(12px, env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .rail button::before { content: ""; position: absolute; inset: -5px -1px; }   /* 36 x 44 to a finger */
+  /* no hover on a phone: the place you are at is named under the rail (the summit names itself) */
+  .rail button[aria-current="step"] .name { display: block; right: auto; left: 50%; top: calc(100% + 9px); translate: -50% 0;
+    padding: 4px 9px; font-size: 11.5px; clip-path: none; opacity: 1; transition: none; }
+  html[data-at="summit"] .rail .name, html.flying .rail .name { display: none; }
+  html.summit-frame { --clear-b: calc(158px + env(safe-area-inset-bottom, 0px)); }
+  .tools { right: max(12px, env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top, 0px)); gap: 5px; }
   .lang button { padding: 7px 8px; font-size: 11px; }
   .band-top { left: 18px; right: 18px; top: calc(64px + env(safe-area-inset-top, 0px)); }
   .band-top::before { inset: -90px -40px -50px; background: rgb(6 9 13 / .6); }
@@ -528,11 +562,44 @@ html.no-js .summit .stats .short { display: none; }
 html[data-life="0"] .film .mist, html[data-life="1"] .film .mist { animation: none; }
 html[data-life="0"] .film .life { display: none; }
 @media (prefers-reduced-motion: reduce) { .film .mist { animation: none; } }
-/* snow and fire over the text (js/fx.js: also the cold glint - a filter on the letters broke their clipped fill), the sound switch (js/sound.js) */
+/* snow and fire over the text (js/fx.js: also the cold glint - a filter on the letters broke their clipped fill); the sound switch is in the HUD */
 .fx-top { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
 html[data-life="0"] .fx-top { display: none; }
-.sound-btn { position: fixed; z-index: 46; right: 12px; bottom: 12px; padding: 6px 12px; border-radius: 999px; background: rgb(8 11 16 / .7);
-  border: 1px solid var(--edge); font: 500 12px/1 var(--f-body); color: var(--bone-dim); }
-.sound-btn[aria-pressed="true"] { color: var(--gold); }
-.snow-test { position: fixed; z-index: 46; right: 12px; bottom: 50px; display: flex; gap: 6px; }
-.snow-test button { padding: 6px 12px; border-radius: 999px; background: rgb(8 11 16 / .7); border: 1px solid var(--edge); font: 500 12px/1 var(--f-body); color: var(--gold); }
+
+/* ============ Phones on their side (short and wide): the side panel of the desktop, made compact ============
+   A phone held sideways keeps the frame full-bleed with the text beside it (a bottom sheet would leave the frame a
+   150 px strip). Everything here only trims sizes for a screen under 500 px tall. */
+@media (max-height: 500px) and (min-aspect-ratio: 4 / 3) {
+  :root { --panel-w: min(46vw, 440px); --fs-h2: clamp(24px, 3.6vw, 32px); --fs-body: 15px; --fs-card: 14px; }
+  .panel { left: max(16px, env(safe-area-inset-left)); top: calc(48px + env(safe-area-inset-top, 0px)); bottom: max(6px, env(safe-area-inset-bottom)); }
+  .station { padding-block: 8px; mask: linear-gradient(#0000, #000 12px, #000 calc(100% - 12px), #0000); }
+  .sheet { padding: 16px 18px 18px; }
+  .eyebrow { margin-bottom: 10px; }
+  .eyebrow .runes { display: inline; margin: 0 12px 0 0; }
+  h2 { margin-bottom: 12px; }
+  .lede { margin-bottom: 16px; }
+  .brand { left: max(16px, env(safe-area-inset-left)); top: calc(17px + env(safe-area-inset-top, 0px)); }
+  .tools { top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(max(16px, env(safe-area-inset-right)) + 84px); }
+  .count { top: calc(13px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right)); }
+  .rail { right: max(10px, env(safe-area-inset-right)); top: calc(50% + 18px); }
+  .rail ol { gap: 2px; }
+  .rail button { width: 32px; height: 32px; }
+  .rail button::before { content: ""; position: absolute; inset: -1px -7px; }   /* 46 x 34 to a finger */
+  .hint-next { display: none; }
+  /* the summit: one line of name, one of lede; the numbers and the buttons in one low row over the foreground */
+  html.summit-frame { --clear-b: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .band-top { top: calc(46px + env(safe-area-inset-top, 0px)); right: 64px; }
+  .summit .eyebrow { font-size: 11.5px; margin-bottom: 4px; }
+  .summit h1 { font-size: clamp(28px, 4.4vw, 40px); margin-bottom: 6px; }
+  .summit .lede { font-size: 14px; }
+  .band-bottom { right: max(60px, env(safe-area-inset-right)); width: auto; bottom: max(10px, env(safe-area-inset-bottom)); gap: 16px; }
+  .summit .stats { grid-template-columns: repeat(3, minmax(0, 10em)); gap: 0 14px; }
+  .summit .stats .num { font-size: 22px; }
+  .summit .stats li > span { font-size: 12.5px; line-height: 1.3; }
+  .summit .actions .btn { min-height: 40px; padding: 0 16px; }
+  .marker .label { padding: 4px 9px 5px; }
+  .marker .label .name { font-size: 11.5px; }
+  .marker[data-go="portal"] .label { top: auto; bottom: 100%; left: auto; right: 6px; translate: 0 -2px; }   /* right edge, low: above and to the left */
+  .contact { grid-template-columns: 1fr auto; }   /* the narrow side panel: the label over the address, as on a phone */
+  .contact .k { grid-column: 1 / -1; }
+}

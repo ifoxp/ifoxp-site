@@ -75,9 +75,19 @@
 
 <header class="hud">
   <a class="brand ember" href="#summit" data-go="summit" data-i18n="hud.brand">Дмитро Чекалюк</a>
-  <div class="lang" role="group" aria-label="Мова сайту" data-i18n-attr="aria-label:hud.lang">
-    <button type="button" data-lang="uk" lang="uk" aria-label="Українська" aria-pressed="true">УКР</button>
-    <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false">ENG</button>
+  <div class="tools">
+    <!-- sound on/off (js/sound.js); the icon shows the waves when on, a cross when off -->
+    <button class="sound-btn" type="button" aria-pressed="false" aria-label="Звук" title="Звук" data-i18n-attr="aria-label:hud.sound; title:hud.sound">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fill-opacity=".2"/>
+        <path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/>
+        <path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/>
+      </svg>
+    </button>
+    <div class="lang" role="group" aria-label="Мова сайту" data-i18n-attr="aria-label:hud.lang">
+      <button type="button" data-lang="uk" lang="uk" aria-label="Українська" aria-pressed="true">УКР</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false">ENG</button>
+    </div>
   </div>
   <p class="count" aria-hidden="true"><span class="now">01</span><span class="of"> / 06</span></p>
   <nav class="rail" aria-label="Розділи" data-i18n-attr="aria-label:nav.sections">
@@ -147,6 +157,7 @@
       <p class="more ink"><span class="more-label" data-i18n="stones.more.label">Ще</span> <span data-i18n="stones.more.text">нотатки й задачі після кожної зустрічі · пошук цін (запит на
         300 позицій → один Excel) · агенти всередині ERP · ШІ-функції корпоративного бота · хакатон з ШІ для школярів
         (публічний сайт)</span></p>
+      <button class="btn ghost next-st ink" type="button" data-go="tower"><span><i class="pip" aria-hidden="true">ᛏ</i><span data-i18n="hud.next">Далі</span> · <b data-i18n="nav.tower">Системи</b></span></button>
       </div>
     </div>
   </section>
@@ -171,6 +182,7 @@
         <li class="card ink"><strong class="num leaf" style="--n:3" data-i18n="tower.c4.num">≈2500&nbsp;тестів</strong><h3 class="ct thaw" data-i18n="tower.c4.title">Панель домашнього сервера</h3>
           <p data-i18n="tower.c4.text">FastAPI і SvelteKit, вхід за passkey, ШІ-агенти з білим списком дій.</p></li>
       </ul>
+      <button class="btn ghost next-st ink" type="button" data-go="falls"><span><i class="pip" aria-hidden="true">ᛚ</i><span data-i18n="hud.next">Далі</span> · <b data-i18n="nav.falls">Ігри</b></span></button>
       </div>
     </div>
   </section>
@@ -196,6 +208,7 @@
           <p data-i18n="falls.c5.text">Капітан команди: Global Game Jam 2025 — 7 місце з ≈163 учасників; червневий джем 2025 — 3 місце з 46.</p></li>
       </ul>
       <p class="links ink"><a class="ember" href="https://github.com/ifoxp" rel="noopener" target="_blank">GitHub</a></p>
+      <button class="btn ghost next-st ink" type="button" data-go="portal"><span><i class="pip" aria-hidden="true">ᛞ</i><span data-i18n="hud.next">Далі</span> · <b data-i18n="nav.portal">Стек</b></span></button>
       </div>
     </div>
   </section>

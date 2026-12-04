@@ -13,11 +13,13 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const forced = new URLSearchParams(location.search).get('life');
 const weak = (navigator.connection && navigator.connection.saveData) || (navigator.deviceMemory && navigator.deviceMemory < 4)
   || (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4);
+// a phone (touch, small screen) starts at tier 1: soft dots read the same at its size and spare the battery
+const phone = matchMedia('(pointer: coarse) and (hover: none) and (max-width: 760px), (pointer: coarse) and (hover: none) and (max-height: 500px)').matches;
 // per station: how thick the snow is and how much mist hangs (the falls breathe spray, the summit is clear air)
 const LOOK = { summit: [.6, .15], stones: [1, .35], tower: [.8, .3], falls: [.7, .8], portal: [1, .45], house: [1.2, .3] };
 
 export function initLife(filmEl) {
-  let tier = forced != null ? +forced : still || weak ? 0 : 2;
+  let tier = forced != null ? +forced : still || weak ? 0 : phone ? 1 : 2;
   const cv = document.createElement('canvas'); cv.className = 'life'; cv.setAttribute('aria-hidden', 'true');
   const mist = document.createElement('div'); mist.className = 'mist'; mist.setAttribute('aria-hidden', 'true');
   filmEl.querySelector('.scrim').before(mist, cv);
@@ -25,7 +27,8 @@ export function initLife(filmEl) {
   let W = 0, H = 0, flakes = [], dust = [], raf = 0, last = 0, look = LOOK.summit, wind = 0;
   let lum = null, LW = 96, LH = 54, mx = 0, my = 0, ox = 0, oy = 0;   // the frame's brightness (small map) and the pointer's pull
   let hx = -1e4, hy = -1e4;                                 // the fire hand (js/fire.js): its heat melts and lifts the snow round it
-  addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; const r = cv.getBoundingClientRect(); hx = e.clientX - r.left; hy = e.clientY - r.top; }, { passive: true });
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return;   // a finger is no hand: no lean, no heat left behind
+    mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; const r = cv.getBoundingClientRect(); hx = e.clientX - r.left; hy = e.clientY - r.top; }, { passive: true });
   addEventListener('pointerleave', () => { hx = hy = -1e4; });
   const steam = [];                                        // where a flake melted: a breath of vapour rising
   let pull = null;                                          // hovering a place's marker on the summit: a gust runs to it {x, y, until}

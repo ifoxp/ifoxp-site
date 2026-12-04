@@ -14,19 +14,17 @@ export function initFx() {
   let W = 0, H = 0, hx = -1e4, hy = -1e4, px = 0, py = 0, last = 0, raf = 0;
   const fall = [], embers = [], puffs = [], caps = new Map();        // caps: letter -> snow heights (px) in 3 px bins across its top
   function size() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
-  let boost = 1;                                            // the test button: snow x25, falling 4x faster, landing 3x thicker; "clear" melts it all
-  const tb = document.createElement('div'); tb.className = 'snow-test';
-  tb.innerHTML = '<button type="button" data-b>сніг швидко</button><button type="button" data-c>очистити</button>'; document.body.append(tb);
-  tb.querySelector('[data-b]').onclick = (e) => { boost = boost === 1 ? 25 : 1; e.target.textContent = boost === 1 ? 'сніг швидко' : 'сніг: звичайно'; };
-  tb.querySelector('[data-c]').onclick = () => caps.clear();
+  // ?snowtest (dev, headless checks): snow x25, falling 3x faster, landing 2.5x thicker (the owner's test bar is gone)
+  const boost = new URLSearchParams(location.search).has('snowtest') ? 25 : 1;
   window.__snow = () => ({ max: Math.max(0, ...[...caps.values()].flatMap((c) => c.flatMap((col) => [...col]))), spilled: window.__spills || 0, fall: fall.length, caps: caps.size, total: [...caps.values()].reduce((s_, c) => s_ + c.reduce((t_, col) => t_ + col.reduce((u, v) => u + v, 0), 0), 0), surf: letters().slice(0, 3).map((q) => q.P.S.map((c) => c.length).join('')) });   // dev
-  if (new URLSearchParams(location.search).has('snowtest')) tb.querySelector('[data-b]').click();   // ?snowtest: start fast (headless checks)
   addEventListener('resize', size); size();
+  // the hand is a mouse (or pen): a finger has no hover, and its last touch would stay a hot spot melting the snow for good
   addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
     const sp = Math.hypot(e.clientX - px, e.clientY - py); px = hx = e.clientX; py = hy = e.clientY;
     if (sp > 18 && embers.length < 80) for (let i = 0; i < Math.min(3, sp / 18); i++) ember(hx, hy, .6);
   }, { passive: true });
-  addEventListener('pointerdown', (e) => { for (let i = 0; i < 10; i++) ember(e.clientX, e.clientY, 1.4); });
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') for (let i = 0; i < 10; i++) ember(e.clientX, e.clientY, 1.4); });
   addEventListener('pointerleave', () => { hx = hy = -1e4; });
   function ember(ex, ey, k) { embers.push({ x: ex, y: ey, vx: (Math.random() - .5) * 70 * k, vy: -(30 + Math.random() * 70) * k, life: 0, max: .8 + Math.random() * 1.2 }); }
   const fsOf = new WeakMap();

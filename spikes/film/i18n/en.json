@@ -29,6 +29,8 @@
  "nav.house": "Contact",
  "hud.hint": "Scroll or ↓ — next",
  "hud.hintTouch": "Swipe up — next",
+ "hud.next": "Next",
+ "hud.sound": "Sound",
  "summit.eyebrow": "Developer · AI agents and engineering tools",
  "summit.name": "Dmytro Chekaliuk",
  "summit.lede": "I build AI agents and tools that engineers at Kness Group use every day.",

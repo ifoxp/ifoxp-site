@@ -1,9 +1,9 @@
 // Sound, off by default (a button turns it on; browsers allow audio only after a click): all made in the browser from
 // noise, no files - the wind (a slow swell), the fire's crackle while the hand moves over the text, and at the falls
 // station the roar of water. The test build's guess at the mood; real recordings can replace it later.
+// The switch is the speaker icon next to the language switch (index.html .sound-btn): aria-pressed says on / off.
 export function initSound() {
-  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'sound-btn'; btn.textContent = 'звук: вимк'; btn.setAttribute('aria-pressed', 'false');
-  document.body.append(btn);
+  const btn = document.querySelector('.sound-btn'); if (!btn) return;
   let ac = null, on = false, master;
   function noise() { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); let p = 0;
     for (let i = 0; i < d.length; i++) { p = .98 * p + .02 * (Math.random() * 2 - 1); d[i] = p * 6 + (Math.random() * 2 - 1) * .15; }   // brownish
@@ -27,8 +27,13 @@ export function initSound() {
     }, 90);
   }
   btn.addEventListener('click', () => {
+    // iOS: the context is made and resumed inside the tap (its rule for audio); 'playback' lets a visitor who turned
+    // the sound on hear it with the phone's silent switch on (Safari's default for web audio is to obey the switch)
+    if (on === false && navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
     if (!ac) start(); on = !on; master.gain.setTargetAtTime(on ? .6 : 0, ac.currentTime, .3);
     if (on && ac.state === 'suspended') ac.resume();
-    btn.textContent = on ? 'звук: увімк' : 'звук: вимк'; btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-pressed', String(on));
   });
+  // a hidden tab (phone locked, app switched) goes quiet and wakes as it was
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else if (on) ac.resume(); });
 }
