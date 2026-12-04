@@ -8,7 +8,8 @@
 //   the sky drifts very slowly (a soft domain warp that dies out a few px before any ridge or tree).
 // Tier 2 everything, tier 1 (phones) glow and water at DPR 1 and 30 fps, tier 0 / reduced motion nothing. The tier
 // follows life.js (html[data-life]). Hidden during a flight (the clip is shown), fades in on the new still.
-//   ?alive=0 off (compare with the plain still), ?alive=1|2 forces a tier, ?alive=mask shows what moves (dev).
+//   ?alive=0 off (compare with the plain still), ?alive=1|2 forces a tier, ?alive=mask shows what moves (dev),
+//   ?tune=1 (TEMPORARY) sliders for the sway's strength, reach, far share, wind speed and the falls' speed.
 import { MW, MH, metres, loadMaps, cover } from './maps.js';
 
 const N = MW * MH;
@@ -18,7 +19,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v; uniform sampler2D S, A, B; uniform float t, full, dbg, fallsK, fallsL, riverK; uniform vec3 fireC, runeC;
+varying vec2 v; uniform sampler2D S, A, B; uniform float t, full, dbg, fallsK, fallsL, riverK, amp, wspd; uniform vec3 fireC, runeC;
 const vec2 PX = vec2(1. / 1920., 1. / 1080.);                    // displacements are in still pixels (1080p)
 float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   // no sin(): stable at large t
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -29,12 +30,13 @@ void main() {
   float sw = a.r * full, sky = a.a * full;
   vec2 d = vec2(0.); float shim = 0.;
   if (sw > .002) {                                                  // wind: a gust front crosses the frame every ~13 s, a slow
-    float gust = .5 + .5 * sin(t * .48 - v.x * 3.5); gust = .3 + .7 * gust * gust;   // field rides on it, each tree its own phase
+    float tw = t * wspd;
+    float gust = .5 + .5 * sin(tw * .48 - v.x * 3.5); gust = .3 + .7 * gust * gust;   // field rides on it, each tree its own phase
     float ph = n(v * vec2(9., 5.)) * 6.283;
-    float wv = n(v * vec2(5., 3.) + vec2(-t * .22, t * .03)) - .5;
-    float sway = gust * (.55 * sin(t * 1.7 + ph) + 1.1 * wv);
-    float fl = (n(v * vec2(110., 62.) + vec2(t * 1.6, t * .5)) - .5) * smoothstep(.5, 1., a.r);   // near firs: needles flutter
-    d.x += sw * 5. * clamp(sway + fl * .5, -1., 1.); d.y += sw * fl * 1.2;
+    float wv = n(v * vec2(5., 3.) + vec2(-tw * .22, tw * .03)) - .5;
+    float sway = gust * (.55 * sin(tw * 1.7 + ph) + 1.1 * wv);
+    float fl = (n(v * vec2(110., 62.) + vec2(tw * 1.6, tw * .5)) - .5) * smoothstep(.5, 1., a.r);   // near firs: needles flutter
+    d.x += sw * amp * clamp(sway + fl * .5, -1., 1.); d.y += sw * fl * amp * .24;
   }
   if (a.g > .004) {                                                 // the river: a slow ripple drifting along
     float r1 = n(v * vec2(70., 160.) + vec2(t * .5, 0.)) - .5, r2 = n(v * vec2(90., 220.) + vec2(-t * .3, t * .4) + 9.) - .5;
@@ -92,7 +94,8 @@ function dilate(a, r) {                                             // separable
 }
 const median = (arr) => { if (!arr.length) return 0; arr.sort((p, q) => p - q); return arr[arr.length >> 1]; };
 
-export function build({ depth, ids, glow }, px) {
+export const TUNE = { amp: 5, dist: 20, floor: .45, wspd: 1, fspd: 1 };   // the defaults; ?tune=1 shows sliders for them
+export function build({ depth, ids, glow }, px, P = TUNE) {
   const A = new Uint8Array(N * 4), B = new Uint8Array(N * 4);
   const m = new Float32Array(N); for (let i = 0; i < N; i++) m[i] = metres(depth[i]);
   // vegetation: a clean mask (the pass is one sample a pixel: speckled), then per column the height in each plant
@@ -115,8 +118,8 @@ export function build({ depth, ids, glow }, px) {
       y = y1 - 1;
     }
   }
-  const sw0 = new Float32Array(N); for (let i = 0; i < N; i++) sw0[i] = veg[i] ? hgt[i] * Math.min(1, Math.max(20 / m[i], .45)) : 0;   // 5 px up to 20 m, never under ~2 px: a far forest still waves
-  const sw = blur(dilate(blur(sw0, 1), 2), 2);                      // smooth, and reaching a few px past the plant (it swings into the air)
+  const sw0 = new Float32Array(N); for (let i = 0; i < N; i++) sw0[i] = veg[i] ? hgt[i] * Math.min(1, Math.max(P.dist / m[i], P.floor)) : 0;   // full up to 20 m, never under .45: a far forest still waves
+  const sw = blur(dilate(blur(sw0, 1), 2 + Math.ceil(P.amp / 4)), 2);   // (as far as the sway reaches)                      // smooth, and reaching a few px past the plant (it swings into the air)
   const vd = new Float32Array(N); for (let i = 0; i < N; i++) vd[i] = veg[i] ? depth[i] : 0;
   const vdn = dilate(vd, 5);
   const hard = (k) => k === 20 || k === 30 || k === 40 || k === 50 || k >= 100;   // tower, portal, house, bridge, rune stones
@@ -173,6 +176,9 @@ export function build({ depth, ids, glow }, px) {
 // ---------- the layer ----------
 export function initLiving(filmEl) {
   const q = new URLSearchParams(location.search).get('alive');
+  const tune = new URLSearchParams(location.search).has('tune');   // TEMPORARY (the owner tunes the sway by eye): sliders
+  const P = { ...TUNE };
+  if (tune) try { Object.assign(P, JSON.parse(localStorage.getItem('alive-tune') || '{}')); } catch { /* private window */ }
   const off = { setStation() {}, leave() {} };
   if (q === '0') return off;
   const root = document.documentElement, reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -187,7 +193,7 @@ export function initLiving(filmEl) {
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { cv.remove(); return off; }
   gl.useProgram(pr);
-  const U = {}; for (const k of ['r', 't', 'full', 'dbg', 'fallsK', 'fallsL', 'riverK', 'fireC', 'runeC', 'S', 'A', 'B']) U[k] = gl.getUniformLocation(pr, k);
+  const U = {}; for (const k of ['r', 't', 'full', 'dbg', 'fallsK', 'fallsL', 'riverK', 'amp', 'wspd', 'fireC', 'runeC', 'S', 'A', 'B']) U[k] = gl.getUniformLocation(pr, k);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
   const tex = (unit) => { const t_ = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t_);
@@ -207,11 +213,11 @@ export function initLiving(filmEl) {
     if (!mp || !im) return null;
     const c = document.createElement('canvas'); c.width = MW; c.height = MH; const x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(im, 0, 0, MW, MH); const px = x.getImageData(0, 0, MW, MH).data;   // the still's colours at map size: which glow is fire
-    const b = worker && await new Promise((ok) => { waiting[id] = ok; worker.postMessage({ id, maps: mp, px }, [px.buffer]); });
-    return { b: b || build(mp, px.buffer.byteLength ? px : x.getImageData(0, 0, MW, MH).data), im };
+    const b = worker && await new Promise((ok) => { waiting[id] = ok; worker.postMessage({ id, maps: mp, px, P }, [px.buffer]); });
+    return { b: b || build(mp, px.buffer.byteLength ? px : x.getImageData(0, 0, MW, MH).data, P), im };
   }).then((r) => r || (delete built[id], null)));   // (the last three kept: 4 MB each)
   let want = null, shown = null, raf = 0, last = 0, t0 = performance.now(), iw = 1920, ih = 1080, lost = false, hideT = 0;
-  const tierOf = () => (reduced.matches ? 0 : q === '1' || q === '2' ? +q : q === 'mask' ? 2 : +(root.dataset.life ?? 2));
+  const tierOf = () => (tune ? 2 : reduced.matches ? 0 : q === '1' || q === '2' ? +q : q === 'mask' ? 2 : +(root.dataset.life ?? 2));
   let tier = tierOf();
 
   function size() {                                                 // the canvas = the film box; the quad = the still's cover box
@@ -244,7 +250,8 @@ export function initLiving(filmEl) {
     if (gl2) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tA); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, MW, MH, 0, gl.RGBA, gl.UNSIGNED_BYTE, b.A);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tB); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, MW, MH, 0, gl.RGBA, gl.UNSIGNED_BYTE, b.B);
-    gl.uniform1f(U.fallsK, b.fallsK); gl.uniform1f(U.fallsL, 16 * b.fallsK); gl.uniform1f(U.riverK, b.riverK);
+    gl.uniform1f(U.fallsK, b.fallsK * P.fspd); gl.uniform1f(U.fallsL, 16 * b.fallsK);
+    gl.uniform1f(U.amp, P.amp); gl.uniform1f(U.wspd, P.wspd); gl.uniform1f(U.riverK, b.riverK);
     gl.uniform3fv(U.fireC, b.fireC); gl.uniform3fv(U.runeC, b.runeC);
     shown = id; size(); run(true);
     requestAnimationFrame(() => { if (want === id) cv.classList.add('on'); });   // after the first frame is drawn: fade in
@@ -264,10 +271,29 @@ export function initLiving(filmEl) {
   let rz = 0; new ResizeObserver(() => { if (!shown) return; size(); clearTimeout(rz); rz = setTimeout(size, 250); }).observe(filmEl);   // main.js moves --opx 120 ms after a resize
   document.addEventListener('visibilitychange', () => run(!document.hidden && !!want));
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; run(false); cv.classList.remove('on'); });
+  if (tune) {                                                       // TEMPORARY: the sliders (?tune=1), values kept in this browser
+    const F = [['amp', 'Сила, px', 0, 60, .5], ['dist', 'Повна сила до, м', 0, 10000, 1], ['floor', 'Далекі, частка сили', 0, 1, .01],
+      ['wspd', 'Швидкість вітру', 0, 5, .05], ['fspd', 'Швидкість водоспаду', 0, 5, .05]];
+    const box = document.createElement('div'); box.className = 'alive-tune';
+    box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;width:min(340px,calc(100vw - 24px));padding:10px 12px;border-radius:10px;'
+      + 'background:rgb(8 12 18/.82);color:#e9e4d8;font:13px/1.3 system-ui,sans-serif;backdrop-filter:blur(6px);box-shadow:0 4px 20px rgb(0 0 0/.4)';
+    box.innerHTML = F.map(([k, l, a, b_, st]) => `<label style="display:block;margin:4px 0">${l}: <input data-n="${k}" type="number" min="${a}" max="${b_}" step="${st}" style="width:76px;background:#111;color:inherit;border:1px solid #444;border-radius:4px"><input data-k="${k}" type="range" min="${a}" max="${b_}" step="${st}" style="width:100%"></label>`).join('')
+      + '<button type="button" data-reset style="margin-top:6px;padding:4px 10px;background:#2a2f38;color:inherit;border:1px solid #555;border-radius:6px;cursor:pointer">Скинути</button> <span data-out style="opacity:.7;font-size:12px"></span>';
+    const show = () => { for (const [k] of F) { box.querySelector(`[data-k=${k}]`).value = P[k]; box.querySelector(`[data-n=${k}]`).value = P[k]; }
+      box.querySelector('[data-out]').textContent = F.map(([k]) => `${k} ${P[k]}`).join(' · '); };
+    let rb = 0;
+    const apply = (k, v) => { P[k] = +v; show(); try { localStorage.setItem('alive-tune', JSON.stringify(P)); } catch { /* private window */ }
+      gl.uniform1f(U.amp, P.amp); gl.uniform1f(U.wspd, P.wspd);
+      clearTimeout(rb); rb = setTimeout(() => { for (const id in built) delete built[id]; const id = want || shown; shown = null; if (id) setStation(id); }, 250); };   // dist, floor, falls: the maps again
+    box.addEventListener('input', (e) => { const k = e.target.dataset.k || e.target.dataset.n; if (k && e.target.value !== '') apply(k, e.target.value); });
+    box.querySelector('[data-reset]').addEventListener('click', () => { Object.assign(P, TUNE); apply('amp', TUNE.amp); });
+    for (const ev of ['wheel', 'keydown', 'pointerdown', 'touchstart', 'touchmove', 'click']) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    show(); document.body.append(box);
+  }
   return { setStation, leave };
 }
 
 // in the worker: build the textures' bytes and hand them back (transferred, not copied)
 if (typeof window === 'undefined' && typeof self !== 'undefined') self.onmessage = (e) => {
-  const b = build(e.data.maps, e.data.px); self.postMessage({ id: e.data.id, b }, [b.A.buffer, b.B.buffer]);
+  const b = build(e.data.maps, e.data.px, e.data.P); self.postMessage({ id: e.data.id, b }, [b.A.buffer, b.B.buffer]);
 };
