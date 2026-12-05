@@ -1130,3 +1130,9 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   draw the sign, a holding loop, the fall-back), played over the still on hover; js/water.js (WebGL screen-space fluid,
   v2) stays on the test site as the stand-in until then. QUEUE on the PC: final hops -> the flight -> the station loops
   -> the falls water clips. Render reports now only at 50 / 75 / 100 % (renderreport.py).
+- 2026-12-05 04:55 FINAL HOPS DONE: all 18 (660 frames, 1920x1080 16 spp from stage5_dressed, summit hops with their
+  dissolved twins) are on /test/film as 1280x720 crf 23 clips; checked: every hop starts/ends on its station still, no
+  flat or jumping frames (contact sheets of 6 frames a hop). The overnight publisher (scratchpad publish_hops.py) wrote
+  its mp4s to a path not mounted in the ffmpeg container, so nothing went out until morning - lesson: write into the
+  mounted dir and check the file exists before git add. Frames cached in ~/.cache/hopframes/<hop>/. NEXT on the PC,
+  on the owner's «так» only: hide the summit «triangle» plant in the world -> the flight -> station loops -> falls water.
