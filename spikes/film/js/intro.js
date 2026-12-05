@@ -1,7 +1,7 @@
 // The flight (the owner, 2026-12-05): on the first visit the page opens with the 30 s flight from the hut to the summit
 // (video/flight.mp4, 1920x1080; phones video/flight-sd.mp4, 1280x720), then the summit still and the text arrive. Its last
 // frame is the summit still, so the cut is seamless. «Пропустити» (or Esc / a key / a click on it) ends it at once; ?intro=1
-// plays it again, ?intro=0 never. Remembered per browser; a slow network (no first frame in 4 s) skips it.
+// plays it again, ?intro=0 never. Remembered per browser once it plays (a failed load tries again next time); a slow network (no first frame in 4 s) skips it.
 import { t } from './i18n.js';
 
 const KEY = 'film-intro-seen';
@@ -26,10 +26,12 @@ export async function playIntro(filmEl) {
     addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') done(); }, { once: true });
     v.addEventListener('ended', () => done(), { once: true });
     v.addEventListener('error', () => done(), { once: true });
-    try { await v.play(); } catch { done(); }
+    let stall = 0;                                                 // a network that cannot keep up: 3 s frozen mid-flight ends it
+    v.addEventListener('waiting', () => { clearTimeout(stall); stall = setTimeout(() => done(), 3000); });
+    v.addEventListener('playing', () => clearTimeout(stall));
+    try { await v.play(); try { localStorage.setItem(KEY, '1'); } catch { /* fine */ } } catch { done(); }   // seen once it plays (a reload mid-way: no second time)
     await end;
   }
-  if (ok) try { localStorage.setItem(KEY, '1'); } catch { /* fine */ }   // never seen, never remembered: a failed load plays next time
   document.documentElement.classList.remove('intro-on');           // css: the video fades off the summit still under it, the skip goes
   skip.remove(); await sleep(450); v.pause(); v.remove();
 }
