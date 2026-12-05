@@ -14,12 +14,32 @@ export function createFilm(filmEl, site) {
   let front = stills[0];
   const ready = {};
   const blobs = {};                         // clips fetched whole into memory: a leg never waits on the network
-  function fetchClip(name) {
-    if (!blobs[name]) blobs[name] = fetch(`hops/${name}.mp4`).then((r) => (r.ok ? r.blob() : null))
-      .then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null);
-    return blobs[name];
+  const got = {};                           // name -> 'hd' | 'sd' once that blob is in memory
+  // Full HD (1920x1080) on screens big enough to show it; phones get the 720p copies in hops/sd/ (a quarter of the bytes)
+  const hd = Math.min(screen.width, screen.height) >= 600;
+  function fetchClip(name, q = hd ? 'hd' : 'sd') {
+    const key = `${q}:${name}`;
+    if (!blobs[key]) blobs[key] = fetch(`hops/${q === 'hd' ? '' : 'sd/'}${name}.mp4`).then((r) => (r.ok ? r.blob() : null))
+      .then((b) => { if (!b) return null; if (q === 'hd' || !got[name]) got[name] = q; return URL.createObjectURL(b); }).catch(() => null);
+    return blobs[key];
   }
-  async function preloadClips(names) { for (const n of names) await fetchClip(n); }   // one after another, nearest first
+  const urlNow = (name) => got[name] && blobs[`${got[name]}:${name}`];   // the best copy already in memory (a promise that has resolved)
+  // one download at a time from a queue; want() puts the clips the next click may need at its head (the station we stand at)
+  let queue = [], pumping = false;
+  async function pump() {
+    if (pumping) return; pumping = true;
+    while (queue.length) await fetchClip(queue.shift());
+    pumping = false;
+  }
+  function preloadClips(names) { queue.push(...names.filter((n) => !queue.includes(n))); pump(); }
+  function want(names) { queue = [...names, ...queue.filter((n) => !names.includes(n))]; pump(); }
+  // hovering a way out: that clip waits in the video element already decoded, the click plays it at once
+  let primed = null;
+  async function prime(name) {
+    if (noClips || missing.has(name) || vid.classList.contains('on') || primed === name || !got[name]) return;
+    const url = await urlNow(name); if (!url || vid.classList.contains('on')) return;
+    primed = name; vid.preload = 'auto'; vid.src = url; vid.load();
+  }
 
   function preload(ids) {
     for (const id of ids) {
@@ -53,11 +73,17 @@ export function createFilm(filmEl, site) {
   // play one clip; resolves false when it is missing so the caller can cross-fade instead
   async function clip(name, rate) {
     if (noClips || missing.has(name)) return false;
-    const url = await Promise.race([fetchClip(name), sleep(6000).then(() => undefined)]);   // the first leg may still be downloading
+    let url = got[name] ? await urlNow(name) : null;                   // in memory: Full HD, or the 720p copy while the HD one still loads
+    if (!url) {
+      want([name]);                                                    // not in memory yet: the 720p copy (a quarter of the bytes) races the HD one
+      const first = hd ? Promise.any([fetchClip(name, 'sd'), fetchClip(name)].map((p) => p.then((u) => u || Promise.reject()))).catch(() => null) : fetchClip(name);
+      url = await Promise.race([first, sleep(6000).then(() => undefined)]);   // the first leg may still be downloading
+    }
     if (url === null) { missing.add(name); console.log('[clip]', name, 'missing'); return false; }             // really absent
     if (url === undefined) { console.log('[clip]', name, 'still downloading: cross-fade'); return false; }                                // slow network: cross-fade this once, try again next time
-    vid.src = url;
-    const ok = await Promise.race([once(vid, 'canplay').then(() => true), once(vid, 'error').then(() => false), sleep(3000).then(() => false)]);
+    if (primed !== name || vid.src !== url) { vid.src = url; }
+    primed = null;
+    const ok = vid.readyState >= 3 || await Promise.race([once(vid, 'canplay').then(() => true), once(vid, 'error').then(() => false), sleep(3000).then(() => false)]);
     if (!ok) { vid.removeAttribute('src'); vid.load(); return false; }   // (v12 gave up after 1.5 s for good: every leg became a cross-fade)
     vid.playbackRate = rate;
     try { await vid.play(); } catch { missing.add(name); return false; }
@@ -79,7 +105,7 @@ export function createFilm(filmEl, site) {
     await still(b, clamp((frames / (site.fps || 30)) * 1000 / rate, 320, 900));
   }
 
-  return { preload, preloadClips, still, leg, get playing() { return vid.classList.contains('on'); } };
+  return { preload, preloadClips, want, prime, still, leg, get playing() { return vid.classList.contains('on'); } };
 }
 
 // neighbours fly directly; the summit is the hub, so any-to-any is <from>-summit then summit-<to>, quickly

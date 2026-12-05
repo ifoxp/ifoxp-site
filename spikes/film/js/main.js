@@ -77,8 +77,13 @@ let cur = ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : ORDE
 let busy = true, lockUntil = 0;   // input waits until the first station is shown
 const scroller = () => sections[cur];
 
+// the clips a click from <id> may play, the likeliest first: its neighbours (the wheel), then the rest by the summit
+const exits = (id) => { const i = ORDER.indexOf(id); const to = [ORDER[i + 1], ORDER[i - 1], ...ORDER].filter((t, k, a) => t && t !== id && a.indexOf(t) === k);
+  return [...new Set(to.flatMap((t) => route(ORDER, id, t).map(([a, b]) => `${a}-${b}`)))]; };
+
 function arrive(id) {
   cur = id; life.setStation(id); living.setStation(id);
+  film.want(exits(id));                          // the ways out of here download first
   for (const [k, s] of Object.entries(sections)) {
     const on = k === id;
     s.classList.toggle('here', on); s.classList.remove('leaving'); s.inert = !on;
@@ -176,6 +181,13 @@ addEventListener('touchend', (e) => {
   }
   touch = null;
 }, { passive: true });
+
+// pointing at a way out (or tabbing to it): its first clip waits decoded in the video element, the click plays it at once
+const primeFor = (e) => {
+  const g = e.target.closest?.('[data-go]'); if (!g || busy || g.dataset.go === cur || !ORDER.includes(g.dataset.go)) return;
+  const [a, b] = route(ORDER, cur, g.dataset.go)[0]; film.prime(`${a}-${b}`);
+};
+document.addEventListener('pointerover', primeFor); document.addEventListener('focusin', primeFor);
 
 // clicks: anything with data-go flies there (rail, minimap markers, hero buttons, brand)
 document.addEventListener('click', (e) => {
