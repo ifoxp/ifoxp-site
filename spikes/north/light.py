@@ -128,6 +128,7 @@ T('presets defined'); PRESETS[PRESET](sc); T(f'preset {PRESET} done')
 for o_ in (sc.objects if os.environ.get('HIDE') else ()):           # tests: HIDE=fog_low,river_mist hides those (by name prefix)
     if o_.name.startswith(tuple(os.environ['HIDE'].split(','))): o_.hide_render = True
 HUT_FIRS = 'tree.628,tree.942,tree.262,tree.752,tree.780,tree.1011,tree.568,tree.712,tree.231,tree.2332,tree.2375,tree.2642,tree.884'   # the firs on
+HUT_FIRS += ',tree_stump_01.tree_stump_01.039'                          # the summit's black "triangle" over the fog right of the falls (tripix.py: 47 m off the lens)
 for o_ in sc.objects:                                                   # the slope between the summit and the hut: it hid whole under them (the owner,
     if o_.name in os.environ.get('HIDE_EXACT', HUT_FIRS).split(','):  # 2026-12-04; hutpix.py: hidden one by one, 0 -> 98 of 1620 rays reach the hut);
         for c_ in [o_, *o_.children_recursive]: c_.hide_render = True  # every render - one world; after hopshots: the hop paths stay

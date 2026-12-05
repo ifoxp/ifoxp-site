@@ -1136,3 +1136,11 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   its mp4s to a path not mounted in the ffmpeg container, so nothing went out until morning - lesson: write into the
   mounted dir and check the file exists before git add. Frames cached in ~/.cache/hopframes/<hop>/. NEXT on the PC,
   on the owner's «так» only: hide the summit «triangle» plant in the world -> the flight -> station loops -> falls water.
+- 2026-12-05 ~05:30 the owner: «запускай проліт», reports every 30 min (switchable to 1 h / 2 h). The summit "triangle"
+  = tree_stump_01.tree_stump_01.039 at 47 m (spikes/north/tripix.py, rays through the still's px) -> light.py hides it on
+  every render (with HUT_FIRS). pc/flightfinal.sh: all 900 frames 1920x1080 16 spp from stage5_dressed, the final hops'
+  settings (TRIM_FAR 1500, volstep everywhere, AGE 1.5), blocks of 150 (a fresh Blender each), RESUME; log
+  out/site/flightfinal.log, frames G:\Claude\кадри\Проліт\фінал_16\кадр_NNN.png. Pause/resume: the same two .bat on G:
+  (hoppause.sh now stops flightfinal.sh too; «Продовжити рендер.bat» resumes the flight). Reports: scratchpad
+  flightreport.py, the interval in flightreport.every (minutes) - the buttons under each report switch it.
+  NOTE: the flight renders at scene frame 0 (routeshots: the portal fallen) - the water does not flow along the flight.
