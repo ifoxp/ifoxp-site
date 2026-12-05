@@ -1149,3 +1149,21 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   js/film.js: a download queue - arrive() puts the ways out of the station first (main.js exits()), hovering/focusing a
   [data-go] primes that clip decoded in the <video> (click -> plays at once), a clip not in memory races sd vs hd.
   The flight video: encode it at 1080p the same way.
+- 2026-12-05 ~09:50 THE OWNER'S LIST (autonomous, easiest first; what needs the PC after the flight render; plan so
+  nothing has to be re-rendered later). Order:
+  1. DONE: the place markers only from the summit (the stations' in-frame .hot gone).
+  2. Portal, browser part: hover on the portal's pixels (maps portal_ids = 30) -> it starts to glow (glow map boost);
+     click -> it opens -> an entry transition -> navigate to ../portal/c/ (the panel's «Увійти в портал» does the same).
+  3. Rune stones, browser part: a hint that they can be pointed at (a slow glow wave along the runes from the glow map,
+     a rune-cursor over them); pointing at a card in the text lights its stone.
+  4. AFTER the flight render (~13:00 Kyiv): check all 900 frames, k899 vs summit.jpg (must cut seamlessly), encode
+     1080p crf 18 + 720p sd, the intro on the page (first visit: the flight plays, then the summit; skip button; replay).
+  5. PC: portal clips - the 3 hops INTO the portal re-rendered with the assembly along the hop (default = fallen, as
+     in the flight at scene frame 0), the 3 out of it collapsing back; the «enter» clip (push into the ring, flash).
+  6. PC: rune crumble clips (per stone, stones' lens, rigid-body fracture, ~1 s, played backwards to rebuild).
+  7. Tower + house interactions: design (ideas: tower - the beacon fire lights on top, sparks, ravens; house - the
+     window warms, chimney smoke, the door opens -> contacts) -> PC clips.
+  8. PC: falls - on hover the water sheet PARTS like a curtain and the card's picture forms in the gap (the owner).
+  9. PC: the living loops per station (3 s, 90 frames: trees, water, fire).
+  NO RE-RENDER RULE: every interaction clip renders from stage5_dressed at its station's lens + look, wind OFF, as an
+  RGBA overlay (alpha = where it differs from the still), so it lays over the still AND over the later living loop.
