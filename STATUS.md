@@ -1144,3 +1144,8 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   (hoppause.sh now stops flightfinal.sh too; «Продовжити рендер.bat» resumes the flight). Reports: scratchpad
   flightreport.py, the interval in flightreport.every (minutes) - the buttons under each report switch it.
   NOTE: the flight renders at scene frame 0 (routeshots: the portal fallen) - the water does not flow along the flight.
+- 2026-12-05 07:40 the owner: "the hops look worse than the stills" -> hops/*.mp4 now 1920x1080 crf 18 -tune film (136 MB
+  for 18, from ~/.cache/hopframes/<hop>/), hops/sd/*.mp4 the 720p crf 23 copies for phones (min screen side < 600 px).
+  js/film.js: a download queue - arrive() puts the ways out of the station first (main.js exits()), hovering/focusing a
+  [data-go] primes that clip decoded in the <video> (click -> plays at once), a clip not in memory races sd vs hd.
+  The flight video: encode it at 1080p the same way.
