@@ -10,3 +10,7 @@ From each final station frame's passes (spikes/north/passes.py, exported by out/
 
 The stills themselves (`../<id>.jpg`) are 1920x1080: the five stations at 32 spp, the summit the last frame of the
 stones>summit hop's lens at 32 spp, all from the one dressed world (stage5_dressed) the hops render from.
+
+2026-12-05: the portal lies fallen until the visitor arrives (the owner). The summit still's portal (ids 30, ~90 px) was
+patched from the flight's last frame (same lens, the portal fallen; colour matched on a ring round it); here its ids 30
+are 0 and its glow 0. A summit re-render or the summit's living loop must hold the portal fallen (light.py portal_hold).

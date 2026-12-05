@@ -217,17 +217,25 @@ def _done(n_):                                                          # a fram
     if not RESUME: return False                                         # hopblend.py has already dissolved in and deleted
     f_ = os.path.join(OUT, f'{PRESET}_{n_}.png'); t_ = os.path.join(os.environ.get('FF_ROOT', '.'), RESUME)
     return f'{PRESET}_{n_}' in _BLENDED or (os.path.exists(f_) and os.path.getsize(f_) > 0 and os.path.getmtime(f_) > os.path.getmtime(t_))
-def portal_hold(shot_name):                                          # (the owner, 2026-12-05) the portal lies fallen until the visitor arrives: the hops
-    if not (shot_name.startswith('H.') and shot_name.split('.')[1].endswith('-portal')): return []   # INTO it see it at frame PORTAL_FALLEN (0) while the world
-    root_ = sc.objects.get('site.portal')                               # moves on (F0 + i): each animated block of the portal (pieces, door, materials,
-    if not root_: return []                                             # lights) is evaluated there, then its action set aside so the frame change leaves it
-    f_now = sc.frame_current; sc.frame_set(int(os.environ.get('PORTAL_FALLEN', 0))); blocks_ = []
+def _portal_frame(shot_name):
+    fallen_ = int(os.environ.get('PORTAL_FALLEN', 0))
+    if shot_name.startswith('C.'): return None if shot_name.split('.')[1] == 'portal' else fallen_   # its own clips: as their script sets it
+    if not shot_name.startswith('H.'): return None                     # the stills and the flight: as rendered (the summit still patched: STATUS)
+    hop_, i_ = shot_name[2:].rstrip('~').rsplit('.', 1)
+    if hop_.startswith('portal-'): return max(fallen_, F0 - int(int(i_) * float(os.environ.get('PORTAL_UNRISE', 3))))
+    return fallen_
+def portal_hold(shot_name):                                          # (the owner, 2026-12-05) the portal lies fallen until the visitor arrives: every hop
+    f_ = _portal_frame(shot_name)                                       # and every other station's clip sees it at frame PORTAL_FALLEN (0) while the world
+    if f_ is None: return []                                            # moves on (F0 + i); a hop OUT of it sees it fall apart again behind the lens (its
+    root_ = sc.objects.get('site.portal')                               # rise played back, PORTAL_UNRISE frames a hop frame). Each animated block of the portal
+    if not root_: return []                                             # (pieces, door, materials, lights) is evaluated there, then its action set aside so
+    f_now = sc.frame_current; sc.frame_set(f_); blocks_ = []            # the frame change leaves it
     for o_ in [root_, *root_.children_recursive]:
         blocks_ += [o_, o_.data] + [b_ for s_ in o_.material_slots if s_.material for b_ in (s_.material, s_.material.node_tree)]
     held = []
     for b_ in dict.fromkeys(b_ for b_ in blocks_ if b_ is not None and getattr(b_, 'animation_data', None) and b_.animation_data.action):
         ad_ = b_.animation_data; held.append((ad_, ad_.action, getattr(ad_, 'action_slot', None))); ad_.action = None
-    sc.frame_set(f_now); print('PORTAL held fallen', shot_name, len(held), 'blocks', flush=True)
+    sc.frame_set(f_now); print('PORTAL held at', f_, shot_name, len(held), 'blocks', flush=True)
     return held
 def portal_release(held):
     for ad_, act_, slot_ in held:
