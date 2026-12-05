@@ -1180,5 +1180,25 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   DESIGN tower: hover = the forge inside wakes (its gaps and slits glow ember, warm light on the snow at its foot) - an
   alt-state still from Blender cross-faded; card hover = its level. house: hover = lights on inside (window, door, lantern
   stronger), chimney smoke (later in its living loop); click on the door = the door opens (clip), warm light out.
-  PC QUEUE after the flight: portal clips draft -> portal hops (~1 h) -> tower/house alt stills -> portal clips final
-  -> rune crumble -> house door clip -> falls water parting -> living loops.
+  PC QUEUE (superseded below).
+- 2026-12-05 ~12:40 Kyiv, PAUSED: the owner took the PC ("паузь, мені пк треба"); Blender killed, nothing running.
+  DONE: the flight finished 11:53 (900 frames, checked: only the designed white burn 854-861), on the test site as the
+  intro (video/flight.mp4 1080p crf23 51 MB, flight-sd.mp4 720p 22 MB, flight0.jpg; intro.js: remembered once it plays,
+  3 s stalled ends it; live-checked in WebKit). The flight's end shows the portal FALLEN: the summit still + its ids/glow
+  maps patched from k899 (the only station that sees the portal; maps README). light.py portal_hold now: EVERY hop and
+  every other station's C.* clip holds the portal at frame 0; hops OUT of the portal see it fall apart (frame F0 - i *
+  PORTAL_UNRISE=3; blw forwards it). sceneprobe.py ran (out/site/probe.log: tower = forgecoals/forgefire/forgeshaft/
+  forgeglow lights, braziers v40/v41; house = doorday light, candle, boulders; the rune stones have crust children .cN;
+  portal = stoneL/R/H* 'portalslab' + .light 'glyphlight', plank0-2 'portaldoor', pivN empties animated).
+  portalsees.py first run: the 10 summit hops see the portal (summit>X frames 0..~20, X>summit the last ~10-20) but it
+  found NONE in house>portal/falls>portal - rays stopped on objects the lens does not see; fixed (rays pass through
+  hidden/volume/bounds objects), the re-run was killed by the pause. NOTE: `tasklist.exe` is not on the PC's PATH -
+  use /mnt/c/Windows/System32/tasklist.exe (the earlier "0 Blenders" checks were empty).
+  RESUME QUEUE (one Blender at a time, renderwatch on each):
+  1. portalsees.py again (~15 min): blw -b out/s5/stage5_dressed.blend -P ranges.py -P hopshots.py -P portalsees.py
+  2. clips.sh portalclip.py 'C.portal.rise.*,C.portal.enter.*' draft -> critic
+  3. portalfix.sh list, then portalfix.sh (~6-7 h: only the hop frames that see the portal +-3, twins with them, the
+     4 portal hops whole; replaces portalhops.sh) -> fetch, re-encode those hops (hd + sd), deploy
+  4. runecrumble CRUMBLE_CHECK, draft -> overlay/pack.py -> overlay.js wired in spots.js -> critic
+  5. tower/house alt-lit stills -> portal clips final -> house door -> falls water parting -> living loops
+     (the summit's loop must hold the portal fallen).
