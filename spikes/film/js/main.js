@@ -42,7 +42,6 @@ const living = initLiving(filmEl);                        // the still itself al
 initWater(filmEl);                                        // the falls draw each game card's sign in water (js/water.js)
 const sections = Object.fromEntries([...document.querySelectorAll('.station')].map((s) => [s.dataset.id, s]));
 const markers = [...document.querySelectorAll('.marker')];
-const hots = [...document.querySelectorAll('.hot')];
 const railBtns = [...document.querySelectorAll('.rail button')];
 const countNow = document.querySelector('.count .now');
 
@@ -50,7 +49,6 @@ const countNow = document.querySelector('.count .now');
 for (const m of markers) {
   const p = site.minimap?.[m.dataset.go]; if (p) { m.style.setProperty('--x', p[0]); m.style.setProperty('--y', p[1]); }
 }
-for (const h of hots) { const [x, y] = spot(h.dataset.for); h.style.setProperty('--x', x); h.style.setProperty('--y', y); }
 
 // frame aspect for the places stage (cover maths in CSS) — from the real still
 const first = filmEl.querySelector('.still.on');
@@ -90,7 +88,6 @@ function arrive(id) {
     if (on) s.scrollTop = 0;
   }
   markers.forEach((m) => m.classList.toggle('here', id === ORDER[0]));
-  hots.forEach((h) => h.classList.toggle('here', h.dataset.for === id));
   railBtns.forEach((b) => (b.dataset.go === id ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
   countNow.textContent = String(ORDER.indexOf(id) + 1).padStart(2, '0'); splitLetters(countNow);   // the counter burns too
   root.classList.remove('arrived'); void countNow.offsetWidth; root.classList.add('arrived');
@@ -107,7 +104,7 @@ async function go(to) {
   root.classList.add('flying'); delete root.dataset.at;
   living.leave(to); life.leave();                // the moving still and the snow's depth belong to the station we leave
   sections[from].classList.replace('here', 'leaving');
-  markers.forEach((m) => m.classList.remove('here')); hots.forEach((h) => h.classList.remove('here'));
+  markers.forEach((m) => m.classList.remove('here'));
   film.preload([to, ORDER[0]]);
   if (reduced.matches) {                       // no flights: a cut
     framePos(to); await film.still(to, 0);
@@ -192,12 +189,7 @@ document.addEventListener('pointerover', primeFor); document.addEventListener('f
 // clicks: anything with data-go flies there (rail, minimap markers, hero buttons, brand)
 document.addEventListener('click', (e) => {
   const g = e.target.closest('[data-go]');
-  if (g) { e.preventDefault(); if (!busy) go(g.dataset.go); return; }
-  const h = e.target.closest('.hot[data-cards]');
-  if (h) {                                       // a place in the frame: bring its cards into the panel
-    const sc = scroller(), target = sc.querySelector('.cards');
-    if (target) sc.scrollTo({ top: target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 24, behavior: reduced.matches ? 'instant' : 'smooth' });
-  }
+  if (g) { e.preventDefault(); if (!busy) go(g.dataset.go); }
 });
 addEventListener('hashchange', () => { const id = location.hash.slice(1) || ORDER[0]; if (ORDER.includes(id)) go(id); });
 phone.addEventListener('change', () => framePos(cur));

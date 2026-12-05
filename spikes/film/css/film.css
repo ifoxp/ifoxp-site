@@ -80,16 +80,16 @@ html.summit-frame .scrim { opacity: 0; }   /* the summit bands carry their own s
   left: 0; top: 0;   /* placed by transform, so a phone re-aim never counts as a layout shift */
   transform: translate(calc((100cqw - var(--w)) * var(--opx)), calc((100cqh - var(--h)) * var(--opy)));
 }
-.marker, .hot {
+.marker {
   position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); translate: -50% -50%;
   pointer-events: auto; visibility: hidden; opacity: 0; transition: opacity .5s ease, visibility 0s .5s;
   color: var(--bone); text-decoration: none; -webkit-tap-highlight-color: transparent;
 }
-.marker.here, .hot.here { visibility: visible; opacity: 1; transition: opacity .6s ease .25s, visibility 0s; }
+.marker.here { visibility: visible; opacity: 1; transition: opacity .6s ease .25s, visibility 0s; }
 /* leaving: gone before the frame re-aims (go() waits 380 ms), so a phone's frame resize never counts as a layout shift */
-html.flying :is(.marker, .hot) { transition: opacity .3s ease, visibility 0s .3s; }
-.marker:focus-visible, .hot:focus-visible { outline: none; }
-.marker:focus-visible .ring, .hot:focus-visible .ring { outline: 2px solid var(--gold); outline-offset: 4px; }
+html.flying .marker { transition: opacity .3s ease, visibility 0s .3s; }
+.marker:focus-visible { outline: none; }
+.marker:focus-visible .ring { outline: 2px solid var(--gold); outline-offset: 4px; }
 
 /* ============ A8 · Rune marker (summit minimap) ============ */
 .marker { width: 64px; height: 64px; display: grid; place-items: center; }
@@ -106,14 +106,14 @@ html.flying :is(.marker, .hot) { transition: opacity .3s ease, visibility 0s .3s
   clip-path: inset(0 50%); opacity: 0; transition: clip-path .2s var(--ease-in), opacity .2s; }
 .label .name { font: 500 var(--fs-label)/1.2 var(--f-label); letter-spacing: var(--ls-label); color: var(--frost); text-shadow: var(--lift); }
 .label .hint { font: 400 12.5px/1.3 var(--f-body); color: var(--bone-dim); }
-.marker::after, .hot::after { content: ""; position: absolute; left: 50%; top: calc(50% + 17px); width: 1px; height: 15px;
+.marker::after { content: ""; position: absolute; left: 50%; top: calc(50% + 17px); width: 1px; height: 15px;
   background: linear-gradient(var(--gold), rgb(255 196 107 / 0)); transform: scaleY(0); transform-origin: top;
   transition: transform .2s var(--ease-in); }
-:is(.marker, .hot):is(:hover, :focus-visible) .ring { transform: scale(1); border-color: var(--gold);
+.marker:is(:hover, :focus-visible) .ring { transform: scale(1); border-color: var(--gold);
   box-shadow: 0 0 22px rgb(255 138 61 / .55), inset 0 0 10px rgb(255 196 107 / .35); }
-:is(.marker, .hot):is(:hover, :focus-visible) .glyph { color: var(--gold); text-shadow: 0 0 12px var(--ember); animation-play-state: paused; opacity: 1; }
-:is(.marker, .hot):is(:hover, :focus-visible) .label { clip-path: inset(0 0); opacity: 1; transition: clip-path .3s var(--ease-out), opacity .15s; }
-:is(.marker, .hot):is(:hover, :focus-visible)::after { transform: scaleY(1); transition: transform .3s var(--ease-out); }
+.marker:is(:hover, :focus-visible) .glyph { color: var(--gold); text-shadow: 0 0 12px var(--ember); animation-play-state: paused; opacity: 1; }
+.marker:is(:hover, :focus-visible) .label { clip-path: inset(0 0); opacity: 1; transition: clip-path .3s var(--ease-out), opacity .15s; }
+.marker:is(:hover, :focus-visible)::after { transform: scaleY(1); transition: transform .3s var(--ease-out); }
 /* rail ↔ marker: hovering a section in the HUD rail lights its place on the summit (CSS only) */
 body:has(.rail [data-go="stones"]:is(:hover, :focus-visible)) .marker[data-go="stones"] .ring,
 body:has(.rail [data-go="tower"]:is(:hover, :focus-visible)) .marker[data-go="tower"] .ring,
@@ -131,24 +131,6 @@ body:has(.rail [data-go="falls"]:is(:hover, :focus-visible)) .marker[data-go="fa
 body:has(.rail [data-go="portal"]:is(:hover, :focus-visible)) .marker[data-go="portal"] .label,
 body:has(.rail [data-go="house"]:is(:hover, :focus-visible)) .marker[data-go="house"] .label { clip-path: inset(0 0); opacity: 1; }
 
-/* ============ §4 · Hotspots: places in their own station frame ============ */
-.hot { width: clamp(96px, 14vmin, 180px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; }
-.hot .glow { position: absolute; inset: -40%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
-  background: radial-gradient(closest-side, rgb(255 170 90 / .55), rgb(255 138 61 / .18) 55%, rgb(255 138 61 / 0));
-  opacity: 0; transition: opacity .3s var(--ease-out); }
-.hot .ring { z-index: 1; }
-.hot .label { top: calc(50% + 40px); }
-.hot::after { top: calc(50% + 17px); height: 20px; }
-.hot.here .ring { animation: flare 1.2s var(--ease-out) .5s 1 both; }          /* teaches the gesture once */
-@keyframes flare { 0% { transform: scale(.7); } 35% { transform: scale(1.25); border-color: var(--gold);
-  box-shadow: 0 0 30px rgb(255 138 61 / .7); } 100% { transform: scale(.7); } }
-.hot:is(:hover, :focus-visible) .glow { opacity: .55; }
-.hot:is(:hover, :focus-visible) .ring { animation: none; }
-/* two-way link with the panel, CSS only */
-body:has(.station.here .card:is(:hover, :focus-within)) .hot.here .glow { opacity: .55; }
-body:has(.station.here .card:is(:hover, :focus-within)) .hot.here .ring { transform: scale(1); border-color: var(--gold); }
-body:has(.station.here .card:is(:hover, :focus-within)) .hot.here .glyph { color: var(--gold); text-shadow: 0 0 12px var(--ember); }
-body:has(.hot.here:is(:hover, :focus-visible)) .station.here :is(.card, .contact) { --heat: 1; border-color: rgb(255 196 107 / .38); }
 
 /* ============ 3. HUD: brand, counter, rail ============ */
 .hud { position: fixed; z-index: 7; inset: 0 0 auto; height: 0; }
@@ -357,7 +339,7 @@ html.flying .panel, html.flying .places { pointer-events: none; }
 @media (pointer: coarse) {
   .marker .label { clip-path: inset(0); opacity: .72; }
   .marker .label .hint { display: none; }
-  :is(.marker, .hot):is(:active, :focus-visible) .label { opacity: 1; }
+  .marker:is(:active, :focus-visible) .label { opacity: 1; }
 }
 
 /* ============ 6. Reduced motion ============ */
@@ -371,7 +353,6 @@ html.flying .panel, html.flying .places { pointer-events: none; }
   .station.here .num, html.arrived .count .now { animation: fade .2s linear both; }
   .station .ink { animation: none; }
   .glyph { animation: none; opacity: .85; }
-  .hot.here .ring { animation: none; }
   .btn .spark { display: none; }
   .leaf { transition: none; }
   .thaw[data-text]::before { display: none; }
