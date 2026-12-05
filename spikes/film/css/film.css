@@ -134,16 +134,26 @@ body:has(.rail [data-go="house"]:is(:hover, :focus-visible)) .marker[data-go="ho
 /* things in the frame that answer the pointer (js/spots.js): the portal's own lit pixels flare, a halo round them */
 .film .spot-glow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
   object-position: calc(var(--opx) * 100%) calc(var(--opy) * 100%); opacity: 0; mix-blend-mode: screen; transition: opacity .5s ease; }
-.film .spot-glow.sharp { filter: brightness(2.2) saturate(1.3); }
-.film .spot-glow.halo { filter: blur(16px) brightness(3.2) saturate(1.5); }
-html.spot-portal .film .spot-glow { opacity: 1; transition-duration: .8s; animation: portal-breathe 2.4s ease-in-out .8s infinite; }
+.film .spot-glow.portal-sharp { filter: brightness(2.2) saturate(1.3); }
+.film .spot-glow.portal-halo { filter: blur(16px) brightness(3.2) saturate(1.5); }
+html.spot-portal .film .spot-glow[class*="portal-"] { opacity: 1; transition-duration: .8s; animation: portal-breathe 2.4s ease-in-out .8s infinite; }
 @keyframes portal-breathe { 50% { opacity: .78; } }
 html.flying .film .spot-glow { opacity: 0; transition-duration: .2s; }
+/* the rune stones: a wave of light runs along the rune lines in the snow now and then; the pointed stone's edge takes their light */
+.film .spot-glow.lines { filter: brightness(3.4) drop-shadow(0 0 8px rgb(120 200 255 / .95)); opacity: 1; transition: opacity .6s ease;
+  -webkit-mask-image: linear-gradient(90deg, #0000 37%, #000 47%, #000 53%, #0000 63%); mask-image: linear-gradient(90deg, #0000 37%, #000 47%, #000 53%, #0000 63%);
+  -webkit-mask-size: 300% 100%; mask-size: 300% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: rune-wave 7s ease-in-out 1.2s infinite both; }
+@keyframes rune-wave { 0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; } 45%, 100% { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+html:not([data-at="stones"]) .film .spot-glow.lines, html.flying .film .spot-glow.lines { opacity: 0; animation: none; }
+.film .spot-glow.stone { mix-blend-mode: normal; transition: opacity .3s ease;
+  filter: brightness(1.25) saturate(.9) drop-shadow(0 0 1.5px rgb(200 235 255 / .9)) drop-shadow(0 0 14px rgb(110 190 255 / .7)); }
+html.spot-stone .film .spot-glow.stone { opacity: 1; }
+.station .card.rune-lit { --heat: 1; border-color: rgb(150 210 255 / .45); box-shadow: 0 0 26px rgb(110 190 255 / .14); }
 /* going in: the text goes, the light surges, the frame flies into the ring (origin set by js), a flash, the next page */
 .film { transition: transform 1.25s cubic-bezier(.55, 0, .85, .35), filter 1.25s ease-in; }
 html.entering .film { transform: scale(4.5); filter: brightness(1.5) blur(1.5px); }
-html.entering .film .spot-glow { opacity: 1; animation: none; }
-html.entering .film .spot-glow.halo { filter: blur(10px) brightness(3) saturate(1.5); }
+html.entering .film .spot-glow[class*="portal-"] { opacity: 1; animation: none; }
+html.entering .film .spot-glow.portal-halo { filter: blur(10px) brightness(3) saturate(1.5); }
 html.entering body > :not(.film, .spot-flash) { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 .spot-flash { position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: 0;
   background: radial-gradient(circle, #f2fbff, #9fd8ff 30%, #2b5f8c 75%, #0b1a2a); transition: opacity .45s ease-in .8s; }
