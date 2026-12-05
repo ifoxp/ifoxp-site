@@ -5,6 +5,7 @@ import { initLife } from './life.js';
 import { initLiving } from './living.js';
 import { initWater } from './water.js';
 import { initSpots } from './spots.js';
+import { playIntro } from './intro.js';
 import { initFx } from './fx.js';
 import { initSound } from './sound.js';
 import { initUI, frost } from './ui.js';
@@ -213,6 +214,7 @@ onChange((changed) => {
   for (const el of changed) { frost(el); splitLetters(el); }
   setTitle();
 });
+await playIntro(filmEl);                                  // the first visit opens with the flight to the summit (js/intro.js)
 arrive(cur);
 root.classList.add('ready');
 busy = false;

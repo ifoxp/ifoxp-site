@@ -1167,3 +1167,18 @@ buildings) stay unculled so their shadows still fall into the frame. Measure the
   9. PC: the living loops per station (3 s, 90 frames: trees, water, fire).
   NO RE-RENDER RULE: every interaction clip renders from stage5_dressed at its station's lens + look, wind OFF, as an
   RGBA overlay (alpha = where it differs from the still), so it lays over the still AND over the later living loop.
+- 2026-12-05 ~10:30 progress on the list: (1) markers only from the summit - LIVE; (2) portal in the frame - LIVE
+  (js/spots.js: hover = its lit pixels x2.2 + halo + blue spill; click / «Увійти в портал» = text off, zoom x4.5 into the
+  ring, flash, ../portal/c/); (3) runes - LIVE (wave along the rune lines every 7 s; stone hover = rim light + its card;
+  card hover = its stone; CARD_STONE c1..c5 = 111,103,110,108,107 - runeagents 101 hides behind the panel).
+  READY, not live: js/intro.js (first visit plays video/flight.mp4 | flight-sd.mp4, poster video/flight0.jpg, «Пропустити»,
+  ?intro=1/0; remembered only when it played) - waits for the flight video. light.py: portal_hold (hops H.*-portal.* see
+  the portal at PORTAL_FALLEN=0, its actions set aside), C.<station>.<clip>.<iii> shots (sc['clip_frames'], the
+  station's look, bpy.app.driver_namespace['shot_hook']). portalclip.py (rise 0..114 + enter 45 frames: planks open like
+  blinds, light behind, push-in). pc/clips.sh (draft 960 8 spp RISE_STEP 6 | final), pc/portalhops.sh. blw += RISE_STEP
+  ENTER_N CLIP_CHECK PORTAL_FALLEN (backup ~/ff/blw.bak_1205). light.py NOT yet on the PC (the flight is rendering).
+  DESIGN tower: hover = the forge inside wakes (its gaps and slits glow ember, warm light on the snow at its foot) - an
+  alt-state still from Blender cross-faded; card hover = its level. house: hover = lights on inside (window, door, lantern
+  stronger), chimney smoke (later in its living loop); click on the door = the door opens (clip), warm light out.
+  PC QUEUE after the flight: portal clips draft -> portal hops (~1 h) -> tower/house alt stills -> portal clips final
+  -> rune crumble -> house door clip -> falls water parting -> living loops.

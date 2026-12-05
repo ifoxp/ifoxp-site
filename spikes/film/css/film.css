@@ -159,6 +159,15 @@ html.entering body > :not(.film, .spot-flash) { opacity: 0; transition: opacity 
   background: radial-gradient(circle, #f2fbff, #9fd8ff 30%, #2b5f8c 75%, #0b1a2a); transition: opacity .45s ease-in .8s; }
 html.entering .spot-flash { opacity: 1; }
 
+/* the flight on the first visit (js/intro.js): over the summit still (its last frame), the text waits under it */
+.film .intro { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover;
+  object-position: calc(var(--opx) * 100%) calc(var(--opy) * 100%); transition: opacity .45s ease; }
+html:not(.intro-on) .film .intro { opacity: 0; }
+.intro-skip { position: fixed; z-index: 60; right: max(24px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom));
+  padding: 9px 18px; border-radius: 999px; background: rgb(8 11 16 / .7); border: 1px solid rgb(236 230 218 / .25); color: var(--bone);
+  font: 600 14px/1.2 var(--f-body); cursor: pointer; animation: fade .6s ease 1.2s both; }
+.intro-skip:is(:hover, :focus-visible) { border-color: rgb(255 196 107 / .5); color: var(--gold); outline: none; }
+
 /* ============ 3. HUD: brand, counter, rail ============ */
 .hud { position: fixed; z-index: 7; inset: 0 0 auto; height: 0; }
 .brand { position: absolute; left: max(28px, env(safe-area-inset-left)); top: calc(22px + env(safe-area-inset-top, 0px));

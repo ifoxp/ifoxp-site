@@ -208,6 +208,7 @@ SHOT_EXPO = sc['shot_expo'].to_dict() if 'shot_expo' in sc else {}
 SHOT_WHITE = sc['shot_white'].to_dict() if 'shot_white' in sc else {}          # flightcam.py's flash, stops per k-frame (routeshots.py FLIGHT_CAM=1)
 T('render settings done (perf, culling)')
 HOPMIX = json.loads(sc['hop_mix']) if 'hop_mix' in sc else {}          # hopshots.py: {shot: [from, to, t]} - the look blended along a hop
+CLIPF = sc['clip_frames'].to_dict() if 'clip_frames' in sc else {}   # a station clip's frame -> its scene frame (portalclip.py)
 F0 = sc.frame_current                                                  # the stations' frame (114: the portal built); a hop's frame i is F0 + i
 def _want(n_): return not ONLY or n_ in ONLY or any(o_.endswith('*') and n_.startswith(o_[:-1]) for o_ in ONLY)   # H.stones-tower.* : a whole hop
 RESUME = os.environ.get('RESUME')                                       # the final hops stopped and started again (the owner plays on the PC):
@@ -216,16 +217,36 @@ def _done(n_):                                                          # a fram
     if not RESUME: return False                                         # hopblend.py has already dissolved in and deleted
     f_ = os.path.join(OUT, f'{PRESET}_{n_}.png'); t_ = os.path.join(os.environ.get('FF_ROOT', '.'), RESUME)
     return f'{PRESET}_{n_}' in _BLENDED or (os.path.exists(f_) and os.path.getsize(f_) > 0 and os.path.getmtime(f_) > os.path.getmtime(t_))
+def portal_hold(shot_name):                                          # (the owner, 2026-12-05) the portal lies fallen until the visitor arrives: the hops
+    if not (shot_name.startswith('H.') and shot_name.split('.')[1].endswith('-portal')): return []   # INTO it see it at frame PORTAL_FALLEN (0) while the world
+    root_ = sc.objects.get('site.portal')                               # moves on (F0 + i): each animated block of the portal (pieces, door, materials,
+    if not root_: return []                                             # lights) is evaluated there, then its action set aside so the frame change leaves it
+    f_now = sc.frame_current; sc.frame_set(int(os.environ.get('PORTAL_FALLEN', 0))); blocks_ = []
+    for o_ in [root_, *root_.children_recursive]:
+        blocks_ += [o_, o_.data] + [b_ for s_ in o_.material_slots if s_.material for b_ in (s_.material, s_.material.node_tree)]
+    held = []
+    for b_ in dict.fromkeys(b_ for b_ in blocks_ if b_ is not None and getattr(b_, 'animation_data', None) and b_.animation_data.action):
+        ad_ = b_.animation_data; held.append((ad_, ad_.action, getattr(ad_, 'action_slot', None))); ad_.action = None
+    sc.frame_set(f_now); print('PORTAL held fallen', shot_name, len(held), 'blocks', flush=True)
+    return held
+def portal_release(held):
+    for ad_, act_, slot_ in held:
+        ad_.action = act_
+        if slot_ is not None and hasattr(ad_, 'action_slot'): ad_.action_slot = slot_
 for name, (p_, q_) in sc['shots'].items():
     if not _want(name): continue
     if _done(name): print('RESUME skip', name, flush=True); continue
     T(f'shot {name}: prep starts')
     shot_name = name                                                # the flight's frames after the flash cut are the summit view settling: they take its look
     if name[:1] == 'k' and name[1:].isdigit() and int(name[1:]) >= int(os.environ.get('FLASH_CUT', 858)): name = 'summit'
+    if shot_name.startswith('C.'): name = shot_name.split('.')[1]      # a station's clip frame (C.<station>.<clip>.<iii>, e.g. portalclip.py): its station's look
     hop_ = HOPMIX.get(shot_name)
     if hop_: name = hop_[0] if (hop_[2] < .5) != shot_name.endswith('~') else hop_[1]   # a hop frame: what shows and hides from the nearer station (its numbers
     if hop_: sc.frame_set(F0 + int(shot_name.rsplit('.', 1)[1].rstrip('~')))   # blended below); a '~' twin from the farther one - hopblend.py dissolves the two (the summit's
                                                                     # far rings and clip: switched at mid-hop the ranges popped); the world moves along a hop (the owner)
+    held_ = portal_hold(shot_name)
+    if shot_name in CLIPF: sc.frame_set(int(CLIPF[shot_name]))       # its own scene frame (sc['clip_frames']), then the clip script's own touch (its shot_hook)
+    if bpy.app.driver_namespace.get('shot_hook'): bpy.app.driver_namespace['shot_hook'](sc, shot_name)
     RIG.setdefault('lens', cam.data.lens); cam.data.lens = LENS.get(shot_name, LENS.get(name, RIG['lens']))   # a hop frame's own blended lens (hopshots.py)
     cam.location = Vector(p_); cam.rotation_quaternion = Quaternion(q_) @ Quaternion((1, 0, 0), math.radians(PITCH.get(shot_name, 0.0))); bpy.context.view_layer.update()   # the matrix the rays are aimed with (stale: a streak off the last shot's sun)
     look_ = 'k*' if name[:1] == 'k' and name[1:].isdigit() else shot_name if hop_ else name   # the flight's frames share one look: set it once, not before every frame (each set re-synced Cycles: 5-15 s of idle GPU a frame)
@@ -294,6 +315,7 @@ for name, (p_, q_) in sc['shots'].items():
     if not os.environ.get('MEASURE_ONLY'):
         if PASS_DIR: passes.shot(sc, f'{PRESET}_{shot_name}')
         bpy.ops.render.render(write_still=True)
+    portal_release(held_)
     dt = time.time() - t0; print('LIGHT', PRESET, shot_name, round(dt, 1), 's', flush=True)
     if CHECK: BAD += measure(sc.render.filepath, shot_name, dt)
 if CHECK: print('ATMOS OK' if not BAD else '\n'.join('ATMOS FAIL ' + b for b in BAD), flush=True)
