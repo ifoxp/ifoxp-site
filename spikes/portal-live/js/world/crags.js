@@ -26,11 +26,14 @@ let tA, tB; export function cragMat(o = {}) {
       vec3 a = two(tA, q, 1. / 121.), b = two(tB, q, 1. / 43.), c = two(tA, q.yxz * vec3(1., 1., 1.), 1. / 14.3); c = two(tB, q, 1. / 13.7);
       vec2 na = a.xz * 2. - 1., nb = b.xz * 2. - 1., nc = c.xz * 2. - 1.; vec2 d = na * 1.0 + nb * 1.15 + nc * .8; dn_ = normalize(cn_ + vec3(d.x * (1. - wp_.x), d.y, d.x * wp_.x));
       float L = a.y * b.y * mix(.62, c.y, .8) / .245, big = fb(P * .011 + 3.), mid = fb(P * vec3(.045, .02, .045) + 9.);
-      vec3 ro = mix(vec3(.105,.120,.142), vec3(.215,.222,.232), smoothstep(.3, .62, big + (mid - .45) * .5)); ro = mix(ro, vec3(.23,.165,.112), smoothstep(.50, .70, fb(vec3(P.xz * .06, P.y * .012) + 21.)) * .55);
-      ro *= .62 + .76 * fb(vec3(P.xz * .004, dot(P, vec3(.05, 1., -.035)) * .085)); ro *= mix(1., .5, smoothstep(.52, .72, fb(vec3(P.xz * .16, P.y * .009) + 5.)));                    // beds of darker and paler rock, and the marks of old water
-      ro *= .82 * pow(max(L, .02), 1.3); ro *= .45 + 1.1 * vGA.z; wt_ = uFar > 0. ? 0. : vGA.w * smoothstep(.2, .6, vGA.w + (mid - .5)); ro *= 1. - .70 * wt_;
+      wt_ = uFar > 0. ? 0. : vGA.w * smoothstep(.2, .6, vGA.w + (mid - .5)); vec3 ro = vec3(0.);
       float e = cn_.y * .9 + (dn_.y - cn_.y) * .95 + (fb(P * .19) - .45) * .42 + (vGA.y - .7) * .30 - wt_ * .25 + uFar * .28; float w = max(fwidth(e) * .7, .035); sn_ = smoothstep(.50 - w, .50 + w, e);
+      if(sn_ < .995){
+      ro = mix(vec3(.105,.120,.142), vec3(.215,.222,.232), smoothstep(.3, .62, big + (mid - .45) * .5)); ro = mix(ro, vec3(.23,.165,.112), smoothstep(.50, .70, fb(vec3(P.xz * .06, P.y * .012) + 21.)) * .55);
+      ro *= .62 + .76 * fb(vec3(P.xz * .004, dot(P, vec3(.05, 1., -.035)) * .085)); ro *= mix(1., .5, smoothstep(.52, .72, fb(vec3(P.xz * .16, P.y * .009) + 5.)));                    // beds of darker and paler rock, and the marks of old water
+      ro *= .82 * pow(max(L, .02), 1.3); ro *= .45 + 1.1 * vGA.z;  ro *= 1. - .70 * wt_;
       float ic = uFar > 0. ? 0. : smoothstep(.10, .24, vGA.w) * smoothstep(.86, .5, vGA.w) * smoothstep(.47, .60, fb(vec3(P.xz * .55, P.y * .06) + 2.)) * step(cn_.y, .75); ro = mix(ro, vec3(.42,.56,.64) * (.6 + .6 * c.y), ic * .85); wt_ = max(wt_, ic);      // ice hung along the chute
+      }
       vec3 sc = mix(vec3(.60,.68,.76), vec3(.80,.83,.86), .35 + .6 * fb(P.xz * .11)); diffuseColor.rgb = mix(ro, sc, sn_); diffuseColor.rgb *= mix(.22, 1.08, smoothstep(.04, .92, vGA.x)); }`,
     normal: `{ vec3 n = normalize(mix(dn_, normalize(cn_ + (dn_ - cn_) * .22 + vec3(0., .25, 0.)), sn_)); normal = normalize((viewMatrix * vec4(n, 0.)).xyz); diffuseColor.rgb *= .68 + .68 * smoothstep(-.6, .85, dot(n, vec3(-.55, .45, .45))); }`,
     rough: 'roughnessFactor = mix(roughnessFactor, .35, wt_ * (1. - sn_));',

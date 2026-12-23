@@ -12,6 +12,8 @@ export const PLACES = {
   temple: { x: -95, z: 10, h: 14, yaw: -.75, pitch: .20, fov: 45, ty: .16, tp: -.02, via: [[30, 57, 148], [-28, 52, 92], [-72, 34, 48]], sh: [-140, -50, 110], sway: .9 },
 };
 const V = (a) => new T.Vector3(...a), near = (a, b) => b + Math.atan2(Math.sin(a - b), Math.cos(a - b)), _a = new T.Vector3(), _b = new T.Vector3();
+// a road with no corners in it: the bends of the curve through the points are spread out until even their change is even
+export function smooth(pts) { const c = new T.CatmullRomCurve3(pts, false, 'centripetal'); c.arcLengthDivisions = 300; const n = 72, P = c.getSpacedPoints(n), Q = P.map((p) => p.clone()); for (let k = 0; k < 46; k++) { for (let i = 1; i < n; i++) Q[i].copy(P[i - 1]).add(P[i + 1]).multiplyScalar(.25).addScaledVector(P[i], .5); for (let i = 1; i < n; i++) P[i].copy(Q[i]); } const o = new T.CatmullRomCurve3(P, false, 'catmullrom', .5); o.arcLengthDivisions = 600; return o; }
 export class Fly {
   constructor(base, ground, home) {
     this.b = base; this.at = 'summit'; this.on = false; this.roll = 0; this.k = 1; this.vel = 0; this.home = { p: base.e.clone(), yaw: base.yaw, pitch: base.pitch, fov: base.fov, ty: 0, tp: .045, sway: .9, sh: home, via: [] };
@@ -22,7 +24,7 @@ export class Fly {
   go(to) {
     if (to === this.at && !this.on) return false; const b = this.b, mid = this.on, B = this.P[to], p0 = b.e.clone(); let pts;
     if (mid) { const last = B.via.at(-1), v = this.dir.clone().multiplyScalar(Math.min(14, this.vel * .8)); pts = [p0, p0.clone().add(v), ...(last && last.distanceTo(p0) > 14 && p0.distanceTo(B.p) > last.distanceTo(B.p) ? [last] : []), B.p]; } else pts = this.path(this.at, to, p0);
-    this.c = new T.CatmullRomCurve3(pts, false, 'centripetal'); this.c.arcLengthDivisions = 400; this.len = this.c.getLength(); this.dur = Math.max(3.4, 2.4 + Math.sqrt(this.len) * .29); this.a = mid ? Math.min(1.6, this.vel * this.dur / this.len) : 0;
+    this.c = smooth(pts); this.len = this.c.getLength(); this.dur = Math.max(3.6, 2.6 + Math.sqrt(this.len) * .30); this.a = mid ? Math.min(1.6, this.vel * this.dur / this.len) : 0;
     this.f = { yaw: b.yaw, pitch: b.pitch, fov: b.fov, ty: b.ty, tp: b.tp, sway: b.sway }; this.from = this.at; this.at = to; this.on = true; this.t = 0; this.k = 0; this.ly = b.yaw; this.dir = new T.Vector3(); return true;
   }
   jump(to) { const b = this.b, B = this.P[to]; b.e.copy(B.p); for (const n of ['yaw', 'pitch', 'fov', 'ty', 'tp', 'sway']) b[n] = B[n]; this.from = this.at; this.at = to; this.on = false; this.k = 1; this.roll = 0; }

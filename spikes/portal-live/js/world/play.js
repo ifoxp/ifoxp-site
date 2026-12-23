@@ -1,0 +1,44 @@
+// The world answers the hand: what is pointed at wakes, what is clicked is flown to, and the wind follows the pointer.
+import { T, G, ground, NOISE, ss } from '../common.js';
+import { TEMPLE, KING } from './land.js'; import { HOUSE } from './place.js';
+const v3 = (x, y, z) => new T.Vector3(x, y, z);
+export class Play {
+  constructor(scene, cam, o) {
+    Object.assign(this, { scene, cam }, o); this.ray = new T.Raycaster(); this.p = v3(0, 0, 0); this.hot = null; this.gust = 0; this.last = v3(1e9, 0, 0); this.fire = 0; this.eye = 0; this.fly_ = -99; const c = this.gate.ve.getWorldPosition(v3(0, 0, 0));
+    // what can be pointed at: [name, place it leads to, middle, half sides, turn]
+    this.box = [['temple', 'temple', v3(TEMPLE.x, 64, TEMPLE.z), v3(22, 56, 22), TEMPLE.yaw], ['king', null, v3(KING.x + 3, 30, KING.z), v3(17, 34, 12), 0], ['falls', 'falls', v3(11, 9.5, -31), v3(8, 11, 4), -.35], ['gate', 'portal', v3(c.x, c.y + 4.6, c.z), v3(5.4, 5.8, 3), .3], ['house', 'house', v3(HOUSE.x, ground(HOUSE.x, HOUSE.z) + 5, HOUSE.z), v3(6.5, 7, 9), HOUSE.yaw],
+      ...this.runes.map((e, i) => ['rune' + i, 'stones', e.position.clone(), v3(1.5, 3.2, 1.2), e.rotation.y]), ['bowl', null, this.bowl.clone().add(v3(0, .5, 0)), v3(.9, 1.1, .9), 0]].map(([n, to, m, h, y]) => { const M = new T.Matrix4().makeRotationY(y).setPosition(m); return { n, to, m, I: M.invert(), b: new T.Box3(h.clone().negate(), h) }; });
+    this.flock(); this.eyes();
+  }
+  // birds that leave the trees where one has clicked, and the snow that comes off with them
+  flock() {
+    const n = 26, g = new T.InstancedBufferGeometry(), R = Math.random; g.setAttribute('position', new T.Float32BufferAttribute([0,0,-.25, 0,0,.25, -.55,0,.05, 0,0,.25, 0,0,-.25, .55,0,.05, -.55,0,.05, -.5,0,.2, -1.25,0,.25, .55,0,.05, 1.25,0,.25, .5,0,.2], 3)); g.setAttribute('s', new T.InstancedBufferAttribute(new Float32Array(n * 4).map(R), 4)); g.instanceCount = n; this.fu = { uT: G.uT, uO: { value: v3(0, -99, 0) }, uA: { value: 9 }, uD: { value: new T.Vector2(1, 0) }, uK: { value: 1 } };
+    const m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: this.fu, vertexShader: `attribute vec4 s; uniform float uA; uniform vec3 uO; uniform vec2 uD; uniform float uK; void main(){ float a = max(uA - s.x * .7, 0.), sp = 7. + s.y * 5., an = atan(uD.y, uD.x) + (s.z - .5) * 1.5 + a * (s.w - .5) * .22; vec3 c = uO + vec3((s.y - .5) * 7., (s.w - .6) * 5., (s.z - .5) * 7.) + vec3(cos(an), 0., sin(an)) * sp * a * smoothstep(0., 1.4, a) + vec3(0., 3.4 * a + sin(a * 2. + s.x * 6.) * .8, 0.);
+      vec3 p = position; float f = sin(a * (17. - min(a, 4.) * 1.6) + s.x * 6.) ; p.y += abs(p.x) * f * .75; float ca = cos(an - 1.5708), sa = sin(an - 1.5708); p.xz = vec2(p.x * ca - p.z * sa, p.x * sa + p.z * ca); gl_Position = projectionMatrix * viewMatrix * vec4(c + p * (.9 + s.w * .5) * uK * step(.001, a) * smoothstep(13., 10., a), 1.); }`, fragmentShader: 'void main(){ gl_FragColor = vec4(.035, .04, .055, 1.); }' });
+    const o = this.bd = new T.Mesh(g, m); o.frustumCulled = false; o.layers.set(1); o.visible = false; o.renderOrder = 6; this.scene.add(o);
+    const k = 420, q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(k * 3).map(R), 3)); const w = this.pw = new T.Points(q, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...this.fu, uPx: this.px }, vertexShader: 'uniform float uA, uPx; uniform vec3 uO; varying float a; void main(){ vec3 q = position * 2. - 1.; float l = 1.2 + position.x * 2.2, t = uA / l; vec3 c = uO + q * vec3(2.6, 3.2, 2.6) * (.6 + .5 * t) + vec3(sin(uA * 2. + q.y * 9.) * .4, -1.1 * uA - .5 * uA * uA * position.z, uA * .5); a = smoothstep(1., .5, t) * smoothstep(0., .08, t); vec4 m = viewMatrix * vec4(c, 1.); gl_Position = projectionMatrix * m; gl_PointSize = clamp(uPx * (90. + 420. * position.y) / -m.z, 1.5, 26. * uPx); }', fragmentShader: 'varying float a; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(.86, .92, 1., smoothstep(1., 0., r) * a * .5); }' })); w.frustumCulled = false; w.layers.set(1); w.visible = false; w.renderOrder = 6; this.scene.add(w);
+  }
+  // the drowned king opens his eyes
+  eyes() { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute([-42.75, 38.55, -87.2, -39.35, 38.55, -87.2], 3)); this.eu = { value: 0 }; const o = this.eo = new T.Points(q, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uE: this.eu, uPx: this.px, uT: G.uT }, vertexShader: 'uniform float uPx, uE; void main(){ vec4 m = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; gl_PointSize = uPx * 5200. / -m.z * (.7 + .3 * uE); }', fragmentShader: 'uniform float uE, uT; void main(){ vec2 p = (gl_PointCoord - .5) * 2.; float r = length(p * vec2(.75, 1.5)); float a = exp(-r * r * 34.) * 5. + exp(-r * 4.6) * .7 * smoothstep(1., .55, length(p)); gl_FragColor = vec4(vec3(.22, .62, 1.) * a * uE * (.88 + .12 * sin(uT * 5.)), 1.); }' })); o.frustumCulled = false; o.layers.set(1); o.visible = false; o.renderOrder = 6; this.scene.add(o); }
+  /** what is under the pointer: a thing, or the ground and what grows on it */
+  find(m) {
+    if (Math.abs(m.x) > 1) return null; this.ray.setFromCamera(m, this.cam); const r = this.ray.ray, q = new T.Ray(), h = v3(0, 0, 0); let b = null, bd = 1e9; for (const e of this.box) { q.copy(r).applyMatrix4(e.I); if (e.b.containsPoint(q.origin)) continue; const p = q.intersectBox(e.b, h); if (p) { const d = p.distanceTo(q.origin); if (d < bd) { bd = d; b = e; } } }
+    let t = 2, hit = 0; for (let i = 0; i < 70; i++) { r.at(t, h); const y = h.y - Math.max(0, ground(h.x, h.z)); if (y < .1) { hit = 1; break; } t += Math.max(.35, y * .42); if (t > 420) break; } if (!hit) t = 1e9; else t = h.distanceTo(r.origin);
+    // the trees stand in the way too
+    let wood = 1e9; const c = this._c ||= v3(0, 0, 0); this.trees ||= this.wd.sets.filter((q) => q.S > 3.2).flatMap((q) => q.l); for (const q of this.trees) { c.set(q.x - r.origin.x, q.y + q.H * .5 - r.origin.y, q.z - r.origin.z); const d = c.dot(r.direction); if (d < 6 || d > wood || d > 330) continue; if (c.lengthSq() - d * d < (q.H * .27) ** 2) wood = d; } if (wood < t) { r.at(wood, h); hit = 1; }
+    this.p.copy(h); this.on = hit; return b && bd < t + 14 && bd < wood + 90 ? b : null;
+  }
+  /** the same waking from the page: the label of a place stands for the place */
+  point(to) { this.told = to ? this.box.find((e) => e.to === to) : null; }
+  get temple() { return this.tp_ ||= v3(TEMPLE.x + 20, 20, TEMPLE.z + 60); }
+  burst(t) { this.fly_ = t; const y = Math.max(0, ground(this.p.x, this.p.z)); this.fu.uO.value.set(this.p.x, Math.max(y + 7, this.p.y + 5), this.p.z); this.fu.uK.value = Math.max(1, Math.min(1.7, this.cam.position.distanceTo(this.p) / 70)); this.fu.uD.value.set(Math.cos(t * 3.1), Math.sin(t * 3.1) - .6).normalize(); G.uGr.value.set(this.p.x, this.p.z, 0, 0); this.ring = t; }
+  /** once a frame. live: may the still world move at all (a tight machine keeps it as pictures) */
+  update(t, dt, m, at, live) {
+    const moved = this.mx !== m.x || this.my !== m.y; if (moved || this.at !== at) { this.sp = moved && this.mx !== undefined ? Math.min(1, Math.hypot(m.x - this.mx, m.y - this.my) * 14) : 0; this.mx = m.x; this.my = m.y; this.at = at; this.hot = at ? this.find(m) : null; } else this.sp = 0;
+    const h_ = this.told && at === 'summit' ? this.told : this.hot, n = h_?.n, ease = (a, b, k) => a + (b - a) * (1 - Math.exp(-dt * k)), g = G.uGp.value; this.gust = Math.min(1, this.gust * Math.exp(-dt * 1.1) + (live && this.on ? this.sp * .5 : 0)); if (this.on && this.sp) { const k = this.gust < .1 ? 1 : 1 - Math.exp(-dt * 7); g.x += (this.p.x - g.x) * k; g.y += (this.p.z - g.y) * k; const d = this.cam.position.distanceTo(this.p); g.z = Math.max(4, Math.min(20, d * .11)); } g.w = this.gust * 2.4;
+    const a = t - (this.ring ?? -99), r = G.uGr.value; r.z = a * 26; r.w = live && a < 5 ? 2.6 * Math.exp(-a * .9) : 0;
+    const f = this.flare || (n === 'temple' ? [v3(TEMPLE.x + 20, 20, TEMPLE.z + 60), 110, 1.1] : n === 'bowl' ? [this.bowl, 4, 1.2] : n === 'house' ? [v3(HOUSE.x + 5, ground(HOUSE.x, HOUSE.z) + 2, HOUSE.z + 8), 18, 1.1] : null); if (f) { G.uFb.value.set(f[0].x, f[0].y, f[0].z, G.uFb.value.w); G.uFr.value = f[1]; } this.fire = ease(this.fire, f ? f[2] : 0, f ? 7 : 2.5); G.uFb.value.w = this.fire * (1 + .15 * Math.sin(t * 9)); G.uHm.value = ease(G.uHm.value, n === 'house' || this.home ? 1.9 : 1, 5);
+    this.eye = ease(this.eye, n === 'king' ? 1 : 0, n === 'king' ? 5 : 1.2); this.eu.value = this.eye; this.eo.visible = this.eye > .01; this.gate.rouse = ease(this.gate.rouse || 0, n === 'gate' ? .8 : 0, 6);
+    const b = t - this.fly_; this.fu.uA.value = b; this.bd.visible = b < 13; this.pw.visible = b < 3.6; return h_;
+  }
+}

@@ -1,5 +1,5 @@
 // The page over the world: labels to click, the panel of the place one has come to, the way back; the address follows.
-export function ui({ go, fly, games, now, rune, door }) {
+export function ui({ play, stack, go, fly, games, now, rune, door }) {
   const $$ = (s) => [...document.querySelectorAll(s)], body = document.body, names = Object.keys(fly.P), touch = matchMedia('(hover: none)').matches, secs = $$('main section'), links = $$('#nav button');
   let keys = false, shown = 'summit'; addEventListener('keydown', () => { keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
   const show = (n) => { shown = n; body.dataset.at = n || 'way'; secs.forEach((s) => { const on = s.dataset.for === n; s.classList.toggle('here', on); s.inert = !on; }); $$('.tag').forEach((e) => { e.inert = n !== 'summit'; }); const nav = document.querySelector('#nav'); nav.inert = fly.at === 'summit'; links.forEach((b) => b.toggleAttribute('aria-current', b.dataset.to === fly.at && fly.at !== 'summit')); if (fly.at !== 'summit') { const c = links.find((b) => b.dataset.to === fly.at); nav.scrollTo({ left: c.offsetLeft - (nav.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); } if (n && n !== 'summit' && keys) document.querySelector(`main section[data-for=${n}] h1`)?.focus({ preventScroll: true }); };
@@ -11,7 +11,15 @@ export function ui({ go, fly, games, now, rune, door }) {
   list.forEach((b) => { b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') call(b); }); b.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') leave(); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) call(b); }); b.addEventListener('blur', () => { if (!pin) leave(); }); b.addEventListener('click', () => { pin = pin === b ? null : b; call(pin || (touch ? null : b)); }); b.addEventListener('keydown', (e) => { if (e.key === 'Escape' && list.some((x) => x.getAttribute('aria-pressed') === 'true')) { e.preventDefault(); pin = null; call(null); } }); });
   // at the stones each row lights its own rune
   $$('section[data-for=stones] li').forEach((e, i) => { e.addEventListener('pointerenter', () => rune(i)); e.addEventListener('pointerleave', () => rune(-1)); e.addEventListener('click', () => touch && rune(i)); });
+  // at the gate a line of the stack wakes its share of the runes; at the temple each project feeds a fire; the house warms to its guests
+  $$('section[data-for=portal] li').forEach((e, i) => { e.addEventListener('pointerenter', () => stack(i)); e.addEventListener('pointerleave', () => stack(-1)); });
+  $$('section[data-for=temple] li').forEach((e, i) => { e.addEventListener('pointerenter', () => { play.flare = [play.temple, 60, 1.3 + i * .1]; }); e.addEventListener('pointerleave', () => { play.flare = null; }); });
+  $$('section[data-for=house] li').forEach((e) => { e.addEventListener('pointerenter', () => { play.home = true; }); e.addEventListener('pointerleave', () => { play.home = false; }); });
+  // and from the world to the page
+  const rows = $$('section[data-for=stones] li'), row = (i, soft) => { rows.forEach((e, j) => e.classList.toggle('lit', j === i)); rune(i); if (i >= 0 && !soft) rows[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); };
+  const hot = (to) => { $$('.tag').forEach((e) => e.classList.toggle('hot', e.dataset.at === to)); };
+  $$('.tag').forEach((e) => { e.addEventListener('pointerenter', () => play.point(e.dataset.at)); e.addEventListener('pointerleave', () => play.point(null)); });
   const cp = document.querySelector('#copy'); cp?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(cp.dataset.v); cp.textContent = 'Скопійовано'; setTimeout(() => { cp.textContent = 'Скопіювати'; }, 1800); } catch { getSelection().selectAllChildren(document.querySelector('#mail')); } });
   show('summit');
-  return { fly() { if (!shown && fly.k > .8) show(fly.at); }, arrive() { show(fly.at); }, open() { const n = location.hash.slice(1); if (n && names.includes(n) && n !== 'summit') to(n, false); } };
+  return { to, row, hot, fly() { if (!shown && fly.k > .8) show(fly.at); }, arrive() { show(fly.at); }, open() { const n = location.hash.slice(1); if (n && names.includes(n) && n !== 'summit') to(n, false); } };
 }

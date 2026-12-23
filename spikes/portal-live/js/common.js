@@ -10,6 +10,7 @@ export const PORTAL = { x: 3.1, y: .12, z: -17.5, turn: -.2 };
 export const G = {                                   // uniforms every material shares
   uT: { value: 0 }, uSun: { value: SUN }, uGust: { value: 1 }, uWave: { value: new T.Vector4(PORTAL.x, PORTAL.z, -1, 0) },
   uHit: { value: new T.Vector3(0, -99, 0) }, uH: { value: null }, uPow: { value: 0 }, uOpen: { value: 0 }, uMound: { value: 1 },
+  uGp: { value: new T.Vector4(0, 0, 9, 0) }, uGr: { value: new T.Vector4(0, 0, 0, 0) }, uFb: { value: new T.Vector4(0, -999, 0, 0) }, uFr: { value: 1 }, uHm: { value: 1 },   // the hand's gust, the ring of wind a click sends out, the fires that flare, the light of the house
   uPool: { value: -99 }, uRot: { value: 0 }, uAir: { value: 1 }, uFg: { value: new T.Vector4(0, 9, 0, 0) }, uHB: { value: new T.Vector3(-34, -46, 68) },   // water level, the sky's turn, how thick the air is, the height map's square
 };
 
@@ -66,11 +67,11 @@ float fb(vec3 p){ return dot(vec3(vn(p), vn(p*2.03+17.), vn(p*4.1209+51.51)), ve
 `;
 { const R = rng(20), a = new Uint8Array(65536).map(() => R() * 256), b = new Uint8Array(32768).map(() => R() * 256), s = (t) => { t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.format = T.RedFormat; t.unpackAlignment = 1; t.needsUpdate = true; return t; }; G.uN2 = { value: s(new T.DataTexture(a, 256, 256)) }; G.uN3 = { value: s(new T.Data3DTexture(b, 32, 32, 32)) }; }
 const SHARED = /* glsl */`
-uniform float uT, uGust, uPow, uOpen, uMound, uPool, uAir; uniform vec3 uSun, uHit, uHB; uniform vec4 uWave, uFg; uniform sampler2D uH;
+uniform float uT, uGust, uPow, uOpen, uMound, uPool, uAir; uniform vec3 uSun, uHit, uHB; uniform vec4 uWave, uFg, uGp, uGr; uniform sampler2D uH;
 const vec3 RUNE = vec3(.16, .52, 1.);
 float gh(vec2 p){ return texture2D(uH, (p - uHB.xy) / uHB.z).r; }
 // wind: slow gusts that travel over the field (you can watch them pass), and a quick flutter on top
-vec2 wind(vec2 p, float ph){ float g = vn(p * .09 + vec2(-uT * .55, uT * .12)); g = g * g * 1.7;
+vec2 wind(vec2 p, float ph){ float g = vn(p * .09 + vec2(-uT * .55, uT * .12)); g = g * g * 1.7; { vec2 d = p - uGp.xy; g += uGp.w * exp(-dot(d, d) / (uGp.z * uGp.z)); float e = (length(p - uGr.xy) - uGr.z) * .16; g += uGr.w * exp(-e * e); }
   float a = g * .9 + .16 + .12 * sin(uT * 2.6 + ph + p.x * .7) * (g + .3); return vec2(a, .35 * a * sin(uT * 1.3 + ph * 2. + p.y * .5)) * uGust; }
 vec2 push(vec3 p){ vec2 d = p.xz - uHit.xz; float a = exp(-dot(d, d) * .9) * step(-50., uHit.y); vec2 o = normalize(d + 1e-4) * a * .8;
   vec2 e = p.xz - uWave.xy; float r = length(e); return o + normalize(e + 1e-4) * uWave.w * exp(-pow((r - uWave.z) * .8, 2.)) * 1.5; }
@@ -89,6 +90,22 @@ T.ShaderChunk.fog_vertex = `{ vec4 wp_ = vec4(transformed, 1.);
 T.ShaderChunk.fog_pars_fragment = '';
 T.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = air(gl_FragColor.rgb, vWP);\n#endif';
 
+// ---- the light build: what a card that is not strong is spared (it must be asked for before anything is compiled) ----
+export const LITE = { on: false }, TX = [];
+export function lite() {
+  LITE.on = true; TX.forEach((t) => { t.anisotropy = 2; }); const C = T.ShaderChunk;
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('#if defined( SHADOWMAP_TYPE_PCF )', `#if 1
+  { vec2 t_ = shadowCoord.xy * shadowMapSize - .5, f_ = fract(t_), b_ = (floor(t_) + .5) / shadowMapSize, e_ = vec2(1. / shadowMapSize.x, 0.); shadow = mix(mix(texture2DCompare(shadowMap, b_, shadowCoord.z), texture2DCompare(shadowMap, b_ + e_.xy, shadowCoord.z), f_.x), mix(texture2DCompare(shadowMap, b_ + e_.yx, shadowCoord.z), texture2DCompare(shadowMap, b_ + e_.xx, shadowCoord.z), f_.x), f_.y); }
+  #elif defined( SHADOWMAP_TYPE_PCF )`);
+  C.lights_fragment_maps = C.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += material.roughness > .5 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
+}
+/** how long this card takes over a fixed piece of work, in ms: known before a single shader of the world is asked for */
+export function rate(ren) {
+  const t = new T.WebGLRenderTarget(512, 512, { type: T.HalfFloatType, depthBuffer: false }), n = new Uint8Array(65536 * 4).map(() => Math.random() * 256), d = new T.DataTexture(n, 256, 256); d.wrapS = d.wrapT = T.RepeatWrapping; d.minFilter = d.magFilter = T.LinearFilter; d.needsUpdate = true;
+  const m = new T.ShaderMaterial({ uniforms: { tN: { value: d } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D tN; void main(){ vec2 p = v; vec4 a = vec4(0.); for(int i = 0; i < 96; i++){ vec4 c = textureLod(tN, p, 0.); a += c * c.yzxw; p = p * 1.03 + sin(a.xy * .1 + c.zw) * .02; a = a * .99 + pow(c, vec4(1.3)) * .01; } gl_FragColor = a; }' }), s = new T.Scene(), c = new T.OrthographicCamera(), q = new T.Mesh(new T.PlaneGeometry(2, 2), m), px = new Uint16Array(4); q.frustumCulled = false; s.add(q);
+  const go = (k) => { const a = performance.now(); ren.setRenderTarget(t); for (let i = 0; i < k; i++) ren.render(s, c); ren.readRenderTargetPixels(t, 0, 0, 1, 1, px); return (performance.now() - a) / k; }; go(1); let b = go(2); const n_ = Math.max(2, Math.min(40, Math.round(12 / b))); const e = performance.now(); do b = Math.min(b, go(n_)); while (performance.now() - e < 45); ren.setRenderTarget(null); [t, d, m].forEach((x) => x.dispose()); return b;
+}
+
 /** dress(material, { key, u, vPars, v, fPars, color, rough, normal, glow, end }): GLSL put at the material's own places. */
 export function dress(m, o) {
   m.fog = true;
@@ -97,7 +114,7 @@ export function dress(m, o) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${NOISET}${SHARED}\n${o.vPars || ''}`);
     if (o.vn) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vn}`);
     if (o.v) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.v}`);
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;\n${NOISET}${SHARED}\n${o.fPars || ''}`);
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${LITE.on ? '#undef texture2D\n#define texture2D(a_, b_) texture(a_, b_, -.6)\n' : ''}varying vec3 vWP;\n${NOISET}${SHARED}\n${o.fPars || ''}`);
     const at = (k, c) => { if (c) f = f.replace(`#include <${k}>`, `#include <${k}>\n${c}`); };
     at('map_fragment', o.color); at('roughnessmap_fragment', o.rough); at('metalnessmap_fragment', o.metal); at('normal_fragment_maps', o.normal); at('emissivemap_fragment', o.glow); at('opaque_fragment', o.end);
     s.fragmentShader = f;
@@ -109,7 +126,7 @@ export const THROUGH = (k) => `{ vec3 v_ = normalize(vWP - cameraPosition); floa
 
 export const man = new T.LoadingManager(); const BL = new T.ImageBitmapLoader(man); BL.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });   // unpacked off the main thread
 export function pic(url) { const t = new T.Texture(); t.flipY = false; BL.load(url, (b) => { t.image = b; t.needsUpdate = true; }); return t; }
-export function tex(name, srgb) { const t = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 16; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
+export function tex(name, srgb) { const t = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LITE.on ? 2 : 16; TX.push(t); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 export function heightMap() {
   const b = G.uHB.value, n = 512, a = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[j * n + i] = T.DataUtils.toHalfFloat(ground(b.x + (i + .5) / n * b.z, b.y + (j + .5) / n * b.z));
   const t = new T.DataTexture(a, n, n, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; G.uH.value = t;
