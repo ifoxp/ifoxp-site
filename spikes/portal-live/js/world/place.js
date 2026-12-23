@@ -50,8 +50,8 @@ export function fires(scene, list, smoke) {
 // the gate under its bluff: built in its own measures with its own ground, then set down here as one
 export function gate(scene) {
   const g = new T.Group(); g.position.set(PO.x, PO.y - .15, PO.z); g.rotation.y = -PO.turn; g.updateMatrixWorld(); const p = v3(0, 0, 0);
-  const own = GF.f; setGround((x, z) => { p.set(x, 0, z).applyMatrix4(g.matrixWorld); return own(p.x, p.z) - g.position.y; }); const tops = cliff(g, true), pg = new T.Group(); pg.scale.setScalar(PO.k); pg.position.y = .15 * (PO.k - 1); g.add(pg); const quiet = new Proxy({}, { get: (_, k) => k === 'snd' ? null : () => {} }); const own_ = GF.f; setGround((x, z) => own_(x * PO.k, z * PO.k) / PO.k); const q = new Portal(pg, quiet); setGround(own); [q.lamp, q.lamp2].forEach((l) => l.removeFromParent()); [q.ve, q.sh].forEach((o) => o.layers.set(1)); scene.add(g);
+  const own = GF.f; setGround((x, z) => { p.set(x, 0, z).applyMatrix4(g.matrixWorld); return own(p.x, p.z) - g.position.y; }); const tops = cliff(g, true), pg = new T.Group(); pg.scale.setScalar(PO.k); const dy = pg.position.y = own(GATE.x, GATE.z) + .12 - g.position.y; g.add(pg); const quiet = new Proxy({}, { get: (_, k) => k === 'snd' ? null : () => {} }); const own_ = GF.f; setGround((x, z) => (own_(x * PO.k, z * PO.k) - dy) / PO.k); const q = new Portal(pg, quiet); setGround(own); [q.lamp, q.lamp2].forEach((l) => l.removeFromParent()); [q.ve, q.sh].forEach((o) => o.layers.set(1)); scene.add(g);
   return { q, tops: tops.map(([x, y, z]) => { p.set(x, y, z).applyMatrix4(g.matrixWorld); return [p.x, p.y, p.z]; }) };
 }
 
-export const SPOTS = [['summit', 0, 0, 0], ['stones', -11, 14.2, 84], ['temple', TEMPLE.x + 4, 160 * TEMPLE.k, TEMPLE.z], ['falls', 11, 25, -31], ['portal', GATE.x, 42.4, GATE.z], ['house', HOUSE.x, 30, HOUSE.z]];
+export const SPOTS = [['summit', 0, 0, 0], ['stones', -11, 14.2, 84], ['temple', TEMPLE.x + 4, 160 * TEMPLE.k, TEMPLE.z], ['falls', 11, 25, -31], ['portal', GATE.x, 39.4, GATE.z], ['house', HOUSE.x, 30, HOUSE.z]];

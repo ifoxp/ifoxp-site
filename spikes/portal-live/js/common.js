@@ -92,8 +92,8 @@ T.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = air(gl_FragCol
 
 // ---- the light build: what a card that is not strong is spared (it must be asked for before anything is compiled) ----
 export const LITE = { on: false }, TX = [];
-export function lite() {
-  LITE.on = true; TX.forEach((t) => { t.anisotropy = 2; }); const C = T.ShaderChunk;
+export function lite(best) {
+  LITE.on = true; LITE.a = best ? 6 : 2; TX.forEach((t) => { t.anisotropy = LITE.a; }); if (best) return; const C = T.ShaderChunk;
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('#if defined( SHADOWMAP_TYPE_PCF )', `#if 1
   { vec2 t_ = shadowCoord.xy * shadowMapSize - .5, f_ = fract(t_), b_ = (floor(t_) + .5) / shadowMapSize, e_ = vec2(1. / shadowMapSize.x, 0.); shadow = mix(mix(texture2DCompare(shadowMap, b_, shadowCoord.z), texture2DCompare(shadowMap, b_ + e_.xy, shadowCoord.z), f_.x), mix(texture2DCompare(shadowMap, b_ + e_.yx, shadowCoord.z), texture2DCompare(shadowMap, b_ + e_.xx, shadowCoord.z), f_.x), f_.y); }
   #elif defined( SHADOWMAP_TYPE_PCF )`);
@@ -126,7 +126,7 @@ export const THROUGH = (k) => `{ vec3 v_ = normalize(vWP - cameraPosition); floa
 
 export const man = new T.LoadingManager(); const BL = new T.ImageBitmapLoader(man); BL.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });   // unpacked off the main thread
 export function pic(url) { const t = new T.Texture(); t.flipY = false; BL.load(url, (b) => { t.image = b; t.needsUpdate = true; }); return t; }
-export function tex(name, srgb) { const t = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LITE.on ? 2 : 16; TX.push(t); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
+export function tex(name, srgb) { const t = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LITE.on ? LITE.a : 16; TX.push(t); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 export function heightMap() {
   const b = G.uHB.value, n = 512, a = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[j * n + i] = T.DataUtils.toHalfFloat(ground(b.x + (i + .5) / n * b.z, b.y + (j + .5) / n * b.z));
   const t = new T.DataTexture(a, n, n, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; G.uH.value = t;
