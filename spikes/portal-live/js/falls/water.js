@@ -42,7 +42,7 @@ export const FALLS = [
 export class Curtains {
   constructor(scene, nt) {
     this.n = 512; this.sp = 5; this.d = new Uint8Array(this.n * this.n); this.t = new T.DataTexture(this.d, this.n, this.n, T.RedFormat); this.t.wrapT = T.RepeatWrapping; this.t.minFilter = this.t.magFilter = T.LinearFilter; this.t.needsUpdate = true; this.row = null;
-    this.m = []; this.u = { tN: { value: nt }, tM: { value: this.t }, uKeep: { value: 0 }, tK_: { value: null }, uRs: { value: new T.Vector2(1, 1) } };
+    this.m = []; this.u = { tN: { value: nt }, tM: { value: this.t }, uKeep: { value: 0 }, uReal: { value: 0 }, tK_: { value: null }, uRs: { value: new T.Vector2(1, 1) } };
     FALLS.forEach((f, fi) => { for (let l = 0; l < f.L; l++) this.sheet(scene, f, fi, l); });
   }
   sheet(scene, f, fi, l) {
@@ -53,7 +53,7 @@ export class Curtains {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('ed', new T.Float32BufferAttribute(E, 1)); g.setIndex(I); g.computeVertexNormals();
     const own = { uS: { value: new T.Vector4(fi * 3.7 + l * 1.31, l / Math.max(1, f.L - 1), f.br, f.thin) }, uTm: { value: Tm }, uTop: { value: f.y0 }, uW: { value: w } }, m = dress(new T.MeshStandardMaterial({ roughness: .5, side: T.DoubleSide, transparent: true, depthWrite: false }), { key: 'curtain', u: { ...this.u, ...own },
       vPars: 'attribute float ed; varying vec2 vU; varying float vEd;', v: 'vU = uv; vEd = ed;',
-      fPars: `varying vec2 vU; varying float vEd; uniform sampler2D tN, tM, tK_; uniform vec2 uRs; uniform vec4 uS; uniform float uTm, uTop, uW, uKeep; float d_, f_, br_, gap_;
+      fPars: `varying vec2 vU; varying float vEd; uniform sampler2D tN, tM, tK_; uniform vec2 uRs; uniform vec4 uS; uniform float uTm, uTop, uW, uKeep, uReal; float d_, f_, br_, gap_;
         // how much water stands at x, for a thread that left the edge at time s and has been falling for tau
         float body(float x, float s, float tau, float br){ vec2 q = vec2(x, s); float w = (texture2D(tN, vec2(x * .06 + uS.x, s * .11)).r - .5) * (.25 + .5 * tau); x += w;
           vec4 a = texture2D(tN, vec2(x * .050 + uS.x * .37, s * .17 + uS.x)), b = texture2D(tN, vec2(x * .11 + uS.x * .71, s * .30)), c = texture2D(tN, vec2(x * .33 + w * .3, s * .70 + uS.x));
@@ -63,7 +63,7 @@ export class Curtains {
         float mk = texture2D(tM, vec2((vU.x + 12.) / 24. + (texture2D(tN, vec2(vU.x * .2, s * .5)).r - .5) * .03 * (1. + tau), s / 5.)).r; gap_ = 4. * mk * (1. - mk); d_ += gap_ * .22;
         float ed = min(vEd, 1. - vEd) * uW; float edge = smoothstep(.0, .5 + .5 * tau, ed + (texture2D(tN, vec2(vU.x * .1, s * .3)).r - .5) * .9 * min(1., tau + .3)); float thr = mix(.10, .27 + uS.y * .07 + uS.w + k * .05, br_) + (1. - edge) * .55 + mk * 1.3; if(uKeep > .5){ vec2 ku = gl_FragCoord.xy / uRs + vec2(0., (texture2D(tN, vec2(vU.x * .13, s * .4)).r - .5) * .05); vec2 kv = texture2D(tK_, ku).rg; thr += smoothstep(.3, .7, kv.g) * 1.15 + smoothstep(.15, .8, kv.r) * .27; }
         float al = smoothstep(thr - .05, thr + mix(.05, .20, br_), d_); f_ = clamp(smoothstep(.02, .5, tau + (texture2D(tN, vec2(vU.x * .3, s * .1)).a - .5) * .5) + uS.z, 0., 1.); f_ *= smoothstep(thr, thr + .3, d_) * .5 + .5;
-        al *= smoothstep(-.16, -.05, vU.y) * mix(.62, .97, f_); al *= smoothstep(.02, .55, vWP.y + (texture2D(tN, vec2(vU.x * .4, s * .3)).r - .5) * .6 + step(1., uTop - 19. + 12. * step(uTm, 1.7)) * 0.); if(al < .006) discard;
+        al *= smoothstep(-.16, -.05, vU.y) * mix(.62, .97, f_); al *= smoothstep(.02, .55, vWP.y + (texture2D(tN, vec2(vU.x * .4, s * .3)).r - .5) * .6 + step(1., uTop - 19. + 12. * step(uTm, 1.7)) * 0.); al *= 1. - uReal * smoothstep(.02, .75, tau) * .86; if(al < .006) discard;
         diffuseColor.a = al; float deep = smoothstep(thr, thr + .5, d_); diffuseColor.rgb = mix(vec3(.05,.13,.13), mix(vec3(.30,.41,.46), vec3(.93,.95,.96), deep), f_); }`,
       rough: 'roughnessFactor = mix(.08, .65, f_);',
       normal: `{ float s = uT - vU.y, tau = max(vU.y, 0.); float ex = .07, es = .045; float dx = body(vU.x + ex, s, tau, br_) - d_, ds = body(vU.x, s + es, tau, br_) - d_; vec3 tx = vec3(${F.t.x.toFixed(3)}, 0., ${F.t.z.toFixed(3)}), n0 = vec3(${F.n.x.toFixed(3)}, .12, ${F.n.z.toFixed(3)}); float k = mix(1.2, 2.6, br_); vec3 n = normalize(n0 - tx * dx * k * 2.2 - vec3(0., 1., 0.) * ds * k * .9); normal = normalize((viewMatrix * vec4(n, 0.)).xyz); }`,
