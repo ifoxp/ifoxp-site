@@ -1,0 +1,1125 @@
+{
+ "groups": [
+  {
+   "id": "work",
+   "title": "Work at Kness Group",
+   "line": "Tools that employees of an energy engineering company use in their daily work."
+  },
+  {
+   "id": "systems",
+   "title": "Systems and tools",
+   "line": "My own programs and systems: from game recompilation and encryption to Windows utilities."
+  },
+  {
+   "id": "games",
+   "title": "Games, mods and creative work",
+   "line": "Mods with releases, game jams, AI training and gaming hardware."
+  }
+ ],
+ "projects": [
+  {
+   "id": "nfsu-browser",
+   "title": "NFS in the browser",
+   "line": "Classic NFS racers from 2003–2008 in the browser and on a phone: x86 recompiled to WebAssembly, rendered with WebGPU.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "S",
+   "rank": 1,
+   "year": "2026",
+   "period": "October – November 2026, one month",
+   "status": "in progress",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "5",
+    "label": "NFS games run in a browser tab"
+   },
+   "stack": [
+    "Python",
+    "C",
+    "WebAssembly",
+    "TypeScript",
+    "WebGPU",
+    "Rust"
+   ],
+   "links": [],
+   "detail": true,
+   "brief": null
+  },
+  {
+   "id": "kermo",
+   "title": "Kermo",
+   "line": "A PC remote on your phone with end-to-end encryption and a direct P2P connection; a Rust core for Windows and Android.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "S",
+   "rank": 2,
+   "year": "2026",
+   "period": "July – November 2026 (first version: PC Control)",
+   "status": "release 2.2.0",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "~57k",
+    "label": "lines of Rust and ~316 tests"
+   },
+   "stack": [
+    "Rust",
+    "Kotlin",
+    "Tauri 2",
+    "Svelte",
+    "Noise",
+    "QUIC"
+   ],
+   "links": [
+    {
+     "label": "Windows and Android builds",
+     "url": "https://github.com/ifoxp/kermo-releases"
+    }
+   ],
+   "detail": true,
+   "brief": null
+  },
+  {
+   "id": "team-planning",
+   "title": "Team planning instead of Jira",
+   "line": "A planning board that replaced Jira and syncs both ways with the company ERP; ~50 people work on it.",
+   "group": "work",
+   "kind": "work",
+   "tier": "S",
+   "rank": 3,
+   "year": "2026",
+   "period": "June – September 2026",
+   "status": "in production",
+   "role": "main developer, ~93% of commits",
+   "proof": {
+    "num": "~50",
+    "label": "people from 4 departments plan on the board"
+   },
+   "stack": [
+    "Python",
+    "FastAPI",
+    "PostgreSQL",
+    "SQLAlchemy",
+    "Ruby on Rails",
+    "Docker"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Team requests and tasks live in the company ERP, which is awkward for planning and doesn't show who is busy with what. I wrote the spec, my own “person × days” board plugin for an open-source tracker, and a service that syncs cards with the ERP both ways: with a retry queue, a nightly reconciliation and protection against duplicates in the live ERP. The board replaced Jira for about 50 people in 4 departments, and requests are no longer copied over by hand."
+  },
+  {
+   "id": "home-server-panel",
+   "title": "Home server panel",
+   "line": "One panel with passkey sign-in instead of 11 separate home server services; ~2,480 automated tests.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "S",
+   "rank": 4,
+   "year": "2026",
+   "period": "October – November 2026",
+   "status": "in progress",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "~2,480",
+    "label": "automated tests and 158 reference UI screenshots"
+   },
+   "stack": [
+    "Python",
+    "FastAPI",
+    "SvelteKit",
+    "TypeScript",
+    "SQLite",
+    "WebAuthn",
+    "Playwright"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "My home server was run by 11 separate services, each with its own sign-in, style and deployment, and with security holes. I replaced them with one panel: a FastAPI core, a SvelteKit UI, passkey sign-in, agents on the machines that only perform allowlisted actions, and a new module is just a new folder. The panel runs every day and has 11 modules; the code is private because it contains addresses and the network layout."
+  },
+  {
+   "id": "powerline",
+   "title": "Power line calculations and an AutoCAD plugin",
+   "line": "A code-compliant sag calculator for overhead power lines and an AutoCAD plugin that builds the route profile in one click.",
+   "group": "work",
+   "kind": "work",
+   "tier": "S",
+   "rank": 5,
+   "year": "2025–2026",
+   "period": "December 2025 – August 2026",
+   "status": "in production",
+   "role": "calculator: solo; plugin: main developer",
+   "proof": {
+    "num": "1 click",
+    "label": "for the whole route profile instead of days or even weeks of work"
+   },
+   "stack": [
+    "JavaScript",
+    "Node.js",
+    "Express",
+    "C#",
+    ".NET 8",
+    "AutoCAD .NET API"
+   ],
+   "links": [],
+   "detail": true,
+   "brief": null
+  },
+  {
+   "id": "silica",
+   "title": "Silica",
+   "line": "A free Windows app about PC hardware: sensors, benchmarks, a stability test; open source.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "S",
+   "rank": 6,
+   "year": "2026",
+   "period": "October 2026",
+   "status": "release 1.2.0",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "28",
+    "label": "pages of hardware and system information"
+   },
+   "stack": [
+    "C#",
+    ".NET 9",
+    "WPF",
+    "LibreHardwareMonitor",
+    "WiX"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/Silica"
+    },
+    {
+     "label": "Releases",
+     "url": "https://github.com/ifoxp/Silica/releases"
+    }
+   ],
+   "detail": false,
+   "brief": "Paid PC diagnostics tools cost money, and free ones are often heavy and English-only. I wrote a lightweight app with no telemetry: 28 pages of hardware and system information, live sensors, benchmarks, a stability test for overclocking that verifies every result, and a “PC passport”. Sensors run in a separate process that unloads itself, so the app doesn't hold on to memory. Open source under MIT, 3 releases with installers in Ukrainian and English."
+  },
+  {
+   "id": "ai-platform",
+   "title": "AI agent platform for the company chat",
+   "line": "A broad API on top of the company AI chat: agents built into company processes; ~600 users.",
+   "group": "work",
+   "kind": "work",
+   "tier": "S",
+   "rank": 7,
+   "year": "2025–2026",
+   "period": "September 2025 – November 2026",
+   "status": "in production",
+   "role": "sole developer",
+   "proof": {
+    "num": "~600",
+    "label": "Kness Group employees use the platform"
+   },
+   "stack": [
+    "Node.js",
+    "Express",
+    "SQLite",
+    "Python",
+    "Docker",
+    "Open WebUI"
+   ],
+   "links": [],
+   "detail": true,
+   "brief": null
+  },
+  {
+   "id": "ai-racing",
+   "title": "AI Racing",
+   "line": "Cars teach themselves to drive a track they've never seen: reinforcement learning you can watch live.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "S",
+   "rank": 8,
+   "year": "2026",
+   "period": "July – November 2026",
+   "status": "in progress",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "~10M",
+    "label": "training steps for the best model"
+   },
+   "stack": [
+    "Python",
+    "PyTorch",
+    "Stable-Baselines3",
+    "Gymnasium",
+    "Arcade"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/ai_racing"
+    }
+   ],
+   "detail": false,
+   "brief": "I wanted to understand reinforcement learning in practice, not from a tutorial. I wrote a track generator, car physics, a training environment for the agent (PPO) and a UI where training is visible live; the agent learns from reward alone, with no human laps to copy. Trained models complete a full lap on a freshly generated track they've never seen, and in race mode 8 cars learn together with collisions."
+  },
+  {
+   "id": "research-assistant",
+   "title": "Research AI assistant",
+   "line": "A multi-agent assistant with a hypothesis tournament: grew from a lab prototype into a tool for ~100 people.",
+   "group": "work",
+   "kind": "work",
+   "tier": "S",
+   "rank": 9,
+   "year": "2026",
+   "period": "June – July 2026",
+   "status": "in production",
+   "role": "sole developer",
+   "proof": {
+    "num": "~100",
+    "label": "people in the company use the assistant"
+   },
+   "stack": [
+    "Node.js",
+    "Express",
+    "WebSocket",
+    "SQLite",
+    "RDKit",
+    "LLM API"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "The lab needed a tool that proposes hypotheses and tests them, rather than giving one confident answer. I built a pipeline of agents: they generate hypotheses, review them and pit them against each other in pairwise debates ranked by Elo, while chemical structures are checked by an open-source chemistry library and a public compound database. Simple questions get a fast answer without wasting tokens. The tool became a research assistant for all of Kness Group and is used by about 100 people."
+  },
+  {
+   "id": "nfc-console",
+   "title": "NFC-Console",
+   "line": "NFC cartridges for PC games: put a cartridge on the reader and the game starts, lift it off and it closes.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "S",
+   "rank": 10,
+   "year": "2026",
+   "period": "September – November 2026",
+   "status": "prototype",
+   "role": "author: hardware, firmware and software",
+   "proof": {
+    "num": "~5,250",
+    "label": "lines of Python: Pico firmware and the PC app"
+   },
+   "stack": [
+    "Python",
+    "MicroPython",
+    "Raspberry Pi Pico",
+    "PN532",
+    "WinAPI"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/NFC-Console"
+    }
+   ],
+   "detail": false,
+   "brief": "I wanted to bring back the feel of a cartridge console for PC games. I built a reader on a Raspberry Pi Pico with my own firmware, NFC driver and exchange protocol, plus a Windows app: put a cartridge down and the Steam game starts, lift it off and it closes. I folded my older utilities for shortcuts and Steam offline mode into the same app. The prototype runs at my home."
+  },
+  {
+   "id": "leyfall",
+   "title": "Leyfall",
+   "line": "An RPG mod for Minecraft: 7 schools of magic, 112 spells, a story with three endings and 690 automated tests.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "A",
+   "rank": 11,
+   "year": "2026",
+   "period": "October – November 2026",
+   "status": "beta",
+   "role": "author; the 2.0 implementation was done by AI agents under my direction",
+   "proof": {
+    "num": "112",
+    "label": "spells in seven schools of magic"
+   },
+   "stack": [
+    "Java",
+    "Fabric",
+    "Mixin",
+    "Python",
+    "GameTest"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/Leyfall"
+    }
+   ],
+   "detail": true,
+   "brief": null
+  },
+  {
+   "id": "calc-generator",
+   "title": "Calculation volume generator",
+   "line": "A service that assembles a substation calculation volume in about 2 minutes instead of 4 hours; volumes are produced daily.",
+   "group": "work",
+   "kind": "work",
+   "tier": "A",
+   "rank": 12,
+   "year": "2026",
+   "period": "January – October 2026",
+   "status": "in production",
+   "role": "sole developer",
+   "proof": {
+    "num": "4 h → 2 min",
+    "label": "per calculation volume"
+   },
+   "stack": [
+    "Python",
+    "Flask",
+    "python-docx",
+    "lxml",
+    "openpyxl",
+    "Docker"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Every substation project has a volume of electrical calculations, and it used to take about 4 hours to assemble by hand. I built a web service: the formulas stay in a shared online spreadsheet that engineers edit themselves, the service checks the engineering conditions and won't let an error through, and then it assembles the volume in Word to the standards. A volume comes out in about 2 minutes, volumes are generated daily, and engineers add missing volume types themselves."
+  },
+  {
+   "id": "quickstack",
+   "title": "QuickStack",
+   "line": "A Minecraft mod that sorts loot into nearby chests with one key; 10 releases for Fabric and NeoForge.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "A",
+   "rank": 13,
+   "year": "2026",
+   "period": "November 2026",
+   "status": "released",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "10",
+    "label": "releases for Minecraft 1.21 to 26.3"
+   },
+   "stack": [
+    "Java",
+    "Fabric",
+    "NeoForge",
+    "Mixin",
+    "GameTest"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/QuickStack-Minecraft"
+    },
+    {
+     "label": "Releases",
+     "url": "https://github.com/ifoxp/QuickStack-Minecraft/releases"
+    }
+   ],
+   "detail": false,
+   "brief": "In Minecraft you have to sort loot into chests by hand after every trip. My mod adds a “stack to nearby chests” key, plus locked slots, sorting, crafting from ingredients in nearby chests and finding an item across chests. I shipped 10 releases for Fabric and NeoForge, translated into 26 languages and with in-game automated tests; the mod is published on CurseForge."
+  },
+  {
+   "id": "price-search",
+   "title": "Price search for procurement",
+   "line": "Given a list of products, the service finds prices in online shops itself and returns one sorted spreadsheet.",
+   "group": "work",
+   "kind": "work",
+   "tier": "A",
+   "rank": 14,
+   "year": "2026",
+   "period": "April – June 2026",
+   "status": "in production",
+   "role": "sole developer",
+   "proof": {
+    "num": "300",
+    "label": "items in the largest request, a 10–30 page report"
+   },
+   "stack": [
+    "Python",
+    "FastAPI",
+    "SQLite",
+    "BeautifulSoup",
+    "openpyxl",
+    "Docker"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Estimates and procurement need current prices for dozens of items across different shops, and doing it by hand takes hours. I built a service that crawls Ukrainian shops in parallel and brings in several AI search engines, while a language model filters out false matches. It's used mostly by procurement staff: the largest request had 300 items, and the answer is one file with prices for each item sorted from lowest."
+  },
+  {
+   "id": "erp-agents",
+   "title": "AI agents in the company ERP",
+   "line": "Agents check documents and prepare reports right inside the company ERP for analysts, accounting and HR.",
+   "group": "work",
+   "kind": "work",
+   "tier": "A",
+   "rank": 15,
+   "year": "2026",
+   "period": "June – October 2026",
+   "status": "in production",
+   "role": "developer on the team: my own agents and support",
+   "proof": {
+    "num": "14",
+    "label": "open government registers in the candidate check"
+   },
+   "stack": [
+    "TypeScript",
+    "Node.js",
+    "Mastra",
+    "Hono",
+    "Zod",
+    "SQLite",
+    "Docker"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Employees checked the same kinds of documents in the ERP by hand every day: scans, invoices, candidate data. In the team's agent service I built an agent that indexes an HR personnel file, a candidate check against 14 open government registers with no language model involved, and a second version of the tax invoice check that first runs in the background next to the old one. The agents are used by analysts, accountants and HR, so the load is high."
+  },
+  {
+   "id": "alexa",
+   "title": "Alexa",
+   "line": "A voice assistant in Ukrainian: the wake word is detected offline, a language model picks one of 16 skills.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "A",
+   "rank": 16,
+   "year": "2025–2026",
+   "period": "October 2025 – November 2026",
+   "status": "in progress",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "16",
+    "label": "skill plugins the model chooses between"
+   },
+   "stack": [
+    "Python",
+    "Porcupine",
+    "Gemini",
+    "edge-tts",
+    "PyQt6"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "I wanted to control my computer by voice in Ukrainian without rigid commands. The assistant waits for the wake word offline and sends nothing until it's addressed; then a language model picks the skill itself: per-app volume, windows and monitors, music, calendar, dictation, the power outage schedule. The reply starts playing before the model has finished. I use it myself."
+  },
+  {
+   "id": "company-bot",
+   "title": "Company bot",
+   "line": "A large messenger bot, the company's main channel to its employees; I'm now its only developer.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 17,
+   "year": "2025–2026",
+   "period": "since June 2025",
+   "status": "in production",
+   "role": "AI features on the team, now the sole developer",
+   "proof": {
+    "num": "1",
+    "label": "developer on the bot for the whole company"
+   },
+   "stack": [
+    "Node.js",
+    "MongoDB",
+    "Redis",
+    "ffmpeg",
+    "Docker",
+    "LLM API"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "The bot is Kness Group's main channel to its employees: a personal account, requests, news, polls and an AI assistant. At first I added AI features: recognising and analysing voice and video messages, document translation with exact cost accounting, analytics for managers. After the previous developers left, developing and supporting the bot is entirely on me; the company is moving to a separate app, so the bot runs until its planned shutdown."
+  },
+  {
+   "id": "meeting-notes",
+   "title": "AI meeting notes",
+   "line": "A note-taker bot at every company meeting: after the call, participants get a summary, tasks and a transcript.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 18,
+   "year": "2026",
+   "period": "September 2026",
+   "status": "in production",
+   "role": "sole developer",
+   "proof": {
+    "num": "105",
+    "label": "tests on ~4,900 lines of Python"
+   },
+   "stack": [
+    "Python",
+    "FastAPI",
+    "SQLModel",
+    "Alembic",
+    "APScheduler",
+    "pytest"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Nobody should have to write minutes by hand after calls, and agreements shouldn't get lost. The service finds meetings in calendars itself and schedules a note-taker bot for each one, and once the transcript is ready, a language model writes a summary with decisions and tasks. Deduplication keeps several bots from joining the same meeting, and meetings with external participants are deliberately not recorded. The note-taker works across Kness Group at every meeting."
+  },
+  {
+   "id": "ai-tamagotchi",
+   "title": "AI tamagotchi in the browser",
+   "line": "A pet for children that speaks Ukrainian, with a language model running right in the browser: no cloud, no fees.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 19,
+   "year": "2026",
+   "period": "October 2026, one evening",
+   "status": "prototype",
+   "role": "sole developer",
+   "proof": {
+    "num": "22",
+    "label": "local models compared on children's questions"
+   },
+   "stack": [
+    "JavaScript",
+    "WebGPU",
+    "WebLLM",
+    "Web Speech API",
+    "Node.js"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "For the hackathon we had to show children that AI can be used for free and safely. I made a pet a child talks to in Ukrainian by voice, looks after and plays learning games with, while the language model runs locally in the browser on the GPU. I compared 22 local models on children's questions: most answered risky situations unsafely, so such topics are intercepted before the model and get pre-written answers."
+  },
+  {
+   "id": "youth-hackathon",
+   "title": "AI hackathon for young people",
+   "line": "A public hackathon site where school students learn, through play, to build projects with AI for free.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 20,
+   "year": "2026",
+   "period": "October – November 2026",
+   "status": "public site",
+   "role": "author of most of the implementation, team work",
+   "proof": {
+    "num": "17 of 19",
+    "label": "site commits are mine"
+   },
+   "stack": [
+    "HTML",
+    "CSS",
+    "JavaScript",
+    "Web Components",
+    "LLM API"
+   ],
+   "links": [
+    {
+     "label": "Hackathon site",
+     "url": "https://chekaliukdi-cpu.github.io/hackathon-2026/"
+    }
+   ],
+   "detail": false,
+   "brief": "We had to show young people that programming and building projects with AI can be free, and give them everything needed for a working project in a short time. I built most of the site: a guide with interactive demos, a task with a virtual creature that students give a “brain” from their own key and prompt, and a quest with a meeting follow-up bot. The site has no backend: a student's key stays only in their browser. The ideas came mostly from the team lead; we built it as a team."
+  },
+  {
+   "id": "ai-analytics",
+   "title": "AI usage analytics",
+   "line": "A dashboard of AI usage by person, department and model; my part: data, screens and the process graph.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 21,
+   "year": "2026",
+   "period": "January – September 2026",
+   "status": "in production",
+   "role": "developer on the team",
+   "proof": null,
+   "stack": [
+    "TypeScript",
+    "Next.js",
+    "PostgreSQL",
+    "Drizzle",
+    "Cytoscape"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "The company uses AI through several channels and needs to see usage and costs by person, department and model. In the team dashboard I built sign-in with the company account, moved the data from SQLite to PostgreSQL, added new charts and screens, and started a business-process graph platform based on ERP data. The dashboard is in use; the process graph is still in development."
+  },
+  {
+   "id": "english-tutor",
+   "title": "Voice English tutor",
+   "line": "A real-time voice English tutor: live conversation with error correction, a choice of three models.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 22,
+   "year": "2026",
+   "period": "January – May 2026",
+   "status": "running",
+   "role": "sole developer",
+   "proof": {
+    "num": "3",
+    "label": "real-time voice models to choose from"
+   },
+   "stack": [
+    "Node.js",
+    "Express",
+    "WebSocket",
+    "Web Audio API",
+    "LLM API"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Employees wanted to practise spoken English without a teacher. I built a tutor you talk to by voice in real time: it corrects mistakes and explains in Ukrainian, while the server proxies audio streams to three voice models from different providers. The service also became a test bench for comparing such models; it's used occasionally."
+  },
+  {
+   "id": "media-transcribe",
+   "title": "Audio and video transcription",
+   "line": "Transcribes recordings up to 2 GB with timestamps, speaker separation and a description of what's on screen in video.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 23,
+   "year": "2026",
+   "period": "January – May 2026",
+   "status": "completed",
+   "role": "sole developer",
+   "proof": {
+    "num": "2 GB",
+    "label": "maximum recording size"
+   },
+   "stack": [
+    "Node.js",
+    "Express",
+    "FFmpeg",
+    "PDFKit",
+    "LLM API"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Meetings, webinars and site visits left hours of recordings that had to be replayed. I built a service: upload audio or video up to 2 GB and get a transcript with timestamps and speaker separation, and for video also a minute-by-minute description of the screen, in TXT and PDF. Later this job was taken over by the AI meeting notes, which do everything automatically."
+  },
+  {
+   "id": "clearsystem",
+   "title": "ClearSystem",
+   "line": "A Windows cleaner that groups everything by consequence: “Safe”, “Careful” and “Risky”.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "B",
+   "rank": 24,
+   "year": "2026",
+   "period": "April – May 2026",
+   "status": "completed",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "16",
+    "label": "cleaners in three risk zones"
+   },
+   "stack": [
+    "Python",
+    "PyQt5",
+    "Fluent Widgets",
+    "WinAPI",
+    "PyInstaller"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/ClearSystem"
+    }
+   ],
+   "detail": false,
+   "brief": "Ordinary cleaners show a long list of checkboxes, and it's unclear what happens after deletion. ClearSystem groups everything by consequence: “Safe” is on by default, while in “Careful” and “Risky” each item explains its cost. 16 cleaners, the ones that need elevated rights on an allowlist, UI in Ukrainian and English."
+  },
+  {
+   "id": "phone-diagnostic",
+   "title": "PhoneDiagnostic",
+   "line": "Checks a used Android phone before you buy it: real battery wear and cycle count via ADB.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "B",
+   "rank": 25,
+   "year": "2025",
+   "period": "September 2025",
+   "status": "completed",
+   "role": "author and sole developer",
+   "proof": null,
+   "stack": [
+    "Python",
+    "tkinter",
+    "ADB",
+    "PyInstaller"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/PhoneDiagnostic"
+    }
+   ],
+   "detail": false,
+   "brief": "When buying a used phone, Android settings won't tell you the real battery wear or cycle count. The utility reads them straight from the battery controller via ADB without installing anything on the phone, collects information about the hardware, modules and sensors, and gives a score and advice on the price. I checked a real phone with it."
+  },
+  {
+   "id": "screenai",
+   "title": "ScreenAI",
+   "line": "One key, and AI answers about what's on screen in a window on top of all apps.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "B",
+   "rank": 26,
+   "year": "2026",
+   "period": "November 2026",
+   "status": "completed",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "~12",
+    "label": "AI providers, including local models"
+   },
+   "stack": [
+    "C#",
+    ".NET 9",
+    "WinForms",
+    "WinAPI"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/ScreenAI"
+    }
+   ],
+   "detail": false,
+   "brief": "I wanted a quick answer about what's on screen right now (a test, a formula, code) without switching to a browser. A C# utility takes a screenshot on a hotkey and shows the model's answer in a window on top of all apps; the instruction to the model can be changed. It supports about 12 AI providers and any compatible server, with no third-party libraries."
+  },
+  {
+   "id": "ai-portal",
+   "title": "AI tools portal",
+   "line": "The company's AI tools portal: a catalogue of services and one company sign-in for all of them.",
+   "group": "work",
+   "kind": "work",
+   "tier": "B",
+   "rank": 27,
+   "year": "2026",
+   "period": "February – May 2026",
+   "status": "running",
+   "role": "sole developer",
+   "proof": null,
+   "stack": [
+    "Node.js",
+    "Express",
+    "Passport",
+    "SQLite",
+    "Web Components"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "The AI team builds many separate internal services, and each needed its own sign-in. I built a portal: a catalogue of tools and one company sign-in for all services under a shared address. Its sign-in is used by the power line calculator, the document generator, the tutor and the transcription service."
+  },
+  {
+   "id": "bulactic",
+   "title": "Bulactic",
+   "line": "A Global Game Jam 2025 game about a city on a space station: team captain, 7th place of ~163 participants.",
+   "group": "games",
+   "kind": "game jam",
+   "tier": "B",
+   "rank": 28,
+   "year": "2025",
+   "period": "January 2025, Global Game Jam",
+   "status": "completed",
+   "role": "captain of a team of 5",
+   "proof": {
+    "num": "7",
+    "label": "place of ~163 participants at Global Game Jam 2025"
+   },
+   "stack": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "Zenject",
+    "Cinemachine"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/Game_Jam_2025"
+    }
+   ],
+   "detail": false,
+   "brief": "A jam on the theme “bubbles”: the player builds a city on a space station and survives while meteorite impacts deform it. The team picked my idea, the hardest of those proposed; as captain I handed out tasks and managed the git branches, and I built station deformation, wind zones, world saving, construction and drones myself. The team of 5 took 7th place of ~163 participants."
+  },
+  {
+   "id": "hellrunner",
+   "title": "HellRunner",
+   "line": "A time-trial parkour game with time rewind and clones: my idea and most of the code, 3rd of 46 at a jam.",
+   "group": "games",
+   "kind": "game jam",
+   "tier": "B",
+   "rank": 29,
+   "year": "2025",
+   "period": "June – July 2025",
+   "status": "completed",
+   "role": "captain of a team of 3",
+   "proof": {
+    "num": "3",
+    "label": "place of 46 at a June 2025 jam"
+   },
+   "stack": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "Cinemachine",
+    "Input System"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/GameJam2025June"
+    }
+   ],
+   "detail": false,
+   "brief": "A jam game: a courier from the future races down a track as fast as possible, and the game tracks three records. The team picked my idea; I led the work and wrote almost all the code: a character controller with dashes and super jumps, time rewind, clones, ragdoll, records and localisation. The team of 3 took 3rd place of 46."
+  },
+  {
+   "id": "spacerog",
+   "title": "SpaceRog",
+   "line": "My first project: a mobile space shooter with ads, purchases and quests, published on Google Play.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "B",
+   "rank": 30,
+   "year": "2023–2024",
+   "period": "October 2023 – June 2024",
+   "status": "released on Google Play",
+   "role": "author and sole developer",
+   "proof": null,
+   "stack": [
+    "Unity",
+    "C#",
+    "Android",
+    "Unity Ads",
+    "Unity IAP"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "On this game I learned the non-gameplay side of game development: everything an app store needs. Besides gameplay with enemies and waves, I built ads and purchases, shops, daily quests, a new-player tutorial and two languages. The game shipped on Google Play but didn't catch on."
+  },
+  {
+   "id": "magicplagins",
+   "title": "MagicPlagins",
+   "line": "A Paper plugin: combat magic by gestures on a regular Minecraft server, no client mods.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "B",
+   "rank": 31,
+   "year": "2026",
+   "period": "September 2026",
+   "status": "prototype",
+   "role": "author and sole developer",
+   "proof": {
+    "num": "24",
+    "label": "spells in two schools: fire and ice"
+   },
+   "stack": [
+    "Java",
+    "Paper API",
+    "Adventure",
+    "Gradle"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/MagicPlagins"
+    }
+   ],
+   "detail": false,
+   "brief": "I wanted magic that feels like modern games (dashes, dodges, walls, meteors) on a server with no client mods. The server sees little of the player's input, so the plugin builds gestures from what actually arrives: double taps, camera movement and clicks, and resolves conflicts between combos that start the same way. Effects are built from particles without a resource pack; I later developed this theme into Leyfall."
+  },
+  {
+   "id": "corp-app-api",
+   "title": "Company app API",
+   "line": "The backend of the company app: my modules for business trips from the ERP, news comments and translation plans.",
+   "group": "work",
+   "kind": "work",
+   "tier": "C",
+   "rank": 32,
+   "year": "2025–2026",
+   "period": "August 2025 – February 2026",
+   "status": "completed",
+   "role": "developer on the team, ~14% of commits",
+   "proof": null,
+   "stack": [
+    "TypeScript",
+    "NestJS",
+    "MongoDB",
+    "Redis",
+    "BullMQ"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "The company app takes employee data from the ERP through a shared backend a colleague started. I added a business trips module integrated with the company ERP, with notifications, comments on news, and AI document translation plans with monthly limits."
+  },
+  {
+   "id": "corp-docs",
+   "title": "Company documents in the messenger",
+   "line": "An in-messenger app where employees read policies from their phones; I added knowledge tests and filters.",
+   "group": "work",
+   "kind": "work",
+   "tier": "C",
+   "rank": 33,
+   "year": "2025",
+   "period": "August – December 2025",
+   "status": "completed",
+   "role": "developer on the team, ~8% of commits",
+   "proof": null,
+   "stack": [
+    "JavaScript",
+    "React",
+    "Tailwind CSS",
+    "Telegram Mini Apps"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Employees need quick access to regulations and policies from their phones, and the training department needs a way to test knowledge of these documents. To a colleague's app I added timed tests with scores, favourites, filters by group company, date and document type, and small UI improvements."
+  },
+  {
+   "id": "psp-video-converter",
+   "title": "PSP Video Converter",
+   "line": "A utility that prepares films so the PSP accepts them: the Ukrainian audio track and several files in parallel.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "C",
+   "rank": 34,
+   "year": "2026",
+   "period": "August – November 2026",
+   "status": "completed",
+   "role": "author and sole developer",
+   "proof": null,
+   "stack": [
+    "Python",
+    "tkinter",
+    "ffmpeg"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/PSP-Video-Converter"
+    }
+   ],
+   "detail": false,
+   "brief": "The PSP rejects ordinary MP4s even with correct H.264. Through experiments on the console I worked out exactly what it doesn't accept and built that into a utility: file selection, track inspection, choice of the Ukrainian audio track and parallel conversion with ffmpeg. I use it to convert films for my PSP 2000."
+  },
+  {
+   "id": "minecraft-translations",
+   "title": "Ukrainian for Minecraft modpacks",
+   "line": "Ukrainian language for six large Minecraft modpacks, translated with my own language-model tool.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "C",
+   "rank": 35,
+   "year": "2026",
+   "period": "April – May 2026",
+   "status": "completed",
+   "role": "author of the tool and the translations",
+   "proof": {
+    "num": "~207k",
+    "label": "language lines in 6 modpacks"
+   },
+   "stack": [
+    "Python",
+    "customtkinter",
+    "LLM API",
+    "Ollama"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "Most large Minecraft modpacks have no Ukrainian. I wrote a tool that extracts a modpack's strings, translates them with a language model in batches and assembles a ready resource pack, including quests and books. 6 modpacks are translated: about 207k language lines and 26k quest lines; the translation is machine-made."
+  },
+  {
+   "id": "cpp-utilities",
+   "title": "C++/CLI utilities",
+   "line": "Learning-project Windows utilities in C++/CLI: a photo viewer with hotkeys and a system cleaner.",
+   "group": "systems",
+   "kind": "learning",
+   "tier": "C",
+   "rank": 36,
+   "year": "2025",
+   "period": "February – April 2025",
+   "status": "completed",
+   "role": "author and sole developer",
+   "proof": null,
+   "stack": [
+    "C++/CLI",
+    "WinForms",
+    ".NET Framework"
+   ],
+   "links": [
+    {
+     "label": "Code on GitHub",
+     "url": "https://github.com/ifoxp/AllCppProjects"
+    }
+   ],
+   "detail": false,
+   "brief": "Personal tools for everyday work in Windows and practice with C++/CLI and Windows Forms. I built a fast photo viewer with hotkeys in two versions and a utility that shows and cleans junk files in one window; ready builds are in the repository."
+  },
+  {
+   "id": "ads-slayer",
+   "title": "Ads Slayer",
+   "line": "A prototype mobile 2D game with spell shooting; experience with Unity and mobile ads.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "C",
+   "rank": 37,
+   "year": "2024",
+   "period": "November – December 2024",
+   "status": "prototype",
+   "role": "author and sole developer",
+   "proof": null,
+   "stack": [
+    "Unity 6",
+    "C#",
+    "URP 2D",
+    "AdMob"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "A prototype mobile 2D game: the hero shoots spells that drop from chests of different rarity and are dragged into a magic wand's queue. On it I learned mobile controls and integrating ads in Unity. The prototype was not finished."
+  },
+  {
+   "id": "allalive-bot",
+   "title": "AllAlive Bot",
+   "line": "A Telegram bot that polls community members and collects the answers in a spreadsheet for the coordinator.",
+   "group": "systems",
+   "kind": "personal",
+   "tier": "C",
+   "rank": 38,
+   "year": "2025",
+   "period": "October 2025",
+   "status": "prototype",
+   "role": "author and sole developer",
+   "proof": null,
+   "stack": [
+    "Node.js",
+    "Telegram Bot API",
+    "Google Sheets API"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "A community coordinator needs to know regularly whether everyone is all right and who needs help. The bot sends out non-anonymous polls, records who answered what and who stayed silent, and posts the totals to a spreadsheet, so the picture is visible without counting by hand."
+  },
+  {
+   "id": "multyversus",
+   "title": "MultyVersus",
+   "line": "A multiplayer prototype in a procedurally generated city; my part: city generation and networking.",
+   "group": "games",
+   "kind": "personal",
+   "tier": "C",
+   "rank": 39,
+   "year": "2025",
+   "period": "February – May 2025",
+   "status": "prototype",
+   "role": "co-author in a team of 2",
+   "proof": null,
+   "stack": [
+    "Unity 6",
+    "C#",
+    "Mirror",
+    "Cinemachine"
+   ],
+   "links": [],
+   "detail": false,
+   "brief": "A prototype “players versus players” game in a procedurally generated city, made with a co-author from a game jam. I built the city generation with roads, stairs between levels and dungeons, connecting by invite code, and networked player movement. The prototype stopped at an early stage."
+  }
+ ]
+}

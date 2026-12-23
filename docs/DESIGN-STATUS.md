@@ -123,3 +123,199 @@ The design chat's own log. The world session's log is `STATUS.md`; don't edit it
   grain and edges tilting to the cursor), A «Смолоскип» 8 (round 4's title cards alive, strong torch), C «Компас» 7
   (compass bar of rune markers that turns with the flight, objective + codex).
 - Depth maps for the station posters are temporary (cube blockout); real renders need their own (or a Z pass).
+
+## 2026-11-30 — the «Усі проєкти» portal page (spikes/portal/)
+
+- Owner: the portal is now the main portfolio content (forget the 3D islands); a separate page, Norse in style, for tech
+  leads first. Everything lives in `spikes/portal/`: `BRIEF.md` (shared brief; its ROUND 2 section = the owner's four rules),
+  `CRITIC.md` (critic brief), `data/index.uk.json` (39 projects) + `data/projects.uk.json` (5 full write-ups: nfsu-browser,
+  kermo, ai-platform, powerline, leyfall), `media/` (webp + short mp4, 7.7 MB), `research/` (web-frontier, concept-and-content),
+  `tools/shoot.sh` (Docker Playwright screenshots; SwiftShader is slow — wait 3 s+ after moves).
+- Review page (all variants, every round kept): https://claude.ai/artifact/BMUYpDBtB59CGjep6v4kxa (staged from the
+  scratchpad: variants copied under portal/, back links rewritten to the hub).
+- Owner's rules (memory: portal-page-rules): no myth words in visible text; obvious clicks and ~40 projects with search and
+  a technology filter; a custom cursor that fits and interacts; most important first, then deeper.
+- Variants: A «Лапідарій» (carved stones, torch cursor; critic 5 → 7; paused), B «Кузня» (forged rods, live demos per project,
+  tongs cursor; 6 → 6.5 → 7 → 7.5, r5 polish; paused), old C «Верстат Норн» (loom; rejected, archived in `c-loom/`).
+- **Chosen: C «Мапа»** (owner: «просто імба»): an engraved survey map with semantic zoom (overview → region → project
+  panel in three layers), a loupe cursor, a synced side list. r1 critic 6.5; r2 did the owner's notes (gentle magnet;
+  distinct terrain per group; themed districts in `c/js/districts.js`, owner can move a project by one line) + the critic's
+  (site plan on the map when a project is open, wide panel, label clipping, tech popover, compass cursor off the map).
+  Remaining problems for tomorrow: `c/CRITIC-r2.md`.
+- Data doubts to raise with the owner: Kermo «108 завантажень» on the film's tower station is mostly update checks (7 real
+  downloads); several public repos still have leaked keys in history (Alexa, SpaceRog, minecraft-translations) — links
+  left empty until revoked.
+
+## 2026-12-01 — «Мапа»: the project town (NFS first)
+
+- Repo moved: everything is in `/home/ifoxp/my-projects/ifoxp-site` (branch site-fire-fox). Variants A, B and the loom were
+  deleted (copies in `/home/ifoxp/my-projects/_backup_ifoxp-site-fox_2026-12-01/spikes/portal/`); only `spikes/portal/c/`.
+- Test page that opens straight into the map: https://claude.ai/artifact/2SLuAxF8g8q2cLzaRev7z7 (staged in the scratchpad:
+  a redirect root page → portal/c/index.html; back links point to it).
+- `shoot.sh` now uses its own `spikes/portal/tools/node_modules/playwright-core@1.64.0` (world/node_modules is gone).
+- New zoom level (owner's idea): past the project level the NFS marker opens a drawn town — quarters = architecture layers,
+  buildings = nodes (tech in the windows), streets = edges with labels, signposts = stack with «why», a monument with
+  the headline numbers. `#nfsu-browser/misto`; `js/town.js` + a hand-tuned table `js/towns/nfsu-browser.js`;
+  `js/towns/index.js` lists towns. Zoom elsewhere now stops a little past project level.
+- Panel: stray «·» before headings → numbers 1.1…3.x; the apologetic «Повного розбору…» line and grid ref in the header gone.
+- My own read: the town is legible but looks like a tidy architecture diagram (rectangular blocks on a grid), not yet a
+  drawn town — next: freer footprints, irregular street lines, ink texture.
+- Left (owner said: tomorrow): short-project «village» on the map (builder stub in town.js, not wired); a full sweep for
+  stray glyphs / empty boxes; search at word starts; distinct legend symbols «сильний»/«інший»; no grid refs in list rows;
+  solid sticky group headers; town label overlaps («потік команд Direct3D»), two streets sharing a corridor, phone +/−
+  over the infrastructure quarter; towns for Kermo, AI platform, powerline, Leyfall. Nothing committed yet.
+- Owner's notes on the town (evening 2026-12-01), START TOMORROW WITH THESE:
+  1. The town is too simple and not beautiful; it must belong to the map — the same engraved style, drawn INTO the terrain,
+     not a dark diagram card laid over it.
+  2. Towns must never overlap other projects on the map (his shot: the NFS town under «Панель домашнього сервера» and Alexa).
+     Each project gets its own territory; its town fits inside it.
+  3. No button: pure wheel zoom. Zooming in, the town appears small in the terrain at the project's spot, and grows into the
+     full town as you keep zooming — the town lives in map coordinates (true semantic zoom).
+  4. Bug in his shot: labels get selected (blue highlight) while dragging the map — `user-select: none` on map labels
+     during pan.
+
+## 2026-12-02 — «Мапа» r4: the town engraved into the map
+
+- Done (owner's four notes): the NFS town is drawn on the map canvas in its ink (wall with towers and gates, districts =
+  architecture layers, landmarks = 14 nodes, main streets = 13 edges with labels, stack squares with «why», monument with
+  the numbers; filler houses/fields are decoration). Every detailed project has a reserved territory (layout.js), nothing
+  overlaps. Pure wheel zoom: silhouette → district names → landmark names → streets, tech, stack, monument. «Відкрити
+  місто» removed («Показати на мапі →» in the panel). Labels no longer get selected while panning. Test page updated (v3).
+- Weak: the plan reads radial (polar split, like a dartboard) — a true Voronoi ward split would look more like a town;
+  long landmark names wrap to 3–4 lines; a landmark can sit on a street; dead CSS from the old town in map.css.
+
+## 2026-12-02 — «Мапа» r5: Google-like LOD + 3D hologram town
+
+- Owner disliked the r4 «dartboard» at group zoom; wants Google-Maps LOD and a tilt into a 3D hologram up close (mood ref:
+  Cyberpunk 2077 map, our palette). Research: `spikes/portal/research/zoom-3d-town.md`.
+- Built: marker only below s 1.35 → main streets → plan with 14 landmarks → all buildings flat → s 2.6–3.8 pitch 0→50°,
+  bearing 0→−14°, heights 0→full (zoom cap 5.4). Streets-first layout in `js/town.js` (districts as bands by data flow,
+  A* streets merging into avenues, landmarks on whole blocks). 3D in `js/town3d.js` (three 0.186.1 from jsDelivr via an
+  import map, lazy): terrain texture ground, additive engraved-hologram shader, rune-blue fat-line edges, gold hover,
+  DOM labels projected. Without WebGL2 / SwiftShader / ?gl=0: 2.5D fallback in the 2D canvas. Test page v4.
+- Gaps: 2D→3D hand-off not pixel-identical (150 ms fade); pan/zoom under tilt approximate (no ground raycast); flat plan
+  still a grid of square blocks; no hover flicker; real-GPU performance unmeasured; only NFS has a town.
+
+## 2026-12-02 — «Мапа» r6: towns on terrain parcels, adaptive cursor, clean 3D
+
+- Owner: the town must sit logically on the land; a script splits each island by terrain into a parcel per project, the
+  town fits inside. Built `js/parcels.js` (terrain-cost split, borders on ridges/shores, bigger parcels for detailed and
+  S/A projects; faint survey lines at group zoom); NFS town on its largest flat terrace, streets along contours, nothing on
+  water/slopes, marker at the town centre.
+- Cursor near towns: a small ring with a dot (gold over a building); the card sits beside the building, the click hint is
+  its last line; the building's floating name hides while the card shows.
+- 3D fixes: depth prepass (no see-through), antialiased/faded floor rules and hatching (no moiré), labels on own roofs and
+  hidden when occluded, gaps between buildings.
+- Weak: the NFS terrace is a narrow ridge, so the town is a long thin hill village, smaller than r5; streets bunch in
+  the middle and flat-plan labels crowd. Options: a terrace minimum size (pick/flatten a wider site), or allow two
+  terraces joined by stairs. Parcel lines are stepped. Test page v5.
+
+## 2026-12-02 — «Мапа» r7: NFS town as a Norse settlement (direction В + warmth from А)
+
+- Critic on r6: 5/10, «a glass downtown, not our world» (`spikes/portal/c/CRITIC-town.md`, three directions). Owner chose
+  В «Креслення, що встає з гравюри» + silhouettes and warm lights from А.
+- Built: longhouses with steep gabled roofs (links → longer, not taller), huts for filler, one watchtower (tests), palisade
+  with 3 gates on a hatched plinth, the widest flat terrace in the parcel; engraved log courses/roof hatching, rune-blue
+  edges, paper-tone fog; amber windows, thin smoke, sparse snow, amber lights along streets in data-flow order (gold on
+  hover); a faint main road build → browser → server → infrastructure; district names on the ground; labels on posts.
+  2.5D fallback matches. Test page v6.
+- Weak: the settlement is small on its terrace (huts tiny until close), plinth top has no texture, smoke reads as dotted
+  columns in stills, real-GPU performance not measured (lights/smoke/snow redraw every frame while the town is on screen).
+
+## 2026-12-02 — «Мапа» r8: critic items 1–4 (CRITIC-town-r2.md, 6.5/10 on r7)
+
+- Farmsteads (yard + 2–3 outbuildings + wattle fence + path to the street; huts cluster near them, far land = fields);
+  plinth ground (snow stipple, drifts, low stone walls between districts); the heart: «Потоки гри» as the central hall,
+  square with a fire and a runestone «5 ігор · 617 комітів · 13 546 функцій · 60 fps»; a winding cobbled story road from
+  the gate «Вхід: копія гри гравця» to the sea gate (`story: [...]` in towns/nfsu-browser.js); long detours rerouted
+  the short way (Потоки гри → Рендер fixed). Test page v7.
+- My read: the snow stipple is too dense/bright and reads as noise from afar — tone it down. Next: critic items 5–8
+  (shore and jetty by the server district, building types per district, spruces/rocks/roof snow, light pools, softer
+  smoke, rocky plinth edge); then towns for Kermo, AI platform, powerline, Leyfall; village for short projects.
+
+## 2026-12-02 — «Мапа» r9: critic items 1–8 → critic 8/10 (CRITIC-town-r4.md)
+
+- Built: calmer snow, untangled lines around the hall, shore + jetty + boats + racks at the sea gate («Сервер віддає
+  модулі й сейви гравцям»), gates as structures with torches, a runestone stela with the numbers on a plaque, low uneven
+  stone walls, district faces (smithies / storehouses on stilts / workshops / longhouses), spruces, boulders, roof snow,
+  rocky terraced plinth edge, ribbon smoke, warm light pools. Test page v8.
+- Critic r4: 8/10 — «a Norse settlement on a fjord now; ready to move on to the other towns after a short polish pass».
+  Polish (all S): spruces darker with snow tips and engraved stroke, smaller than longhouses; thinner wind-bent smoke;
+  every gate sits in the palisade with a road through it (remove the stray north gate); on the plan hide tech under names
+  until hover, thinner streets by the hall; hut edges half as bright as the 14 landmarks; story road without the loop.
+  Then: moonlight (one lit roof slope, soft shadows on snow, M); then the Kermo town to test the generator on another graph.
+- r10 (polish, owner + critic r4): smoke only from real chimneys (smithies, the hall's smoke hole), short, thin, wind-bent;
+  spruces placed only on flat ground outside the palisade with clearance (no clipping), dark with snow tips; only the two
+  road gates remain, in the palisade; the road without the loop; tech under names only on hover; hut edges half as bright.
+  Side effect: spruces are now sparse small specks (no groves) and the smoke is very faint in stills — one number each.
+  Test page v9.
+- Owner on r10: «тепер шікарно». Agreed plan: (1) fix the hitches/blank frames while a town loads (prefetch three.js +
+  prebuild in idle time, no blank frame at the 2D→3D hand-off); (2) measure performance on the PC's RTX 5070 (Windows
+  Chrome via CDP / WSL) + 4× CPU throttle, fix the worst; (3) then «такий світ для всього»: generalise the generator —
+  full towns for Kermo, AI platform, powerline, Leyfall; small hamlets for the 34 short projects; one critic pass each.
+- r11 (perf, measured in real Windows Chrome on the RTX 5070 via `spikes/portal/tools/perf/run.sh`): towns prefetch and
+  prebuild in idle slices (ready ~0.6 s after the town is on screen), no blank frame at 2D→3D; quality tiers
+  (`?tier=low|mid|high`, auto by GPU/RAM/cores, auto step-down); zero idle work (3D idle CPU 62 % → 1 %); 2D pan reuses the
+  last painting, cached contour paths. Worst frames ~200 → 30 ms at 1×; at 6× CPU still 50–115 ms hitches (terrain on the
+  main thread at load; sea hatching/fields/forest/borders not cached). Test page v10. r12 sent: worker/precomputed terrain,
+  cache the rest, trace and kill the remaining long frames, transfer sizes.
+- Parallel agents (owner: «зроби 2-3 агента», 2026-12-02): «Мапа» (perf; owns render/terrain/main/town3d/parcels/map.css),
+  «Генератор міст» (owns town.js + towns/; towns for kermo, ai-platform, powerline, leyfall; villages/hamlets),
+  «Дані» (done: `data/towns.uk.json` — 5 towns, 11 villages, 23 hamlets; doubts in `data/towns.README.md`).
+- r12 perf: terrain/layout/parcels in a worker (`js/terrain-gen.js`, `js/terrain-worker.js`), all map layers cached,
+  repaint sliced over frames, labels measured up front. 6× first frame 5.7 → 1.9 s; 1× smooth; 6× still 50–158 ms hitches
+  (native canvas raster on the main thread). Transfer: page 134 kB brotli, three.js +169 kB near a town.
+  r13 sent: whole 2D map in an OffscreenCanvas worker, canvas labels while moving.
+- Town generator done (town.js + towns/): every project gets a settlement from data (town/village/hamlet); NFS plan
+  unchanged. Live page still needs renderer integration (town3d dispose bug; villages/hamlets in main/worker) — queued to
+  the perf agent after r13. Critic on new settlements (`c/CRITIC-towns-all.md`): Kermo 6.5, AI platform 6, powerline 6,
+  Leyfall 6, Alexa 6.5, hamlet 7/5 — all «the same round pie». Generator now doing: shape from terrain/story, per-project
+  signatures (pylons+wires / bridge / standing stones / mill / relay station), island decor, label budget, density.
+  «Дані» agent: English data files (index/projects/towns .en.json).
+- English data done: `data/index.en.json`, `projects.en.json`, `towns.en.json` (same ids/keys; check script in the
+  scratchpad `check_en.py`). Code changes needed for EN mode later: `kind` values translated (districts.js:22 checks
+  'робочий'; panel.js prints «… проєкт»); layer names translated (NFS ward table keyed by Ukrainian names — match by
+  position); entry signs «Entry: ». Unsure terms (power-line jargon, Leyfall spell names) in its report — owner to check.
+- Generator r13 done: town shapes from terrain/story (NFS kept via `legacy: true`), signatures in the plan (powerline
+  pylons+wires, Kermo ditch+bridge, Leyfall standing stones, Alexa mill, AI-platform post station), island decor (Kness
+  fields/hedges, Systems scarps, Games forest), label budget (*Full fields for hover), ~900 units²/building. 3D of the
+  signatures/fields + stela + `w.hidden` + a proof-label bug in villages queued to the perf agent. Test page v11 (all 39
+  settlements, smoke-tested, 0 console errors).
+- r13 (perf agent): the 2D map renders in an OffscreenCanvas worker (`js/render-worker.js`, `?ow=0` fallback); all 39
+  settlements built in the worker; renderer lists integrated (signatures in 3D, fields/hedges/scarps in the ground,
+  rounded stela, sizes, fading neighbours, full texts on hover). 6× wheel-into-town long tasks 26 → 3; pan at 6× still
+  3–4 frames of 60–170 ms (DOM label/list/panel layout). Test page v12.
+- Film page now links to the map: «Увійти в портал» and the portal hotspot → `../portal/c/index.html`; the old
+  placeholder `spikes/film/portal/index.html` redirects there. The map's «← до порталу» goes back to `../../film/#portal`.
+- Running: perf r14 (canvas labels while moving, content-visibility, lazy settlements, УКР/ENG switch), generator (Alexa
+  label bug, language-neutral towns), critic on all towns in live 3D.
+- Owner bugs/ideas (2026-12-02, afternoon), queued to the perf/render agent:
+  1. Zooming into a town shows 2.5D first, then 3D ~2 s later → decide the mode once at load; prepare 3D right after the
+     first frame; in 3D mode never draw 2.5D (hold the tilt on the flat plan until GL is ready).
+  2. The hover card flickers while the mouse moves over the tower → sticky hover with hysteresis, card placed once.
+  3. Close-up must be a continuous world like Google Maps: tiled ground streamed around the view, neighbouring settlements
+     streamed/disposed, panning moves into the next town (no grey void, no fall-back to the map), and the flat plan = the
+     same GL scene at pitch 0 (no 2D/3D picture swap). Exit close mode only by zooming out.
+- r14 (render agent) DONE: continuous close-zoom world (`js/world3d.js`): one GL layer from s 2.2 (exit only by zooming
+  out < 2.08), tiled engraved ground painted by the render worker (512 px, 4 levels, coarser floor 1.6× the view, LRU
+  80/64/48 tiles), settlements streamed nearest-first incl. hamlets (3D now), plan = same GL scene at pitch 0, current
+  settlement follows the view centre. Owner bugs fixed: mode decided once (0 frames of 2.5D in 3D mode on cold load;
+  3D ready ~2 s at 1×), hover flicker (0 card moves on the same building). УКР/ENG toggle (reload keeps the view).
+  Perf 1×: first frame ~730 ms, 150+ fps, pan across 3 towns 0 long tasks; 6× wheel-in still has frames > 50 ms.
+  Left: canvas labels while moving; soft/heavy ground tiles at s 5+; grid letters Cyrillic in EN; 3D ready faster.
+  Test page v13.
+- Owner (evening 2026-12-02): overview declutter (only group names + a few tier-S titles; more info on zoom); then
+  stable layout by id (new projects never move existing ones), islands from data (`groups[].terrain`, a 4th group →
+  a 4th island), c/HOW-TO-ADD.md; the map frame as a fixed overlay (now swims while dragging); no blurry half-res
+  draft while panning (full-res tiles translated). All queued to the render agent.
+- r14b + UI polish + r15 DONE (2026-12-02 evening), test page v15:
+  - overview declutter (3 label levels), crisp 1-px halos, small-screen overlay avoidance, fixed frame overlay, no
+    half-res draft while panning; UI agent: opaque sticky headers, one symbol system + full legend («#» = full write-up
+    and a town), compact controls on short screens, list/panel polish, EN rows without Cyrillic grid letters; EN «» → “”.
+  - Stable layout: `data/pins.json` pins every place/parcel; new projects take reserved land by id-hash, existing ones
+    never move (diff-checked with a fake 40th project and a fake 4th island); islands from data (`groups[].terrain`);
+    `c/HOW-TO-ADD.md`; tools `tools/stable/{pins,check,diff}.sh`. One-time change: 11 small settlements lost edge decor,
+    the home-server hamlet moved; the five towns unchanged.
+  - Opening any project (list, marker, address) flies to its settlement with the panel beside; the old stack site-plan
+    card is gone; «Показати на мапі» on every project.
+  - Open: 6× wheel-into-town still 7 long tasks (55–175 ms).

@@ -1,0 +1,5095 @@
+{
+ "nfsu-browser": {
+  "size": "town",
+  "layers": [
+   "build",
+   "browser",
+   "server",
+   "infrastructure"
+  ],
+  "nodes": [
+   {
+    "id": "exe",
+    "label": "Player's copy of the game",
+    "tech": "Windows exe + data",
+    "layer": "build"
+   },
+   {
+    "id": "analyze",
+    "label": "Exe analysis and relocation recovery",
+    "tech": "Python, pefile",
+    "layer": "build"
+   },
+   {
+    "id": "lifter",
+    "label": "Static x86 → C lifter",
+    "tech": "Python, Capstone",
+    "layer": "build"
+   },
+   {
+    "id": "runtime",
+    "label": "The “Windows” runtime",
+    "tech": "C: Win32, Direct3D 9, DirectSound, DirectInput, D3DX",
+    "layer": "build"
+   },
+   {
+    "id": "wasm",
+    "label": "Game module",
+    "tech": "wasi-sdk / clang, wasm32-wasip1-threads",
+    "layer": "build"
+   },
+   {
+    "id": "workers",
+    "label": "Game threads",
+    "tech": "Web Workers, SharedArrayBuffer, guest lock",
+    "layer": "browser"
+   },
+   {
+    "id": "gpu",
+    "label": "Renderer",
+    "tech": "WebGPU, WGSL, FSR 1, DXT decoding on the GPU",
+    "layer": "browser"
+   },
+   {
+    "id": "audio",
+    "label": "Audio",
+    "tech": "AudioWorklet",
+    "layer": "browser"
+   },
+   {
+    "id": "cache",
+    "label": "Game data cache",
+    "tech": "OPFS, PWA",
+    "layer": "browser"
+   },
+   {
+    "id": "server",
+    "label": "Server",
+    "tech": "Rust: tokio, rustls, zstd/brotli",
+    "layer": "server"
+   },
+   {
+    "id": "accounts",
+    "label": "Accounts and cloud saves",
+    "tech": "Google Sign-In, HMAC",
+    "layer": "server"
+   },
+   {
+    "id": "multiplayer",
+    "label": "LAN switch for multiplayer",
+    "tech": "Rust",
+    "layer": "server"
+   },
+   {
+    "id": "tests",
+    "label": "Tests on the real game",
+    "tech": "Playwright, cargo test, node --test",
+    "layer": "infrastructure"
+   },
+   {
+    "id": "deploy",
+    "label": "Deploys with rollback",
+    "tech": "Docker Compose, Caddy",
+    "layer": "infrastructure"
+   }
+  ],
+  "edges": [
+   {
+    "from": "exe",
+    "to": "analyze",
+    "label": "sections, imports, relocations"
+   },
+   {
+    "from": "analyze",
+    "to": "lifter",
+    "label": "function entry points"
+   },
+   {
+    "from": "lifter",
+    "to": "wasm",
+    "label": "generated C"
+   },
+   {
+    "from": "runtime",
+    "to": "wasm",
+    "label": "compiled together"
+   },
+   {
+    "from": "server",
+    "to": "cache",
+    "label": "modules and game files in chunks"
+   },
+   {
+    "from": "cache",
+    "to": "workers",
+    "label": "game data"
+   },
+   {
+    "from": "wasm",
+    "to": "workers",
+    "label": "runs the game code"
+   },
+   {
+    "from": "workers",
+    "to": "gpu",
+    "label": "Direct3D command stream"
+   },
+   {
+    "from": "workers",
+    "to": "audio",
+    "label": "audio buffers"
+   },
+   {
+    "from": "workers",
+    "to": "accounts",
+    "label": "saves"
+   },
+   {
+    "from": "workers",
+    "to": "multiplayer",
+    "label": "Underground 2 LAN packets"
+   },
+   {
+    "from": "tests",
+    "to": "workers",
+    "label": "scenarios in Chrome"
+   },
+   {
+    "from": "deploy",
+    "to": "server",
+    "label": "release with a rollback point"
+   }
+  ],
+  "story": [
+   "exe",
+   "analyze",
+   "lifter",
+   "wasm",
+   "workers",
+   "server"
+  ],
+  "entry": "Entry: the player's copy of the game",
+  "exit": "The server delivers modules and saves to players",
+  "squares": [
+   {
+    "layer": "build",
+    "name": "C",
+    "why": "the runtime and the generated game code; compiled to WebAssembly"
+   },
+   {
+    "layer": "build",
+    "name": "Python",
+    "why": "the lifter and the exe analysis tools"
+   },
+   {
+    "layer": "browser",
+    "name": "TypeScript",
+    "why": "the page: game threads, rendering, audio, controls"
+   },
+   {
+    "layer": "server",
+    "name": "Rust",
+    "why": "the server: modules, saves, accounts, multiplayer"
+   },
+   {
+    "layer": "build",
+    "name": "Capstone",
+    "why": "x86 disassembly for the lifter"
+   },
+   {
+    "layer": "build",
+    "name": "pefile",
+    "why": "PE parsing: sections, imports, relocations"
+   },
+   {
+    "layer": "build",
+    "name": "wasi-sdk / clang",
+    "why": "compiles C to wasm32-wasip1-threads; my own WASI host, no Emscripten"
+   },
+   {
+    "layer": "browser",
+    "name": "WebGPU",
+    "why": "renders the Direct3D 9 command stream, shaders in WGSL"
+   },
+   {
+    "layer": "browser",
+    "name": "Web Workers + SharedArrayBuffer",
+    "why": "game threads run in parallel on shared memory"
+   },
+   {
+    "layer": "browser",
+    "name": "AudioWorklet",
+    "why": "game audio without main-thread latency"
+   },
+   {
+    "layer": "browser",
+    "name": "OPFS, PWA",
+    "why": "game data cache, offline mode, install as an app"
+   },
+   {
+    "layer": "browser",
+    "name": "AMD FSR 1",
+    "why": "frame upscaling; ported to WGSL"
+   },
+   {
+    "layer": "server",
+    "name": "tokio, rustls",
+    "why": "asynchronous server with TLS"
+   },
+   {
+    "layer": "server",
+    "name": "zstd / brotli",
+    "why": "compression of modules and game files"
+   },
+   {
+    "layer": "server",
+    "name": "Google Sign-In",
+    "why": "sign-in and cloud saves"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "Playwright",
+    "why": "smoke tests launch the real game in Chrome from scenarios"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "cargo test, node --test",
+    "why": "server and page tests"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "Docker Compose, Caddy",
+    "why": "deployment on my own server with a rollback point"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "WSL 2",
+    "why": "builds the game modules"
+   }
+  ],
+  "stone": "5 games · 617 commits · 13,546 functions · 60 fps",
+  "faces": {
+   "build": "smithy",
+   "browser": "longhouse",
+   "server": "storehouse",
+   "infrastructure": "workshop"
+  }
+ },
+ "kermo": {
+  "size": "town",
+  "layers": [
+   "phone",
+   "core",
+   "network",
+   "PC",
+   "infrastructure"
+  ],
+  "nodes": [
+   {
+    "id": "app",
+    "label": "Android app",
+    "tech": "Kotlin, Jetpack Compose, Glance widgets, tiles",
+    "layer": "phone"
+   },
+   {
+    "id": "ffi",
+    "label": "Bridge to Rust",
+    "tech": "UniFFI, cargo-ndk",
+    "layer": "phone"
+   },
+   {
+    "id": "client",
+    "label": "Rust client",
+    "tech": "Rust, tokio",
+    "layer": "phone"
+   },
+   {
+    "id": "core",
+    "label": "Protocol and cryptography",
+    "tech": "Noise (snow), Ed25519, BLAKE2s, ring",
+    "layer": "core"
+   },
+   {
+    "id": "lan",
+    "label": "LAN path",
+    "tech": "mDNS, WebSocket",
+    "layer": "network"
+   },
+   {
+    "id": "direct",
+    "label": "Direct P2P",
+    "tech": "STUN, NAT hole punching, QUIC (quinn)",
+    "layer": "network"
+   },
+   {
+    "id": "relay",
+    "label": "Relay",
+    "tech": "Rust, axum, Docker",
+    "layer": "network"
+   },
+   {
+    "id": "agent",
+    "label": "PC agent",
+    "tech": "Rust, Tauri 2 + Svelte (tray and window)",
+    "layer": "PC"
+   },
+   {
+    "id": "modules",
+    "label": "Modules",
+    "tech": "power, media, volume, clipboard, files, processes, monitoring",
+    "layer": "PC"
+   },
+   {
+    "id": "screen",
+    "label": "Screen streaming",
+    "tech": "DXGI, D3D11, Media Foundation H.264, WASAPI → AAC",
+    "layer": "PC"
+   },
+   {
+    "id": "sensors",
+    "label": "Sensors",
+    "tech": "C#, LibreHardwareMonitor",
+    "layer": "PC"
+   },
+   {
+    "id": "photos",
+    "label": "Photo sorter",
+    "tech": "llama.cpp, Qwen vision models",
+    "layer": "PC"
+   },
+   {
+    "id": "updates",
+    "label": "Releases and updates",
+    "tech": "GitHub Releases, minisign, GitHub Actions",
+    "layer": "infrastructure"
+   }
+  ],
+  "edges": [
+   {
+    "from": "app",
+    "to": "ffi",
+    "label": "UI calls"
+   },
+   {
+    "from": "ffi",
+    "to": "client",
+    "label": ""
+   },
+   {
+    "from": "client",
+    "to": "core",
+    "label": "handshake and encryption"
+   },
+   {
+    "from": "client",
+    "to": "lan",
+    "label": "at home"
+   },
+   {
+    "from": "client",
+    "to": "direct",
+    "label": "away from home"
+   },
+   {
+    "from": "client",
+    "to": "relay",
+    "label": "fallback path"
+   },
+   {
+    "from": "lan",
+    "to": "agent",
+    "label": "encrypted frames"
+   },
+   {
+    "from": "direct",
+    "to": "agent",
+    "label": "encrypted frames"
+   },
+   {
+    "from": "relay",
+    "to": "agent",
+    "label": "ciphertext only"
+   },
+   {
+    "from": "agent",
+    "to": "core",
+    "label": "handshake and encryption"
+   },
+   {
+    "from": "agent",
+    "to": "modules",
+    "label": "commands after access check"
+   },
+   {
+    "from": "agent",
+    "to": "screen",
+    "label": "screen subscription"
+   },
+   {
+    "from": "modules",
+    "to": "sensors",
+    "label": "temperatures and load"
+   },
+   {
+    "from": "modules",
+    "to": "photos",
+    "label": "photo sorting"
+   },
+   {
+    "from": "updates",
+    "to": "agent",
+    "label": "signed updates"
+   }
+  ],
+  "story": [
+   "app",
+   "ffi",
+   "client",
+   "lan",
+   "agent",
+   "modules"
+  ],
+  "entry": "Entry: a command from the phone",
+  "exit": "The PC runs the phone's commands and streams its screen back",
+  "squares": [
+   {
+    "layer": "core",
+    "name": "Rust",
+    "why": "protocol, agent, modules, relay and client: one core for the PC and Android"
+   },
+   {
+    "layer": "phone",
+    "name": "Kotlin",
+    "why": "the Android app, widgets and tiles"
+   },
+   {
+    "layer": "PC",
+    "name": "Svelte + TypeScript",
+    "why": "the PC app UI in Tauri"
+   },
+   {
+    "layer": "PC",
+    "name": "C#",
+    "why": "a separate process for hardware sensors via LibreHardwareMonitor"
+   },
+   {
+    "layer": "core",
+    "name": "Noise Protocol Framework (snow)",
+    "why": "IKpsk1 pairing and IK sessions; the relay can't swap keys"
+   },
+   {
+    "layer": "network",
+    "name": "ring, rustls",
+    "why": "HMAC for P2P probes, TLS for QUIC"
+   },
+   {
+    "layer": "phone",
+    "name": "Android Keystore",
+    "why": "key storage on the phone"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "minisign",
+    "why": "signing PC app updates"
+   },
+   {
+    "layer": "network",
+    "name": "tokio, axum",
+    "why": "asynchronous agent and relay"
+   },
+   {
+    "layer": "network",
+    "name": "quinn (QUIC)",
+    "why": "the direct connection after NAT hole punching"
+   },
+   {
+    "layer": "network",
+    "name": "mDNS",
+    "why": "finding the PC on the home network"
+   },
+   {
+    "layer": "PC",
+    "name": "Media Foundation, D3D11/DXGI",
+    "why": "hardware H.264 encoding without copying the frame to system memory"
+   },
+   {
+    "layer": "PC",
+    "name": "WASAPI, Core Audio",
+    "why": "PC audio in the stream and per-app volume"
+   },
+   {
+    "layer": "PC",
+    "name": "Tauri 2",
+    "why": "tray, window and agent in one process; NSIS/MSI installer"
+   },
+   {
+    "layer": "phone",
+    "name": "Jetpack Compose, Glance",
+    "why": "the phone UI and home-screen widgets"
+   },
+   {
+    "layer": "phone",
+    "name": "UniFFI",
+    "why": "the same Rust client inside the Kotlin app"
+   },
+   {
+    "layer": "PC",
+    "name": "llama.cpp + Qwen (vision)",
+    "why": "a local photo sorter; models download on demand"
+   },
+   {
+    "layer": "network",
+    "name": "Docker (distroless, non-root)",
+    "why": "a minimal relay image"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "GitHub Actions",
+    "why": "cargo test on Windows and Android JVM tests on every push"
+   }
+  ],
+  "stone": "57k lines of Rust · ~316 tests · 8 versions in 10 days · 0.031% of one core at idle",
+  "faces": {
+   "phone": "longhouse",
+   "core": "hall",
+   "network": "boathouse",
+   "PC": "workshop",
+   "infrastructure": "tower"
+  }
+ },
+ "team-planning": {
+  "size": "village",
+  "layers": [
+   "ERP",
+   "sync",
+   "tracker",
+   "board"
+  ],
+  "nodes": [
+   {
+    "id": "erp",
+    "label": "Company ERP",
+    "tech": "internal API gateway, HMAC-SHA256",
+    "layer": "ERP",
+    "role": "Where requests, tasks, projects and leave come from"
+   },
+   {
+    "id": "sync",
+    "label": "Sync service",
+    "tech": "Python, FastAPI, APScheduler",
+    "layer": "sync",
+    "role": "Pulls ERP data on a schedule and creates cards; reconciles everything nightly"
+   },
+   {
+    "id": "db",
+    "label": "Mapping database",
+    "tech": "PostgreSQL, SQLAlchemy, Alembic",
+    "layer": "sync",
+    "role": "Remembers which card matches which ERP object"
+   },
+   {
+    "id": "queue",
+    "label": "ERP write queue",
+    "tech": "retries, rate limit, circuit breaker",
+    "layer": "sync",
+    "role": "Writes only real people's actions to the ERP, no duplicates"
+   },
+   {
+    "id": "tracker",
+    "label": "Task tracker",
+    "tech": "open-source tracker in Docker",
+    "layer": "tracker",
+    "role": "Stores cards, statuses, deadlines and time tracking"
+   },
+   {
+    "id": "hooks",
+    "label": "Change webhooks",
+    "tech": "HMAC-SHA1, deduplicated by hash",
+    "layer": "tracker",
+    "role": "Carry people's changes from the tracker to the sync"
+   },
+   {
+    "id": "board",
+    "label": "“Person × days” board",
+    "tech": "Ruby on Rails plugin, JavaScript",
+    "layer": "board",
+    "role": "Shows who is busy with what; edits run with the person's own rights"
+   }
+  ],
+  "edges": [
+   {
+    "from": "erp",
+    "to": "sync",
+    "label": "requests, tasks, leave"
+   },
+   {
+    "from": "sync",
+    "to": "db",
+    "label": "ERP object ↔ card"
+   },
+   {
+    "from": "sync",
+    "to": "tracker",
+    "label": "creates and updates cards"
+   },
+   {
+    "from": "tracker",
+    "to": "board",
+    "label": "cards and time tracking"
+   },
+   {
+    "from": "board",
+    "to": "tracker",
+    "label": "edits on the person's behalf"
+   },
+   {
+    "from": "tracker",
+    "to": "hooks",
+    "label": "changes on the board"
+   },
+   {
+    "from": "hooks",
+    "to": "queue",
+    "label": "real people's actions only"
+   },
+   {
+    "from": "queue",
+    "to": "erp",
+    "label": "writes with retries"
+   }
+  ],
+  "story": [
+   "erp",
+   "sync",
+   "tracker",
+   "board"
+  ],
+  "entry": "Entry: requests and tasks from the company ERP",
+  "exit": "The team sees on the board who is busy with what, and changes flow back to the ERP",
+  "squares": [
+   {
+    "layer": "sync",
+    "name": "Python, FastAPI",
+    "why": "the service that syncs cards with the ERP both ways"
+   },
+   {
+    "layer": "sync",
+    "name": "PostgreSQL, SQLAlchemy, Alembic",
+    "why": "the “ERP object ↔ card” mapping with a snapshot of fields"
+   },
+   {
+    "layer": "sync",
+    "name": "APScheduler",
+    "why": "scheduled ERP exchange and a full nightly reconciliation"
+   },
+   {
+    "layer": "board",
+    "name": "Ruby on Rails",
+    "why": "the board plugin inside the tracker, kept thin to survive upgrades"
+   },
+   {
+    "layer": "board",
+    "name": "JavaScript",
+    "why": "the board edits cards through the API on behalf of the user"
+   },
+   {
+    "layer": "tracker",
+    "name": "Docker Compose",
+    "why": "the tracker with the plugin, a proxy and database backups in containers"
+   }
+  ],
+  "stone": "~50 people from 4 departments · ~93% of commits",
+  "faces": {
+   "ERP": "storehouse",
+   "sync": "boathouse",
+   "tracker": "workshop",
+   "board": "longhouse"
+  }
+ },
+ "home-server-panel": {
+  "size": "village",
+  "layers": [
+   "machines",
+   "core",
+   "modules",
+   "interface"
+  ],
+  "nodes": [
+   {
+    "id": "agents",
+    "label": "Agents on the machines",
+    "tech": "Python, standard library only",
+    "layer": "machines",
+    "role": "Report metrics and perform only allowlisted actions"
+   },
+   {
+    "id": "fans",
+    "label": "Fan control",
+    "tech": "temperature → speed curves",
+    "layer": "machines",
+    "role": "Cooling safety lives on the agent, not in the core"
+   },
+   {
+    "id": "core",
+    "label": "Panel core",
+    "tech": "Python, FastAPI, separate LXC",
+    "layer": "core",
+    "role": "Sessions, audit, scheduler, alerts and a live stream"
+   },
+   {
+    "id": "db",
+    "label": "Metrics history",
+    "tech": "SQLite, SQL migrations",
+    "layer": "core",
+    "role": "Metrics, the action log and incidents"
+   },
+   {
+    "id": "auth",
+    "label": "Passkey sign-in",
+    "tech": "WebAuthn, argon2 fallback password",
+    "layer": "core",
+    "role": "Lets only the owner into the panel"
+   },
+   {
+    "id": "modules",
+    "label": "11 modules",
+    "tech": "Python: a module is a folder",
+    "layer": "modules",
+    "role": "Routes, actions, widgets and alerts for each part"
+   },
+   {
+    "id": "ui",
+    "label": "Panel UI",
+    "tech": "SvelteKit, TypeScript, PWA",
+    "layer": "interface",
+    "role": "One panel instead of 11 separate services"
+   },
+   {
+    "id": "bot",
+    "label": "Telegram bot",
+    "tech": "the telegram module",
+    "layer": "interface",
+    "role": "Alerts with action buttons and a morning report"
+   }
+  ],
+  "edges": [
+   {
+    "from": "agents",
+    "to": "core",
+    "label": "metrics and machine state"
+   },
+   {
+    "from": "agents",
+    "to": "fans",
+    "label": "temperature → fan speed"
+   },
+   {
+    "from": "auth",
+    "to": "core",
+    "label": "the owner's session"
+   },
+   {
+    "from": "core",
+    "to": "db",
+    "label": "metrics history and audit"
+   },
+   {
+    "from": "core",
+    "to": "modules",
+    "label": "validated module contract"
+   },
+   {
+    "from": "modules",
+    "to": "agents",
+    "label": "allowlisted actions"
+   },
+   {
+    "from": "core",
+    "to": "ui",
+    "label": "API and a live SSE stream"
+   },
+   {
+    "from": "modules",
+    "to": "bot",
+    "label": "alerts with action buttons"
+   }
+  ],
+  "story": [
+   "agents",
+   "core",
+   "modules",
+   "bot"
+  ],
+  "entry": "Entry: metrics from the home server machines",
+  "exit": "The panel and the bot show the owner the server's state and let him act",
+  "squares": [
+   {
+    "layer": "core",
+    "name": "FastAPI",
+    "why": "the core in its own LXC, so the panel survives when the main VM goes down"
+   },
+   {
+    "layer": "core",
+    "name": "SQLite",
+    "why": "metrics history, the action log and incidents"
+   },
+   {
+    "layer": "core",
+    "name": "WebAuthn",
+    "why": "passkey sign-in; the password is only a fallback"
+   },
+   {
+    "layer": "machines",
+    "name": "Dependency-free Python",
+    "why": "an agent on every machine with only the standard library"
+   },
+   {
+    "layer": "interface",
+    "name": "SvelteKit, TypeScript",
+    "why": "API types are generated from the core's OpenAPI: the frontend won't build if the backend changed"
+   },
+   {
+    "layer": "interface",
+    "name": "Playwright",
+    "why": "screenshot tests on phone and desktop, in light and dark themes"
+   }
+  ],
+  "stone": "11 services → 1 panel · 11 modules · ~2,480 automated tests · 158 reference screenshots",
+  "faces": {
+   "machines": "mill",
+   "core": "hall",
+   "modules": "workshop",
+   "interface": "longhouse"
+  }
+ },
+ "powerline": {
+  "size": "town",
+  "layers": [
+   "AutoCAD",
+   "server",
+   "data",
+   "browser"
+  ],
+  "nodes": [
+   {
+    "id": "ui",
+    "label": "Calculator UI",
+    "tech": "vanilla JavaScript, HTML/CSS",
+    "layer": "browser"
+   },
+   {
+    "id": "math",
+    "label": "Sag calculation core",
+    "tech": "JavaScript",
+    "layer": "browser"
+   },
+   {
+    "id": "foundation",
+    "label": "Tower and equipment foundations",
+    "tech": "JavaScript",
+    "layer": "browser"
+   },
+   {
+    "id": "piles",
+    "label": "Pile bearing capacity",
+    "tech": "JavaScript",
+    "layer": "browser"
+   },
+   {
+    "id": "export",
+    "label": "Export and history",
+    "tech": "SheetJS, localStorage",
+    "layer": "browser"
+   },
+   {
+    "id": "norms",
+    "label": "Code reference tables",
+    "tech": "JSON with interpolation",
+    "layer": "data"
+   },
+   {
+    "id": "server",
+    "label": "Static server",
+    "tech": "Node.js, Express, file allowlist",
+    "layer": "server"
+   },
+   {
+    "id": "sso",
+    "label": "Company sign-in",
+    "tech": "SSO check via the AI tools portal",
+    "layer": "server"
+   },
+   {
+    "id": "plugin",
+    "label": "AutoCAD plugin",
+    "tech": "C#, .NET 8, AutoCAD .NET API",
+    "layer": "AutoCAD"
+   },
+   {
+    "id": "profile",
+    "label": "Route profile generator",
+    "tech": "C#",
+    "layer": "AutoCAD"
+   },
+   {
+    "id": "drawings",
+    "label": "Trench drawings and cable schedule",
+    "tech": "C#, DWG templates in resources",
+    "layer": "AutoCAD"
+   }
+  ],
+  "edges": [
+   {
+    "from": "server",
+    "to": "ui",
+    "label": "the page"
+   },
+   {
+    "from": "server",
+    "to": "norms",
+    "label": "allowed JSON tables"
+   },
+   {
+    "from": "sso",
+    "to": "server",
+    "label": "sign-in check"
+   },
+   {
+    "from": "norms",
+    "to": "math",
+    "label": "conductors, zones, reliability classes"
+   },
+   {
+    "from": "norms",
+    "to": "foundation",
+    "label": "towers, foundations"
+   },
+   {
+    "from": "norms",
+    "to": "piles",
+    "label": "soil resistance"
+   },
+   {
+    "from": "ui",
+    "to": "math",
+    "label": "tension sections and spans"
+   },
+   {
+    "from": "math",
+    "to": "foundation",
+    "label": "conductor tension"
+   },
+   {
+    "from": "math",
+    "to": "export",
+    "label": "table and report"
+   },
+   {
+    "from": "plugin",
+    "to": "profile",
+    "label": "route from the drawing"
+   },
+   {
+    "from": "plugin",
+    "to": "drawings",
+    "label": "trench types"
+   },
+   {
+    "from": "profile",
+    "to": "ui",
+    "label": "spans between towers"
+   }
+  ],
+  "story": [
+   "plugin",
+   "profile",
+   "ui",
+   "math",
+   "export"
+  ],
+  "entry": "Entry: the route from an AutoCAD drawing",
+  "exit": "The engineer gets a sag table and a report in Excel",
+  "squares": [
+   {
+    "layer": "browser",
+    "name": "JavaScript",
+    "why": "calculator maths and UI without frameworks"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "C#, .NET 8",
+    "why": "the plugin for AutoCAD 2025"
+   },
+   {
+    "layer": "server",
+    "name": "Node.js, Express",
+    "why": "serves the page and only the allowed code files"
+   },
+   {
+    "layer": "data",
+    "name": "JSON reference tables",
+    "why": "codes and catalogues update without touching the logic"
+   },
+   {
+    "layer": "browser",
+    "name": "SheetJS",
+    "why": "exports the sag table to Excel"
+   },
+   {
+    "layer": "browser",
+    "name": "localStorage",
+    "why": "the user's settings and calculation history"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "AutoCAD .NET API",
+    "why": "reads routes and blocks, generates drawings, adds a ribbon tab"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "Windows Forms",
+    "why": "forms for trench and segment types"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "System.Text.Json, log4net",
+    "why": "trench type configuration and logs"
+   },
+   {
+    "layer": "browser",
+    "name": "critical span method, conductor change-of-state equation",
+    "why": "the classic sag and tension calculation"
+   },
+   {
+    "layer": "browser",
+    "name": "DBN V.2.1-10-2009",
+    "why": "eccentrically loaded foundations under equipment"
+   }
+  ],
+  "stone": "~15 engineers · ~10 designers · 1 click per route profile · ~12,400 lines of C#",
+  "faces": {
+   "AutoCAD": "workshop",
+   "server": "boathouse",
+   "data": "storehouse",
+   "browser": "longhouse"
+  }
+ },
+ "silica": {
+  "size": "village",
+  "layers": [
+   "hardware",
+   "core",
+   "app"
+  ],
+  "nodes": [
+   {
+    "id": "hw",
+    "label": "Hardware and system",
+    "tech": "WMI, registry, WinAPI",
+    "layer": "hardware",
+    "role": "Where all the information about the PC comes from"
+   },
+   {
+    "id": "smart",
+    "label": "SSD health, directly",
+    "tech": "DeviceIoControl, NVMe health log",
+    "layer": "core",
+    "role": "Reads drive health bypassing Windows"
+   },
+   {
+    "id": "sensors",
+    "label": "Sensor process",
+    "tech": "LibreHardwareMonitor, named pipes",
+    "layer": "core",
+    "role": "Live sensors; unloads itself after a minute idle"
+   },
+   {
+    "id": "info",
+    "label": "28 information pages",
+    "tech": "C#, .NET 9",
+    "layer": "core",
+    "role": "Providers of hardware and system information"
+   },
+   {
+    "id": "bench",
+    "label": "Benchmarks and OC test",
+    "tech": "tasks with known answers",
+    "layer": "core",
+    "role": "An unstable overclock shows up as an error, not a hang"
+   },
+   {
+    "id": "ui",
+    "label": "App window",
+    "tech": "WPF, custom controls",
+    "layer": "app",
+    "role": "Themes, charts, tray and an in-game overlay"
+   },
+   {
+    "id": "search",
+    "label": "Forgiving search",
+    "tech": "transliteration, layout, typos",
+    "layer": "app",
+    "role": "Finds a page, a sensor or a value in any language"
+   }
+  ],
+  "edges": [
+   {
+    "from": "hw",
+    "to": "smart",
+    "label": "NVMe health log, SMART"
+   },
+   {
+    "from": "hw",
+    "to": "sensors",
+    "label": "temperatures, clocks, fans"
+   },
+   {
+    "from": "hw",
+    "to": "info",
+    "label": "WMI, registry, WinAPI"
+   },
+   {
+    "from": "smart",
+    "to": "info",
+    "label": "drive health"
+   },
+   {
+    "from": "sensors",
+    "to": "ui",
+    "label": "live values over a pipe"
+   },
+   {
+    "from": "info",
+    "to": "ui",
+    "label": "28 pages"
+   },
+   {
+    "from": "bench",
+    "to": "ui",
+    "label": "scores and errors"
+   },
+   {
+    "from": "ui",
+    "to": "search",
+    "label": "pages, sensors, values"
+   }
+  ],
+  "story": [
+   "hw",
+   "info",
+   "ui"
+  ],
+  "entry": "Entry: the PC's hardware and system",
+  "exit": "The user sees hardware, sensors and test results in one window",
+  "squares": [
+   {
+    "layer": "core",
+    "name": "C#, .NET 9",
+    "why": "a self-contained build: no installed .NET needed"
+   },
+   {
+    "layer": "app",
+    "name": "WPF",
+    "why": "custom themes and controls without third-party UI libraries"
+   },
+   {
+    "layer": "core",
+    "name": "LibreHardwareMonitor",
+    "why": "sensors in a separate process, so the app doesn't hold extra memory"
+   },
+   {
+    "layer": "hardware",
+    "name": "WMI, DeviceIoControl",
+    "why": "SSD health read directly: for many NVMe drives Windows returns empty counters"
+   },
+   {
+    "layer": "app",
+    "name": "WiX",
+    "why": "an MSI installer in Ukrainian and English"
+   }
+  ],
+  "stone": "28 information pages · 3 releases · version 1.2.0",
+  "faces": {
+   "hardware": "mill",
+   "core": "workshop",
+   "app": "longhouse"
+  }
+ },
+ "ai-platform": {
+  "size": "town",
+  "layers": [
+   "interface",
+   "core",
+   "modules",
+   "AI",
+   "integrations"
+  ],
+  "nodes": [
+   {
+    "id": "chat",
+    "label": "Company AI chat",
+    "tech": "Open WebUI",
+    "layer": "interface"
+   },
+   {
+    "id": "pipe",
+    "label": "Chat extensions",
+    "tech": "Python Pipe and filters",
+    "layer": "interface"
+   },
+   {
+    "id": "core",
+    "label": "Modular core",
+    "tech": "Node.js, Express, contract validator",
+    "layer": "core"
+   },
+   {
+    "id": "docs",
+    "label": "API documentation",
+    "tech": "Swagger UI from module configs",
+    "layer": "core"
+   },
+   {
+    "id": "guard",
+    "label": "Protection",
+    "tech": "helmet, express-rate-limit",
+    "layer": "core"
+   },
+   {
+    "id": "storage",
+    "label": "Storage and files",
+    "tech": "better-sqlite3, multer, TTL cleanup",
+    "layer": "core"
+   },
+   {
+    "id": "brd",
+    "label": "Business requirements agent",
+    "tech": "questionnaire, model roles, DOCX templates",
+    "layer": "modules"
+   },
+   {
+    "id": "slides",
+    "label": "Presentation generation",
+    "tech": "orchestrator + parallel slide agents, pptxgenjs",
+    "layer": "modules"
+   },
+   {
+    "id": "translate",
+    "label": "File translation",
+    "tech": "machine translation service, content-addressed cache",
+    "layer": "modules"
+   },
+   {
+    "id": "norms",
+    "label": "Building standards check",
+    "tech": "Puppeteer, DOCX with markups",
+    "layer": "modules"
+   },
+   {
+    "id": "llm",
+    "label": "Language models",
+    "tech": "Claude Sonnet / Opus, Gemini, GPT",
+    "layer": "AI"
+   },
+   {
+    "id": "drive",
+    "label": "Company file storage",
+    "tech": "service account",
+    "layer": "integrations"
+   },
+   {
+    "id": "analytics",
+    "label": "AI analytics dashboard",
+    "tech": "internal service",
+    "layer": "integrations"
+   }
+  ],
+  "edges": [
+   {
+    "from": "chat",
+    "to": "pipe",
+    "label": "employee's message"
+   },
+   {
+    "from": "pipe",
+    "to": "core",
+    "label": "agent turn; status polling"
+   },
+   {
+    "from": "core",
+    "to": "docs",
+    "label": "generated from configs"
+   },
+   {
+    "from": "guard",
+    "to": "core",
+    "label": "every request"
+   },
+   {
+    "from": "core",
+    "to": "brd",
+    "label": "core context"
+   },
+   {
+    "from": "core",
+    "to": "slides",
+    "label": "core context"
+   },
+   {
+    "from": "core",
+    "to": "translate",
+    "label": "core context"
+   },
+   {
+    "from": "core",
+    "to": "norms",
+    "label": "core context"
+   },
+   {
+    "from": "brd",
+    "to": "llm",
+    "label": "parsing answers, the document, reading files"
+   },
+   {
+    "from": "slides",
+    "to": "llm",
+    "label": "slide structure and content"
+   },
+   {
+    "from": "brd",
+    "to": "drive",
+    "label": "the finished requirements document"
+   },
+   {
+    "from": "core",
+    "to": "storage",
+    "label": "module data"
+   },
+   {
+    "from": "core",
+    "to": "analytics",
+    "label": "module usage"
+   }
+  ],
+  "story": [
+   "chat",
+   "pipe",
+   "core",
+   "brd",
+   "drive"
+  ],
+  "entry": "Entry: an employee's message in the company chat",
+  "exit": "The employee gets a finished document, presentation or translation",
+  "squares": [
+   {
+    "layer": "core",
+    "name": "JavaScript (Node.js)",
+    "why": "the core and all server modules"
+   },
+   {
+    "layer": "interface",
+    "name": "Python",
+    "why": "Open WebUI extensions and the slide renderer"
+   },
+   {
+    "layer": "core",
+    "name": "Express",
+    "why": "each module's router plugs into the shared core"
+   },
+   {
+    "layer": "core",
+    "name": "Swagger UI",
+    "why": "docs are built from the configs and never lag behind the code"
+   },
+   {
+    "layer": "core",
+    "name": "helmet, express-rate-limit",
+    "why": "protection and request rate limiting"
+   },
+   {
+    "layer": "core",
+    "name": "better-sqlite3, multer",
+    "why": "module storage and file uploads"
+   },
+   {
+    "layer": "AI",
+    "name": "Claude Sonnet",
+    "why": "parses the employee's answers in the requirements agent"
+   },
+   {
+    "layer": "AI",
+    "name": "Claude Opus",
+    "why": "writes the process description and the requirements document"
+   },
+   {
+    "layer": "AI",
+    "name": "Gemini",
+    "why": "reads files and screenshots"
+   },
+   {
+    "layer": "AI",
+    "name": "GPT",
+    "why": "analyses the dialogue before generating a presentation"
+   },
+   {
+    "layer": "interface",
+    "name": "Open WebUI",
+    "why": "the company chat the agents are built into"
+   },
+   {
+    "layer": "modules",
+    "name": "docxtemplater, PizZip, mammoth, pdf-parse",
+    "why": "reading DOCX/PDF and assembling documents from company templates"
+   },
+   {
+    "layer": "modules",
+    "name": "pptxgenjs",
+    "why": "assembling PPTX presentations"
+   },
+   {
+    "layer": "modules",
+    "name": "Puppeteer",
+    "why": "following chains of superseded standards on a specialist website"
+   },
+   {
+    "layer": "core",
+    "name": "Docker, docker-compose",
+    "why": "deployment with hard resource limits"
+   }
+  ],
+  "stone": "~600 users · 14 months in production · 100% of the code · ~14,600 lines in the largest module",
+  "faces": {
+   "interface": "longhouse",
+   "core": "boathouse",
+   "modules": "workshop",
+   "AI": "hall",
+   "integrations": "storehouse"
+  }
+ },
+ "ai-racing": {
+  "size": "village",
+  "layers": [
+   "track",
+   "environment",
+   "training",
+   "display"
+  ],
+  "nodes": [
+   {
+    "id": "gen",
+    "label": "Track generator",
+    "tech": "Python, SciPy (Delaunay)",
+    "layer": "track",
+    "role": "Builds a closed track from a seed and discards bad ones"
+   },
+   {
+    "id": "rays",
+    "label": "Rays to the track edge",
+    "tech": "NumPy, one matrix pass",
+    "layer": "environment",
+    "role": "All rays hit all edges with no Python loops"
+   },
+   {
+    "id": "env",
+    "label": "Training environment",
+    "tech": "Gymnasium",
+    "layer": "environment",
+    "role": "18 observation numbers, 44 action combinations"
+   },
+   {
+    "id": "reward",
+    "label": "Reward",
+    "tech": "bonus scales with speed",
+    "layer": "environment",
+    "role": "Teaches braking before a sharp turn"
+   },
+   {
+    "id": "ppo",
+    "label": "PPO training",
+    "tech": "Stable-Baselines3, PyTorch",
+    "layer": "training",
+    "role": "Learns in a background thread on several track copies"
+   },
+   {
+    "id": "race",
+    "label": "8-car race",
+    "tech": "custom VecEnv, self-play",
+    "layer": "training",
+    "role": "Collisions and a rotating starting grid"
+   },
+   {
+    "id": "view",
+    "label": "Live training view",
+    "tech": "Arcade (OpenGL)",
+    "layer": "display",
+    "role": "Draws the bots every frame with interpolation"
+   }
+  ],
+  "edges": [
+   {
+    "from": "gen",
+    "to": "rays",
+    "label": "track edges"
+   },
+   {
+    "from": "rays",
+    "to": "env",
+    "label": "distances to the edge"
+   },
+   {
+    "from": "reward",
+    "to": "env",
+    "label": "bonus before a turn"
+   },
+   {
+    "from": "env",
+    "to": "ppo",
+    "label": "observations and reward"
+   },
+   {
+    "from": "gen",
+    "to": "ppo",
+    "label": "a new track, no restart"
+   },
+   {
+    "from": "ppo",
+    "to": "race",
+    "label": "same policy, 8 cars"
+   },
+   {
+    "from": "ppo",
+    "to": "view",
+    "label": "bot state snapshots"
+   },
+   {
+    "from": "race",
+    "to": "view",
+    "label": "a race with collisions"
+   }
+  ],
+  "story": [
+   "gen",
+   "rays",
+   "env",
+   "ppo",
+   "view"
+  ],
+  "entry": "Entry: a new track from a seed",
+  "exit": "Trained cars drive a track they've never seen, live on screen",
+  "squares": [
+   {
+    "layer": "environment",
+    "name": "Gymnasium",
+    "why": "the agent's environment: observations, actions, reward"
+   },
+   {
+    "layer": "training",
+    "name": "Stable-Baselines3 (PPO)",
+    "why": "the agent learns from reward alone, with no human laps"
+   },
+   {
+    "layer": "training",
+    "name": "PyTorch",
+    "why": "the neural network; two cores held back so rendering keeps CPU time"
+   },
+   {
+    "layer": "environment",
+    "name": "NumPy",
+    "why": "vectorised raycasting without Python loops"
+   },
+   {
+    "layer": "track",
+    "name": "SciPy",
+    "why": "Delaunay triangulation in the track generator"
+   },
+   {
+    "layer": "display",
+    "name": "Arcade",
+    "why": "live rendering of training on OpenGL"
+   }
+  ],
+  "stone": "~10M training steps for the best model · 8 cars in race mode",
+  "faces": {
+   "track": "smithy",
+   "environment": "workshop",
+   "training": "hall",
+   "display": "longhouse"
+  }
+ },
+ "research-assistant": {
+  "size": "village",
+  "layers": [
+   "question",
+   "search",
+   "hypotheses",
+   "answer"
+  ],
+  "nodes": [
+   {
+    "id": "router",
+    "label": "Question router",
+    "tech": "language model, complexity rating",
+    "layer": "question",
+    "role": "Simple questions get a fast answer, hard ones the full cycle"
+   },
+   {
+    "id": "search",
+    "label": "Parallel search",
+    "tech": "three AI search engines",
+    "layer": "search",
+    "role": "Merges sources into one pool without duplicates"
+   },
+   {
+    "id": "gen",
+    "label": "Hypothesis generation",
+    "tech": "language model",
+    "layer": "hypotheses",
+    "role": "Proposes hypotheses, including from first principles"
+   },
+   {
+    "id": "critique",
+    "label": "Hypothesis review",
+    "tech": "language model + chemistry check",
+    "layer": "hypotheses",
+    "role": "Scores every hypothesis"
+   },
+   {
+    "id": "chem",
+    "label": "Chemistry check",
+    "tech": "RDKit, public compound database",
+    "layer": "hypotheses",
+    "role": "Hard facts about a compound instead of “a model reviewing a model”"
+   },
+   {
+    "id": "tournament",
+    "label": "Hypothesis tournament",
+    "tech": "pairwise debates, Elo rating",
+    "layer": "hypotheses",
+    "role": "Pits hypotheses against each other and ranks them"
+   },
+   {
+    "id": "meta",
+    "label": "Meta-review",
+    "tech": "stops at saturation",
+    "layer": "hypotheses",
+    "role": "Decides whether another iteration is needed"
+   },
+   {
+    "id": "answer",
+    "label": "Live answer",
+    "tech": "Node.js, Express, WebSocket",
+    "layer": "answer",
+    "role": "Streams the answer in Ukrainian and shows every step"
+   }
+  ],
+  "edges": [
+   {
+    "from": "router",
+    "to": "search",
+    "label": "an English search query"
+   },
+   {
+    "from": "router",
+    "to": "answer",
+    "label": "simple question: answer now"
+   },
+   {
+    "from": "search",
+    "to": "gen",
+    "label": "shared source pool"
+   },
+   {
+    "from": "gen",
+    "to": "critique",
+    "label": "new hypotheses"
+   },
+   {
+    "from": "chem",
+    "to": "critique",
+    "label": "structure validity"
+   },
+   {
+    "from": "critique",
+    "to": "tournament",
+    "label": "scored hypotheses"
+   },
+   {
+    "from": "tournament",
+    "to": "meta",
+    "label": "Elo rating"
+   },
+   {
+    "from": "meta",
+    "to": "gen",
+    "label": "next iteration"
+   },
+   {
+    "from": "meta",
+    "to": "answer",
+    "label": "the best hypotheses"
+   }
+  ],
+  "story": [
+   "router",
+   "search",
+   "gen",
+   "critique",
+   "tournament",
+   "meta",
+   "answer"
+  ],
+  "entry": "Entry: an employee's hard question",
+  "exit": "The employee gets an answer in Ukrainian and sees every step of the research",
+  "squares": [
+   {
+    "layer": "answer",
+    "name": "Node.js, Express",
+    "why": "the server of the agent pipeline"
+   },
+   {
+    "layer": "answer",
+    "name": "WebSocket",
+    "why": "every step, model, token count and cost visible in real time"
+   },
+   {
+    "layer": "answer",
+    "name": "SQLite",
+    "why": "conversations and runs"
+   },
+   {
+    "layer": "hypotheses",
+    "name": "RDKit",
+    "why": "a chemistry library, not a model, checks a compound's validity and synthesisability"
+   },
+   {
+    "layer": "question",
+    "name": "LLM API",
+    "why": "models are matched to each stage's importance and can be switched from the UI"
+   }
+  ],
+  "stone": "~100 people in the company use the assistant",
+  "faces": {
+   "question": "workshop",
+   "search": "boathouse",
+   "hypotheses": "hall",
+   "answer": "longhouse"
+  }
+ },
+ "nfc-console": {
+  "size": "village",
+  "layers": [
+   "cartridge",
+   "reader",
+   "PC",
+   "games"
+  ],
+  "nodes": [
+   {
+    "id": "tag",
+    "label": "NFC cartridge",
+    "tech": "NTAG21x tag, NDEF",
+    "layer": "cartridge",
+    "role": "Holds the game's Steam ID"
+   },
+   {
+    "id": "pn532",
+    "label": "NFC driver",
+    "tech": "my own PN532 driver over SPI",
+    "layer": "reader",
+    "role": "Reads several tags and revives a chip that “goes blind”"
+   },
+   {
+    "id": "pico",
+    "label": "Pico reader",
+    "tech": "Raspberry Pi Pico, MicroPython",
+    "layer": "reader",
+    "role": "Polls tags and writes events to USB; a log on flash"
+   },
+   {
+    "id": "app",
+    "label": "Windows app",
+    "tech": "Python, pyserial, psutil",
+    "layer": "PC",
+    "role": "Finds the board and starts or closes the game"
+   },
+   {
+    "id": "picker",
+    "label": "Game picker",
+    "tech": "fuzzy search, keyboard layout",
+    "layer": "PC",
+    "role": "Blank cartridge: pick a game and write it"
+   },
+   {
+    "id": "tray",
+    "label": "Tray menu",
+    "tech": "pystray, tkinter",
+    "layer": "PC",
+    "role": "Writing, offline mode, shortcuts, log"
+   },
+   {
+    "id": "steamlib",
+    "label": "Steam library",
+    "tech": "profile configs, WinAPI",
+    "layer": "games",
+    "role": "Knows the installed games and closes them politely"
+   },
+   {
+    "id": "game",
+    "label": "Game launch",
+    "tech": "steam://rungameid",
+    "layer": "games",
+    "role": "The game starts as soon as the cartridge lands"
+   }
+  ],
+  "edges": [
+   {
+    "from": "tag",
+    "to": "pn532",
+    "label": "game ID as NDEF text"
+   },
+   {
+    "from": "pn532",
+    "to": "pico",
+    "label": "tags over SPI"
+   },
+   {
+    "from": "pico",
+    "to": "app",
+    "label": "IN / OUT over USB serial"
+   },
+   {
+    "from": "app",
+    "to": "game",
+    "label": "cartridge placed"
+   },
+   {
+    "from": "app",
+    "to": "steamlib",
+    "label": "cartridge removed"
+   },
+   {
+    "from": "steamlib",
+    "to": "game",
+    "label": "close and watch for 45 s"
+   },
+   {
+    "from": "tray",
+    "to": "picker",
+    "label": "write a cartridge"
+   },
+   {
+    "from": "picker",
+    "to": "app",
+    "label": "game queued for writing"
+   },
+   {
+    "from": "app",
+    "to": "pico",
+    "label": "WRITE to the cartridge"
+   }
+  ],
+  "story": [
+   "tag",
+   "pn532",
+   "pico",
+   "app",
+   "game"
+  ],
+  "entry": "Entry: a cartridge on the reader",
+  "exit": "The Steam game starts, and closes when the cartridge is removed",
+  "squares": [
+   {
+    "layer": "reader",
+    "name": "MicroPython",
+    "why": "my own reader firmware with a log on flash"
+   },
+   {
+    "layer": "reader",
+    "name": "Raspberry Pi Pico",
+    "why": "the reader board; the app finds it by USB VID"
+   },
+   {
+    "layer": "reader",
+    "name": "PN532",
+    "why": "the NFC module over SPI with my own driver"
+   },
+   {
+    "layer": "PC",
+    "name": "Python",
+    "why": "the PC app, built into a single exe"
+   },
+   {
+    "layer": "games",
+    "name": "WinAPI",
+    "why": "first a polite close of the game window, so it saves progress"
+   }
+  ],
+  "stone": "~5,250 lines of Python: Pico firmware and the PC app",
+  "faces": {
+   "cartridge": "storehouse",
+   "reader": "mill",
+   "PC": "workshop",
+   "games": "longhouse"
+  }
+ },
+ "leyfall": {
+  "size": "town",
+  "layers": [
+   "generation",
+   "server",
+   "client",
+   "infrastructure"
+  ],
+  "nodes": [
+   {
+    "id": "dsl",
+    "label": "Spell definitions",
+    "tech": "Python DSL, balance rules",
+    "layer": "generation"
+   },
+   {
+    "id": "gen",
+    "label": "Asset generators",
+    "tech": "Python 3.12, Pillow, numpy, scipy",
+    "layer": "generation"
+   },
+   {
+    "id": "check",
+    "label": "Integrity check",
+    "tech": "Python",
+    "layer": "generation"
+   },
+   {
+    "id": "data",
+    "label": "Generated data",
+    "tech": "4,265 JSON, 1,738 PNG, 647 OGG",
+    "layer": "generation"
+   },
+   {
+    "id": "server",
+    "label": "Server logic",
+    "tech": "Java 25, Fabric API, Mixin",
+    "layer": "server"
+   },
+   {
+    "id": "research",
+    "label": "Research and the puzzle",
+    "tech": "Java, board solver",
+    "layer": "server"
+   },
+   {
+    "id": "story",
+    "label": "Chronicle, settlement, world",
+    "tech": "Java: 113 quests, 16 crafts, bosses",
+    "layer": "server"
+   },
+   {
+    "id": "guards",
+    "label": "Protection against cheating clients",
+    "tech": "Java: dialogue, distance and rate checks",
+    "layer": "server"
+   },
+   {
+    "id": "client",
+    "label": "Client",
+    "tech": "Java: HUD, spell wheel, Codex, 3D visuals",
+    "layer": "client"
+   },
+   {
+    "id": "tests",
+    "label": "Tests",
+    "tech": "Fabric GameTest (server and client)",
+    "layer": "infrastructure"
+   },
+   {
+    "id": "ci",
+    "label": "CI",
+    "tech": "GitHub Actions, Gradle, Fabric Loom",
+    "layer": "infrastructure"
+   }
+  ],
+  "edges": [
+   {
+    "from": "dsl",
+    "to": "gen",
+    "label": "spells, mana, cooldowns"
+   },
+   {
+    "from": "gen",
+    "to": "data",
+    "label": "textures, sounds, texts, quests"
+   },
+   {
+    "from": "data",
+    "to": "check",
+    "label": "cross-check"
+   },
+   {
+    "from": "data",
+    "to": "server",
+    "label": "loaded at startup"
+   },
+   {
+    "from": "server",
+    "to": "research",
+    "label": ""
+   },
+   {
+    "from": "server",
+    "to": "story",
+    "label": ""
+   },
+   {
+    "from": "client",
+    "to": "guards",
+    "label": "player packets"
+   },
+   {
+    "from": "guards",
+    "to": "server",
+    "label": "validated actions only"
+   },
+   {
+    "from": "server",
+    "to": "client",
+    "label": "state, dialogues, effects"
+   },
+   {
+    "from": "tests",
+    "to": "server",
+    "label": "690 GameTests"
+   },
+   {
+    "from": "ci",
+    "to": "check",
+    "label": "on every push"
+   },
+   {
+    "from": "ci",
+    "to": "tests",
+    "label": "server tests"
+   }
+  ],
+  "story": [
+   "dsl",
+   "gen",
+   "data",
+   "server",
+   "client"
+  ],
+  "entry": "Entry: spell definitions in Python",
+  "exit": "The server sends the player state, dialogues and effects",
+  "squares": [
+   {
+    "layer": "server",
+    "name": "Java 25",
+    "why": "the mod code: server and client"
+   },
+   {
+    "layer": "generation",
+    "name": "Python 3.12",
+    "why": "asset generators, spell definitions, integrity check"
+   },
+   {
+    "layer": "server",
+    "name": "Minecraft 26.3, Fabric Loader and Fabric API",
+    "why": "the mod platform"
+   },
+   {
+    "layer": "server",
+    "name": "Mixin, MixinExtras",
+    "why": "targeted changes to game behaviour"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "Fabric Loom, Gradle",
+    "why": "builds with official names, no remapping"
+   },
+   {
+    "layer": "generation",
+    "name": "Pillow, numpy, scipy",
+    "why": "pixel art, 3D models, sound and music synthesised by code"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "Fabric GameTest",
+    "why": "server tests in CI and client tests with screenshots"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "balance benchmark",
+    "why": "a script that checks the magic balance"
+   },
+   {
+    "layer": "infrastructure",
+    "name": "GitHub Actions",
+    "why": "compilation, asset checks and server tests on every push"
+   }
+  ],
+  "stone": "112 spells · 690 tests · 617 commits · 2,385 assets generated by code · 7,126 translation keys",
+  "faces": {
+   "generation": "smithy",
+   "server": "hall",
+   "client": "longhouse",
+   "infrastructure": "tower"
+  }
+ },
+ "calc-generator": {
+  "size": "village",
+  "layers": [
+   "interface",
+   "calculations",
+   "document"
+  ],
+  "nodes": [
+   {
+    "id": "sso",
+    "label": "Company sign-in",
+    "tech": "SSO via the AI tools portal",
+    "layer": "interface",
+    "role": "Lets in employees only"
+   },
+   {
+    "id": "ui",
+    "label": "Volume form",
+    "tech": "HTML, CSS, JavaScript",
+    "layer": "interface",
+    "role": "Voltage classes, sections and equipment type from the catalogue"
+   },
+   {
+    "id": "server",
+    "label": "Generation service",
+    "tech": "Python, Flask, gunicorn",
+    "layer": "calculations",
+    "role": "Background generation; the UI polls its status"
+   },
+   {
+    "id": "sheet",
+    "label": "Formula spreadsheet",
+    "tech": "shared online spreadsheet",
+    "layer": "calculations",
+    "role": "Engineers edit the formulas and the catalogue themselves"
+   },
+   {
+    "id": "copy",
+    "label": "Temporary sheet copy",
+    "tech": "one per generation",
+    "layer": "calculations",
+    "role": "Parallel generations don't interfere"
+   },
+   {
+    "id": "check",
+    "label": "Engineering checks",
+    "tech": "conditional formatting rules",
+    "layer": "calculations",
+    "role": "Blocks equipment that fails on current or voltage"
+   },
+   {
+    "id": "word",
+    "label": "Word volume assembly",
+    "tech": "python-docx, docxcompose, lxml",
+    "layer": "document",
+    "role": "Templates, numbering, bookmarks, table of contents"
+   },
+   {
+    "id": "admin",
+    "label": "Section templates",
+    "tech": "checked replacement, 7-day backlog",
+    "layer": "document",
+    "role": "An admin updates templates without a developer"
+   }
+  ],
+  "edges": [
+   {
+    "from": "sso",
+    "to": "ui",
+    "label": "sign-in check"
+   },
+   {
+    "from": "ui",
+    "to": "server",
+    "label": "voltage classes and sections"
+   },
+   {
+    "from": "server",
+    "to": "copy",
+    "label": "entered values"
+   },
+   {
+    "from": "sheet",
+    "to": "copy",
+    "label": "formulas and catalogue"
+   },
+   {
+    "from": "copy",
+    "to": "check",
+    "label": "computed results"
+   },
+   {
+    "from": "check",
+    "to": "ui",
+    "label": "list of errors"
+   },
+   {
+    "from": "check",
+    "to": "word",
+    "label": "verified values only"
+   },
+   {
+    "from": "admin",
+    "to": "word",
+    "label": "templates and master document"
+   }
+  ],
+  "story": [
+   "ui",
+   "server",
+   "copy",
+   "check",
+   "word"
+  ],
+  "entry": "Entry: the substation's voltage classes and equipment",
+  "exit": "The engineer gets a finished calculation volume in Word, to the standards",
+  "squares": [
+   {
+    "layer": "calculations",
+    "name": "Flask, gunicorn",
+    "why": "a web service with background volume generation"
+   },
+   {
+    "layer": "calculations",
+    "name": "Online spreadsheet",
+    "why": "the formulas stay in a spreadsheet the engineers edit themselves"
+   },
+   {
+    "layer": "document",
+    "name": "python-docx, docxcompose, lxml",
+    "why": "field replacement that keeps formatting, and stitching the volume together"
+   },
+   {
+    "layer": "document",
+    "name": "openpyxl",
+    "why": "working with Excel files"
+   },
+   {
+    "layer": "calculations",
+    "name": "Docker",
+    "why": "service deployment"
+   }
+  ],
+  "stone": "4 h → 2 min per calculation volume · volumes generated daily",
+  "faces": {
+   "interface": "longhouse",
+   "calculations": "workshop",
+   "document": "smithy"
+  }
+ },
+ "quickstack": {
+  "size": "village",
+  "layers": [
+   "player",
+   "loaders",
+   "server",
+   "chests"
+  ],
+  "nodes": [
+   {
+    "id": "key",
+    "label": "Stack key",
+    "tech": "game client",
+    "layer": "player",
+    "role": "The player presses it and loot goes to nearby chests"
+   },
+   {
+    "id": "anim",
+    "label": "Flying items",
+    "tech": "client animation, vanilla renderer",
+    "layer": "player",
+    "role": "Shows where every item went"
+   },
+   {
+    "id": "adapters",
+    "label": "Loader adapters",
+    "tech": "Fabric API, NeoForge",
+    "layer": "loaders",
+    "role": "Events, networking and saving for the shared logic"
+   },
+   {
+    "id": "scanner",
+    "label": "Chest search",
+    "tech": "block entities of loaded chunks",
+    "layer": "server",
+    "role": "No block scanning: milliseconds even at radius 16"
+   },
+   {
+    "id": "planner",
+    "label": "Stacking plan",
+    "tech": "simulated inserts on chest copies",
+    "layer": "server",
+    "role": "Nothing flies into a full chest"
+   },
+   {
+    "id": "queue",
+    "label": "Per-tick queue",
+    "tech": "insert budget per tick",
+    "layer": "server",
+    "role": "Removes lag spikes even with hundreds of stacks"
+   },
+   {
+    "id": "craft",
+    "label": "Crafting from nearby chests",
+    "tech": "Mixin",
+    "layer": "server",
+    "role": "Takes ingredients from chests and returns the rest"
+   },
+   {
+    "id": "chests",
+    "label": "Nearby chests",
+    "tech": "world containers",
+    "layer": "chests",
+    "role": "Where the items land"
+   }
+  ],
+  "edges": [
+   {
+    "from": "key",
+    "to": "adapters",
+    "label": "key press"
+   },
+   {
+    "from": "adapters",
+    "to": "scanner",
+    "label": "server-side event"
+   },
+   {
+    "from": "scanner",
+    "to": "planner",
+    "label": "chests found"
+   },
+   {
+    "from": "planner",
+    "to": "queue",
+    "label": "items from the inventory"
+   },
+   {
+    "from": "queue",
+    "to": "chests",
+    "label": "a few items per tick"
+   },
+   {
+    "from": "queue",
+    "to": "anim",
+    "label": "what flies where"
+   },
+   {
+    "from": "craft",
+    "to": "chests",
+    "label": "borrowed ingredients"
+   }
+  ],
+  "story": [
+   "key",
+   "adapters",
+   "scanner",
+   "planner",
+   "queue",
+   "chests"
+  ],
+  "entry": "Entry: the player presses the key",
+  "exit": "The loot sits in nearby chests and leftovers go back to the player",
+  "squares": [
+   {
+    "layer": "server",
+    "name": "Java",
+    "why": "all logic in shared code, thin adapters"
+   },
+   {
+    "layer": "loaders",
+    "name": "Fabric, NeoForge",
+    "why": "one mod for two loaders"
+   },
+   {
+    "layer": "server",
+    "name": "Mixin",
+    "why": "crafting from ingredients in nearby chests through the game's recipes"
+   },
+   {
+    "layer": "player",
+    "name": "GameTest",
+    "why": "45 scenarios click through the real client; a stress test with 2,352 chests"
+   }
+  ],
+  "stone": "10 releases for Minecraft 1.21 to 26.3 · translated into 26 languages",
+  "faces": {
+   "player": "longhouse",
+   "loaders": "workshop",
+   "server": "hall",
+   "chests": "storehouse"
+  }
+ },
+ "price-search": {
+  "size": "village",
+  "layers": [
+   "request",
+   "search",
+   "parsing",
+   "report"
+  ],
+  "nodes": [
+   {
+    "id": "chat",
+    "label": "Company AI chat",
+    "tech": "Pipe extension",
+    "layer": "request",
+    "role": "Requests straight from the chat; results go to the knowledge base"
+   },
+   {
+    "id": "api",
+    "label": "Request intake",
+    "tech": "FastAPI, SQLite",
+    "layer": "request",
+    "role": "A name, a list or an Excel file; jobs and batches in the database"
+   },
+   {
+    "id": "queries",
+    "label": "Query variants",
+    "tech": "language model",
+    "layer": "request",
+    "role": "Several search phrasings for each item"
+   },
+   {
+    "id": "shops",
+    "label": "Shop crawl",
+    "tech": "curl_cffi, BeautifulSoup, lxml",
+    "layer": "search",
+    "role": "Direct search in ~10 well-known shops"
+   },
+   {
+    "id": "aisearch",
+    "label": "AI search engines",
+    "tech": "three AI search engines",
+    "layer": "search",
+    "role": "Find product pages across the whole web"
+   },
+   {
+    "id": "fetch",
+    "label": "Page fetching",
+    "tech": "browser impersonation; JS rendering",
+    "layer": "parsing",
+    "role": "Name, price and availability from every page"
+   },
+   {
+    "id": "classify",
+    "label": "False-match filter",
+    "tech": "language model",
+    "layer": "parsing",
+    "role": "Exact, partial or wrong; retries if no exact match"
+   },
+   {
+    "id": "excel",
+    "label": "Excel report",
+    "tech": "openpyxl",
+    "layer": "report",
+    "role": "Prices for each item from lowest"
+   }
+  ],
+  "edges": [
+   {
+    "from": "chat",
+    "to": "api",
+    "label": "a request from the chat"
+   },
+   {
+    "from": "api",
+    "to": "queries",
+    "label": "items"
+   },
+   {
+    "from": "queries",
+    "to": "shops",
+    "label": "search queries"
+   },
+   {
+    "from": "queries",
+    "to": "aisearch",
+    "label": "search queries"
+   },
+   {
+    "from": "shops",
+    "to": "fetch",
+    "label": "product pages"
+   },
+   {
+    "from": "aisearch",
+    "to": "fetch",
+    "label": "page addresses"
+   },
+   {
+    "from": "fetch",
+    "to": "classify",
+    "label": "name, price, availability"
+   },
+   {
+    "from": "classify",
+    "to": "queries",
+    "label": "retry if no exact match"
+   },
+   {
+    "from": "classify",
+    "to": "excel",
+    "label": "sorted matches"
+   }
+  ],
+  "story": [
+   "api",
+   "queries",
+   "shops",
+   "fetch",
+   "classify",
+   "excel"
+  ],
+  "entry": "Entry: a product list from a buyer",
+  "exit": "The buyer gets one spreadsheet with prices from lowest",
+  "squares": [
+   {
+    "layer": "request",
+    "name": "FastAPI",
+    "why": "synchronous and asynchronous API with a key for integrations"
+   },
+   {
+    "layer": "request",
+    "name": "SQLite",
+    "why": "jobs and request batches"
+   },
+   {
+    "layer": "parsing",
+    "name": "curl_cffi",
+    "why": "a cheap request impersonating a browser first, JS rendering only when needed"
+   },
+   {
+    "layer": "search",
+    "name": "BeautifulSoup, lxml",
+    "why": "name, price and availability from shop pages"
+   },
+   {
+    "layer": "report",
+    "name": "openpyxl",
+    "why": "a multi-sheet report: prices, links, source statistics"
+   },
+   {
+    "layer": "report",
+    "name": "Docker",
+    "why": "service deployment"
+   }
+  ],
+  "stone": "300 items in the largest request · a 10–30 page report",
+  "faces": {
+   "request": "longhouse",
+   "search": "market",
+   "parsing": "workshop",
+   "report": "smithy"
+  }
+ },
+ "erp-agents": {
+  "size": "village",
+  "layers": [
+   "ERP",
+   "agents",
+   "models and data",
+   "analytics"
+  ],
+  "nodes": [
+   {
+    "id": "erp",
+    "label": "Company ERP",
+    "tech": "agent service routes",
+    "layer": "ERP",
+    "role": "Where documents come from and answers go back to"
+   },
+   {
+    "id": "server",
+    "label": "Agent server",
+    "tech": "TypeScript, Mastra, Hono",
+    "layer": "agents",
+    "role": "Each agent is a module with Zod schemas and its own route"
+   },
+   {
+    "id": "hr",
+    "label": "Personnel file index",
+    "tech": "vision model + code",
+    "layer": "agents",
+    "role": "The model reads the scans; code handles order and numbering"
+   },
+   {
+    "id": "candidate",
+    "label": "Candidate check",
+    "tech": "14 registers, no language model",
+    "layer": "agents",
+    "role": "Looks the candidate up in open government registers"
+   },
+   {
+    "id": "invoices",
+    "label": "Tax invoices v2",
+    "tech": "shadow mode next to v1",
+    "layer": "agents",
+    "role": "The new version runs in the background; differences are logged"
+   },
+   {
+    "id": "llm",
+    "label": "Language models",
+    "tech": "via the company proxy",
+    "layer": "models and data",
+    "role": "The model is changed in config"
+   },
+   {
+    "id": "registries",
+    "label": "Register indexes",
+    "tech": "SQLite, ~8 GB of open data",
+    "layer": "models and data",
+    "role": "Compact local indexes outside git"
+   },
+   {
+    "id": "analytics",
+    "label": "AI analytics",
+    "tech": "internal service",
+    "layer": "analytics",
+    "role": "Agent results and usage statistics"
+   }
+  ],
+  "edges": [
+   {
+    "from": "erp",
+    "to": "server",
+    "label": "documents and requests"
+   },
+   {
+    "from": "server",
+    "to": "hr",
+    "label": "a batch of scans"
+   },
+   {
+    "from": "server",
+    "to": "candidate",
+    "label": "candidate data"
+   },
+   {
+    "from": "server",
+    "to": "invoices",
+    "label": "tax invoices"
+   },
+   {
+    "from": "hr",
+    "to": "llm",
+    "label": "each scan separately"
+   },
+   {
+    "from": "invoices",
+    "to": "llm",
+    "label": "v1 and v2 analysis"
+   },
+   {
+    "from": "candidate",
+    "to": "registries",
+    "label": "hashes of normalised names"
+   },
+   {
+    "from": "server",
+    "to": "analytics",
+    "label": "results and usage"
+   }
+  ],
+  "story": [
+   "erp",
+   "server",
+   "hr",
+   "llm"
+  ],
+  "entry": "Entry: documents and requests from the company ERP",
+  "exit": "Analysts, accountants and HR get the check and the report right in the ERP",
+  "squares": [
+   {
+    "layer": "agents",
+    "name": "TypeScript, Mastra",
+    "why": "agents and step workflows: validation → recognition → analysis → report"
+   },
+   {
+    "layer": "agents",
+    "name": "Hono",
+    "why": "an HTTP route for each agent"
+   },
+   {
+    "layer": "agents",
+    "name": "Zod",
+    "why": "input and output schemas for every agent"
+   },
+   {
+    "layer": "models and data",
+    "name": "SQLite",
+    "why": "local indexes of ~8 GB of open registers"
+   },
+   {
+    "layer": "agents",
+    "name": "Docker",
+    "why": "running the service"
+   }
+  ],
+  "stone": "14 open government registers in the candidate check",
+  "faces": {
+   "ERP": "storehouse",
+   "agents": "workshop",
+   "models and data": "hall",
+   "analytics": "tower"
+  }
+ },
+ "alexa": {
+  "size": "village",
+  "layers": [
+   "voice",
+   "model",
+   "skills",
+   "reply"
+  ],
+  "nodes": [
+   {
+    "id": "wake",
+    "label": "Wake word",
+    "tech": "Porcupine, offline",
+    "layer": "voice",
+    "role": "Sends nothing until it's addressed"
+   },
+   {
+    "id": "rec",
+    "label": "Phrase recording",
+    "tech": "PyAudio, records until silence",
+    "layer": "voice",
+    "role": "Records the command after the wake word"
+   },
+   {
+    "id": "model",
+    "label": "Language model",
+    "tech": "Gemini, function calling",
+    "layer": "model",
+    "role": "Understands the phrase straight from audio and picks a skill"
+   },
+   {
+    "id": "manager",
+    "label": "Plugin manager",
+    "tech": "installs pip dependencies itself",
+    "layer": "skills",
+    "role": "Finds and runs the right plugin"
+   },
+   {
+    "id": "plugins",
+    "label": "16 skill plugins",
+    "tech": "Python, a plugin is one file",
+    "layer": "skills",
+    "role": "Volume, windows, music, calendar, dictation, power cuts"
+   },
+   {
+    "id": "tts",
+    "label": "Speech output",
+    "tech": "edge-tts",
+    "layer": "reply",
+    "role": "Starts talking while the model is still finishing"
+   }
+  ],
+  "edges": [
+   {
+    "from": "wake",
+    "to": "rec",
+    "label": "wake word heard"
+   },
+   {
+    "from": "rec",
+    "to": "model",
+    "label": "audio, directly"
+   },
+   {
+    "from": "model",
+    "to": "manager",
+    "label": "function calls"
+   },
+   {
+    "from": "manager",
+    "to": "plugins",
+    "label": "runs the skill"
+   },
+   {
+    "from": "model",
+    "to": "tts",
+    "label": "reply text, ahead of time"
+   }
+  ],
+  "story": [
+   "wake",
+   "rec",
+   "model",
+   "manager",
+   "plugins"
+  ],
+  "entry": "Entry: a wake word heard offline",
+  "exit": "The computer runs the command and the assistant answers aloud in Ukrainian",
+  "squares": [
+   {
+    "layer": "voice",
+    "name": "Porcupine",
+    "why": "the wake word is detected offline, no audio sent"
+   },
+   {
+    "layer": "model",
+    "name": "Gemini",
+    "why": "one pass “audio → action”: understands the phrase and picks a skill"
+   },
+   {
+    "layer": "reply",
+    "name": "edge-tts",
+    "why": "speech synthesis for the reply"
+   },
+   {
+    "layer": "skills",
+    "name": "Python",
+    "why": "a new skill is one file in the plugins folder"
+   },
+   {
+    "layer": "reply",
+    "name": "PyQt6",
+    "why": "the settings window"
+   }
+  ],
+  "stone": "16 skill plugins the model chooses between",
+  "faces": {
+   "voice": "mill",
+   "model": "hall",
+   "skills": "workshop",
+   "reply": "longhouse"
+  }
+ },
+ "company-bot": {
+  "size": "hamlet",
+  "layers": [
+   "bot",
+   "AI",
+   "data"
+  ],
+  "nodes": [
+   {
+    "id": "bot",
+    "label": "Main bot",
+    "tech": "Node.js",
+    "layer": "bot",
+    "role": "Account, requests, news, polls and an AI assistant"
+   },
+   {
+    "id": "worker",
+    "label": "Worker",
+    "tech": "scheduled jobs",
+    "layer": "bot",
+    "role": "Broadcasts and ERP sync"
+   },
+   {
+    "id": "ai",
+    "label": "AI assistant",
+    "tech": "several LLM providers, ffmpeg",
+    "layer": "AI",
+    "role": "Understands voice and video, translates, replies"
+   },
+   {
+    "id": "erp",
+    "label": "Company ERP",
+    "tech": "employee data",
+    "layer": "data",
+    "role": "Where employee data comes from"
+   },
+   {
+    "id": "db",
+    "label": "Bot data",
+    "tech": "MongoDB, Redis",
+    "layer": "data",
+    "role": "60+ data models, cache and sessions"
+   }
+  ],
+  "edges": [
+   {
+    "from": "bot",
+    "to": "ai",
+    "label": "voice, video, documents"
+   },
+   {
+    "from": "bot",
+    "to": "db",
+    "label": "usage events"
+   },
+   {
+    "from": "erp",
+    "to": "worker",
+    "label": "employee data"
+   },
+   {
+    "from": "worker",
+    "to": "db",
+    "label": "synced data"
+   }
+  ],
+  "story": [
+   "bot",
+   "ai"
+  ],
+  "entry": "Entry: an employee's message in the messenger",
+  "exit": "The employee gets an answer, a translation or a voice message breakdown",
+  "squares": [
+   {
+    "layer": "bot",
+    "name": "Node.js",
+    "why": "three processes: the bot, a worker and a separate client for group chats"
+   },
+   {
+    "layer": "data",
+    "name": "MongoDB",
+    "why": "60+ data models"
+   },
+   {
+    "layer": "data",
+    "name": "Redis",
+    "why": "cache and sessions"
+   },
+   {
+    "layer": "AI",
+    "name": "ffmpeg",
+    "why": "audio from video is cut into chunks before recognition"
+   },
+   {
+    "layer": "AI",
+    "name": "LLM API",
+    "why": "requests are routed between several providers"
+   }
+  ],
+  "stone": "1 developer on the bot for the whole company",
+  "faces": {
+   "bot": "longhouse",
+   "AI": "hall",
+   "data": "storehouse"
+  }
+ },
+ "meeting-notes": {
+  "size": "hamlet",
+  "layers": [
+   "calendars",
+   "service",
+   "meeting",
+   "summary"
+  ],
+  "nodes": [
+   {
+    "id": "calendars",
+    "label": "Employee calendars",
+    "tech": "company calendars",
+    "layer": "calendars",
+    "role": "Meetings 7 days ahead"
+   },
+   {
+    "id": "scheduler",
+    "label": "Bot scheduler",
+    "tech": "Python, FastAPI, APScheduler",
+    "layer": "service",
+    "role": "Every 5 minutes schedules a bot for each meeting"
+   },
+   {
+    "id": "dedup",
+    "label": "Deduplication",
+    "tech": "UNIQUE: start time + link",
+    "layer": "service",
+    "role": "Keeps several bots out of the same meeting"
+   },
+   {
+    "id": "notetaker",
+    "label": "Note-taker bot",
+    "tech": "recording and transcription service",
+    "layer": "meeting",
+    "role": "Records the call and prepares a transcript"
+   },
+   {
+    "id": "summary",
+    "label": "Meeting summary",
+    "tech": "language model, map-reduce",
+    "layer": "summary",
+    "role": "Decisions and tasks in a document for participants"
+   }
+  ],
+  "edges": [
+   {
+    "from": "calendars",
+    "to": "scheduler",
+    "label": "events with a call link"
+   },
+   {
+    "from": "scheduler",
+    "to": "dedup",
+    "label": "unique meetings"
+   },
+   {
+    "from": "dedup",
+    "to": "notetaker",
+    "label": "one bot per meeting"
+   },
+   {
+    "from": "notetaker",
+    "to": "summary",
+    "label": "transcript ready"
+   }
+  ],
+  "story": [
+   "calendars",
+   "scheduler",
+   "dedup",
+   "notetaker",
+   "summary"
+  ],
+  "entry": "Entry: meetings from calendars",
+  "exit": "Participants get a summary, tasks and a transcript",
+  "squares": [
+   {
+    "layer": "service",
+    "name": "FastAPI",
+    "why": "webhooks with signature checks and service endpoints"
+   },
+   {
+    "layer": "service",
+    "name": "SQLModel, Alembic",
+    "why": "meeting state and idempotent webhook handling"
+   },
+   {
+    "layer": "service",
+    "name": "APScheduler",
+    "why": "polling calendars every 5 minutes and a nightly pass"
+   },
+   {
+    "layer": "service",
+    "name": "pytest",
+    "why": "tests, including an architectural one: credentials only in the auth module"
+   }
+  ],
+  "stone": "105 tests on ~4,900 lines of Python",
+  "faces": {
+   "calendars": "storehouse",
+   "service": "workshop",
+   "meeting": "hall",
+   "summary": "smithy"
+  }
+ },
+ "ai-tamagotchi": {
+  "size": "hamlet",
+  "layers": [
+   "child",
+   "browser",
+   "model"
+  ],
+  "nodes": [
+   {
+    "id": "voice",
+    "label": "Child's voice",
+    "tech": "Web Speech API",
+    "layer": "child",
+    "role": "Recognises and speaks Ukrainian"
+   },
+   {
+    "id": "filter",
+    "label": "Safety filter",
+    "tech": "pre-written answers",
+    "layer": "browser",
+    "role": "Dangerous topics are caught before the model"
+   },
+   {
+    "id": "brain",
+    "label": "The pet's “brain”",
+    "tech": "JavaScript: personality, memory",
+    "layer": "browser",
+    "role": "A prompt per personality, memory of the child, needs"
+   },
+   {
+    "id": "llm",
+    "label": "Local language model",
+    "tech": "WebLLM on WebGPU in a Web Worker",
+    "layer": "model",
+    "role": "Runs on the GPU, no cloud, no fees"
+   },
+   {
+    "id": "pet",
+    "label": "The pet",
+    "tech": "look generator, 17 emotions",
+    "layer": "child",
+    "role": "Answers, shows an emotion and a move"
+   }
+  ],
+  "edges": [
+   {
+    "from": "voice",
+    "to": "filter",
+    "label": "the child's phrase"
+   },
+   {
+    "from": "filter",
+    "to": "brain",
+    "label": "safe questions"
+   },
+   {
+    "from": "brain",
+    "to": "llm",
+    "label": "prompt and memory"
+   },
+   {
+    "from": "llm",
+    "to": "pet",
+    "label": "reply, emotion and move"
+   }
+  ],
+  "story": [
+   "voice",
+   "filter",
+   "brain",
+   "llm",
+   "pet"
+  ],
+  "entry": "Entry: a child speaks",
+  "exit": "The pet answers in Ukrainian and shows an emotion",
+  "squares": [
+   {
+    "layer": "model",
+    "name": "WebLLM, WebGPU",
+    "why": "a language model locally in the browser: free and with no cloud"
+   },
+   {
+    "layer": "model",
+    "name": "Web Worker",
+    "why": "the UI doesn't freeze while the model thinks"
+   },
+   {
+    "layer": "child",
+    "name": "Web Speech API",
+    "why": "talking by voice in Ukrainian"
+   },
+   {
+    "layer": "browser",
+    "name": "Node.js",
+    "why": "a static server and browser log collection for benchmarks"
+   }
+  ],
+  "stone": "22 local models compared on children's questions",
+  "faces": {
+   "child": "longhouse",
+   "browser": "workshop",
+   "model": "hall"
+  }
+ },
+ "youth-hackathon": {
+  "size": "hamlet",
+  "layers": [
+   "site",
+   "tasks",
+   "student's browser"
+  ],
+  "nodes": [
+   {
+    "id": "nav",
+    "label": "Shared navigation",
+    "tech": "Web Components",
+    "layer": "site",
+    "role": "Task authors edit only their own file"
+   },
+   {
+    "id": "pages",
+    "label": "Site pages",
+    "tech": "HTML, CSS, JavaScript",
+    "layer": "site",
+    "role": "Guide, demos and tasks: one task, one file"
+   },
+   {
+    "id": "version",
+    "label": "Version updates",
+    "tech": "version.json and ?v=",
+    "layer": "site",
+    "role": "A stale page reloads itself once"
+   },
+   {
+    "id": "creature",
+    "label": "The creature task",
+    "tech": "creature engine from “genes”",
+    "layer": "tasks",
+    "role": "Students give the creature a “brain” from their key and prompt"
+   },
+   {
+    "id": "key",
+    "label": "Student's key",
+    "tech": "localStorage, LLM API",
+    "layer": "student's browser",
+    "role": "The key stays only in the student's browser"
+   }
+  ],
+  "edges": [
+   {
+    "from": "nav",
+    "to": "pages",
+    "label": "navigation and footer"
+   },
+   {
+    "from": "version",
+    "to": "pages",
+    "label": "a new site version"
+   },
+   {
+    "from": "pages",
+    "to": "creature",
+    "label": "the first task"
+   },
+   {
+    "from": "creature",
+    "to": "key",
+    "label": "calls with the student's key"
+   }
+  ],
+  "story": [
+   "pages",
+   "creature",
+   "key"
+  ],
+  "entry": "Entry: a student opens the hackathon site",
+  "exit": "The student builds a project with AI for free, with no backend",
+  "squares": [
+   {
+    "layer": "site",
+    "name": "HTML, CSS",
+    "why": "a custom design system so other authors can make pages in the same style"
+   },
+   {
+    "layer": "site",
+    "name": "Web Components",
+    "why": "navigation and footer embedded in every page"
+   },
+   {
+    "layer": "tasks",
+    "name": "JavaScript",
+    "why": "no build step; task state syncs between tabs"
+   },
+   {
+    "layer": "student's browser",
+    "name": "LLM API",
+    "why": "requests straight from the student's browser, no server"
+   }
+  ],
+  "stone": "17 of 19 site commits are mine",
+  "faces": {
+   "site": "longhouse",
+   "tasks": "workshop",
+   "student's browser": "storehouse"
+  }
+ },
+ "ai-analytics": {
+  "size": "hamlet",
+  "layers": [
+   "sources",
+   "dashboard",
+   "process graph"
+  ],
+  "nodes": [
+   {
+    "id": "sources",
+    "label": "Event sources",
+    "tech": "bot, company AI chat, services",
+    "layer": "sources",
+    "role": "Send LLM request events: tokens and cost"
+   },
+   {
+    "id": "erp",
+    "label": "Company ERP",
+    "tech": "business process data",
+    "layer": "sources",
+    "role": "Data for the process graph"
+   },
+   {
+    "id": "store",
+    "label": "Event store",
+    "tech": "Next.js API, Drizzle, PostgreSQL",
+    "layer": "dashboard",
+    "role": "Events moved from SQLite to PostgreSQL"
+   },
+   {
+    "id": "screens",
+    "label": "Dashboard screens",
+    "tech": "React, Tailwind, charts",
+    "layer": "dashboard",
+    "role": "Usage and cost by person, department and model"
+   },
+   {
+    "id": "graph",
+    "label": "Process graph",
+    "tech": "Cytoscape, ERP snapshots",
+    "layer": "process graph",
+    "role": "Versioned snapshots, atomic publishing; in development"
+   }
+  ],
+  "edges": [
+   {
+    "from": "sources",
+    "to": "store",
+    "label": "LLM request events"
+   },
+   {
+    "from": "store",
+    "to": "screens",
+    "label": "aggregates by period"
+   },
+   {
+    "from": "erp",
+    "to": "graph",
+    "label": "versioned snapshots"
+   },
+   {
+    "from": "graph",
+    "to": "erp",
+    "label": "write queue with retries"
+   }
+  ],
+  "story": [
+   "sources",
+   "store",
+   "screens"
+  ],
+  "entry": "Entry: AI request events from every channel",
+  "exit": "The company sees AI usage and cost by person, department and model",
+  "squares": [
+   {
+    "layer": "dashboard",
+    "name": "Next.js",
+    "why": "the event API and the dashboard pages in one app"
+   },
+   {
+    "layer": "dashboard",
+    "name": "PostgreSQL, Drizzle",
+    "why": "analytics data after the move from SQLite with a dedicated script"
+   },
+   {
+    "layer": "process graph",
+    "name": "Cytoscape",
+    "why": "a business process graph from ERP data"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "sources": "boathouse",
+   "dashboard": "tower",
+   "process graph": "workshop"
+  }
+ },
+ "english-tutor": {
+  "size": "hamlet",
+  "layers": [
+   "learner",
+   "server",
+   "voice models"
+  ],
+  "nodes": [
+   {
+    "id": "sso",
+    "label": "Company sign-in",
+    "tech": "SSO via the AI tools portal",
+    "layer": "learner",
+    "role": "Lets in employees only"
+   },
+   {
+    "id": "browser",
+    "label": "Voice in the browser",
+    "tech": "Web Audio API, PCM 16/24 kHz",
+    "layer": "learner",
+    "role": "Microphone, resampling and a smooth player"
+   },
+   {
+    "id": "server",
+    "label": "Session server",
+    "tech": "Node.js, Express",
+    "layer": "server",
+    "role": "Issues temporary session keys"
+   },
+   {
+    "id": "proxy",
+    "label": "WebSocket proxy",
+    "tech": "ws",
+    "layer": "server",
+    "role": "The provider's key never reaches the browser"
+   },
+   {
+    "id": "models",
+    "label": "Three voice models",
+    "tech": "WebRTC, WebSocket",
+    "layer": "voice models",
+    "role": "Speak English, explain in Ukrainian"
+   }
+  ],
+  "edges": [
+   {
+    "from": "sso",
+    "to": "browser",
+    "label": "company sign-in"
+   },
+   {
+    "from": "server",
+    "to": "browser",
+    "label": "temporary session key"
+   },
+   {
+    "from": "browser",
+    "to": "models",
+    "label": "voice, directly"
+   },
+   {
+    "from": "browser",
+    "to": "proxy",
+    "label": "audio for the third model"
+   },
+   {
+    "from": "proxy",
+    "to": "models",
+    "label": "audio with the server's key"
+   }
+  ],
+  "story": [
+   "sso",
+   "browser",
+   "models"
+  ],
+  "entry": "Entry: an employee turns on the microphone",
+  "exit": "The tutor answers by voice and gently corrects mistakes",
+  "squares": [
+   {
+    "layer": "server",
+    "name": "Express, ws",
+    "why": "a WebSocket proxy, so the key never reaches the browser"
+   },
+   {
+    "layer": "learner",
+    "name": "Web Audio API",
+    "why": "PCM 16/24 kHz and a custom player without stutter"
+   },
+   {
+    "layer": "learner",
+    "name": "WebRTC",
+    "why": "a direct connection to the model with a temporary key"
+   },
+   {
+    "layer": "server",
+    "name": "fluent-ffmpeg",
+    "why": "audio conversion"
+   }
+  ],
+  "stone": "3 real-time voice models to choose from",
+  "faces": {
+   "learner": "longhouse",
+   "server": "boathouse",
+   "voice models": "hall"
+  }
+ },
+ "media-transcribe": {
+  "size": "hamlet",
+  "layers": [
+   "upload",
+   "processing",
+   "result"
+  ],
+  "nodes": [
+   {
+    "id": "upload",
+    "label": "Chunked upload",
+    "tech": "150 MB chunks, multer",
+    "layer": "upload",
+    "role": "Files up to 2 GB without one long request"
+   },
+   {
+    "id": "ffmpeg",
+    "label": "Recording prep",
+    "tech": "FFmpeg: audio and a frame a minute",
+    "layer": "processing",
+    "role": "Audio and sparse frames instead of the whole video"
+   },
+   {
+    "id": "stt",
+    "label": "Speaker-aware recognition",
+    "tech": "dedicated speech-to-text service",
+    "layer": "processing",
+    "role": "Sentences with timestamps and speaker separation"
+   },
+   {
+    "id": "mm",
+    "label": "Multimodal model",
+    "tech": "LLM API: audio + frames",
+    "layer": "processing",
+    "role": "Minute by minute: what was said and what's on screen"
+   },
+   {
+    "id": "out",
+    "label": "TXT and PDF report",
+    "tech": "PDFKit, personal history",
+    "layer": "result",
+    "role": "A finished transcript in the user's history"
+   }
+  ],
+  "edges": [
+   {
+    "from": "upload",
+    "to": "ffmpeg",
+    "label": "the assembled file"
+   },
+   {
+    "from": "ffmpeg",
+    "to": "stt",
+    "label": "the recording as MP3"
+   },
+   {
+    "from": "ffmpeg",
+    "to": "mm",
+    "label": "audio and a frame a minute"
+   },
+   {
+    "from": "stt",
+    "to": "out",
+    "label": "timestamped sentences"
+   },
+   {
+    "from": "mm",
+    "to": "out",
+    "label": "a minute-by-minute report"
+   }
+  ],
+  "story": [
+   "upload",
+   "ffmpeg",
+   "mm",
+   "out"
+  ],
+  "entry": "Entry: a recording of a meeting, webinar or site visit, up to 2 GB",
+  "exit": "The user gets a transcript in TXT and PDF",
+  "squares": [
+   {
+    "layer": "upload",
+    "name": "Express, multer",
+    "why": "a large file is assembled from chunks on the server"
+   },
+   {
+    "layer": "processing",
+    "name": "FFmpeg",
+    "why": "audio and sparse frames instead of the whole video: cheaper and faster"
+   },
+   {
+    "layer": "result",
+    "name": "Server-Sent Events",
+    "why": "processing progress instead of one long HTTP request"
+   },
+   {
+    "layer": "result",
+    "name": "PDFKit",
+    "why": "PDFs with a Cyrillic font"
+   }
+  ],
+  "stone": "2 GB maximum recording size",
+  "faces": {
+   "upload": "boathouse",
+   "processing": "hall",
+   "result": "smithy"
+  }
+ },
+ "clearsystem": {
+  "size": "hamlet",
+  "layers": [
+   "interface",
+   "cleaners",
+   "system"
+  ],
+  "nodes": [
+   {
+    "id": "ui",
+    "label": "Three risk zones",
+    "tech": "PyQt5, Fluent Widgets",
+    "layer": "interface",
+    "role": "“Safe”, “Careful”, “Risky”"
+   },
+   {
+    "id": "scanner",
+    "label": "Fast scanner",
+    "tech": "os.scandir, a stack, a thread pool",
+    "layer": "cleaners",
+    "role": "Measures size without recursion, several roots in parallel"
+   },
+   {
+    "id": "cleaners",
+    "label": "16 cleaners",
+    "tech": "Python: scan and clean",
+    "layer": "cleaners",
+    "role": "Each item explains its cost"
+   },
+   {
+    "id": "cookies",
+    "label": "Cookie cleaning",
+    "tech": "SQLite copy, atomic replace",
+    "layer": "cleaners",
+    "role": "Never corrupts the browser's database; skips an open profile"
+   },
+   {
+    "id": "windows",
+    "label": "Windows system",
+    "tech": "WinAPI, registry, admin rights",
+    "layer": "system",
+    "role": "Recycle Bin, temp folders, registry, caches"
+   }
+  ],
+  "edges": [
+   {
+    "from": "ui",
+    "to": "scanner",
+    "label": "checked cards"
+   },
+   {
+    "from": "scanner",
+    "to": "cleaners",
+    "label": "file size and count"
+   },
+   {
+    "from": "cleaners",
+    "to": "cookies",
+    "label": "browser profiles"
+   },
+   {
+    "from": "cleaners",
+    "to": "windows",
+    "label": "Bin, registry, services"
+   }
+  ],
+  "story": [
+   "ui",
+   "scanner",
+   "cleaners",
+   "windows"
+  ],
+  "entry": "Entry: the user ticks what to clean",
+  "exit": "The system is clean, and every risk was explained before deletion",
+  "squares": [
+   {
+    "layer": "interface",
+    "name": "PyQt5, Fluent Widgets",
+    "why": "a Windows-style UI in Ukrainian and English"
+   },
+   {
+    "layer": "system",
+    "name": "WinAPI",
+    "why": "the Recycle Bin size without walking folders, and a restart with admin rights"
+   },
+   {
+    "layer": "cleaners",
+    "name": "sqlite3",
+    "why": "cookies are cleaned in a copy of the database, not by deleting the file"
+   },
+   {
+    "layer": "system",
+    "name": "PyInstaller",
+    "why": "a single exe; heavy libraries excluded from the build"
+   }
+  ],
+  "stone": "16 cleaners in three risk zones",
+  "faces": {
+   "interface": "longhouse",
+   "cleaners": "workshop",
+   "system": "mill"
+  }
+ },
+ "phone-diagnostic": {
+  "size": "hamlet",
+  "layers": [
+   "phone",
+   "utility",
+   "report"
+  ],
+  "nodes": [
+   {
+    "id": "phone",
+    "label": "Android phone",
+    "tech": "ADB, dumpsys, sysfs",
+    "layer": "phone",
+    "role": "Nothing gets installed on the phone"
+   },
+   {
+    "id": "samsung",
+    "label": "Samsung branch",
+    "tech": "a separate module",
+    "layer": "utility",
+    "role": "Extra paths to battery data"
+   },
+   {
+    "id": "battery",
+    "label": "Battery wear",
+    "tech": "battery controller data",
+    "layer": "utility",
+    "role": "Real wear and cycles, not the settings figure"
+   },
+   {
+    "id": "score",
+    "label": "Weighted score",
+    "tech": "battery, usage, hardware",
+    "layer": "report",
+    "role": "A 0–100 score and a verdict"
+   },
+   {
+    "id": "report",
+    "label": "Report and price advice",
+    "tech": "tkinter, TXT + window snapshot",
+    "layer": "report",
+    "role": "How much to pay for the phone"
+   }
+  ],
+  "edges": [
+   {
+    "from": "phone",
+    "to": "battery",
+    "label": "controller data via ADB"
+   },
+   {
+    "from": "phone",
+    "to": "samsung",
+    "label": "a Samsung model"
+   },
+   {
+    "from": "samsung",
+    "to": "battery",
+    "label": "extended battery data"
+   },
+   {
+    "from": "battery",
+    "to": "score",
+    "label": "wear and cycles"
+   },
+   {
+    "from": "score",
+    "to": "report",
+    "label": "score and verdict"
+   }
+  ],
+  "story": [
+   "phone",
+   "battery",
+   "score",
+   "report"
+  ],
+  "entry": "Entry: a used phone over USB",
+  "exit": "The buyer sees battery wear, cycles and price advice",
+  "squares": [
+   {
+    "layer": "phone",
+    "name": "ADB",
+    "why": "data read straight from the phone without installing anything on it"
+   },
+   {
+    "layer": "report",
+    "name": "tkinter",
+    "why": "a window with five tabs and the report"
+   },
+   {
+    "layer": "utility",
+    "name": "PyInstaller",
+    "why": "a single exe"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "phone": "mill",
+   "utility": "workshop",
+   "report": "longhouse"
+  }
+ },
+ "screenai": {
+  "size": "hamlet",
+  "layers": [
+   "hotkey",
+   "models",
+   "overlay"
+  ],
+  "nodes": [
+   {
+    "id": "hook",
+    "label": "Hotkey",
+    "tech": "global keyboard hook",
+    "layer": "hotkey",
+    "role": "One key from any app"
+   },
+   {
+    "id": "shot",
+    "label": "Screenshot",
+    "tech": "monitor under the cursor, JPEG",
+    "layer": "hotkey",
+    "role": "The shot is scaled down to 1920 px"
+   },
+   {
+    "id": "race",
+    "label": "Two models racing",
+    "tech": "fast and accurate",
+    "layer": "models",
+    "role": "The fast answer comes first, the accurate one replaces it"
+   },
+   {
+    "id": "providers",
+    "label": "~12 AI providers",
+    "tech": "HttpClient, key detected automatically",
+    "layer": "models",
+    "role": "Including local models and compatible servers"
+   },
+   {
+    "id": "overlay",
+    "label": "Always-on-top window",
+    "tech": "WinForms, excluded from capture",
+    "layer": "overlay",
+    "role": "Doesn't steal focus or show up in screenshots"
+   }
+  ],
+  "edges": [
+   {
+    "from": "hook",
+    "to": "shot",
+    "label": "key pressed"
+   },
+   {
+    "from": "shot",
+    "to": "race",
+    "label": "screenshot and instruction"
+   },
+   {
+    "from": "race",
+    "to": "providers",
+    "label": "two requests in parallel"
+   },
+   {
+    "from": "providers",
+    "to": "overlay",
+    "label": "model answers"
+   }
+  ],
+  "story": [
+   "hook",
+   "shot",
+   "race",
+   "providers",
+   "overlay"
+  ],
+  "entry": "Entry: one hotkey",
+  "exit": "An answer about what's on screen, in a window on top of all apps",
+  "squares": [
+   {
+    "layer": "models",
+    "name": "C#, .NET 9",
+    "why": "no third-party libraries"
+   },
+   {
+    "layer": "overlay",
+    "name": "WinForms",
+    "why": "a transparent window with a custom dark theme"
+   },
+   {
+    "layer": "hotkey",
+    "name": "WinAPI",
+    "why": "a global keyboard hook and a window excluded from screen capture"
+   }
+  ],
+  "stone": "~12 AI providers, including local models",
+  "faces": {
+   "hotkey": "workshop",
+   "models": "hall",
+   "overlay": "longhouse"
+  }
+ },
+ "ai-portal": {
+  "size": "hamlet",
+  "layers": [
+   "sign-in",
+   "portal",
+   "services"
+  ],
+  "nodes": [
+   {
+    "id": "oauth",
+    "label": "Company sign-in",
+    "tech": "Passport, company domain only",
+    "layer": "sign-in",
+    "role": "Lets in company accounts only"
+   },
+   {
+    "id": "portal",
+    "label": "Portal",
+    "tech": "Node.js, Express, SQLite",
+    "layer": "portal",
+    "role": "Sessions, users and the sign-in check for everyone"
+   },
+   {
+    "id": "catalog",
+    "label": "Tool catalogue",
+    "tech": "cards, filters, description editor",
+    "layer": "portal",
+    "role": "AI team services with statuses and links"
+   },
+   {
+    "id": "header",
+    "label": "Shared header",
+    "tech": "Web Component with Shadow DOM",
+    "layer": "services",
+    "role": "One script gives a service sign-in and a common look"
+   },
+   {
+    "id": "tools",
+    "label": "AI team services",
+    "tech": "Node.js and Python",
+    "layer": "services",
+    "role": "Have no sign-in of their own"
+   }
+  ],
+  "edges": [
+   {
+    "from": "oauth",
+    "to": "portal",
+    "label": "the employee's session"
+   },
+   {
+    "from": "portal",
+    "to": "catalog",
+    "label": "projects and statuses"
+   },
+   {
+    "from": "portal",
+    "to": "header",
+    "label": "user data"
+   },
+   {
+    "from": "header",
+    "to": "tools",
+    "label": "sign-in and header"
+   }
+  ],
+  "story": [
+   "oauth",
+   "portal",
+   "header",
+   "tools"
+  ],
+  "entry": "Entry: an employee's company account",
+  "exit": "Every AI team service gets sign-in and a header from one script",
+  "squares": [
+   {
+    "layer": "portal",
+    "name": "Express",
+    "why": "static pages and a REST API"
+   },
+   {
+    "layer": "sign-in",
+    "name": "Passport",
+    "why": "sign-in only for company-domain accounts"
+   },
+   {
+    "layer": "portal",
+    "name": "SQLite",
+    "why": "users, projects and sessions; the schema updates itself on startup"
+   },
+   {
+    "layer": "services",
+    "name": "Web Components",
+    "why": "a shared header whose styles don't clash with the site"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "sign-in": "tower",
+   "portal": "hall",
+   "services": "workshop"
+  }
+ },
+ "bulactic": {
+  "size": "hamlet",
+  "layers": [
+   "world",
+   "player",
+   "station"
+  ],
+  "nodes": [
+   {
+    "id": "meteors",
+    "label": "Meteorites and drones",
+    "tech": "physics, PrimeTween animations",
+    "layer": "world",
+    "role": "Drones haul meteorites off for recycling"
+   },
+   {
+    "id": "wind",
+    "label": "Wind machines",
+    "tech": "raycast with reflection",
+    "layer": "world",
+    "role": "The airflow pushes physical objects"
+   },
+   {
+    "id": "build",
+    "label": "Construction",
+    "tech": "radial menu, Zenject",
+    "layer": "player",
+    "role": "Housing, farms, panels, recycling; buildings yield resources"
+   },
+   {
+    "id": "deform",
+    "label": "Station deformation",
+    "tech": "Rigidbody, sum of displacements",
+    "layer": "station",
+    "role": "The station's health is the sum of real physical displacements"
+   },
+   {
+    "id": "save",
+    "label": "World saving",
+    "tech": "JSON",
+    "layer": "station",
+    "role": "Scene and resource state"
+   }
+  ],
+  "edges": [
+   {
+    "from": "meteors",
+    "to": "deform",
+    "label": "impacts"
+   },
+   {
+    "from": "wind",
+    "to": "deform",
+    "label": "pushes"
+   },
+   {
+    "from": "build",
+    "to": "save",
+    "label": "buildings and resources"
+   },
+   {
+    "from": "deform",
+    "to": "save",
+    "label": "limit reached: game over"
+   }
+  ],
+  "story": [
+   "meteors",
+   "deform",
+   "save"
+  ],
+  "entry": "Entry: meteorites fly at the station",
+  "exit": "The player saves the city until the station's deformation hits the limit",
+  "squares": [
+   {
+    "layer": "player",
+    "name": "Zenject",
+    "why": "system dependencies wired through installers"
+   },
+   {
+    "layer": "world",
+    "name": "PrimeTween",
+    "why": "meteorite animations"
+   },
+   {
+    "layer": "station",
+    "name": "Unity physics",
+    "why": "impacts and wind damage the station through physics, with no separate damage rules"
+   }
+  ],
+  "stone": "7th of ~163 participants at Global Game Jam 2025 · team of 5",
+  "faces": {
+   "world": "boathouse",
+   "player": "workshop",
+   "station": "longhouse"
+  }
+ },
+ "hellrunner": {
+  "size": "hamlet",
+  "layers": [
+   "time",
+   "character",
+   "records"
+  ],
+  "nodes": [
+   {
+    "id": "time",
+    "label": "Time manager",
+    "tech": "pause, resume and scroll events",
+    "layer": "time",
+    "role": "Systems subscribe independently of each other"
+   },
+   {
+    "id": "rewind",
+    "label": "Time rewind",
+    "tech": "ring buffer of state snapshots",
+    "layer": "time",
+    "role": "Restores position, rotation and animation frame"
+   },
+   {
+    "id": "clones",
+    "label": "Clones",
+    "tech": "up to 3 at once",
+    "layer": "time",
+    "role": "Touching a clone gives a super jump or a dash"
+   },
+   {
+    "id": "runner",
+    "label": "Character controller",
+    "tech": "dashes, “magnet” to the ground",
+    "layer": "character",
+    "role": "Fast parkour without flying off ramps"
+   },
+   {
+    "id": "records",
+    "label": "Records",
+    "tech": "JSON in PlayerPrefs",
+    "layer": "records",
+    "role": "Three run records"
+   }
+  ],
+  "edges": [
+   {
+    "from": "time",
+    "to": "rewind",
+    "label": "pause and scroll"
+   },
+   {
+    "from": "time",
+    "to": "clones",
+    "label": "a clone where you paused"
+   },
+   {
+    "from": "runner",
+    "to": "rewind",
+    "label": "snapshots every physics step"
+   },
+   {
+    "from": "clones",
+    "to": "runner",
+    "label": "super jump or dash"
+   },
+   {
+    "from": "runner",
+    "to": "records",
+    "label": "run time"
+   }
+  ],
+  "story": [
+   "time",
+   "clones",
+   "runner",
+   "records"
+  ],
+  "entry": "Entry: the player pauses time",
+  "exit": "The game tracks three run records",
+  "squares": [
+   {
+    "layer": "time",
+    "name": "Cinemachine",
+    "why": "the camera also subscribes to time events"
+   },
+   {
+    "layer": "character",
+    "name": "Input System",
+    "why": "keyboard and gamepad"
+   },
+   {
+    "layer": "records",
+    "name": "JSON localisation",
+    "why": "UI in English and Ukrainian"
+   }
+  ],
+  "stone": "3rd of 46 at a June 2025 jam · team of 3",
+  "faces": {
+   "time": "tower",
+   "character": "workshop",
+   "records": "storehouse"
+  }
+ },
+ "spacerog": {
+  "size": "hamlet",
+  "layers": [
+   "game",
+   "economy",
+   "shop"
+  ],
+  "nodes": [
+   {
+    "id": "waves",
+    "label": "Enemy waves",
+    "tech": "3 enemy types, 3 difficulty levels",
+    "layer": "game",
+    "role": "Difficulty multiplies rewards"
+   },
+   {
+    "id": "quests",
+    "label": "Daily quests",
+    "tech": "reset when the day changes",
+    "layer": "economy",
+    "role": "Rewards depend on difficulty"
+   },
+   {
+    "id": "ads",
+    "label": "Ads",
+    "tech": "Unity Ads",
+    "layer": "economy",
+    "role": "Coins for watching, ads between sessions"
+   },
+   {
+    "id": "iap",
+    "label": "Purchases",
+    "tech": "Unity IAP",
+    "layer": "economy",
+    "role": "3 ships and 6 coin packs"
+   },
+   {
+    "id": "shops",
+    "label": "Ship and boost shops",
+    "tech": "hangar, shops, leaderboard",
+    "layer": "shop",
+    "role": "Where the player spends coins"
+   }
+  ],
+  "edges": [
+   {
+    "from": "waves",
+    "to": "quests",
+    "label": "reward × difficulty"
+   },
+   {
+    "from": "quests",
+    "to": "shops",
+    "label": "coins"
+   },
+   {
+    "from": "ads",
+    "to": "shops",
+    "label": "coins for ads"
+   },
+   {
+    "from": "iap",
+    "to": "shops",
+    "label": "ships and coin packs"
+   }
+  ],
+  "story": [
+   "waves",
+   "quests",
+   "shops"
+  ],
+  "entry": "Entry: enemy waves in space",
+  "exit": "The player buys ships and boosts with earned coins",
+  "squares": [
+   {
+    "layer": "economy",
+    "name": "Unity Ads",
+    "why": "coins for ads and ads shown between sessions"
+   },
+   {
+    "layer": "economy",
+    "name": "Unity IAP",
+    "why": "selling ships and coin packs"
+   },
+   {
+    "layer": "game",
+    "name": "Unity Localization",
+    "why": "two languages: English and Ukrainian"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "game": "longhouse",
+   "economy": "mill",
+   "shop": "market"
+  }
+ },
+ "magicplagins": {
+  "size": "hamlet",
+  "layers": [
+   "gestures",
+   "spells",
+   "effects"
+  ],
+  "nodes": [
+   {
+    "id": "input",
+    "label": "Gesture capture",
+    "tech": "Paper input events, double taps",
+    "layer": "gestures",
+    "role": "Gestures from what actually reaches the server"
+   },
+   {
+    "id": "book",
+    "label": "Spell book",
+    "tech": "longest pattern first",
+    "layer": "spells",
+    "role": "Resolves combos that start the same way"
+   },
+   {
+    "id": "mana",
+    "label": "Mana",
+    "tech": "regen delay, exhaustion",
+    "layer": "spells",
+    "role": "Limits how often spells are cast"
+   },
+   {
+    "id": "schools",
+    "label": "Fire and ice schools",
+    "tech": "12 spells and a form each",
+    "layer": "spells",
+    "role": "Dashes, dodges, walls, meteors"
+   },
+   {
+    "id": "fx",
+    "label": "3D effects",
+    "tech": "BlockDisplay, particles",
+    "layer": "effects",
+    "role": "Don't damage the world and vanish when the server stops"
+   }
+  ],
+  "edges": [
+   {
+    "from": "input",
+    "to": "book",
+    "label": "buffer of recent gestures"
+   },
+   {
+    "from": "book",
+    "to": "schools",
+    "label": "the matched spell"
+   },
+   {
+    "from": "mana",
+    "to": "schools",
+    "label": "enough mana?"
+   },
+   {
+    "from": "schools",
+    "to": "fx",
+    "label": "walls, pillars, meteors"
+   }
+  ],
+  "story": [
+   "input",
+   "book",
+   "schools",
+   "fx"
+  ],
+  "entry": "Entry: a player's gesture on a regular client",
+  "exit": "The player sees combat magic with no client mods",
+  "squares": [
+   {
+    "layer": "gestures",
+    "name": "Paper API",
+    "why": "a plugin for a regular server, no client mods"
+   },
+   {
+    "layer": "effects",
+    "name": "Adventure",
+    "why": "boss bar, action bar and gradient titles"
+   },
+   {
+    "layer": "spells",
+    "name": "config.yml",
+    "why": "every balance number reloads without a server restart"
+   }
+  ],
+  "stone": "24 spells in two schools: fire and ice",
+  "faces": {
+   "gestures": "longhouse",
+   "spells": "hall",
+   "effects": "smithy"
+  }
+ },
+ "corp-app-api": {
+  "size": "hamlet",
+  "layers": [
+   "ERP",
+   "backend",
+   "clients"
+  ],
+  "nodes": [
+   {
+    "id": "erp",
+    "label": "Company ERP",
+    "tech": "employee data",
+    "layer": "ERP",
+    "role": "Sites, workshops, tasks"
+   },
+   {
+    "id": "trips",
+    "label": "Business trips module",
+    "tech": "NestJS, validated DTOs",
+    "layer": "backend",
+    "role": "ERP methods as a simple REST API"
+   },
+   {
+    "id": "tariffs",
+    "label": "AI translation plans",
+    "tech": "monthly limits in the profile",
+    "layer": "backend",
+    "role": "One limit ledger for every channel"
+   },
+   {
+    "id": "comments",
+    "label": "News comments",
+    "tech": "NestJS, MongoDB",
+    "layer": "backend",
+    "role": "Comments in the company app"
+   },
+   {
+    "id": "clients",
+    "label": "App, bot and web chat",
+    "tech": "REST",
+    "layer": "clients",
+    "role": "Work with a simple API"
+   }
+  ],
+  "edges": [
+   {
+    "from": "erp",
+    "to": "trips",
+    "label": "sites, workshops, tasks"
+   },
+   {
+    "from": "trips",
+    "to": "clients",
+    "label": "trips and notifications"
+   },
+   {
+    "from": "tariffs",
+    "to": "clients",
+    "label": "translation limits"
+   },
+   {
+    "from": "comments",
+    "to": "clients",
+    "label": "news comments"
+   }
+  ],
+  "story": [
+   "erp",
+   "trips",
+   "clients"
+  ],
+  "entry": "Entry: employee data from the company ERP",
+  "exit": "The app, the bot and the web chat work with simple REST and shared limits",
+  "squares": [
+   {
+    "layer": "backend",
+    "name": "NestJS",
+    "why": "a modular structure: core, infrastructure, modules"
+   },
+   {
+    "layer": "backend",
+    "name": "MongoDB",
+    "why": "the app's own entities"
+   },
+   {
+    "layer": "backend",
+    "name": "Redis, BullMQ",
+    "why": "cache and queues"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "ERP": "storehouse",
+   "backend": "hall",
+   "clients": "longhouse"
+  }
+ },
+ "corp-docs": {
+  "size": "hamlet",
+  "layers": [
+   "backend",
+   "app"
+  ],
+  "nodes": [
+   {
+    "id": "backend",
+    "label": "Documents backend",
+    "tech": "REST",
+    "layer": "backend",
+    "role": "Documents and the employee's profile"
+   },
+   {
+    "id": "app",
+    "label": "In-messenger app",
+    "tech": "React, Mini App",
+    "layer": "app",
+    "role": "PDF and DOCX open right on the phone"
+   },
+   {
+    "id": "filters",
+    "label": "Filters and favourites",
+    "tech": "group company, dates, type",
+    "layer": "app",
+    "role": "Find the right policy quickly"
+   },
+   {
+    "id": "tests",
+    "label": "Knowledge tests",
+    "tech": "questions, timer and score",
+    "layer": "app",
+    "role": "Knowledge checks without a separate learning system"
+   }
+  ],
+  "edges": [
+   {
+    "from": "backend",
+    "to": "app",
+    "label": "documents and profile"
+   },
+   {
+    "from": "app",
+    "to": "filters",
+    "label": "the document list"
+   },
+   {
+    "from": "app",
+    "to": "tests",
+    "label": "a test on a document"
+   }
+  ],
+  "story": [
+   "backend",
+   "app",
+   "tests"
+  ],
+  "entry": "Entry: policies and the employee's profile",
+  "exit": "The employee reads policies on the phone and takes a knowledge test",
+  "squares": [
+   {
+    "layer": "app",
+    "name": "React",
+    "why": "a single-page app inside the messenger"
+   },
+   {
+    "layer": "app",
+    "name": "Telegram Mini Apps",
+    "why": "the user arrives from the messenger with no separate sign-in"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "backend": "storehouse",
+   "app": "longhouse"
+  }
+ },
+ "psp-video-converter": {
+  "size": "hamlet",
+  "layers": [
+   "films",
+   "converter",
+   "PSP"
+  ],
+  "nodes": [
+   {
+    "id": "films",
+    "label": "Films",
+    "tech": "ordinary video files",
+    "layer": "films",
+    "role": "What you want to watch on the PSP"
+   },
+   {
+    "id": "setup",
+    "label": "Tracks and names",
+    "tech": "tkinter, ffprobe",
+    "layer": "converter",
+    "role": "Ukrainian track preselected; names the PSP can show"
+   },
+   {
+    "id": "pool",
+    "label": "Parallel queue",
+    "tech": "up to three films at once",
+    "layer": "converter",
+    "role": "The encoder at 480×272 can't use all cores alone"
+   },
+   {
+    "id": "encode",
+    "label": "PSP encoding",
+    "tech": "ffmpeg: H.264 Baseline, 480×272",
+    "layer": "converter",
+    "role": "Raw frame-rate fraction and nothing extra"
+   },
+   {
+    "id": "psp",
+    "label": "PSP 2000",
+    "tech": "memory card, VIDEO folder",
+    "layer": "PSP",
+    "role": "Accepts the film without “corrupted data”"
+   }
+  ],
+  "edges": [
+   {
+    "from": "films",
+    "to": "setup",
+    "label": "tracks and frame rate"
+   },
+   {
+    "from": "setup",
+    "to": "pool",
+    "label": "selected films"
+   },
+   {
+    "from": "pool",
+    "to": "encode",
+    "label": "up to three at once"
+   },
+   {
+    "from": "encode",
+    "to": "psp",
+    "label": "an MP4 the PSP accepts"
+   }
+  ],
+  "story": [
+   "films",
+   "setup",
+   "pool",
+   "encode",
+   "psp"
+  ],
+  "entry": "Entry: an ordinary film",
+  "exit": "The PSP accepts the film with a Ukrainian audio track",
+  "squares": [
+   {
+    "layer": "converter",
+    "name": "ffmpeg",
+    "why": "encoding for the PSP: 480×272, H.264 Baseline, no extra streams"
+   },
+   {
+    "layer": "converter",
+    "name": "tkinter",
+    "why": "the window for choosing tracks and names"
+   },
+   {
+    "layer": "converter",
+    "name": "Python",
+    "why": "standard library only, launched from a .bat"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "films": "storehouse",
+   "converter": "smithy",
+   "PSP": "mill"
+  }
+ },
+ "minecraft-translations": {
+  "size": "hamlet",
+  "layers": [
+   "modpack",
+   "translation",
+   "resource pack"
+  ],
+  "nodes": [
+   {
+    "id": "extract",
+    "label": "String extraction",
+    "tech": "Python: language files per mod",
+    "layer": "modpack",
+    "role": "Collects the whole modpack's English strings"
+   },
+   {
+    "id": "quests",
+    "label": "Quests and books",
+    "tech": "SNBT without an NBT parser",
+    "layer": "modpack",
+    "role": "Only human-readable fields get translated"
+   },
+   {
+    "id": "chunks",
+    "label": "Text batches",
+    "tech": "up to 1,500 characters",
+    "layer": "translation",
+    "role": "Technical strings never reach the model"
+   },
+   {
+    "id": "llm",
+    "label": "Language model",
+    "tech": "cloud or local",
+    "layer": "translation",
+    "role": "Cloud is fast, local is free"
+   },
+   {
+    "id": "pack",
+    "label": "Resource pack",
+    "tech": "uk_ua.json, zip",
+    "layer": "resource pack",
+    "role": "Ready Ukrainian for the modpack"
+   }
+  ],
+  "edges": [
+   {
+    "from": "extract",
+    "to": "chunks",
+    "label": "language strings"
+   },
+   {
+    "from": "quests",
+    "to": "chunks",
+    "label": "titles, descriptions, texts"
+   },
+   {
+    "from": "chunks",
+    "to": "llm",
+    "label": "batches without codes"
+   },
+   {
+    "from": "llm",
+    "to": "pack",
+    "label": "translated strings"
+   }
+  ],
+  "story": [
+   "extract",
+   "chunks",
+   "llm",
+   "pack"
+  ],
+  "entry": "Entry: a Minecraft modpack with no Ukrainian",
+  "exit": "Players get the modpack in Ukrainian as a resource pack",
+  "squares": [
+   {
+    "layer": "modpack",
+    "name": "Python",
+    "why": "the tool extracts strings, translates them and builds the resource pack"
+   },
+   {
+    "layer": "translation",
+    "name": "customtkinter",
+    "why": "a window with progress, settings and AI selection"
+   },
+   {
+    "layer": "translation",
+    "name": "LLM API",
+    "why": "cloud translation: fast but paid"
+   },
+   {
+    "layer": "translation",
+    "name": "Ollama",
+    "why": "local translation: free, slower"
+   }
+  ],
+  "stone": "6 modpacks · ~207k language lines · 26k quest lines",
+  "faces": {
+   "modpack": "storehouse",
+   "translation": "hall",
+   "resource pack": "smithy"
+  }
+ },
+ "cpp-utilities": {
+  "size": "hamlet",
+  "layers": [
+   "photo viewer",
+   "cleaner"
+  ],
+  "nodes": [
+   {
+    "id": "explorer",
+    "label": "Photo from Explorer",
+    "tech": "launched with a file",
+    "layer": "photo viewer",
+    "role": "Immediately loads every photo in the same folder"
+   },
+   {
+    "id": "viewer",
+    "label": "Photo viewer",
+    "tech": "C++/CLI, WinForms",
+    "layer": "photo viewer",
+    "role": "Hotkeys, full screen, wheel zoom"
+   },
+   {
+    "id": "scan",
+    "label": "Junk file search",
+    "tech": "C++/CLI, categories",
+    "layer": "cleaner",
+    "role": "File count and size with a progress bar"
+   },
+   {
+    "id": "cleaner",
+    "label": "Deleting the selection",
+    "tech": "C++/CLI, WinForms",
+    "layer": "cleaner",
+    "role": "Only selected files, after confirmation"
+   }
+  ],
+  "edges": [
+   {
+    "from": "explorer",
+    "to": "viewer",
+    "label": "the file and its neighbours"
+   },
+   {
+    "from": "scan",
+    "to": "cleaner",
+    "label": "the file list"
+   }
+  ],
+  "story": [
+   "explorer",
+   "viewer"
+  ],
+  "entry": "Entry: a photo opened from Explorer",
+  "exit": "Photos flip with hotkeys, and junk is cleaned in one window",
+  "squares": [
+   {
+    "layer": "photo viewer",
+    "name": "C++/CLI",
+    "why": "practice with C++ and managed .NET code"
+   },
+   {
+    "layer": "cleaner",
+    "name": "Windows Forms",
+    "why": "utility windows built in the designer"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "photo viewer": "longhouse",
+   "cleaner": "workshop"
+  }
+ },
+ "ads-slayer": {
+  "size": "hamlet",
+  "layers": [
+   "chest",
+   "wand",
+   "shot"
+  ],
+  "nodes": [
+   {
+    "id": "chest",
+    "label": "Chest",
+    "tech": "weighted rarity",
+    "layer": "chest",
+    "role": "Scatters 9 spells by rarity probability"
+   },
+   {
+    "id": "queue",
+    "label": "Spell queue",
+    "tech": "the wand's circular queue",
+    "layer": "wand",
+    "role": "Spells are dragged into the wand"
+   },
+   {
+    "id": "amp",
+    "label": "Amplifiers",
+    "tech": "modifiers for the next shot",
+    "layer": "wand",
+    "role": "Don't fire themselves but boost the next spell"
+   },
+   {
+    "id": "shot",
+    "label": "Shot",
+    "tech": "2D physics, cooldown and recoil",
+    "layer": "shot",
+    "role": "The hero fires a spell from the wand"
+   }
+  ],
+  "edges": [
+   {
+    "from": "chest",
+    "to": "queue",
+    "label": "spells of varying rarity"
+   },
+   {
+    "from": "queue",
+    "to": "shot",
+    "label": "the next spell"
+   },
+   {
+    "from": "amp",
+    "to": "shot",
+    "label": "accumulated effect"
+   }
+  ],
+  "story": [
+   "chest",
+   "queue",
+   "shot"
+  ],
+  "entry": "Entry: the player opens a chest",
+  "exit": "The hero fires spells assembled in the wand",
+  "squares": [
+   {
+    "layer": "shot",
+    "name": "Unity 6, URP 2D",
+    "why": "a mobile 2D game"
+   },
+   {
+    "layer": "chest",
+    "name": "AdMob",
+    "why": "an ad banner that can be switched off in settings"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "chest": "storehouse",
+   "wand": "smithy",
+   "shot": "hall"
+  }
+ },
+ "allalive-bot": {
+  "size": "hamlet",
+  "layers": [
+   "chat",
+   "bot",
+   "spreadsheet"
+  ],
+  "nodes": [
+   {
+    "id": "group",
+    "label": "Community group",
+    "tech": "Telegram",
+    "layer": "chat",
+    "role": "Members get polls and answer them"
+   },
+   {
+    "id": "bot",
+    "label": "Poll bot",
+    "tech": "Node.js",
+    "layer": "bot",
+    "role": "Sends polls and keeps track of members"
+   },
+   {
+    "id": "db",
+    "label": "Local database",
+    "tech": "JSON files",
+    "layer": "bot",
+    "role": "Who answered what and when"
+   },
+   {
+    "id": "sheet",
+    "label": "Coordinator's spreadsheet",
+    "tech": "Google Sheets API",
+    "layer": "spreadsheet",
+    "role": "Stats and details, a sheet per group"
+   }
+  ],
+  "edges": [
+   {
+    "from": "group",
+    "to": "bot",
+    "label": "answers and new members"
+   },
+   {
+    "from": "bot",
+    "to": "db",
+    "label": "choice and answer time"
+   },
+   {
+    "from": "db",
+    "to": "sheet",
+    "label": "group statistics"
+   }
+  ],
+  "story": [
+   "group",
+   "bot",
+   "db",
+   "sheet"
+  ],
+  "entry": "Entry: members' answers to polls",
+  "exit": "The coordinator sees in the spreadsheet who answered and who stayed silent",
+  "squares": [
+   {
+    "layer": "bot",
+    "name": "Telegram Bot API",
+    "why": "non-anonymous polls and an admin menu on buttons"
+   },
+   {
+    "layer": "spreadsheet",
+    "name": "Google Sheets API",
+    "why": "totals without manual counting, a separate sheet per group"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "chat": "longhouse",
+   "bot": "workshop",
+   "spreadsheet": "storehouse"
+  }
+ },
+ "multyversus": {
+  "size": "hamlet",
+  "layers": [
+   "city",
+   "network"
+  ],
+  "nodes": [
+   {
+    "id": "grid",
+    "label": "City grid",
+    "tech": "C#, points on a grid",
+    "layer": "city",
+    "role": "The base of the procedural city"
+   },
+   {
+    "id": "roads",
+    "label": "Roads from prefabs",
+    "tech": "chosen by neighbouring cells",
+    "layer": "city",
+    "role": "Straight, turn, T-junction, crossroads, dead end"
+   },
+   {
+    "id": "walks",
+    "label": "Walkways and stairs",
+    "tech": "links between levels",
+    "layer": "city",
+    "role": "Stairs between levels and dungeons"
+   },
+   {
+    "id": "invite",
+    "label": "Join by code",
+    "tech": "Mirror, KCP",
+    "layer": "network",
+    "role": "The host shows a code, the client enters it"
+   },
+   {
+    "id": "player",
+    "label": "Networked movement",
+    "tech": "Mirror",
+    "layer": "network",
+    "role": "Camera and input enabled only for your own player"
+   }
+  ],
+  "edges": [
+   {
+    "from": "grid",
+    "to": "roads",
+    "label": "city points"
+   },
+   {
+    "from": "roads",
+    "to": "walks",
+    "label": "the road network"
+   },
+   {
+    "from": "invite",
+    "to": "player",
+    "label": "connection to the host"
+   }
+  ],
+  "story": [
+   "grid",
+   "roads",
+   "walks"
+  ],
+  "entry": "Entry: points on the city grid",
+  "exit": "Players join by code and run through the generated city",
+  "squares": [
+   {
+    "layer": "network",
+    "name": "Mirror",
+    "why": "multiplayer over the KCP transport"
+   },
+   {
+    "layer": "city",
+    "name": "Unity 6, C#",
+    "why": "the prototype's engine"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "city": "smithy",
+   "network": "boathouse"
+  }
+ }
+}

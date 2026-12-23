@@ -1,0 +1,203 @@
+/* «Мапа» — UI chrome polish (loaded after map.css; overrides only). Owner's notes: sticky list headers, a legend that
+   explains every marker, overlays that never collide on a laptop, and a pass over every control. See NOTES «UI polish». */
+:root { --ui-bg: rgb(6 10 16 / .86); --list-bg: rgb(7 11 17); --gut: 22px; }
+
+/* ---------- side list: sticky group headers are solid edge to edge, no strip above them ---------- */
+.list-body { padding-top: 0; }
+.grp { margin-top: 0; }
+.grp + .grp { margin-top: 6px; }
+.grp-h { top: 0; z-index: 2; background: var(--list-bg); box-shadow: 0 -2px 0 var(--list-bg); align-items: center; min-height: 40px; }
+.grp-h .nm { min-width: 0; }
+.grp-h .go { display: none; margin-left: 0; font: 500 12.5px/1 var(--f-label); letter-spacing: .06em; color: var(--gold); white-space: nowrap; }
+.grp-h:hover .n, .grp-h:focus-visible .n { display: none; }
+.grp-h:hover .go, .grp-h:focus-visible .go { display: inline; }
+.grp-h:focus-visible { outline-offset: -3px; }
+.grp-h:focus-visible .nm { color: var(--gold); }
+
+/* rows: the symbol in its own gutter, the year floats at the top right (the title wraps under it, not beside it),
+   «Відкрити →» takes the year's place on hover, so nothing ever covers the text */
+.row { display: block; padding: 11px var(--gut) 12px 52px; }
+.row .sym { position: absolute; left: 30px; top: 14px; translate: -50% 0; margin: 0; }
+.row.tS .sym { top: 14px; } .row.tC .sym { top: 17px; } .row.tB .sym { top: 16px; }
+.row .rt { float: right; display: grid; justify-items: end; margin: 5px 0 2px 12px; }
+.row .rt > * { grid-area: 1 / 1; }
+.row .meta { line-height: 1.1; transition: opacity .15s; }
+.row .open { position: static; padding: 0; background: none; line-height: 1.1; white-space: nowrap; }
+.row:hover .meta, .row:focus-visible .meta { opacity: 0; }
+.row .t { display: block; text-wrap: pretty; }
+.row .ln { margin-top: 3px; }
+.row .pf { display: block; margin-top: 5px; line-height: 1.35; }
+.row .pf b { margin-right: 0; }
+.row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+/* the row symbols follow the map: tier S is filled, «#» = a full write-up and a town */
+.row .sym .ring.fill { fill: var(--frost); }
+.row .sym .ring.fill ~ .dot { fill: var(--ink); }
+.row .sym.full .dot { display: none; }
+.row .sym .tglyph path { fill: none; stroke: var(--frost); stroke-width: 1.2; }
+.row .sym.sS .tglyph path { stroke: var(--ink); }
+.row:hover .sym .ring.fill, .row.hot .sym .ring.fill, .row[aria-current="true"] .sym .ring.fill { fill: var(--gold); stroke: var(--gold); }
+.row:hover .sym:not(.sS) .tglyph path, .row.hot .sym:not(.sS) .tglyph path { stroke: var(--gold); }
+.row[aria-current="true"] .sym .ring { stroke: var(--gold); } .row[aria-current="true"] .sym .dot { fill: var(--gold); }
+.row[aria-current="true"] .sym .ring.fill ~ .dot { fill: var(--ink); }
+.empty { margin: 0; padding: 22px var(--gut); }
+.empty p { margin: 0 0 12px; }
+.empty .reset { height: 34px; padding: 0 14px; border: 1px solid var(--rule-strong); font: 500 13px/1 var(--f-label); letter-spacing: .06em; color: var(--bone); transition: border-color .2s, color .2s; }
+.empty .reset:hover { border-color: var(--gold); color: var(--gold); }
+/* all 39 rows are laid out up front: skipping off-screen rows (content-visibility) left the list blank for a frame
+   after a jump (a search, a scroll to a group) on a slow machine, and 39 rows cost next to nothing */
+.list .grp ol > li { content-visibility: visible; contain-intrinsic-size: none; }
+/* English group names are longer: tighter tracking keeps them on one line beside the count */
+html[lang="en"] .grp-h .nm { font-size: 13.5px; letter-spacing: .06em; }
+
+/* technology chips and the «more» popover */
+.chip { gap: 5px; }
+.chip i { font-style: normal; }
+.chip:focus-visible { outline-offset: 2px; }
+.chip.picked i { font-size: 14px; line-height: 1; }
+.techpop { padding: 10px 6px 8px 10px; }
+.techpop input { margin-right: 4px; width: calc(100% - 4px); }
+.techpop ul { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-right: 4px; gap: 0 4px; }
+.techpop li button { align-items: baseline; min-width: 0; padding: 6px 8px; }
+.techpop li button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.techpop li button i { flex: none; }
+.techpop .none { padding: 0 4px; }
+.search input:focus-visible { outline: none; }
+
+/* ---------- map overlays ---------- */
+/* zoom buttons: + and − joined, «Уся мапа» under them; one row on short screens */
+.controls { gap: 0; }
+.controls button { min-width: 38px; height: 38px; background: var(--ui-bg); }
+.controls .sq + .sq { margin-top: -1px; }
+.controls .fit { margin-top: 8px; height: 34px; font-size: 13px; }
+.controls button:focus-visible { outline-offset: 2px; position: relative; z-index: 1; }
+
+/* the hint: short, on its own backing, never wider than the room between the corner overlays; it steps aside after the
+   first wheel/drag/click on the map (`.map.used`, set by list.js) and while the legend is open; towns keep their hint */
+.hint { bottom: 22px; max-width: max(160px, calc(100vw - var(--ax, 0px) - var(--ar, 0px) - 420px)); padding: 6px 12px 7px;
+  background: rgb(6 10 16 / .78); border: 1px solid var(--rule); font-size: 12px; letter-spacing: .07em;
+  overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.hint::before, .hint::after { content: none; }
+.hint:empty { display: none; }
+.map.used:not(.in-town) .hint { display: none; }
+.map:has(.legend.open) .hint { visibility: hidden; }
+html.fine .map:has(.legend:hover) .hint { visibility: hidden; }
+/* reading a project (the map is the narrow strip beside the panel): the hint sits at the left and may wrap */
+html.reading .hint { left: calc(var(--ax, 0px) + 24px); translate: none; text-align: left; white-space: normal; line-height: 1.35;
+  max-width: max(160px, calc(100vw - var(--ax, 0px) - var(--ar, 0px) - 120px)); }
+
+/* the legend: a small button that opens a compact key of every marker variant */
+.legend { background: var(--ui-bg); }
+.legend .lg-t { padding: 9px 12px 8px; font-size: 12px; color: var(--frost); white-space: nowrap; }
+.legend .lg-t:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.legend .lg-b { width: max-content; max-width: min(410px, calc(100vw - var(--ax, 0px) - var(--ar, 0px) - 80px)); padding: 0 14px 12px; }
+.legend .lg-h { margin: 6px 0 5px; font: 500 11px/1 var(--f-label); letter-spacing: .14em; color: var(--frost-dim); }
+.legend .lg-b ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.legend .lg-b li { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12.5px; line-height: 1.2; color: var(--frost); }
+.legend .lk { flex: none; width: 26px; height: 26px; display: grid; place-items: center; }
+.legend .lk svg { width: auto; height: auto; overflow: visible; }
+.legend .lg-b .sym .halo { display: none; }
+.legend .lg-b .sym .ring { fill: var(--ink); stroke: var(--bone); stroke-width: 1.4; }
+.legend .lg-b .sym .ring.fill { fill: var(--bone); }
+.legend .lg-b .sym .dot { fill: var(--bone); }
+.legend .lg-b .sym .ring.fill ~ .dot { fill: var(--ink); }
+.legend .lg-b .sym.full .dot { display: none; }
+.legend .lg-b .tglyph path { fill: none; stroke: var(--ink); stroke-width: 1; }
+.legend .lg-b .route path { fill: none; stroke: var(--rune); stroke-width: 1.3; stroke-dasharray: 5 4; }
+.legend .lg-more { margin-top: 9px !important; padding-top: 8px !important; border-top: 1px solid var(--rule); }
+.legend .lg-b .note { margin: 9px 0 0; max-width: 34ch; white-space: normal; }
+.map.ov .legend .lg-b .note { display: block; }
+
+/* the map's markers: an open marker with a town mark (e.g. Leyfall, tier A) drew its «#» in ink on ink */
+.mk:not(.tS) .sym .tglyph path { stroke: var(--bone); stroke-width: 1.1; }
+.mk:not(.tS):is(:hover, .hot, .sel) .sym .tglyph path { stroke: var(--gold); }
+.mk.tS .sym .tglyph path { stroke-width: 1.1; }
+
+/* the group card */
+.cartouche { background: var(--ui-bg); max-width: min(340px, calc(100vw - var(--ax, 0px) - var(--ar, 0px) - 120px)); }
+.cartouche p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+/* short laptop screens (the owner's 1310×740 map area and below): smaller corners, controls in one row */
+@media (min-width: 821px) and (max-height: 860px) {
+  .controls { flex-direction: row-reverse; align-items: center; bottom: 26px; right: calc(var(--ar, 0px) + 28px); }
+  .controls .sq + .sq { margin: 0 -1px 0 0; }
+  .controls .fit { margin: 0 8px 0 0; height: 38px; }
+  .legend { left: calc(var(--ax, var(--list-w)) + 28px); bottom: 26px; }
+  .map.ov .legend { top: calc(var(--top-h) + 26px); }
+  .hint { bottom: 30px; }
+  .cartouche { top: calc(var(--top-h) + 24px); left: calc(var(--ax, var(--list-w)) + 28px); padding: 9px 14px 10px; }
+  .cartouche h2 { font-size: 21px; }
+}
+@media (min-width: 821px) and (max-height: 700px) {
+  .cartouche p { -webkit-line-clamp: 2; line-clamp: 2; }
+}
+/* reading (the map is the strip beside the panel): the zoom buttons stand in a column, the hint takes the rest */
+html.reading .controls { flex-direction: column; align-items: flex-end; }
+html.reading .controls .sq + .sq { margin: -1px 0 0; }
+html.reading .controls .fit { margin: 8px 0 0; height: 34px; }
+html.reading .hint { max-width: max(160px, calc(100vw - var(--ax, 0px) - var(--ar, 0px) - 172px)); }
+/* narrow desktop windows: the map area is small, so the hint gives way first */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .hint { display: none; }
+  .map.in-town .hint { display: block; }
+}
+
+/* ---------- top bar: long breadcrumbs end with «…» instead of pushing the language switch ---------- */
+.top .crumbs { min-width: 0; overflow: hidden; }
+.crumbs ol { min-width: 0; }
+.crumbs li { min-width: 0; }
+.crumbs li > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crumbs li:not(:last-child) { flex: none; }
+.top .lang, .back, .who { flex: none; }
+
+/* ---------- reading panel ---------- */
+/* the sticky bar reaches both edges of the panel (it stopped 4 px short, and text showed through the gaps) */
+.pp-bar { margin: 0 -44px 0 -48px; padding: 10px 16px 10px 48px; box-shadow: 0 -2px 0 #090d14; }
+.tab.solo { cursor: default; padding-left: 0; color: var(--bone); letter-spacing: .1em; }
+.tab.solo::before { content: ""; width: 7px; height: 7px; margin-right: 3px; border: 1.2px solid var(--frost); rotate: 45deg; }
+.tab:focus-visible { outline-offset: -2px; }
+.x:focus-visible { outline-offset: 2px; }
+.kick { align-items: center; }
+.kick .sym .ring.fill { fill: var(--rune); }
+.kick .sym .ring.fill ~ .dot { fill: #090d14; }
+.arch-note { margin-top: 10px; font-size: 12.5px; }
+.links a:focus-visible, .more:focus-visible, .pnav a:focus-visible { outline-offset: 2px; }
+.pnav a { min-width: 0; }
+.pnav .t { overflow-wrap: anywhere; }
+.proofbox { align-items: center; }
+.hd .n { overflow-wrap: anywhere; }
+.facts dd { overflow-wrap: anywhere; }
+
+/* ---------- scrollbars ---------- */
+.list-body, .panel-scroll, .techpop ul { scrollbar-width: thin; scrollbar-color: rgb(188 211 230 / .28) transparent; }
+
+/* ---------- phones (≤820 px) ---------- */
+@media (max-width: 820px) {
+  /* the page scrolls as a whole: the body must grow, or the sticky top bar leaves with the first screen */
+  html, body { height: auto; min-height: 100%; }
+  body { min-height: 100dvh; }
+  /* the list's title scrolls away under the top bar; search and chips stay */
+  .top { background: var(--ink); gap: 10px; padding: 0 14px; }
+  .back { font-size: 12px; letter-spacing: .03em; padding: 8px 0; }
+  .top .lang + .back { margin-left: 4px; }
+  .list-head { top: calc(var(--top-h) - 49px); z-index: 6; background: var(--bg); box-shadow: 0 1px 0 var(--rule); }
+  .list-body { padding-top: 0; }
+  .grp-h { background: var(--bg); box-shadow: none; padding: 12px 16px 10px; }
+  .grp + .grp { margin-top: 14px; }
+  .row { padding: 12px 16px 13px 46px; }
+  .row .sym { left: 24px; }
+  .row .rt { margin-top: 6px; }
+  .hint { left: 50%; bottom: 12px; max-width: calc(100% - 32px); font-size: 11.5px; padding: 5px 10px 6px; }
+  .map-toggle { bottom: 44px; }
+  /* the full-screen map gets the legend button too */
+  .map.expanded .legend { display: block; top: 12px !important; left: 12px; bottom: auto; }
+  .map.expanded .legend .lg-b { max-width: calc(100vw - 24px); }
+  .map:not(.expanded) .legend { display: none; }
+  .pp-bar { margin: 0 -18px; padding: 8px 10px; }
+  .tab.solo { padding-left: 4px; }
+  .proofbox { flex-wrap: wrap; gap: 6px 14px; }
+}
+
+/* ---------- reduced motion: no fades on hover swaps either ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .row .meta, .row .open { transition: none; }
+}

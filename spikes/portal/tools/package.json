@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Screenshot tool for spikes/portal (run via shoot.sh in the Playwright 1.64.0 Docker image)",
+  "dependencies": { "playwright-core": "1.64.0" }
+}

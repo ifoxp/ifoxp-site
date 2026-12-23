@@ -1,0 +1,5095 @@
+{
+ "nfsu-browser": {
+  "size": "town",
+  "layers": [
+   "збірка",
+   "браузер",
+   "сервер",
+   "інфраструктура"
+  ],
+  "nodes": [
+   {
+    "id": "exe",
+    "label": "Копія гри гравця",
+    "tech": "Windows exe + дані",
+    "layer": "збірка"
+   },
+   {
+    "id": "analyze",
+    "label": "Аналіз exe і відновлення релокацій",
+    "tech": "Python, pefile",
+    "layer": "збірка"
+   },
+   {
+    "id": "lifter",
+    "label": "Статичний ліфтер x86 → C",
+    "tech": "Python, Capstone",
+    "layer": "збірка"
+   },
+   {
+    "id": "runtime",
+    "label": "Рантайм «Windows»",
+    "tech": "C: Win32, Direct3D 9, DirectSound, DirectInput, D3DX",
+    "layer": "збірка"
+   },
+   {
+    "id": "wasm",
+    "label": "Модуль гри",
+    "tech": "wasi-sdk / clang, wasm32-wasip1-threads",
+    "layer": "збірка"
+   },
+   {
+    "id": "workers",
+    "label": "Потоки гри",
+    "tech": "Web Workers, SharedArrayBuffer, замок гостя",
+    "layer": "браузер"
+   },
+   {
+    "id": "gpu",
+    "label": "Рендер",
+    "tech": "WebGPU, WGSL, FSR 1, розпаковка DXT на GPU",
+    "layer": "браузер"
+   },
+   {
+    "id": "audio",
+    "label": "Звук",
+    "tech": "AudioWorklet",
+    "layer": "браузер"
+   },
+   {
+    "id": "cache",
+    "label": "Кеш даних гри",
+    "tech": "OPFS, PWA",
+    "layer": "браузер"
+   },
+   {
+    "id": "server",
+    "label": "Сервер",
+    "tech": "Rust: tokio, rustls, zstd/brotli",
+    "layer": "сервер"
+   },
+   {
+    "id": "accounts",
+    "label": "Акаунти й хмарні сейви",
+    "tech": "Google Sign-In, HMAC",
+    "layer": "сервер"
+   },
+   {
+    "id": "multiplayer",
+    "label": "LAN-комутатор мультиплеєра",
+    "tech": "Rust",
+    "layer": "сервер"
+   },
+   {
+    "id": "tests",
+    "label": "Автотести на справжній грі",
+    "tech": "Playwright, cargo test, node --test",
+    "layer": "інфраструктура"
+   },
+   {
+    "id": "deploy",
+    "label": "Розгортання з відкатом",
+    "tech": "Docker Compose, Caddy",
+    "layer": "інфраструктура"
+   }
+  ],
+  "edges": [
+   {
+    "from": "exe",
+    "to": "analyze",
+    "label": "секції, імпорти, релокації"
+   },
+   {
+    "from": "analyze",
+    "to": "lifter",
+    "label": "точки входу функцій"
+   },
+   {
+    "from": "lifter",
+    "to": "wasm",
+    "label": "згенерований C"
+   },
+   {
+    "from": "runtime",
+    "to": "wasm",
+    "label": "компілюється разом"
+   },
+   {
+    "from": "server",
+    "to": "cache",
+    "label": "модулі й файли гри блоками"
+   },
+   {
+    "from": "cache",
+    "to": "workers",
+    "label": "дані гри"
+   },
+   {
+    "from": "wasm",
+    "to": "workers",
+    "label": "виконання коду гри"
+   },
+   {
+    "from": "workers",
+    "to": "gpu",
+    "label": "потік команд Direct3D"
+   },
+   {
+    "from": "workers",
+    "to": "audio",
+    "label": "буфери звуку"
+   },
+   {
+    "from": "workers",
+    "to": "accounts",
+    "label": "сейви"
+   },
+   {
+    "from": "workers",
+    "to": "multiplayer",
+    "label": "LAN-пакети Underground 2"
+   },
+   {
+    "from": "tests",
+    "to": "workers",
+    "label": "сценарії в Chrome"
+   },
+   {
+    "from": "deploy",
+    "to": "server",
+    "label": "версія з точкою відкату"
+   }
+  ],
+  "story": [
+   "exe",
+   "analyze",
+   "lifter",
+   "wasm",
+   "workers",
+   "server"
+  ],
+  "entry": "Вхід: копія гри гравця",
+  "exit": "Сервер віддає модулі й сейви гравцям",
+  "squares": [
+   {
+    "layer": "збірка",
+    "name": "C",
+    "why": "рантайм і згенерований код гри; компілюється в WebAssembly"
+   },
+   {
+    "layer": "збірка",
+    "name": "Python",
+    "why": "ліфтер і інструменти аналізу exe"
+   },
+   {
+    "layer": "браузер",
+    "name": "TypeScript",
+    "why": "сторінка: потоки гри, рендер, звук, керування"
+   },
+   {
+    "layer": "сервер",
+    "name": "Rust",
+    "why": "сервер: модулі, сейви, акаунти, мультиплеєр"
+   },
+   {
+    "layer": "збірка",
+    "name": "Capstone",
+    "why": "дизасемблювання x86 для ліфтера"
+   },
+   {
+    "layer": "збірка",
+    "name": "pefile",
+    "why": "розбір PE-файлу: секції, імпорти, релокації"
+   },
+   {
+    "layer": "збірка",
+    "name": "wasi-sdk / clang",
+    "why": "компіляція C у wasm32-wasip1-threads; хост WASI власний, без Emscripten"
+   },
+   {
+    "layer": "браузер",
+    "name": "WebGPU",
+    "why": "рендер потоку команд Direct3D 9, шейдери у WGSL"
+   },
+   {
+    "layer": "браузер",
+    "name": "Web Workers + SharedArrayBuffer",
+    "why": "потоки гри працюють паралельно на спільній пам'яті"
+   },
+   {
+    "layer": "браузер",
+    "name": "AudioWorklet",
+    "why": "звук гри без затримок головного потоку"
+   },
+   {
+    "layer": "браузер",
+    "name": "OPFS, PWA",
+    "why": "кеш даних гри, офлайн-режим, встановлення як застосунок"
+   },
+   {
+    "layer": "браузер",
+    "name": "AMD FSR 1",
+    "why": "масштабування кадру; портовано на WGSL"
+   },
+   {
+    "layer": "сервер",
+    "name": "tokio, rustls",
+    "why": "асинхронний сервер з TLS"
+   },
+   {
+    "layer": "сервер",
+    "name": "zstd / brotli",
+    "why": "стиснення модулів і файлів гри"
+   },
+   {
+    "layer": "сервер",
+    "name": "Google Sign-In",
+    "why": "вхід і хмарні сейви"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "Playwright",
+    "why": "смоук-тести запускають справжню гру в Chrome за сценаріями"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "cargo test, node --test",
+    "why": "тести сервера й сторінки"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "Docker Compose, Caddy",
+    "why": "розгортання на власному сервері з точкою відкату"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "WSL 2",
+    "why": "збірка модулів гри"
+   }
+  ],
+  "stone": "5 ігор · 617 комітів · 13 546 функцій · 60 fps",
+  "faces": {
+   "збірка": "smithy",
+   "браузер": "longhouse",
+   "сервер": "storehouse",
+   "інфраструктура": "workshop"
+  }
+ },
+ "kermo": {
+  "size": "town",
+  "layers": [
+   "телефон",
+   "ядро",
+   "мережа",
+   "ПК",
+   "інфраструктура"
+  ],
+  "nodes": [
+   {
+    "id": "app",
+    "label": "Android-застосунок",
+    "tech": "Kotlin, Jetpack Compose, Glance-віджети, плитки",
+    "layer": "телефон"
+   },
+   {
+    "id": "ffi",
+    "label": "Міст до Rust",
+    "tech": "UniFFI, cargo-ndk",
+    "layer": "телефон"
+   },
+   {
+    "id": "client",
+    "label": "Rust-клієнт",
+    "tech": "Rust, tokio",
+    "layer": "телефон"
+   },
+   {
+    "id": "core",
+    "label": "Протокол і криптографія",
+    "tech": "Noise (snow), Ed25519, BLAKE2s, ring",
+    "layer": "ядро"
+   },
+   {
+    "id": "lan",
+    "label": "Шлях у LAN",
+    "tech": "mDNS, WebSocket",
+    "layer": "мережа"
+   },
+   {
+    "id": "direct",
+    "label": "Пряме P2P",
+    "tech": "STUN, пробивання NAT, QUIC (quinn)",
+    "layer": "мережа"
+   },
+   {
+    "id": "relay",
+    "label": "Релей",
+    "tech": "Rust, axum, Docker",
+    "layer": "мережа"
+   },
+   {
+    "id": "agent",
+    "label": "Агент на ПК",
+    "tech": "Rust, Tauri 2 + Svelte (трей і вікно)",
+    "layer": "ПК"
+   },
+   {
+    "id": "modules",
+    "label": "Модулі",
+    "tech": "живлення, медіа, гучність, буфер, файли, процеси, моніторинг",
+    "layer": "ПК"
+   },
+   {
+    "id": "screen",
+    "label": "Трансляція екрана",
+    "tech": "DXGI, D3D11, Media Foundation H.264, WASAPI → AAC",
+    "layer": "ПК"
+   },
+   {
+    "id": "sensors",
+    "label": "Датчики",
+    "tech": "C#, LibreHardwareMonitor",
+    "layer": "ПК"
+   },
+   {
+    "id": "photos",
+    "label": "Сортувальник фото",
+    "tech": "llama.cpp, vision-моделі Qwen",
+    "layer": "ПК"
+   },
+   {
+    "id": "updates",
+    "label": "Релізи й оновлення",
+    "tech": "GitHub Releases, minisign, GitHub Actions",
+    "layer": "інфраструктура"
+   }
+  ],
+  "edges": [
+   {
+    "from": "app",
+    "to": "ffi",
+    "label": "виклики UI"
+   },
+   {
+    "from": "ffi",
+    "to": "client",
+    "label": ""
+   },
+   {
+    "from": "client",
+    "to": "core",
+    "label": "рукостискання й шифрування"
+   },
+   {
+    "from": "client",
+    "to": "lan",
+    "label": "вдома"
+   },
+   {
+    "from": "client",
+    "to": "direct",
+    "label": "поза домом"
+   },
+   {
+    "from": "client",
+    "to": "relay",
+    "label": "запасний шлях"
+   },
+   {
+    "from": "lan",
+    "to": "agent",
+    "label": "шифровані кадри"
+   },
+   {
+    "from": "direct",
+    "to": "agent",
+    "label": "шифровані кадри"
+   },
+   {
+    "from": "relay",
+    "to": "agent",
+    "label": "лише шифротекст"
+   },
+   {
+    "from": "agent",
+    "to": "core",
+    "label": "рукостискання й шифрування"
+   },
+   {
+    "from": "agent",
+    "to": "modules",
+    "label": "команди після перевірки доступу"
+   },
+   {
+    "from": "agent",
+    "to": "screen",
+    "label": "підписка на екран"
+   },
+   {
+    "from": "modules",
+    "to": "sensors",
+    "label": "температури й навантаження"
+   },
+   {
+    "from": "modules",
+    "to": "photos",
+    "label": "сортування фото"
+   },
+   {
+    "from": "updates",
+    "to": "agent",
+    "label": "підписані оновлення"
+   }
+  ],
+  "story": [
+   "app",
+   "ffi",
+   "client",
+   "lan",
+   "agent",
+   "modules"
+  ],
+  "entry": "Вхід: команда з телефона",
+  "exit": "ПК виконує команди телефона й транслює йому екран",
+  "squares": [
+   {
+    "layer": "ядро",
+    "name": "Rust",
+    "why": "протокол, агент, модулі, релей і клієнт — одне ядро для ПК і Android"
+   },
+   {
+    "layer": "телефон",
+    "name": "Kotlin",
+    "why": "Android-застосунок, віджети й плитки"
+   },
+   {
+    "layer": "ПК",
+    "name": "Svelte + TypeScript",
+    "why": "інтерфейс ПК-застосунку в Tauri"
+   },
+   {
+    "layer": "ПК",
+    "name": "C#",
+    "why": "окремий процес для датчиків заліза через LibreHardwareMonitor"
+   },
+   {
+    "layer": "ядро",
+    "name": "Noise Protocol Framework (snow)",
+    "why": "сполучення IKpsk1 і сесії IK; релей не може підмінити ключі"
+   },
+   {
+    "layer": "мережа",
+    "name": "ring, rustls",
+    "why": "HMAC для проб P2P, TLS для QUIC"
+   },
+   {
+    "layer": "телефон",
+    "name": "Android Keystore",
+    "why": "зберігання ключів на телефоні"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "minisign",
+    "why": "підпис оновлень ПК-застосунку"
+   },
+   {
+    "layer": "мережа",
+    "name": "tokio, axum",
+    "why": "асинхронний агент і релей"
+   },
+   {
+    "layer": "мережа",
+    "name": "quinn (QUIC)",
+    "why": "пряме з'єднання після пробивання NAT"
+   },
+   {
+    "layer": "мережа",
+    "name": "mDNS",
+    "why": "пошук ПК у домашній мережі"
+   },
+   {
+    "layer": "ПК",
+    "name": "Media Foundation, D3D11/DXGI",
+    "why": "апаратне кодування H.264 без копіювання кадру в системну пам'ять"
+   },
+   {
+    "layer": "ПК",
+    "name": "WASAPI, Core Audio",
+    "why": "звук ПК у трансляції й гучність по застосунках"
+   },
+   {
+    "layer": "ПК",
+    "name": "Tauri 2",
+    "why": "трей, вікно й агент в одному процесі; інсталятор NSIS/MSI"
+   },
+   {
+    "layer": "телефон",
+    "name": "Jetpack Compose, Glance",
+    "why": "інтерфейс телефона й віджети домашнього екрана"
+   },
+   {
+    "layer": "телефон",
+    "name": "UniFFI",
+    "why": "той самий Rust-клієнт у Kotlin-застосунку"
+   },
+   {
+    "layer": "ПК",
+    "name": "llama.cpp + Qwen (vision)",
+    "why": "локальний сортувальник фото; моделі завантажуються на вимогу"
+   },
+   {
+    "layer": "мережа",
+    "name": "Docker (distroless, non-root)",
+    "why": "мінімальний образ релея"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "GitHub Actions",
+    "why": "cargo test на Windows і JVM-тести Android на кожен push"
+   }
+  ],
+  "stone": "57 тис. рядків Rust · ≈316 тестів · 8 версій за 10 днів · 0,031% одного ядра у простої",
+  "faces": {
+   "телефон": "longhouse",
+   "ядро": "hall",
+   "мережа": "boathouse",
+   "ПК": "workshop",
+   "інфраструктура": "tower"
+  }
+ },
+ "team-planning": {
+  "size": "village",
+  "layers": [
+   "ERP",
+   "синхронізація",
+   "трекер",
+   "дошка"
+  ],
+  "nodes": [
+   {
+    "id": "erp",
+    "label": "Корпоративна ERP",
+    "tech": "внутрішній API-шлюз, HMAC-SHA256",
+    "layer": "ERP",
+    "role": "Звідки приходять заявки, задачі, проєкти й відпустки"
+   },
+   {
+    "id": "sync",
+    "label": "Сервіс синхронізації",
+    "tech": "Python, FastAPI, APScheduler",
+    "layer": "синхронізація",
+    "role": "За розкладом тягне дані з ERP і створює картки; щоночі звіряє все"
+   },
+   {
+    "id": "db",
+    "label": "База відповідностей",
+    "tech": "PostgreSQL, SQLAlchemy, Alembic",
+    "layer": "синхронізація",
+    "role": "Пам'ятає, яка картка відповідає якому об'єкту ERP"
+   },
+   {
+    "id": "queue",
+    "label": "Черга запису в ERP",
+    "tech": "повтори, rate-limit, circuit-breaker",
+    "layer": "синхронізація",
+    "role": "Пише в ERP лише дії живих людей, без дублікатів"
+   },
+   {
+    "id": "tracker",
+    "label": "Трекер задач",
+    "tech": "open-source трекер у Docker",
+    "layer": "трекер",
+    "role": "Зберігає картки, статуси, строки й облік часу"
+   },
+   {
+    "id": "hooks",
+    "label": "Вебхуки змін",
+    "tech": "HMAC-SHA1, дедуплікація за хешем",
+    "layer": "трекер",
+    "role": "Передають зміни людей із трекера в синхронізацію"
+   },
+   {
+    "id": "board",
+    "label": "Дошка «людина × дні»",
+    "tech": "плагін на Ruby on Rails, JavaScript",
+    "layer": "дошка",
+    "role": "Показує, хто чим зайнятий; правки йдуть із правами самої людини"
+   }
+  ],
+  "edges": [
+   {
+    "from": "erp",
+    "to": "sync",
+    "label": "заявки, задачі, відпустки"
+   },
+   {
+    "from": "sync",
+    "to": "db",
+    "label": "відповідність ERP ↔ картка"
+   },
+   {
+    "from": "sync",
+    "to": "tracker",
+    "label": "створює й оновлює картки"
+   },
+   {
+    "from": "tracker",
+    "to": "board",
+    "label": "картки й облік часу"
+   },
+   {
+    "from": "board",
+    "to": "tracker",
+    "label": "правки від імені людини"
+   },
+   {
+    "from": "tracker",
+    "to": "hooks",
+    "label": "зміни на дошці"
+   },
+   {
+    "from": "hooks",
+    "to": "queue",
+    "label": "лише дії живих людей"
+   },
+   {
+    "from": "queue",
+    "to": "erp",
+    "label": "запис із повторами"
+   }
+  ],
+  "story": [
+   "erp",
+   "sync",
+   "tracker",
+   "board"
+  ],
+  "entry": "Вхід: заявки й задачі з корпоративної ERP",
+  "exit": "Команда бачить на дошці, хто чим зайнятий, а зміни повертаються в ERP",
+  "squares": [
+   {
+    "layer": "синхронізація",
+    "name": "Python, FastAPI",
+    "why": "сервіс, що двобічно синхронізує картки з ERP"
+   },
+   {
+    "layer": "синхронізація",
+    "name": "PostgreSQL, SQLAlchemy, Alembic",
+    "why": "відповідність «об'єкт ERP ↔ картка» зі знімком полів"
+   },
+   {
+    "layer": "синхронізація",
+    "name": "APScheduler",
+    "why": "обмін з ERP за розкладом і нічна повна звірка"
+   },
+   {
+    "layer": "дошка",
+    "name": "Ruby on Rails",
+    "why": "плагін дошки всередині трекера, «тонкий», щоб переживати оновлення"
+   },
+   {
+    "layer": "дошка",
+    "name": "JavaScript",
+    "why": "дошка править картки через API від імені самого користувача"
+   },
+   {
+    "layer": "трекер",
+    "name": "Docker Compose",
+    "why": "трекер із плагіном, проксі й бекапи бази в контейнерах"
+   }
+  ],
+  "stone": "≈50 людей з 4 відділів · ≈93% комітів",
+  "faces": {
+   "ERP": "storehouse",
+   "синхронізація": "boathouse",
+   "трекер": "workshop",
+   "дошка": "longhouse"
+  }
+ },
+ "home-server-panel": {
+  "size": "village",
+  "layers": [
+   "машини",
+   "ядро",
+   "модулі",
+   "інтерфейс"
+  ],
+  "nodes": [
+   {
+    "id": "agents",
+    "label": "Агенти на машинах",
+    "tech": "Python, лише стандартна бібліотека",
+    "layer": "машини",
+    "role": "Віддають метрики й виконують лише дії з білого списку"
+   },
+   {
+    "id": "fans",
+    "label": "Керування кулерами",
+    "tech": "криві «температура → оберти»",
+    "layer": "машини",
+    "role": "Безпека охолодження живе на агенті, а не в ядрі"
+   },
+   {
+    "id": "core",
+    "label": "Ядро панелі",
+    "tech": "Python, FastAPI, окремий LXC",
+    "layer": "ядро",
+    "role": "Сесії, аудит, планувальник, тривоги й живий потік"
+   },
+   {
+    "id": "db",
+    "label": "Історія метрик",
+    "tech": "SQLite, міграції SQL",
+    "layer": "ядро",
+    "role": "Метрики, журнал дій та інциденти"
+   },
+   {
+    "id": "auth",
+    "label": "Вхід через passkey",
+    "tech": "WebAuthn, запасний пароль argon2",
+    "layer": "ядро",
+    "role": "Пускає в панель лише власника"
+   },
+   {
+    "id": "modules",
+    "label": "11 модулів",
+    "tech": "Python: модуль = тека",
+    "layer": "модулі",
+    "role": "Маршрути, дії, віджети й тривоги кожної частини"
+   },
+   {
+    "id": "ui",
+    "label": "Інтерфейс панелі",
+    "tech": "SvelteKit, TypeScript, PWA",
+    "layer": "інтерфейс",
+    "role": "Одна панель замість 11 окремих сервісів"
+   },
+   {
+    "id": "bot",
+    "label": "Telegram-бот",
+    "tech": "модуль telegram",
+    "layer": "інтерфейс",
+    "role": "Тривоги з кнопками дій і ранковий звіт"
+   }
+  ],
+  "edges": [
+   {
+    "from": "agents",
+    "to": "core",
+    "label": "метрики й стан машин"
+   },
+   {
+    "from": "agents",
+    "to": "fans",
+    "label": "температура → оберти"
+   },
+   {
+    "from": "auth",
+    "to": "core",
+    "label": "сесія власника"
+   },
+   {
+    "from": "core",
+    "to": "db",
+    "label": "історія метрик і аудит"
+   },
+   {
+    "from": "core",
+    "to": "modules",
+    "label": "перевірений контракт модуля"
+   },
+   {
+    "from": "modules",
+    "to": "agents",
+    "label": "дії з білого списку"
+   },
+   {
+    "from": "core",
+    "to": "ui",
+    "label": "API й живий потік SSE"
+   },
+   {
+    "from": "modules",
+    "to": "bot",
+    "label": "тривоги з кнопками дій"
+   }
+  ],
+  "story": [
+   "agents",
+   "core",
+   "modules",
+   "bot"
+  ],
+  "entry": "Вхід: метрики з машин домашнього сервера",
+  "exit": "Панель і бот показують власнику стан сервера й дають діяти",
+  "squares": [
+   {
+    "layer": "ядро",
+    "name": "FastAPI",
+    "why": "ядро в окремому LXC, щоб панель жила, коли падає основна VM"
+   },
+   {
+    "layer": "ядро",
+    "name": "SQLite",
+    "why": "історія метрик, журнал дій та інциденти"
+   },
+   {
+    "layer": "ядро",
+    "name": "WebAuthn",
+    "why": "вхід через passkey; пароль лише запасний"
+   },
+   {
+    "layer": "машини",
+    "name": "Python без залежностей",
+    "why": "агент на кожній машині — лише стандартна бібліотека"
+   },
+   {
+    "layer": "інтерфейс",
+    "name": "SvelteKit, TypeScript",
+    "why": "типи API генеруються з OpenAPI ядра: фронтенд не збереться, якщо бекенд змінився"
+   },
+   {
+    "layer": "інтерфейс",
+    "name": "Playwright",
+    "why": "знімкові тести на телефоні й ПК, у світлій і темній темі"
+   }
+  ],
+  "stone": "11 сервісів → 1 панель · 11 модулів · ≈2 480 автотестів · 158 еталонних знімків",
+  "faces": {
+   "машини": "mill",
+   "ядро": "hall",
+   "модулі": "workshop",
+   "інтерфейс": "longhouse"
+  }
+ },
+ "powerline": {
+  "size": "town",
+  "layers": [
+   "AutoCAD",
+   "сервер",
+   "дані",
+   "браузер"
+  ],
+  "nodes": [
+   {
+    "id": "ui",
+    "label": "Інтерфейс калькулятора",
+    "tech": "vanilla JavaScript, HTML/CSS",
+    "layer": "браузер"
+   },
+   {
+    "id": "math",
+    "label": "Розрахункове ядро провисання",
+    "tech": "JavaScript",
+    "layer": "браузер"
+   },
+   {
+    "id": "foundation",
+    "label": "Фундаменти опор і обладнання",
+    "tech": "JavaScript",
+    "layer": "браузер"
+   },
+   {
+    "id": "piles",
+    "label": "Несуча здатність паль",
+    "tech": "JavaScript",
+    "layer": "браузер"
+   },
+   {
+    "id": "export",
+    "label": "Вивантаження й історія",
+    "tech": "SheetJS, localStorage",
+    "layer": "браузер"
+   },
+   {
+    "id": "norms",
+    "label": "Нормативні довідники",
+    "tech": "JSON з інтерполяцією",
+    "layer": "дані"
+   },
+   {
+    "id": "server",
+    "label": "Сервер статики",
+    "tech": "Node.js, Express, білий список файлів",
+    "layer": "сервер"
+   },
+   {
+    "id": "sso",
+    "label": "Корпоративний вхід",
+    "tech": "SSO-перевірка порталу ШІ-інструментів",
+    "layer": "сервер"
+   },
+   {
+    "id": "plugin",
+    "label": "Плагін AutoCAD",
+    "tech": "C#, .NET 8, AutoCAD .NET API",
+    "layer": "AutoCAD"
+   },
+   {
+    "id": "profile",
+    "label": "Генератор профілю траси",
+    "tech": "C#",
+    "layer": "AutoCAD"
+   },
+   {
+    "id": "drawings",
+    "label": "Креслення траншей і кабельний журнал",
+    "tech": "C#, шаблони DWG у ресурсах",
+    "layer": "AutoCAD"
+   }
+  ],
+  "edges": [
+   {
+    "from": "server",
+    "to": "ui",
+    "label": "сторінка"
+   },
+   {
+    "from": "server",
+    "to": "norms",
+    "label": "дозволені JSON-таблиці"
+   },
+   {
+    "from": "sso",
+    "to": "server",
+    "label": "перевірка входу"
+   },
+   {
+    "from": "norms",
+    "to": "math",
+    "label": "проводи, райони, класи надійності"
+   },
+   {
+    "from": "norms",
+    "to": "foundation",
+    "label": "опори, фундаменти"
+   },
+   {
+    "from": "norms",
+    "to": "piles",
+    "label": "опір ґрунтів"
+   },
+   {
+    "from": "ui",
+    "to": "math",
+    "label": "анкерні ділянки й прольоти"
+   },
+   {
+    "from": "math",
+    "to": "foundation",
+    "label": "тяжіння проводів"
+   },
+   {
+    "from": "math",
+    "to": "export",
+    "label": "таблиця й протокол"
+   },
+   {
+    "from": "plugin",
+    "to": "profile",
+    "label": "траса з креслення"
+   },
+   {
+    "from": "plugin",
+    "to": "drawings",
+    "label": "типи траншей"
+   },
+   {
+    "from": "profile",
+    "to": "ui",
+    "label": "прольоти між опорами"
+   }
+  ],
+  "story": [
+   "plugin",
+   "profile",
+   "ui",
+   "math",
+   "export"
+  ],
+  "entry": "Вхід: траса з креслення AutoCAD",
+  "exit": "Інженер отримує таблицю провисань і протокол в Excel",
+  "squares": [
+   {
+    "layer": "браузер",
+    "name": "JavaScript",
+    "why": "розрахунки й інтерфейс калькулятора без фреймворків"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "C#, .NET 8",
+    "why": "плагін під AutoCAD 2025"
+   },
+   {
+    "layer": "сервер",
+    "name": "Node.js, Express",
+    "why": "роздає сторінку й лише дозволені нормативні файли"
+   },
+   {
+    "layer": "дані",
+    "name": "JSON-довідники",
+    "why": "норми й каталоги оновлюються без зміни логіки"
+   },
+   {
+    "layer": "браузер",
+    "name": "SheetJS",
+    "why": "вивантаження таблиці провисань в Excel"
+   },
+   {
+    "layer": "браузер",
+    "name": "localStorage",
+    "why": "налаштування й історія розрахунків користувача"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "AutoCAD .NET API",
+    "why": "читання трас і блоків, генерація креслень, вкладка на стрічці"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "Windows Forms",
+    "why": "форми типізації траншей і сегментів"
+   },
+   {
+    "layer": "AutoCAD",
+    "name": "System.Text.Json, log4net",
+    "why": "конфігурація типів траншей і журнали"
+   },
+   {
+    "layer": "браузер",
+    "name": "метод критичних прольотів, рівняння стану проводу",
+    "why": "класичний розрахунок провисання й натягу"
+   },
+   {
+    "layer": "браузер",
+    "name": "ДБН В.2.1-10-2009",
+    "why": "розрахунок позацентрово навантаженого фундаменту під обладнання"
+   }
+  ],
+  "stone": "≈15 інженерів · ≈10 проєктувальників · 1 клік на профіль траси · ≈12 400 рядків C#",
+  "faces": {
+   "AutoCAD": "workshop",
+   "сервер": "boathouse",
+   "дані": "storehouse",
+   "браузер": "longhouse"
+  }
+ },
+ "silica": {
+  "size": "village",
+  "layers": [
+   "залізо",
+   "ядро",
+   "застосунок"
+  ],
+  "nodes": [
+   {
+    "id": "hw",
+    "label": "Залізо й система",
+    "tech": "WMI, реєстр, WinAPI",
+    "layer": "залізо",
+    "role": "Звідки беруться всі відомості про ПК"
+   },
+   {
+    "id": "smart",
+    "label": "Стан SSD напряму",
+    "tech": "DeviceIoControl, NVMe health log",
+    "layer": "ядро",
+    "role": "Читає стан диска в обхід Windows"
+   },
+   {
+    "id": "sensors",
+    "label": "Процес датчиків",
+    "tech": "LibreHardwareMonitor, named pipes",
+    "layer": "ядро",
+    "role": "Живі датчики; сам вивантажується після хвилини простою"
+   },
+   {
+    "id": "info",
+    "label": "28 сторінок відомостей",
+    "tech": "C#, .NET 9",
+    "layer": "ядро",
+    "role": "Провайдери відомостей про залізо й систему"
+   },
+   {
+    "id": "bench",
+    "label": "Бенчмарки й тест розгону",
+    "tech": "задачі з наперед відомою відповіддю",
+    "layer": "ядро",
+    "role": "Нестабільний розгін видно як помилку, а не як зависання"
+   },
+   {
+    "id": "ui",
+    "label": "Вікно програми",
+    "tech": "WPF, власні контроли",
+    "layer": "застосунок",
+    "role": "Теми, графіки, трей і оверлей поверх ігор"
+   },
+   {
+    "id": "search",
+    "label": "Пошук, що прощає помилки",
+    "tech": "транслітерація, розкладка, одруківки",
+    "layer": "застосунок",
+    "role": "Знаходить сторінку, датчик чи значення будь-якою мовою"
+   }
+  ],
+  "edges": [
+   {
+    "from": "hw",
+    "to": "smart",
+    "label": "NVMe health log, SMART"
+   },
+   {
+    "from": "hw",
+    "to": "sensors",
+    "label": "температури, частоти, оберти"
+   },
+   {
+    "from": "hw",
+    "to": "info",
+    "label": "WMI, реєстр, WinAPI"
+   },
+   {
+    "from": "smart",
+    "to": "info",
+    "label": "стан дисків"
+   },
+   {
+    "from": "sensors",
+    "to": "ui",
+    "label": "живі значення каналом"
+   },
+   {
+    "from": "info",
+    "to": "ui",
+    "label": "28 сторінок"
+   },
+   {
+    "from": "bench",
+    "to": "ui",
+    "label": "бали й помилки"
+   },
+   {
+    "from": "ui",
+    "to": "search",
+    "label": "сторінки, датчики, значення"
+   }
+  ],
+  "story": [
+   "hw",
+   "info",
+   "ui"
+  ],
+  "entry": "Вхід: залізо й система ПК",
+  "exit": "Користувач бачить залізо, датчики й результати тестів в одному вікні",
+  "squares": [
+   {
+    "layer": "ядро",
+    "name": "C#, .NET 9",
+    "why": "самодостатня збірка: не потребує встановленого .NET"
+   },
+   {
+    "layer": "застосунок",
+    "name": "WPF",
+    "why": "власні теми й контроли без сторонніх UI-бібліотек"
+   },
+   {
+    "layer": "ядро",
+    "name": "LibreHardwareMonitor",
+    "why": "датчики в окремому процесі, щоб програма не тримала зайву пам'ять"
+   },
+   {
+    "layer": "залізо",
+    "name": "WMI, DeviceIoControl",
+    "why": "стан SSD напряму: для багатьох NVMe Windows повертає порожні лічильники"
+   },
+   {
+    "layer": "застосунок",
+    "name": "WiX",
+    "why": "інсталятор MSI українською й англійською"
+   }
+  ],
+  "stone": "28 сторінок відомостей · 3 релізи · версія 1.2.0",
+  "faces": {
+   "залізо": "mill",
+   "ядро": "workshop",
+   "застосунок": "longhouse"
+  }
+ },
+ "ai-platform": {
+  "size": "town",
+  "layers": [
+   "інтерфейс",
+   "ядро",
+   "модулі",
+   "ШІ",
+   "інтеграції"
+  ],
+  "nodes": [
+   {
+    "id": "chat",
+    "label": "Корпоративний ШІ-чат",
+    "tech": "Open WebUI",
+    "layer": "інтерфейс"
+   },
+   {
+    "id": "pipe",
+    "label": "Розширення чату",
+    "tech": "Python Pipe і фільтри",
+    "layer": "інтерфейс"
+   },
+   {
+    "id": "core",
+    "label": "Модульне ядро",
+    "tech": "Node.js, Express, валідатор контрактів",
+    "layer": "ядро"
+   },
+   {
+    "id": "docs",
+    "label": "Документація API",
+    "tech": "Swagger UI з конфігурацій модулів",
+    "layer": "ядро"
+   },
+   {
+    "id": "guard",
+    "label": "Захист",
+    "tech": "helmet, express-rate-limit",
+    "layer": "ядро"
+   },
+   {
+    "id": "storage",
+    "label": "Сховище й файли",
+    "tech": "better-sqlite3, multer, очищення за TTL",
+    "layer": "ядро"
+   },
+   {
+    "id": "brd",
+    "label": "Агент бізнес-вимог",
+    "tech": "анкета, ролі моделей, шаблони DOCX",
+    "layer": "модулі"
+   },
+   {
+    "id": "slides",
+    "label": "Генерація презентацій",
+    "tech": "оркестратор + паралельні агенти слайдів, pptxgenjs",
+    "layer": "модулі"
+   },
+   {
+    "id": "translate",
+    "label": "Переклад файлів",
+    "tech": "сервіс машинного перекладу, кеш за вмістом",
+    "layer": "модулі"
+   },
+   {
+    "id": "norms",
+    "label": "Перевірка будівельних норм",
+    "tech": "Puppeteer, DOCX з позначками",
+    "layer": "модулі"
+   },
+   {
+    "id": "llm",
+    "label": "Мовні моделі",
+    "tech": "Claude Sonnet / Opus, Gemini, GPT",
+    "layer": "ШІ"
+   },
+   {
+    "id": "drive",
+    "label": "Корпоративне файлове сховище",
+    "tech": "сервісний акаунт",
+    "layer": "інтеграції"
+   },
+   {
+    "id": "analytics",
+    "label": "Дашборд ШІ-аналітики",
+    "tech": "внутрішній сервіс",
+    "layer": "інтеграції"
+   }
+  ],
+  "edges": [
+   {
+    "from": "chat",
+    "to": "pipe",
+    "label": "повідомлення працівника"
+   },
+   {
+    "from": "pipe",
+    "to": "core",
+    "label": "хід агента; опитування стану"
+   },
+   {
+    "from": "core",
+    "to": "docs",
+    "label": "автоматично з конфігурацій"
+   },
+   {
+    "from": "guard",
+    "to": "core",
+    "label": "кожен запит"
+   },
+   {
+    "from": "core",
+    "to": "brd",
+    "label": "контекст ядра"
+   },
+   {
+    "from": "core",
+    "to": "slides",
+    "label": "контекст ядра"
+   },
+   {
+    "from": "core",
+    "to": "translate",
+    "label": "контекст ядра"
+   },
+   {
+    "from": "core",
+    "to": "norms",
+    "label": "контекст ядра"
+   },
+   {
+    "from": "brd",
+    "to": "llm",
+    "label": "розбір відповідей, документ, читання файлів"
+   },
+   {
+    "from": "slides",
+    "to": "llm",
+    "label": "структура й зміст слайдів"
+   },
+   {
+    "from": "brd",
+    "to": "drive",
+    "label": "готовий документ вимог"
+   },
+   {
+    "from": "core",
+    "to": "storage",
+    "label": "дані модулів"
+   },
+   {
+    "from": "core",
+    "to": "analytics",
+    "label": "використання модулів"
+   }
+  ],
+  "story": [
+   "chat",
+   "pipe",
+   "core",
+   "brd",
+   "drive"
+  ],
+  "entry": "Вхід: повідомлення працівника в корпоративному чаті",
+  "exit": "Працівник отримує готовий документ, презентацію чи переклад",
+  "squares": [
+   {
+    "layer": "ядро",
+    "name": "JavaScript (Node.js)",
+    "why": "ядро й усі модулі сервера"
+   },
+   {
+    "layer": "інтерфейс",
+    "name": "Python",
+    "why": "розширення для Open WebUI і рендерер слайдів"
+   },
+   {
+    "layer": "ядро",
+    "name": "Express",
+    "why": "роутер кожного модуля підключається до спільного ядра"
+   },
+   {
+    "layer": "ядро",
+    "name": "Swagger UI",
+    "why": "документація будується з конфігурацій і не відстає від коду"
+   },
+   {
+    "layer": "ядро",
+    "name": "helmet, express-rate-limit",
+    "why": "захист і обмеження частоти запитів"
+   },
+   {
+    "layer": "ядро",
+    "name": "better-sqlite3, multer",
+    "why": "сховище модулів і завантаження файлів"
+   },
+   {
+    "layer": "ШІ",
+    "name": "Claude Sonnet",
+    "why": "розбирає відповіді працівника в агенті вимог"
+   },
+   {
+    "layer": "ШІ",
+    "name": "Claude Opus",
+    "why": "складає опис процесу й документ вимог"
+   },
+   {
+    "layer": "ШІ",
+    "name": "Gemini",
+    "why": "читає файли й знімки екрана"
+   },
+   {
+    "layer": "ШІ",
+    "name": "GPT",
+    "why": "аналіз діалогу перед генерацією презентації"
+   },
+   {
+    "layer": "інтерфейс",
+    "name": "Open WebUI",
+    "why": "корпоративний чат, у який вбудовано агентів"
+   },
+   {
+    "layer": "модулі",
+    "name": "docxtemplater, PizZip, mammoth, pdf-parse",
+    "why": "читання DOCX/PDF і збирання документів за шаблонами компанії"
+   },
+   {
+    "layer": "модулі",
+    "name": "pptxgenjs",
+    "why": "збирання презентацій PPTX"
+   },
+   {
+    "layer": "модулі",
+    "name": "Puppeteer",
+    "why": "перевірка ланцюжків заміни норм на профільному сайті"
+   },
+   {
+    "layer": "ядро",
+    "name": "Docker, docker-compose",
+    "why": "розгортання з жорсткими лімітами ресурсів"
+   }
+  ],
+  "stone": "≈600 користувачів · 14 міс. у продакшні · 100% коду · ≈14 600 рядків у найбільшому модулі",
+  "faces": {
+   "інтерфейс": "longhouse",
+   "ядро": "boathouse",
+   "модулі": "workshop",
+   "ШІ": "hall",
+   "інтеграції": "storehouse"
+  }
+ },
+ "ai-racing": {
+  "size": "village",
+  "layers": [
+   "траса",
+   "середовище",
+   "навчання",
+   "показ"
+  ],
+  "nodes": [
+   {
+    "id": "gen",
+    "label": "Генератор трас",
+    "tech": "Python, SciPy (Delaunay)",
+    "layer": "траса",
+    "role": "Будує замкнену трасу з seed і відкидає невдалі"
+   },
+   {
+    "id": "rays",
+    "label": "Промені до краю траси",
+    "tech": "NumPy, один матричний прохід",
+    "layer": "середовище",
+    "role": "Усі промені перетинаються з краями без циклів Python"
+   },
+   {
+    "id": "env",
+    "label": "Середовище навчання",
+    "tech": "Gymnasium",
+    "layer": "середовище",
+    "role": "18 чисел спостереження, 44 комбінації дій"
+   },
+   {
+    "id": "reward",
+    "label": "Винагорода",
+    "tech": "бонус залежить від швидкості",
+    "layer": "середовище",
+    "role": "Вчить гальмувати перед гострим поворотом"
+   },
+   {
+    "id": "ppo",
+    "label": "Навчання PPO",
+    "tech": "Stable-Baselines3, PyTorch",
+    "layer": "навчання",
+    "role": "Вчиться у фоновому потоці на кількох копіях траси"
+   },
+   {
+    "id": "race",
+    "label": "Гонка 8 машин",
+    "tech": "власний VecEnv, self-play",
+    "layer": "навчання",
+    "role": "Зіткнення й ротація стартової сітки"
+   },
+   {
+    "id": "view",
+    "label": "Навчання наживо",
+    "tech": "Arcade (OpenGL)",
+    "layer": "показ",
+    "role": "Щокадру малює ботів з інтерполяцією"
+   }
+  ],
+  "edges": [
+   {
+    "from": "gen",
+    "to": "rays",
+    "label": "краї траси"
+   },
+   {
+    "from": "rays",
+    "to": "env",
+    "label": "відстані до краю"
+   },
+   {
+    "from": "reward",
+    "to": "env",
+    "label": "бонус перед поворотом"
+   },
+   {
+    "from": "env",
+    "to": "ppo",
+    "label": "спостереження й винагорода"
+   },
+   {
+    "from": "gen",
+    "to": "ppo",
+    "label": "нова траса без перезапуску"
+   },
+   {
+    "from": "ppo",
+    "to": "race",
+    "label": "та сама політика, 8 машин"
+   },
+   {
+    "from": "ppo",
+    "to": "view",
+    "label": "знімки стану ботів"
+   },
+   {
+    "from": "race",
+    "to": "view",
+    "label": "гонка з зіткненнями"
+   }
+  ],
+  "story": [
+   "gen",
+   "rays",
+   "env",
+   "ppo",
+   "view"
+  ],
+  "entry": "Вхід: нова траса з seed",
+  "exit": "Навчені машинки проходять трасу, якої не бачили, просто на екрані",
+  "squares": [
+   {
+    "layer": "середовище",
+    "name": "Gymnasium",
+    "why": "середовище агента: спостереження, дії, винагорода"
+   },
+   {
+    "layer": "навчання",
+    "name": "Stable-Baselines3 (PPO)",
+    "why": "агент учиться лише з винагороди, без заїздів людини"
+   },
+   {
+    "layer": "навчання",
+    "name": "PyTorch",
+    "why": "нейромережа; на два ядра менше, щоб рендеру лишався процесор"
+   },
+   {
+    "layer": "середовище",
+    "name": "NumPy",
+    "why": "векторизований raycast без циклів Python"
+   },
+   {
+    "layer": "траса",
+    "name": "SciPy",
+    "why": "тріангуляція Делоне в генераторі трас"
+   },
+   {
+    "layer": "показ",
+    "name": "Arcade",
+    "why": "рендер навчання наживо на OpenGL"
+   }
+  ],
+  "stone": "≈10 млн кроків навчання найкращої моделі · 8 машин у гоночному режимі",
+  "faces": {
+   "траса": "smithy",
+   "середовище": "workshop",
+   "навчання": "hall",
+   "показ": "longhouse"
+  }
+ },
+ "research-assistant": {
+  "size": "village",
+  "layers": [
+   "питання",
+   "пошук",
+   "гіпотези",
+   "відповідь"
+  ],
+  "nodes": [
+   {
+    "id": "router",
+    "label": "Роутер питань",
+    "tech": "мовна модель, оцінка складності",
+    "layer": "питання",
+    "role": "Простим питанням — швидка відповідь, складним — повний цикл"
+   },
+   {
+    "id": "search",
+    "label": "Паралельний пошук",
+    "tech": "три ШІ-пошуковики",
+    "layer": "пошук",
+    "role": "Зводить джерела в спільний пул без дублів"
+   },
+   {
+    "id": "gen",
+    "label": "Генерація гіпотез",
+    "tech": "мовна модель",
+    "layer": "гіпотези",
+    "role": "Висуває гіпотези, зокрема від першопринципів"
+   },
+   {
+    "id": "critique",
+    "label": "Рецензія гіпотез",
+    "tech": "мовна модель + хімічна перевірка",
+    "layer": "гіпотези",
+    "role": "Оцінює кожну гіпотезу"
+   },
+   {
+    "id": "chem",
+    "label": "Хімічна перевірка",
+    "tech": "RDKit, публічна база сполук",
+    "layer": "гіпотези",
+    "role": "Тверді факти про сполуку замість «модель рецензує модель»"
+   },
+   {
+    "id": "tournament",
+    "label": "Турнір гіпотез",
+    "tech": "попарні дебати, рейтинг Elo",
+    "layer": "гіпотези",
+    "role": "Зводить гіпотези в дебати й ранжує їх"
+   },
+   {
+    "id": "meta",
+    "label": "Мета-огляд",
+    "tech": "зупинка за насиченням",
+    "layer": "гіпотези",
+    "role": "Вирішує, чи потрібна ще ітерація"
+   },
+   {
+    "id": "answer",
+    "label": "Відповідь наживо",
+    "tech": "Node.js, Express, WebSocket",
+    "layer": "відповідь",
+    "role": "Стрімить відповідь українською й показує кожен крок"
+   }
+  ],
+  "edges": [
+   {
+    "from": "router",
+    "to": "search",
+    "label": "англійський пошуковий запит"
+   },
+   {
+    "from": "router",
+    "to": "answer",
+    "label": "просте питання — одразу"
+   },
+   {
+    "from": "search",
+    "to": "gen",
+    "label": "спільний пул джерел"
+   },
+   {
+    "from": "gen",
+    "to": "critique",
+    "label": "нові гіпотези"
+   },
+   {
+    "from": "chem",
+    "to": "critique",
+    "label": "валідність структури"
+   },
+   {
+    "from": "critique",
+    "to": "tournament",
+    "label": "оцінені гіпотези"
+   },
+   {
+    "from": "tournament",
+    "to": "meta",
+    "label": "рейтинг Elo"
+   },
+   {
+    "from": "meta",
+    "to": "gen",
+    "label": "наступна ітерація"
+   },
+   {
+    "from": "meta",
+    "to": "answer",
+    "label": "найкращі гіпотези"
+   }
+  ],
+  "story": [
+   "router",
+   "search",
+   "gen",
+   "critique",
+   "tournament",
+   "meta",
+   "answer"
+  ],
+  "entry": "Вхід: складне питання працівника",
+  "exit": "Працівник отримує відповідь українською й бачить кожен крок дослідження",
+  "squares": [
+   {
+    "layer": "відповідь",
+    "name": "Node.js, Express",
+    "why": "сервер конвеєра агентів"
+   },
+   {
+    "layer": "відповідь",
+    "name": "WebSocket",
+    "why": "кожен крок, моделі, токени й вартість видно в реальному часі"
+   },
+   {
+    "layer": "відповідь",
+    "name": "SQLite",
+    "why": "розмови й прогони"
+   },
+   {
+    "layer": "гіпотези",
+    "name": "RDKit",
+    "why": "валідність і синтезовність сполуки перевіряє хімічна бібліотека, а не модель"
+   },
+   {
+    "layer": "питання",
+    "name": "LLM API",
+    "why": "моделі підібрано за важливістю стадії; їх можна перемкнути з інтерфейсу"
+   }
+  ],
+  "stone": "≈100 людей у компанії користуються помічником",
+  "faces": {
+   "питання": "workshop",
+   "пошук": "boathouse",
+   "гіпотези": "hall",
+   "відповідь": "longhouse"
+  }
+ },
+ "nfc-console": {
+  "size": "village",
+  "layers": [
+   "картридж",
+   "зчитувач",
+   "ПК",
+   "ігри"
+  ],
+  "nodes": [
+   {
+    "id": "tag",
+    "label": "NFC-картридж",
+    "tech": "мітка NTAG21x, NDEF",
+    "layer": "картридж",
+    "role": "Зберігає номер гри в Steam"
+   },
+   {
+    "id": "pn532",
+    "label": "Драйвер NFC",
+    "tech": "власний драйвер PN532 по SPI",
+    "layer": "зчитувач",
+    "role": "Читає кілька міток і сам відновлює чип, що «сліпне»"
+   },
+   {
+    "id": "pico",
+    "label": "Зчитувач на Pico",
+    "tech": "Raspberry Pi Pico, MicroPython",
+    "layer": "зчитувач",
+    "role": "Опитує мітки й пише події в USB; журнал на флеші"
+   },
+   {
+    "id": "app",
+    "label": "Програма для Windows",
+    "tech": "Python, pyserial, psutil",
+    "layer": "ПК",
+    "role": "Знаходить плату й запускає чи закриває гру"
+   },
+   {
+    "id": "picker",
+    "label": "Вибір гри",
+    "tech": "нечіткий пошук, розкладка",
+    "layer": "ПК",
+    "role": "Порожній картридж: обираєш гру й записуєш її"
+   },
+   {
+    "id": "tray",
+    "label": "Меню в треї",
+    "tech": "pystray, tkinter",
+    "layer": "ПК",
+    "role": "Запис, офлайн-режим, ярлики, журнал"
+   },
+   {
+    "id": "steamlib",
+    "label": "Бібліотека Steam",
+    "tech": "конфіги профілю, WinAPI",
+    "layer": "ігри",
+    "role": "Знає встановлені ігри й чемно їх закриває"
+   },
+   {
+    "id": "game",
+    "label": "Запуск гри",
+    "tech": "steam://rungameid",
+    "layer": "ігри",
+    "role": "Гра стартує, щойно картридж ліг на зчитувач"
+   }
+  ],
+  "edges": [
+   {
+    "from": "tag",
+    "to": "pn532",
+    "label": "номер гри текстом NDEF"
+   },
+   {
+    "from": "pn532",
+    "to": "pico",
+    "label": "мітки по SPI"
+   },
+   {
+    "from": "pico",
+    "to": "app",
+    "label": "IN / OUT по USB-serial"
+   },
+   {
+    "from": "app",
+    "to": "game",
+    "label": "картридж покладено"
+   },
+   {
+    "from": "app",
+    "to": "steamlib",
+    "label": "картридж знято"
+   },
+   {
+    "from": "steamlib",
+    "to": "game",
+    "label": "закрити й стерегти 45 с"
+   },
+   {
+    "from": "tray",
+    "to": "picker",
+    "label": "запис картриджа"
+   },
+   {
+    "from": "picker",
+    "to": "app",
+    "label": "гра в черзі на запис"
+   },
+   {
+    "from": "app",
+    "to": "pico",
+    "label": "WRITE на картридж"
+   }
+  ],
+  "story": [
+   "tag",
+   "pn532",
+   "pico",
+   "app",
+   "game"
+  ],
+  "entry": "Вхід: картридж на зчитувачі",
+  "exit": "Гра зі Steam стартує, а коли картридж знято, закривається",
+  "squares": [
+   {
+    "layer": "зчитувач",
+    "name": "MicroPython",
+    "why": "власна прошивка зчитувача з журналом на флеші"
+   },
+   {
+    "layer": "зчитувач",
+    "name": "Raspberry Pi Pico",
+    "why": "плата зчитувача; програма знаходить її за USB VID"
+   },
+   {
+    "layer": "зчитувач",
+    "name": "PN532",
+    "why": "NFC-модуль по SPI з власним драйвером"
+   },
+   {
+    "layer": "ПК",
+    "name": "Python",
+    "why": "програма для ПК, зібрана в один exe"
+   },
+   {
+    "layer": "ігри",
+    "name": "WinAPI",
+    "why": "спершу чемне закриття вікна гри, щоб вона зберегла прогрес"
+   }
+  ],
+  "stone": "≈5 250 рядків Python: прошивка для Pico і програма для ПК",
+  "faces": {
+   "картридж": "storehouse",
+   "зчитувач": "mill",
+   "ПК": "workshop",
+   "ігри": "longhouse"
+  }
+ },
+ "leyfall": {
+  "size": "town",
+  "layers": [
+   "генерація",
+   "сервер",
+   "клієнт",
+   "інфраструктура"
+  ],
+  "nodes": [
+   {
+    "id": "dsl",
+    "label": "Опис заклять",
+    "tech": "Python DSL, правила балансу",
+    "layer": "генерація"
+   },
+   {
+    "id": "gen",
+    "label": "Генератори асетів",
+    "tech": "Python 3.12, Pillow, numpy, scipy",
+    "layer": "генерація"
+   },
+   {
+    "id": "check",
+    "label": "Перевірка цілісності",
+    "tech": "Python",
+    "layer": "генерація"
+   },
+   {
+    "id": "data",
+    "label": "Згенеровані дані",
+    "tech": "4 265 JSON, 1 738 PNG, 647 OGG",
+    "layer": "генерація"
+   },
+   {
+    "id": "server",
+    "label": "Серверна логіка",
+    "tech": "Java 25, Fabric API, Mixin",
+    "layer": "сервер"
+   },
+   {
+    "id": "research",
+    "label": "Дослідження й головоломка",
+    "tech": "Java, розв'язувач дощок",
+    "layer": "сервер"
+   },
+   {
+    "id": "story",
+    "label": "Хроніка, поселення, світ",
+    "tech": "Java: 113 квестів, 16 ремесел, боси",
+    "layer": "сервер"
+   },
+   {
+    "id": "guards",
+    "label": "Захист від шахрайського клієнта",
+    "tech": "Java: перевірка діалогів, дистанції, ліміти",
+    "layer": "сервер"
+   },
+   {
+    "id": "client",
+    "label": "Клієнт",
+    "tech": "Java: HUD, колесо заклять, Кодекс, 3D-візуали",
+    "layer": "клієнт"
+   },
+   {
+    "id": "tests",
+    "label": "Тести",
+    "tech": "Fabric GameTest (серверні й клієнтські)",
+    "layer": "інфраструктура"
+   },
+   {
+    "id": "ci",
+    "label": "CI",
+    "tech": "GitHub Actions, Gradle, Fabric Loom",
+    "layer": "інфраструктура"
+   }
+  ],
+  "edges": [
+   {
+    "from": "dsl",
+    "to": "gen",
+    "label": "закляття, мана, перезарядка"
+   },
+   {
+    "from": "gen",
+    "to": "data",
+    "label": "текстури, звуки, тексти, квести"
+   },
+   {
+    "from": "data",
+    "to": "check",
+    "label": "звірка"
+   },
+   {
+    "from": "data",
+    "to": "server",
+    "label": "завантаження під час старту"
+   },
+   {
+    "from": "server",
+    "to": "research",
+    "label": ""
+   },
+   {
+    "from": "server",
+    "to": "story",
+    "label": ""
+   },
+   {
+    "from": "client",
+    "to": "guards",
+    "label": "пакети гравця"
+   },
+   {
+    "from": "guards",
+    "to": "server",
+    "label": "лише перевірені дії"
+   },
+   {
+    "from": "server",
+    "to": "client",
+    "label": "стан, діалоги, ефекти"
+   },
+   {
+    "from": "tests",
+    "to": "server",
+    "label": "690 GameTest"
+   },
+   {
+    "from": "ci",
+    "to": "check",
+    "label": "на кожен push"
+   },
+   {
+    "from": "ci",
+    "to": "tests",
+    "label": "серверні тести"
+   }
+  ],
+  "story": [
+   "dsl",
+   "gen",
+   "data",
+   "server",
+   "client"
+  ],
+  "entry": "Вхід: опис заклять на Python",
+  "exit": "Сервер віддає гравцеві стан, діалоги й ефекти",
+  "squares": [
+   {
+    "layer": "сервер",
+    "name": "Java 25",
+    "why": "код мода: сервер і клієнт"
+   },
+   {
+    "layer": "генерація",
+    "name": "Python 3.12",
+    "why": "генератори асетів, опис заклять, перевірка цілісності"
+   },
+   {
+    "layer": "сервер",
+    "name": "Minecraft 26.3, Fabric Loader і Fabric API",
+    "why": "платформа мода"
+   },
+   {
+    "layer": "сервер",
+    "name": "Mixin, MixinExtras",
+    "why": "точкові зміни поведінки гри"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "Fabric Loom, Gradle",
+    "why": "збірка з офіційними іменами, без ремапінгу"
+   },
+   {
+    "layer": "генерація",
+    "name": "Pillow, numpy, scipy",
+    "why": "піксель-арт, 3D-моделі, синтез звуків і музики кодом"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "Fabric GameTest",
+    "why": "серверні тести в CI і клієнтські зі скриншотами"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "бенчмарк балансу",
+    "why": "перевірка балансу магії скриптом"
+   },
+   {
+    "layer": "інфраструктура",
+    "name": "GitHub Actions",
+    "why": "компіляція, перевірка асетів і серверні тести на кожен push"
+   }
+  ],
+  "stone": "112 заклять · 690 тестів · 617 комітів · 2 385 асетів, згенерованих кодом · 7 126 ключів перекладу",
+  "faces": {
+   "генерація": "smithy",
+   "сервер": "hall",
+   "клієнт": "longhouse",
+   "інфраструктура": "tower"
+  }
+ },
+ "calc-generator": {
+  "size": "village",
+  "layers": [
+   "інтерфейс",
+   "розрахунки",
+   "документ"
+  ],
+  "nodes": [
+   {
+    "id": "sso",
+    "label": "Корпоративний вхід",
+    "tech": "SSO порталу ШІ-інструментів",
+    "layer": "інтерфейс",
+    "role": "Пускає лише працівників"
+   },
+   {
+    "id": "ui",
+    "label": "Анкета тому",
+    "tech": "HTML, CSS, JavaScript",
+    "layer": "інтерфейс",
+    "role": "Класи напруги, розділи й тип обладнання з каталогу"
+   },
+   {
+    "id": "server",
+    "label": "Сервіс генерації",
+    "tech": "Python, Flask, gunicorn",
+    "layer": "розрахунки",
+    "role": "Фонова генерація; інтерфейс опитує її стан"
+   },
+   {
+    "id": "sheet",
+    "label": "Таблиця з формулами",
+    "tech": "спільна онлайн-таблиця",
+    "layer": "розрахунки",
+    "role": "Інженери самі правлять формули й каталог"
+   },
+   {
+    "id": "copy",
+    "label": "Тимчасова копія таблиці",
+    "tech": "окрема на кожну генерацію",
+    "layer": "розрахунки",
+    "role": "Паралельні генерації не заважають одна одній"
+   },
+   {
+    "id": "check",
+    "label": "Перевірка інженерних умов",
+    "tech": "правила умовного форматування",
+    "layer": "розрахунки",
+    "role": "Не пропускає обладнання, що не підходить за струмом чи напругою"
+   },
+   {
+    "id": "word",
+    "label": "Збирання тому Word",
+    "tech": "python-docx, docxcompose, lxml",
+    "layer": "документ",
+    "role": "Шаблони, нумерація, закладки, зміст"
+   },
+   {
+    "id": "admin",
+    "label": "Шаблони розділів",
+    "tech": "заміна з перевіркою, беклог 7 днів",
+    "layer": "документ",
+    "role": "Адміністратор оновлює шаблони без розробника"
+   }
+  ],
+  "edges": [
+   {
+    "from": "sso",
+    "to": "ui",
+    "label": "перевірка входу"
+   },
+   {
+    "from": "ui",
+    "to": "server",
+    "label": "класи напруги й розділи"
+   },
+   {
+    "from": "server",
+    "to": "copy",
+    "label": "введені значення"
+   },
+   {
+    "from": "sheet",
+    "to": "copy",
+    "label": "формули й каталог"
+   },
+   {
+    "from": "copy",
+    "to": "check",
+    "label": "пораховані результати"
+   },
+   {
+    "from": "check",
+    "to": "ui",
+    "label": "список помилок"
+   },
+   {
+    "from": "check",
+    "to": "word",
+    "label": "лише перевірені значення"
+   },
+   {
+    "from": "admin",
+    "to": "word",
+    "label": "шаблони й майстер-документ"
+   }
+  ],
+  "story": [
+   "ui",
+   "server",
+   "copy",
+   "check",
+   "word"
+  ],
+  "entry": "Вхід: класи напруги й обладнання підстанції",
+  "exit": "Інженер отримує готовий розрахунковий том у Word за стандартами",
+  "squares": [
+   {
+    "layer": "розрахунки",
+    "name": "Flask, gunicorn",
+    "why": "веб-сервіс із фоновою генерацією тому"
+   },
+   {
+    "layer": "розрахунки",
+    "name": "Онлайн-таблиця",
+    "why": "формули лишаються в таблиці, яку інженери редагують самі"
+   },
+   {
+    "layer": "документ",
+    "name": "python-docx, docxcompose, lxml",
+    "why": "заміна полів зі збереженням форматування й склеювання тому"
+   },
+   {
+    "layer": "документ",
+    "name": "openpyxl",
+    "why": "робота з Excel-файлами"
+   },
+   {
+    "layer": "розрахунки",
+    "name": "Docker",
+    "why": "розгортання сервісу"
+   }
+  ],
+  "stone": "4 год → 2 хв на один розрахунковий том · томи генерують щодня",
+  "faces": {
+   "інтерфейс": "longhouse",
+   "розрахунки": "workshop",
+   "документ": "smithy"
+  }
+ },
+ "quickstack": {
+  "size": "village",
+  "layers": [
+   "гравець",
+   "завантажувачі",
+   "сервер",
+   "скрині"
+  ],
+  "nodes": [
+   {
+    "id": "key",
+    "label": "Кнопка складання",
+    "tech": "клієнт гри",
+    "layer": "гравець",
+    "role": "Гравець тисне — лут іде в сусідні скрині"
+   },
+   {
+    "id": "anim",
+    "label": "Літаючі предмети",
+    "tech": "клієнтська анімація, ванільний рендер",
+    "layer": "гравець",
+    "role": "Видно, куди полетів кожен предмет"
+   },
+   {
+    "id": "adapters",
+    "label": "Адаптери завантажувачів",
+    "tech": "Fabric API, NeoForge",
+    "layer": "завантажувачі",
+    "role": "Події, мережа й збереження для спільної логіки"
+   },
+   {
+    "id": "scanner",
+    "label": "Пошук скринь",
+    "tech": "block entity завантажених чанків",
+    "layer": "сервер",
+    "role": "Без сканування блоків: мілісекунди навіть у радіусі 16"
+   },
+   {
+    "id": "planner",
+    "label": "План складання",
+    "tech": "симуляція вставки на копіях скринь",
+    "layer": "сервер",
+    "role": "Нічого не летить у повну скриню"
+   },
+   {
+    "id": "queue",
+    "label": "Черга по тіках",
+    "tech": "бюджет вставок на тік",
+    "layer": "сервер",
+    "role": "Прибирає лаг-спайк навіть на сотнях стеків"
+   },
+   {
+    "id": "craft",
+    "label": "Крафт із сусідніх скринь",
+    "tech": "Mixin",
+    "layer": "сервер",
+    "role": "Бере інгредієнти зі скринь і повертає залишок"
+   },
+   {
+    "id": "chests",
+    "label": "Сусідні скрині",
+    "tech": "контейнери світу",
+    "layer": "скрині",
+    "role": "Куди приземляються предмети"
+   }
+  ],
+  "edges": [
+   {
+    "from": "key",
+    "to": "adapters",
+    "label": "натискання кнопки"
+   },
+   {
+    "from": "adapters",
+    "to": "scanner",
+    "label": "подія на сервері"
+   },
+   {
+    "from": "scanner",
+    "to": "planner",
+    "label": "знайдені скрині"
+   },
+   {
+    "from": "planner",
+    "to": "queue",
+    "label": "предмети з інвентаря"
+   },
+   {
+    "from": "queue",
+    "to": "chests",
+    "label": "кілька предметів за тік"
+   },
+   {
+    "from": "queue",
+    "to": "anim",
+    "label": "що куди летить"
+   },
+   {
+    "from": "craft",
+    "to": "chests",
+    "label": "позичені інгредієнти"
+   }
+  ],
+  "story": [
+   "key",
+   "adapters",
+   "scanner",
+   "planner",
+   "queue",
+   "chests"
+  ],
+  "entry": "Вхід: гравець тисне кнопку",
+  "exit": "Лут лежить у сусідніх скринях, а залишок повертається гравцеві",
+  "squares": [
+   {
+    "layer": "сервер",
+    "name": "Java",
+    "why": "уся логіка в спільному коді, адаптери тонкі"
+   },
+   {
+    "layer": "завантажувачі",
+    "name": "Fabric, NeoForge",
+    "why": "один мод для двох завантажувачів"
+   },
+   {
+    "layer": "сервер",
+    "name": "Mixin",
+    "why": "крафт з інгредієнтів у сусідніх скринях через рецепти гри"
+   },
+   {
+    "layer": "гравець",
+    "name": "GameTest",
+    "why": "45 сценаріїв клацають у справжньому клієнті; стрес-тест на 2 352 скрині"
+   }
+  ],
+  "stone": "10 релізів для Minecraft від 1.21 до 26.3 · переклад на 26 мов",
+  "faces": {
+   "гравець": "longhouse",
+   "завантажувачі": "workshop",
+   "сервер": "hall",
+   "скрині": "storehouse"
+  }
+ },
+ "price-search": {
+  "size": "village",
+  "layers": [
+   "запит",
+   "пошук",
+   "розбір",
+   "звіт"
+  ],
+  "nodes": [
+   {
+    "id": "chat",
+    "label": "Корпоративний ШІ-чат",
+    "tech": "розширення Pipe",
+    "layer": "запит",
+    "role": "Запит прямо з чату; результат іде в базу знань"
+   },
+   {
+    "id": "api",
+    "label": "Прийом запиту",
+    "tech": "FastAPI, SQLite",
+    "layer": "запит",
+    "role": "Назва, список чи Excel-файл; задачі й пакети в базі"
+   },
+   {
+    "id": "queries",
+    "label": "Варіанти запиту",
+    "tech": "мовна модель",
+    "layer": "запит",
+    "role": "Кілька формулювань пошуку для кожної позиції"
+   },
+   {
+    "id": "shops",
+    "label": "Обхід магазинів",
+    "tech": "curl_cffi, BeautifulSoup, lxml",
+    "layer": "пошук",
+    "role": "Прямий пошук у ~10 відомих магазинах"
+   },
+   {
+    "id": "aisearch",
+    "label": "ШІ-пошуковики",
+    "tech": "три ШІ-пошуковики",
+    "layer": "пошук",
+    "role": "Знаходять сторінки товарів по всьому інтернету"
+   },
+   {
+    "id": "fetch",
+    "label": "Завантаження сторінок",
+    "tech": "імітація браузера; рендер JS",
+    "layer": "розбір",
+    "role": "Назва, ціна й наявність з кожної сторінки"
+   },
+   {
+    "id": "classify",
+    "label": "Відсів хибних збігів",
+    "tech": "мовна модель",
+    "layer": "розбір",
+    "role": "Точний збіг, частковий чи не те; повтор, якщо точних нема"
+   },
+   {
+    "id": "excel",
+    "label": "Звіт Excel",
+    "tech": "openpyxl",
+    "layer": "звіт",
+    "role": "Ціни для кожної позиції від найнижчої"
+   }
+  ],
+  "edges": [
+   {
+    "from": "chat",
+    "to": "api",
+    "label": "запит із чату"
+   },
+   {
+    "from": "api",
+    "to": "queries",
+    "label": "позиції"
+   },
+   {
+    "from": "queries",
+    "to": "shops",
+    "label": "пошукові запити"
+   },
+   {
+    "from": "queries",
+    "to": "aisearch",
+    "label": "пошукові запити"
+   },
+   {
+    "from": "shops",
+    "to": "fetch",
+    "label": "сторінки товарів"
+   },
+   {
+    "from": "aisearch",
+    "to": "fetch",
+    "label": "адреси сторінок"
+   },
+   {
+    "from": "fetch",
+    "to": "classify",
+    "label": "назва, ціна, наявність"
+   },
+   {
+    "from": "classify",
+    "to": "queries",
+    "label": "повтор, якщо точних нема"
+   },
+   {
+    "from": "classify",
+    "to": "excel",
+    "label": "відсортовані збіги"
+   }
+  ],
+  "story": [
+   "api",
+   "queries",
+   "shops",
+   "fetch",
+   "classify",
+   "excel"
+  ],
+  "entry": "Вхід: список товарів від закупівельника",
+  "exit": "Закупівельник отримує одну таблицю з цінами від найнижчої",
+  "squares": [
+   {
+    "layer": "запит",
+    "name": "FastAPI",
+    "why": "синхронне й асинхронне API за ключем для інтеграцій"
+   },
+   {
+    "layer": "запит",
+    "name": "SQLite",
+    "why": "задачі й пакети запитів"
+   },
+   {
+    "layer": "розбір",
+    "name": "curl_cffi",
+    "why": "спершу дешевий запит з імітацією браузера, рендер JS — лише за потреби"
+   },
+   {
+    "layer": "пошук",
+    "name": "BeautifulSoup, lxml",
+    "why": "назва, ціна й наявність зі сторінок магазинів"
+   },
+   {
+    "layer": "звіт",
+    "name": "openpyxl",
+    "why": "звіт на кілька аркушів: ціни, посилання, статистика джерел"
+   },
+   {
+    "layer": "звіт",
+    "name": "Docker",
+    "why": "розгортання сервісу"
+   }
+  ],
+  "stone": "300 позицій у найбільшому запиті · звіт на 10–30 сторінок",
+  "faces": {
+   "запит": "longhouse",
+   "пошук": "market",
+   "розбір": "workshop",
+   "звіт": "smithy"
+  }
+ },
+ "erp-agents": {
+  "size": "village",
+  "layers": [
+   "ERP",
+   "агенти",
+   "моделі й дані",
+   "аналітика"
+  ],
+  "nodes": [
+   {
+    "id": "erp",
+    "label": "Корпоративна ERP",
+    "tech": "маршрути сервісу агентів",
+    "layer": "ERP",
+    "role": "Звідки приходять документи й куди повертаються відповіді"
+   },
+   {
+    "id": "server",
+    "label": "Сервер агентів",
+    "tech": "TypeScript, Mastra, Hono",
+    "layer": "агенти",
+    "role": "Кожен агент — модуль зі схемами Zod і своїм маршрутом"
+   },
+   {
+    "id": "hr",
+    "label": "Опис особової справи",
+    "tech": "vision-модель + код",
+    "layer": "агенти",
+    "role": "Модель розпізнає скани, порядок і нумерацію робить код"
+   },
+   {
+    "id": "candidate",
+    "label": "Перевірка кандидата",
+    "tech": "14 реєстрів, без мовної моделі",
+    "layer": "агенти",
+    "role": "Шукає кандидата у відкритих державних реєстрах"
+   },
+   {
+    "id": "invoices",
+    "label": "Податкові накладні v2",
+    "tech": "тіньовий режим поруч із v1",
+    "layer": "агенти",
+    "role": "Нова версія працює у фоні; різницю пише в журнал"
+   },
+   {
+    "id": "llm",
+    "label": "Мовні моделі",
+    "tech": "через корпоративний проксі",
+    "layer": "моделі й дані",
+    "role": "Модель змінюється конфігом"
+   },
+   {
+    "id": "registries",
+    "label": "Індекси реєстрів",
+    "tech": "SQLite, ~8 ГБ відкритих даних",
+    "layer": "моделі й дані",
+    "role": "Компактні локальні індекси поза git"
+   },
+   {
+    "id": "analytics",
+    "label": "Аналітика ШІ",
+    "tech": "внутрішній сервіс",
+    "layer": "аналітика",
+    "role": "Результати й статистика використання агентів"
+   }
+  ],
+  "edges": [
+   {
+    "from": "erp",
+    "to": "server",
+    "label": "документи й запити"
+   },
+   {
+    "from": "server",
+    "to": "hr",
+    "label": "пакет сканів"
+   },
+   {
+    "from": "server",
+    "to": "candidate",
+    "label": "дані кандидата"
+   },
+   {
+    "from": "server",
+    "to": "invoices",
+    "label": "податкові накладні"
+   },
+   {
+    "from": "hr",
+    "to": "llm",
+    "label": "кожен скан окремо"
+   },
+   {
+    "from": "invoices",
+    "to": "llm",
+    "label": "аналіз v1 і v2"
+   },
+   {
+    "from": "candidate",
+    "to": "registries",
+    "label": "хеші нормалізованого ПІБ"
+   },
+   {
+    "from": "server",
+    "to": "analytics",
+    "label": "результати й використання"
+   }
+  ],
+  "story": [
+   "erp",
+   "server",
+   "hr",
+   "llm"
+  ],
+  "entry": "Вхід: документи й запити з корпоративної ERP",
+  "exit": "Аналітики, бухгалтери й HR отримують перевірку та звіт просто в ERP",
+  "squares": [
+   {
+    "layer": "агенти",
+    "name": "TypeScript, Mastra",
+    "why": "агенти й workflow з кроків: валідація → розпізнавання → аналіз → звіт"
+   },
+   {
+    "layer": "агенти",
+    "name": "Hono",
+    "why": "HTTP-маршрут для кожного агента"
+   },
+   {
+    "layer": "агенти",
+    "name": "Zod",
+    "why": "схеми входу й виходу кожного агента"
+   },
+   {
+    "layer": "моделі й дані",
+    "name": "SQLite",
+    "why": "локальні індекси ~8 ГБ відкритих реєстрів"
+   },
+   {
+    "layer": "агенти",
+    "name": "Docker",
+    "why": "запуск сервісу"
+   }
+  ],
+  "stone": "14 відкритих державних реєстрів у перевірці кандидата",
+  "faces": {
+   "ERP": "storehouse",
+   "агенти": "workshop",
+   "моделі й дані": "hall",
+   "аналітика": "tower"
+  }
+ },
+ "alexa": {
+  "size": "village",
+  "layers": [
+   "голос",
+   "модель",
+   "навички",
+   "відповідь"
+  ],
+  "nodes": [
+   {
+    "id": "wake",
+    "label": "Кодове слово",
+    "tech": "Porcupine, офлайн",
+    "layer": "голос",
+    "role": "Нічого не надсилає, поки до нього не звернулись"
+   },
+   {
+    "id": "rec",
+    "label": "Запис фрази",
+    "tech": "PyAudio, запис до тиші",
+    "layer": "голос",
+    "role": "Записує команду після кодового слова"
+   },
+   {
+    "id": "model",
+    "label": "Мовна модель",
+    "tech": "Gemini, виклик функцій",
+    "layer": "модель",
+    "role": "Розпізнає фразу просто з аудіо й обирає навичку"
+   },
+   {
+    "id": "manager",
+    "label": "Менеджер плагінів",
+    "tech": "сам ставить залежності pip",
+    "layer": "навички",
+    "role": "Знаходить і виконує потрібний плагін"
+   },
+   {
+    "id": "plugins",
+    "label": "16 навичок-плагінів",
+    "tech": "Python, плагін = файл",
+    "layer": "навички",
+    "role": "Гучність, вікна, музика, календар, диктування, світло"
+   },
+   {
+    "id": "tts",
+    "label": "Озвучка",
+    "tech": "edge-tts",
+    "layer": "відповідь",
+    "role": "Починає говорити, поки модель ще договорює"
+   }
+  ],
+  "edges": [
+   {
+    "from": "wake",
+    "to": "rec",
+    "label": "кодове слово почуто"
+   },
+   {
+    "from": "rec",
+    "to": "model",
+    "label": "аудіо напряму"
+   },
+   {
+    "from": "model",
+    "to": "manager",
+    "label": "виклики функцій"
+   },
+   {
+    "from": "manager",
+    "to": "plugins",
+    "label": "виконання навички"
+   },
+   {
+    "from": "model",
+    "to": "tts",
+    "label": "текст відповіді наперед"
+   }
+  ],
+  "story": [
+   "wake",
+   "rec",
+   "model",
+   "manager",
+   "plugins"
+  ],
+  "entry": "Вхід: кодове слово, почуте офлайн",
+  "exit": "Комп'ютер виконує команду, а помічник відповідає голосом українською",
+  "squares": [
+   {
+    "layer": "голос",
+    "name": "Porcupine",
+    "why": "кодове слово розпізнається офлайн, без надсилання звуку"
+   },
+   {
+    "layer": "модель",
+    "name": "Gemini",
+    "why": "один прохід «аудіо → дія»: розпізнає фразу й обирає навичку"
+   },
+   {
+    "layer": "відповідь",
+    "name": "edge-tts",
+    "why": "синтез мови для відповіді"
+   },
+   {
+    "layer": "навички",
+    "name": "Python",
+    "why": "нова навичка — це один файл у теці плагінів"
+   },
+   {
+    "layer": "відповідь",
+    "name": "PyQt6",
+    "why": "вікно налаштувань"
+   }
+  ],
+  "stone": "16 навичок-плагінів, між якими обирає модель",
+  "faces": {
+   "голос": "mill",
+   "модель": "hall",
+   "навички": "workshop",
+   "відповідь": "longhouse"
+  }
+ },
+ "company-bot": {
+  "size": "hamlet",
+  "layers": [
+   "бот",
+   "ШІ",
+   "дані"
+  ],
+  "nodes": [
+   {
+    "id": "bot",
+    "label": "Основний бот",
+    "tech": "Node.js",
+    "layer": "бот",
+    "role": "Кабінет, заявки, новини, опитування й ШІ-асистент"
+   },
+   {
+    "id": "worker",
+    "label": "Воркер",
+    "tech": "задачі за розкладом",
+    "layer": "бот",
+    "role": "Розсилки й синхронізація з ERP"
+   },
+   {
+    "id": "ai",
+    "label": "ШІ-асистент",
+    "tech": "кілька провайдерів LLM, ffmpeg",
+    "layer": "ШІ",
+    "role": "Розпізнає голосові й відео, перекладає, відповідає"
+   },
+   {
+    "id": "erp",
+    "label": "Корпоративна ERP",
+    "tech": "дані працівників",
+    "layer": "дані",
+    "role": "Звідки приходять дані працівників"
+   },
+   {
+    "id": "db",
+    "label": "Дані бота",
+    "tech": "MongoDB, Redis",
+    "layer": "дані",
+    "role": "Понад 60 моделей даних, кеш і сесії"
+   }
+  ],
+  "edges": [
+   {
+    "from": "bot",
+    "to": "ai",
+    "label": "голосові, відео, документи"
+   },
+   {
+    "from": "bot",
+    "to": "db",
+    "label": "події використання"
+   },
+   {
+    "from": "erp",
+    "to": "worker",
+    "label": "дані працівників"
+   },
+   {
+    "from": "worker",
+    "to": "db",
+    "label": "синхронізовані дані"
+   }
+  ],
+  "story": [
+   "bot",
+   "ai"
+  ],
+  "entry": "Вхід: повідомлення працівника в месенджері",
+  "exit": "Працівник отримує відповідь, переклад чи розбір голосового",
+  "squares": [
+   {
+    "layer": "бот",
+    "name": "Node.js",
+    "why": "три процеси: бот, воркер і окремий клієнт для групових чатів"
+   },
+   {
+    "layer": "дані",
+    "name": "MongoDB",
+    "why": "понад 60 моделей даних"
+   },
+   {
+    "layer": "дані",
+    "name": "Redis",
+    "why": "кеш і сесії"
+   },
+   {
+    "layer": "ШІ",
+    "name": "ffmpeg",
+    "why": "звук з відео ріжеться на частини перед розпізнаванням"
+   },
+   {
+    "layer": "ШІ",
+    "name": "LLM API",
+    "why": "запити розподіляються між кількома провайдерами"
+   }
+  ],
+  "stone": "1 розробник на бота для всієї компанії",
+  "faces": {
+   "бот": "longhouse",
+   "ШІ": "hall",
+   "дані": "storehouse"
+  }
+ },
+ "meeting-notes": {
+  "size": "hamlet",
+  "layers": [
+   "календарі",
+   "сервіс",
+   "зустріч",
+   "підсумок"
+  ],
+  "nodes": [
+   {
+    "id": "calendars",
+    "label": "Календарі працівників",
+    "tech": "корпоративні календарі",
+    "layer": "календарі",
+    "role": "Зустрічі на 7 днів наперед"
+   },
+   {
+    "id": "scheduler",
+    "label": "Планувальник ботів",
+    "tech": "Python, FastAPI, APScheduler",
+    "layer": "сервіс",
+    "role": "Кожні 5 хвилин планує бота на кожну зустріч"
+   },
+   {
+    "id": "dedup",
+    "label": "Дедуплікація",
+    "tech": "UNIQUE: початок + посилання",
+    "layer": "сервіс",
+    "role": "Не пускає кількох ботів на одну зустріч"
+   },
+   {
+    "id": "notetaker",
+    "label": "Бот-нотатник",
+    "tech": "сервіс запису й транскрипції",
+    "layer": "зустріч",
+    "role": "Записує дзвінок і готує транскрипт"
+   },
+   {
+    "id": "summary",
+    "label": "Підсумок зустрічі",
+    "tech": "мовна модель, map-reduce",
+    "layer": "підсумок",
+    "role": "Рішення й задачі в документі для учасників"
+   }
+  ],
+  "edges": [
+   {
+    "from": "calendars",
+    "to": "scheduler",
+    "label": "події з посиланням на дзвінок"
+   },
+   {
+    "from": "scheduler",
+    "to": "dedup",
+    "label": "унікальні зустрічі"
+   },
+   {
+    "from": "dedup",
+    "to": "notetaker",
+    "label": "один бот на зустріч"
+   },
+   {
+    "from": "notetaker",
+    "to": "summary",
+    "label": "транскрипт готовий"
+   }
+  ],
+  "story": [
+   "calendars",
+   "scheduler",
+   "dedup",
+   "notetaker",
+   "summary"
+  ],
+  "entry": "Вхід: зустрічі з календарів",
+  "exit": "Учасники отримують підсумок, задачі й транскрипт",
+  "squares": [
+   {
+    "layer": "сервіс",
+    "name": "FastAPI",
+    "why": "вебхуки з перевіркою підпису й службові ендпоінти"
+   },
+   {
+    "layer": "сервіс",
+    "name": "SQLModel, Alembic",
+    "why": "стан зустрічей і ідемпотентна обробка вебхуків"
+   },
+   {
+    "layer": "сервіс",
+    "name": "APScheduler",
+    "why": "опитування календарів кожні 5 хвилин і нічний прохід"
+   },
+   {
+    "layer": "сервіс",
+    "name": "pytest",
+    "why": "тести, зокрема архітектурний: облікові дані лише в модулі авторизації"
+   }
+  ],
+  "stone": "105 тестів на ≈4 900 рядків Python",
+  "faces": {
+   "календарі": "storehouse",
+   "сервіс": "workshop",
+   "зустріч": "hall",
+   "підсумок": "smithy"
+  }
+ },
+ "ai-tamagotchi": {
+  "size": "hamlet",
+  "layers": [
+   "дитина",
+   "браузер",
+   "модель"
+  ],
+  "nodes": [
+   {
+    "id": "voice",
+    "label": "Голос дитини",
+    "tech": "Web Speech API",
+    "layer": "дитина",
+    "role": "Розпізнає й озвучує українську"
+   },
+   {
+    "id": "filter",
+    "label": "Фільтр безпеки",
+    "tech": "заздалегідь написані відповіді",
+    "layer": "браузер",
+    "role": "Небезпечні теми перехоплюються ще до моделі"
+   },
+   {
+    "id": "brain",
+    "label": "«Мозок» вихованця",
+    "tech": "JavaScript: характер, пам'ять",
+    "layer": "браузер",
+    "role": "Промпт за характером, пам'ять про дитину, потреби"
+   },
+   {
+    "id": "llm",
+    "label": "Локальна мовна модель",
+    "tech": "WebLLM на WebGPU у Web Worker",
+    "layer": "модель",
+    "role": "Працює на відеокарті, без хмари й оплати"
+   },
+   {
+    "id": "pet",
+    "label": "Вихованець",
+    "tech": "генератор вигляду, 17 емоцій",
+    "layer": "дитина",
+    "role": "Відповідає, показує емоцію й рух"
+   }
+  ],
+  "edges": [
+   {
+    "from": "voice",
+    "to": "filter",
+    "label": "фраза дитини"
+   },
+   {
+    "from": "filter",
+    "to": "brain",
+    "label": "безпечні питання"
+   },
+   {
+    "from": "brain",
+    "to": "llm",
+    "label": "промпт і пам'ять"
+   },
+   {
+    "from": "llm",
+    "to": "pet",
+    "label": "відповідь, емоція й рух"
+   }
+  ],
+  "story": [
+   "voice",
+   "filter",
+   "brain",
+   "llm",
+   "pet"
+  ],
+  "entry": "Вхід: дитина говорить голосом",
+  "exit": "Вихованець відповідає українською й показує емоцію",
+  "squares": [
+   {
+    "layer": "модель",
+    "name": "WebLLM, WebGPU",
+    "why": "мовна модель локально в браузері: безкоштовно й без хмари"
+   },
+   {
+    "layer": "модель",
+    "name": "Web Worker",
+    "why": "інтерфейс не зависає, поки модель думає"
+   },
+   {
+    "layer": "дитина",
+    "name": "Web Speech API",
+    "why": "розмова голосом українською"
+   },
+   {
+    "layer": "браузер",
+    "name": "Node.js",
+    "why": "статичний сервер і збір логів браузера для бенчмарків"
+   }
+  ],
+  "stone": "22 локальні моделі порівняно на дитячих запитаннях",
+  "faces": {
+   "дитина": "longhouse",
+   "браузер": "workshop",
+   "модель": "hall"
+  }
+ },
+ "youth-hackathon": {
+  "size": "hamlet",
+  "layers": [
+   "сайт",
+   "задачі",
+   "браузер учня"
+  ],
+  "nodes": [
+   {
+    "id": "nav",
+    "label": "Спільна навігація",
+    "tech": "Web Components",
+    "layer": "сайт",
+    "role": "Автори задач правлять лише свій файл"
+   },
+   {
+    "id": "pages",
+    "label": "Сторінки сайту",
+    "tech": "HTML, CSS, JavaScript",
+    "layer": "сайт",
+    "role": "Гайд, демки й задачі: одна задача — один файл"
+   },
+   {
+    "id": "version",
+    "label": "Оновлення версій",
+    "tech": "version.json і ?v=",
+    "layer": "сайт",
+    "role": "Застаріла сторінка сама перезавантажується один раз"
+   },
+   {
+    "id": "creature",
+    "label": "Задача з істотою",
+    "tech": "рушій істоти з «генів»",
+    "layer": "задачі",
+    "role": "Учень дає істоті «мозок» зі свого ключа й промпту"
+   },
+   {
+    "id": "key",
+    "label": "Ключ учня",
+    "tech": "localStorage, LLM API",
+    "layer": "браузер учня",
+    "role": "Ключ лишається лише в браузері учня"
+   }
+  ],
+  "edges": [
+   {
+    "from": "nav",
+    "to": "pages",
+    "label": "навігація й футер"
+   },
+   {
+    "from": "version",
+    "to": "pages",
+    "label": "нова версія сайту"
+   },
+   {
+    "from": "pages",
+    "to": "creature",
+    "label": "перша задача"
+   },
+   {
+    "from": "creature",
+    "to": "key",
+    "label": "запити з ключем учня"
+   }
+  ],
+  "story": [
+   "pages",
+   "creature",
+   "key"
+  ],
+  "entry": "Вхід: учень відкриває сайт хакатону",
+  "exit": "Учень робить проєкт із ШІ безкоштовно, без бекенду",
+  "squares": [
+   {
+    "layer": "сайт",
+    "name": "HTML, CSS",
+    "why": "власна дизайн-система, щоб інші автори зробили сторінку в єдиному стилі"
+   },
+   {
+    "layer": "сайт",
+    "name": "Web Components",
+    "why": "навігація й футер вбудовуються в кожну сторінку"
+   },
+   {
+    "layer": "задачі",
+    "name": "JavaScript",
+    "why": "без збірки; стан задачі синхронізується між вкладками"
+   },
+   {
+    "layer": "браузер учня",
+    "name": "LLM API",
+    "why": "запити прямо з браузера учня, без сервера"
+   }
+  ],
+  "stone": "17 з 19 комітів сайту — мої",
+  "faces": {
+   "сайт": "longhouse",
+   "задачі": "workshop",
+   "браузер учня": "storehouse"
+  }
+ },
+ "ai-analytics": {
+  "size": "hamlet",
+  "layers": [
+   "джерела",
+   "дашборд",
+   "граф процесів"
+  ],
+  "nodes": [
+   {
+    "id": "sources",
+    "label": "Джерела подій",
+    "tech": "бот, корпоративний ШІ-чат, сервіси",
+    "layer": "джерела",
+    "role": "Надсилають події запитів до LLM: токени й вартість"
+   },
+   {
+    "id": "erp",
+    "label": "Корпоративна ERP",
+    "tech": "дані бізнес-процесів",
+    "layer": "джерела",
+    "role": "Дані для графа процесів"
+   },
+   {
+    "id": "store",
+    "label": "Сховище подій",
+    "tech": "Next.js API, Drizzle, PostgreSQL",
+    "layer": "дашборд",
+    "role": "Події перенесено зі SQLite на PostgreSQL"
+   },
+   {
+    "id": "screens",
+    "label": "Екрани дашборду",
+    "tech": "React, Tailwind, графіки",
+    "layer": "дашборд",
+    "role": "Використання й витрати за людьми, відділами й моделями"
+   },
+   {
+    "id": "graph",
+    "label": "Граф процесів",
+    "tech": "Cytoscape, знімки ERP",
+    "layer": "граф процесів",
+    "role": "Версіоновані знімки з атомарною публікацією; ще в розробці"
+   }
+  ],
+  "edges": [
+   {
+    "from": "sources",
+    "to": "store",
+    "label": "події запитів до LLM"
+   },
+   {
+    "from": "store",
+    "to": "screens",
+    "label": "агрегати за періодами"
+   },
+   {
+    "from": "erp",
+    "to": "graph",
+    "label": "версіоновані знімки"
+   },
+   {
+    "from": "graph",
+    "to": "erp",
+    "label": "черга запису з повторами"
+   }
+  ],
+  "story": [
+   "sources",
+   "store",
+   "screens"
+  ],
+  "entry": "Вхід: події запитів до ШІ з усіх каналів",
+  "exit": "Компанія бачить використання й витрати ШІ за людьми, відділами й моделями",
+  "squares": [
+   {
+    "layer": "дашборд",
+    "name": "Next.js",
+    "why": "API подій і сторінки дашборду в одному застосунку"
+   },
+   {
+    "layer": "дашборд",
+    "name": "PostgreSQL, Drizzle",
+    "why": "дані аналітики після переїзду зі SQLite окремим скриптом"
+   },
+   {
+    "layer": "граф процесів",
+    "name": "Cytoscape",
+    "why": "граф бізнес-процесів за даними ERP"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "джерела": "boathouse",
+   "дашборд": "tower",
+   "граф процесів": "workshop"
+  }
+ },
+ "english-tutor": {
+  "size": "hamlet",
+  "layers": [
+   "учень",
+   "сервер",
+   "голосові моделі"
+  ],
+  "nodes": [
+   {
+    "id": "sso",
+    "label": "Корпоративний вхід",
+    "tech": "SSO порталу ШІ-інструментів",
+    "layer": "учень",
+    "role": "Пускає лише працівників"
+   },
+   {
+    "id": "browser",
+    "label": "Голос у браузері",
+    "tech": "Web Audio API, PCM 16/24 кГц",
+    "layer": "учень",
+    "role": "Мікрофон, ресемплінг і плавний плеєр"
+   },
+   {
+    "id": "server",
+    "label": "Сервер сесій",
+    "tech": "Node.js, Express",
+    "layer": "сервер",
+    "role": "Видає тимчасові ключі сесії"
+   },
+   {
+    "id": "proxy",
+    "label": "WebSocket-проксі",
+    "tech": "ws",
+    "layer": "сервер",
+    "role": "Ключ постачальника не потрапляє в браузер"
+   },
+   {
+    "id": "models",
+    "label": "Три голосові моделі",
+    "tech": "WebRTC, WebSocket",
+    "layer": "голосові моделі",
+    "role": "Говорять англійською, пояснюють українською"
+   }
+  ],
+  "edges": [
+   {
+    "from": "sso",
+    "to": "browser",
+    "label": "корпоративний вхід"
+   },
+   {
+    "from": "server",
+    "to": "browser",
+    "label": "тимчасовий ключ сесії"
+   },
+   {
+    "from": "browser",
+    "to": "models",
+    "label": "голос напряму"
+   },
+   {
+    "from": "browser",
+    "to": "proxy",
+    "label": "аудіо третьої моделі"
+   },
+   {
+    "from": "proxy",
+    "to": "models",
+    "label": "аудіо з ключем сервера"
+   }
+  ],
+  "story": [
+   "sso",
+   "browser",
+   "models"
+  ],
+  "entry": "Вхід: працівник вмикає мікрофон",
+  "exit": "Тьютор відповідає голосом і м'яко виправляє помилки",
+  "squares": [
+   {
+    "layer": "сервер",
+    "name": "Express, ws",
+    "why": "WebSocket-проксі, щоб ключ не потрапляв у браузер"
+   },
+   {
+    "layer": "учень",
+    "name": "Web Audio API",
+    "why": "PCM 16/24 кГц і власний плеєр без заїкань"
+   },
+   {
+    "layer": "учень",
+    "name": "WebRTC",
+    "why": "пряме з'єднання з моделлю за тимчасовим ключем"
+   },
+   {
+    "layer": "сервер",
+    "name": "fluent-ffmpeg",
+    "why": "конвертація аудіо"
+   }
+  ],
+  "stone": "3 голосові моделі реального часу на вибір",
+  "faces": {
+   "учень": "longhouse",
+   "сервер": "boathouse",
+   "голосові моделі": "hall"
+  }
+ },
+ "media-transcribe": {
+  "size": "hamlet",
+  "layers": [
+   "завантаження",
+   "обробка",
+   "результат"
+  ],
+  "nodes": [
+   {
+    "id": "upload",
+    "label": "Порційне завантаження",
+    "tech": "частини по 150 МБ, multer",
+    "layer": "завантаження",
+    "role": "Файли до 2 ГБ без одного довгого запиту"
+   },
+   {
+    "id": "ffmpeg",
+    "label": "Підготовка запису",
+    "tech": "FFmpeg: звук і кадр на хвилину",
+    "layer": "обробка",
+    "role": "Замість усього відео — звук і рідкі кадри"
+   },
+   {
+    "id": "stt",
+    "label": "Розпізнавання з дикторами",
+    "tech": "спеціалізований сервіс STT",
+    "layer": "обробка",
+    "role": "Речення з таймкодами й розділенням дикторів"
+   },
+   {
+    "id": "mm",
+    "label": "Мультимодальна модель",
+    "tech": "LLM API: звук + кадри",
+    "layer": "обробка",
+    "role": "Поминутно: що сказано й що видно на екрані"
+   },
+   {
+    "id": "out",
+    "label": "Звіт TXT і PDF",
+    "tech": "PDFKit, особиста історія",
+    "layer": "результат",
+    "role": "Готова розшифровка в історії користувача"
+   }
+  ],
+  "edges": [
+   {
+    "from": "upload",
+    "to": "ffmpeg",
+    "label": "зібраний файл"
+   },
+   {
+    "from": "ffmpeg",
+    "to": "stt",
+    "label": "запис у MP3"
+   },
+   {
+    "from": "ffmpeg",
+    "to": "mm",
+    "label": "звук і кадр на хвилину"
+   },
+   {
+    "from": "stt",
+    "to": "out",
+    "label": "речення з таймкодами"
+   },
+   {
+    "from": "mm",
+    "to": "out",
+    "label": "поминутний звіт"
+   }
+  ],
+  "story": [
+   "upload",
+   "ffmpeg",
+   "mm",
+   "out"
+  ],
+  "entry": "Вхід: запис наради, вебінару чи виїзду до 2 ГБ",
+  "exit": "Користувач отримує розшифровку в TXT і PDF",
+  "squares": [
+   {
+    "layer": "завантаження",
+    "name": "Express, multer",
+    "why": "великий файл збирається з частин на сервері"
+   },
+   {
+    "layer": "обробка",
+    "name": "FFmpeg",
+    "why": "звук і рідкі кадри замість усього відео: дешевше й швидше"
+   },
+   {
+    "layer": "результат",
+    "name": "Server-Sent Events",
+    "why": "прогрес обробки замість довгого HTTP-запиту"
+   },
+   {
+    "layer": "результат",
+    "name": "PDFKit",
+    "why": "PDF з кириличним шрифтом"
+   }
+  ],
+  "stone": "2 ГБ — максимальний розмір запису",
+  "faces": {
+   "завантаження": "boathouse",
+   "обробка": "hall",
+   "результат": "smithy"
+  }
+ },
+ "clearsystem": {
+  "size": "hamlet",
+  "layers": [
+   "інтерфейс",
+   "чистильники",
+   "система"
+  ],
+  "nodes": [
+   {
+    "id": "ui",
+    "label": "Три зони ризику",
+    "tech": "PyQt5, Fluent Widgets",
+    "layer": "інтерфейс",
+    "role": "«Безпечно», «Обережно», «Ризиковано»"
+   },
+   {
+    "id": "scanner",
+    "label": "Швидкий сканер",
+    "tech": "os.scandir, стек, пул потоків",
+    "layer": "чистильники",
+    "role": "Рахує розмір без рекурсії, кілька коренів паралельно"
+   },
+   {
+    "id": "cleaners",
+    "label": "16 чистильників",
+    "tech": "Python: сканування й чистка",
+    "layer": "чистильники",
+    "role": "Кожен пункт пояснює свою ціну"
+   },
+   {
+    "id": "cookies",
+    "label": "Чистка cookies",
+    "tech": "копія бази SQLite, атомарна заміна",
+    "layer": "чистильники",
+    "role": "Не псує базу браузера; відкритий профіль не чіпає"
+   },
+   {
+    "id": "windows",
+    "label": "Система Windows",
+    "tech": "WinAPI, реєстр, права адміністратора",
+    "layer": "система",
+    "role": "Кошик, тимчасові теки, реєстр, кеші"
+   }
+  ],
+  "edges": [
+   {
+    "from": "ui",
+    "to": "scanner",
+    "label": "позначені картки"
+   },
+   {
+    "from": "scanner",
+    "to": "cleaners",
+    "label": "розмір і кількість файлів"
+   },
+   {
+    "from": "cleaners",
+    "to": "cookies",
+    "label": "профілі браузерів"
+   },
+   {
+    "from": "cleaners",
+    "to": "windows",
+    "label": "Кошик, реєстр, служби"
+   }
+  ],
+  "story": [
+   "ui",
+   "scanner",
+   "cleaners",
+   "windows"
+  ],
+  "entry": "Вхід: користувач позначає, що чистити",
+  "exit": "Система чиста, а кожен ризик пояснено до видалення",
+  "squares": [
+   {
+    "layer": "інтерфейс",
+    "name": "PyQt5, Fluent Widgets",
+    "why": "інтерфейс у стилі Windows, українською й англійською"
+   },
+   {
+    "layer": "система",
+    "name": "WinAPI",
+    "why": "розмір Кошика без обходу тек і перезапуск із правами адміністратора"
+   },
+   {
+    "layer": "чистильники",
+    "name": "sqlite3",
+    "why": "cookies чистяться в копії бази, а не видаленням файла"
+   },
+   {
+    "layer": "система",
+    "name": "PyInstaller",
+    "why": "один exe; важкі бібліотеки виключено зі збірки"
+   }
+  ],
+  "stone": "16 чистильників у трьох зонах ризику",
+  "faces": {
+   "інтерфейс": "longhouse",
+   "чистильники": "workshop",
+   "система": "mill"
+  }
+ },
+ "phone-diagnostic": {
+  "size": "hamlet",
+  "layers": [
+   "телефон",
+   "утиліта",
+   "звіт"
+  ],
+  "nodes": [
+   {
+    "id": "phone",
+    "label": "Телефон Android",
+    "tech": "ADB, dumpsys, sysfs",
+    "layer": "телефон",
+    "role": "На телефон нічого не встановлюється"
+   },
+   {
+    "id": "samsung",
+    "label": "Гілка для Samsung",
+    "tech": "окремий модуль",
+    "layer": "утиліта",
+    "role": "Розширені шляхи до даних батареї"
+   },
+   {
+    "id": "battery",
+    "label": "Знос батареї",
+    "tech": "дані контролера батареї",
+    "layer": "утиліта",
+    "role": "Справжній знос і цикли, а не з налаштувань"
+   },
+   {
+    "id": "score",
+    "label": "Зважена оцінка",
+    "tech": "батарея, використання, залізо",
+    "layer": "звіт",
+    "role": "Бал 0–100 і вердикт"
+   },
+   {
+    "id": "report",
+    "label": "Звіт і порада щодо ціни",
+    "tech": "tkinter, TXT + знімок вікна",
+    "layer": "звіт",
+    "role": "Скільки варто платити за телефон"
+   }
+  ],
+  "edges": [
+   {
+    "from": "phone",
+    "to": "battery",
+    "label": "дані контролера через ADB"
+   },
+   {
+    "from": "phone",
+    "to": "samsung",
+    "label": "модель Samsung"
+   },
+   {
+    "from": "samsung",
+    "to": "battery",
+    "label": "розширені дані батареї"
+   },
+   {
+    "from": "battery",
+    "to": "score",
+    "label": "знос і цикли"
+   },
+   {
+    "from": "score",
+    "to": "report",
+    "label": "бал і вердикт"
+   }
+  ],
+  "story": [
+   "phone",
+   "battery",
+   "score",
+   "report"
+  ],
+  "entry": "Вхід: вживаний телефон через USB",
+  "exit": "Покупець бачить знос батареї, цикли й пораду щодо ціни",
+  "squares": [
+   {
+    "layer": "телефон",
+    "name": "ADB",
+    "why": "дані читаються прямо з телефона, нічого на нього не ставлячи"
+   },
+   {
+    "layer": "звіт",
+    "name": "tkinter",
+    "why": "вікно з п'ятьма вкладками й звіт"
+   },
+   {
+    "layer": "утиліта",
+    "name": "PyInstaller",
+    "why": "одна програма exe"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "телефон": "mill",
+   "утиліта": "workshop",
+   "звіт": "longhouse"
+  }
+ },
+ "screenai": {
+  "size": "hamlet",
+  "layers": [
+   "клавіша",
+   "моделі",
+   "оверлей"
+  ],
+  "nodes": [
+   {
+    "id": "hook",
+    "label": "Гаряча клавіша",
+    "tech": "глобальний хук клавіатури",
+    "layer": "клавіша",
+    "role": "Одна клавіша з будь-якої програми"
+   },
+   {
+    "id": "shot",
+    "label": "Знімок екрана",
+    "tech": "монітор під курсором, JPEG",
+    "layer": "клавіша",
+    "role": "Знімок зменшується до 1920 px"
+   },
+   {
+    "id": "race",
+    "label": "Дві моделі навипередки",
+    "tech": "швидка й точна",
+    "layer": "моделі",
+    "role": "Швидка відповідь першою, точна її замінює"
+   },
+   {
+    "id": "providers",
+    "label": "≈12 постачальників ШІ",
+    "tech": "HttpClient, ключ визначає сам",
+    "layer": "моделі",
+    "role": "Зокрема локальні моделі й сумісні сервери"
+   },
+   {
+    "id": "overlay",
+    "label": "Вікно поверх усього",
+    "tech": "WinForms, без захоплення екрана",
+    "layer": "оверлей",
+    "role": "Не забирає фокус і не потрапляє на знімки"
+   }
+  ],
+  "edges": [
+   {
+    "from": "hook",
+    "to": "shot",
+    "label": "натиснуто клавішу"
+   },
+   {
+    "from": "shot",
+    "to": "race",
+    "label": "знімок і інструкція"
+   },
+   {
+    "from": "race",
+    "to": "providers",
+    "label": "два запити паралельно"
+   },
+   {
+    "from": "providers",
+    "to": "overlay",
+    "label": "відповіді моделей"
+   }
+  ],
+  "story": [
+   "hook",
+   "shot",
+   "race",
+   "providers",
+   "overlay"
+  ],
+  "entry": "Вхід: одна гаряча клавіша",
+  "exit": "Відповідь про те, що на екрані, у вікні поверх усіх програм",
+  "squares": [
+   {
+    "layer": "моделі",
+    "name": "C#, .NET 9",
+    "why": "без сторонніх бібліотек"
+   },
+   {
+    "layer": "оверлей",
+    "name": "WinForms",
+    "why": "прозоре вікно з власною темною темою"
+   },
+   {
+    "layer": "клавіша",
+    "name": "WinAPI",
+    "why": "глобальний хук клавіатури й вікно, виключене із захоплення екрана"
+   }
+  ],
+  "stone": "≈12 постачальників ШІ, зокрема локальні моделі",
+  "faces": {
+   "клавіша": "workshop",
+   "моделі": "hall",
+   "оверлей": "longhouse"
+  }
+ },
+ "ai-portal": {
+  "size": "hamlet",
+  "layers": [
+   "вхід",
+   "портал",
+   "сервіси"
+  ],
+  "nodes": [
+   {
+    "id": "oauth",
+    "label": "Корпоративний вхід",
+    "tech": "Passport, лише домен компанії",
+    "layer": "вхід",
+    "role": "Пускає лише корпоративні акаунти"
+   },
+   {
+    "id": "portal",
+    "label": "Портал",
+    "tech": "Node.js, Express, SQLite",
+    "layer": "портал",
+    "role": "Сесії, користувачі й перевірка входу для всіх"
+   },
+   {
+    "id": "catalog",
+    "label": "Каталог інструментів",
+    "tech": "картки, фільтри, редактор опису",
+    "layer": "портал",
+    "role": "Сервіси групи ШІ зі статусами й посиланнями"
+   },
+   {
+    "id": "header",
+    "label": "Спільний хедер",
+    "tech": "Web Component із Shadow DOM",
+    "layer": "сервіси",
+    "role": "Один скрипт дає сервісу вхід і однаковий вигляд"
+   },
+   {
+    "id": "tools",
+    "label": "Сервіси групи ШІ",
+    "tech": "Node.js і Python",
+    "layer": "сервіси",
+    "role": "Не мають власного входу"
+   }
+  ],
+  "edges": [
+   {
+    "from": "oauth",
+    "to": "portal",
+    "label": "сесія працівника"
+   },
+   {
+    "from": "portal",
+    "to": "catalog",
+    "label": "проєкти й статуси"
+   },
+   {
+    "from": "portal",
+    "to": "header",
+    "label": "дані користувача"
+   },
+   {
+    "from": "header",
+    "to": "tools",
+    "label": "вхід і хедер"
+   }
+  ],
+  "story": [
+   "oauth",
+   "portal",
+   "header",
+   "tools"
+  ],
+  "entry": "Вхід: корпоративний акаунт працівника",
+  "exit": "Кожен сервіс групи ШІ отримує вхід і хедер одним скриптом",
+  "squares": [
+   {
+    "layer": "портал",
+    "name": "Express",
+    "why": "статичні сторінки й REST API"
+   },
+   {
+    "layer": "вхід",
+    "name": "Passport",
+    "why": "вхід лише для акаунтів корпоративного домену"
+   },
+   {
+    "layer": "портал",
+    "name": "SQLite",
+    "why": "користувачі, проєкти й сесії; схема оновлюється на льоту під час старту"
+   },
+   {
+    "layer": "сервіси",
+    "name": "Web Components",
+    "why": "спільний хедер, стилі якого не конфліктують із сайтом"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "вхід": "tower",
+   "портал": "hall",
+   "сервіси": "workshop"
+  }
+ },
+ "bulactic": {
+  "size": "hamlet",
+  "layers": [
+   "світ",
+   "гравець",
+   "станція"
+  ],
+  "nodes": [
+   {
+    "id": "meteors",
+    "label": "Метеорити й дрони",
+    "tech": "фізика, анімації PrimeTween",
+    "layer": "світ",
+    "role": "Дрони тягнуть метеорити на переробку"
+   },
+   {
+    "id": "wind",
+    "label": "Вітрові установки",
+    "tech": "raycast із відбиттям",
+    "layer": "світ",
+    "role": "Потік відштовхує фізичні об'єкти"
+   },
+   {
+    "id": "build",
+    "label": "Будівництво",
+    "tech": "кругове меню, Zenject",
+    "layer": "гравець",
+    "role": "Житло, ферми, панелі, переробка; будівлі дають ресурси"
+   },
+   {
+    "id": "deform",
+    "label": "Деформація станції",
+    "tech": "Rigidbody, сума зсувів",
+    "layer": "станція",
+    "role": "Здоров'я станції — сума реальних фізичних зсувів"
+   },
+   {
+    "id": "save",
+    "label": "Збереження світу",
+    "tech": "JSON",
+    "layer": "станція",
+    "role": "Стан сцени й ресурсів"
+   }
+  ],
+  "edges": [
+   {
+    "from": "meteors",
+    "to": "deform",
+    "label": "удари"
+   },
+   {
+    "from": "wind",
+    "to": "deform",
+    "label": "поштовхи"
+   },
+   {
+    "from": "build",
+    "to": "save",
+    "label": "будівлі й ресурси"
+   },
+   {
+    "from": "deform",
+    "to": "save",
+    "label": "межа — кінець гри"
+   }
+  ],
+  "story": [
+   "meteors",
+   "deform",
+   "save"
+  ],
+  "entry": "Вхід: метеорити летять до станції",
+  "exit": "Гравець рятує місто, поки деформація станції не дійшла до межі",
+  "squares": [
+   {
+    "layer": "гравець",
+    "name": "Zenject",
+    "why": "залежності систем розводяться інсталяторами"
+   },
+   {
+    "layer": "світ",
+    "name": "PrimeTween",
+    "why": "анімації метеоритів"
+   },
+   {
+    "layer": "станція",
+    "name": "Фізика Unity",
+    "why": "удари й вітер шкодять станції через фізику, без окремих правил урону"
+   }
+  ],
+  "stone": "7 місце з ~163 учасників Global Game Jam 2025 · команда з 5",
+  "faces": {
+   "світ": "boathouse",
+   "гравець": "workshop",
+   "станція": "longhouse"
+  }
+ },
+ "hellrunner": {
+  "size": "hamlet",
+  "layers": [
+   "час",
+   "персонаж",
+   "рекорди"
+  ],
+  "nodes": [
+   {
+    "id": "time",
+    "label": "Менеджер часу",
+    "tech": "події паузи, відновлення, прокрутки",
+    "layer": "час",
+    "role": "Системи підписуються незалежно одна від одної"
+   },
+   {
+    "id": "rewind",
+    "label": "Перемотка часу",
+    "tech": "кільцевий буфер знімків стану",
+    "layer": "час",
+    "role": "Повертає позицію, поворот і кадр анімації"
+   },
+   {
+    "id": "clones",
+    "label": "Клони",
+    "tech": "до 3 одночасно",
+    "layer": "час",
+    "role": "Дотик до клона дає суперстрибок або ривок"
+   },
+   {
+    "id": "runner",
+    "label": "Контролер персонажа",
+    "tech": "ривки, «магніт» до підлоги",
+    "layer": "персонаж",
+    "role": "Швидкий паркур без відльоту від рампи"
+   },
+   {
+    "id": "records",
+    "label": "Рекорди",
+    "tech": "JSON у PlayerPrefs",
+    "layer": "рекорди",
+    "role": "Три рекорди проходження"
+   }
+  ],
+  "edges": [
+   {
+    "from": "time",
+    "to": "rewind",
+    "label": "пауза й прокрутка"
+   },
+   {
+    "from": "time",
+    "to": "clones",
+    "label": "клон на місці паузи"
+   },
+   {
+    "from": "runner",
+    "to": "rewind",
+    "label": "знімки щокроку фізики"
+   },
+   {
+    "from": "clones",
+    "to": "runner",
+    "label": "суперстрибок або ривок"
+   },
+   {
+    "from": "runner",
+    "to": "records",
+    "label": "час проходження"
+   }
+  ],
+  "story": [
+   "time",
+   "clones",
+   "runner",
+   "records"
+  ],
+  "entry": "Вхід: гравець ставить час на паузу",
+  "exit": "Гра рахує три рекорди проходження",
+  "squares": [
+   {
+    "layer": "час",
+    "name": "Cinemachine",
+    "why": "камера теж підписана на події часу"
+   },
+   {
+    "layer": "персонаж",
+    "name": "Input System",
+    "why": "клавіатура й геймпад"
+   },
+   {
+    "layer": "рекорди",
+    "name": "Локалізація на JSON",
+    "why": "інтерфейс англійською й українською"
+   }
+  ],
+  "stone": "3 місце з 46 на червневому джемі 2025 · команда з 3",
+  "faces": {
+   "час": "tower",
+   "персонаж": "workshop",
+   "рекорди": "storehouse"
+  }
+ },
+ "spacerog": {
+  "size": "hamlet",
+  "layers": [
+   "гра",
+   "економіка",
+   "магазин"
+  ],
+  "nodes": [
+   {
+    "id": "waves",
+    "label": "Хвилі ворогів",
+    "tech": "3 типи ворогів, 3 рівні складності",
+    "layer": "гра",
+    "role": "Складність множить нагороди"
+   },
+   {
+    "id": "quests",
+    "label": "Щоденні квести",
+    "tech": "скидання зі зміною дня",
+    "layer": "економіка",
+    "role": "Нагорода залежить від складності"
+   },
+   {
+    "id": "ads",
+    "label": "Реклама",
+    "tech": "Unity Ads",
+    "layer": "економіка",
+    "role": "Монети за перегляд, реклама між сесіями"
+   },
+   {
+    "id": "iap",
+    "label": "Покупки",
+    "tech": "Unity IAP",
+    "layer": "економіка",
+    "role": "3 кораблі й 6 пакетів монет"
+   },
+   {
+    "id": "shops",
+    "label": "Магазини кораблів і бустів",
+    "tech": "ангар, магазини, рейтинг",
+    "layer": "магазин",
+    "role": "Куди гравець витрачає монети"
+   }
+  ],
+  "edges": [
+   {
+    "from": "waves",
+    "to": "quests",
+    "label": "нагорода × складність"
+   },
+   {
+    "from": "quests",
+    "to": "shops",
+    "label": "монети"
+   },
+   {
+    "from": "ads",
+    "to": "shops",
+    "label": "монети за рекламу"
+   },
+   {
+    "from": "iap",
+    "to": "shops",
+    "label": "кораблі й пакети монет"
+   }
+  ],
+  "story": [
+   "waves",
+   "quests",
+   "shops"
+  ],
+  "entry": "Вхід: хвилі ворогів у космосі",
+  "exit": "Гравець купує кораблі й бусти за зароблені монети",
+  "squares": [
+   {
+    "layer": "економіка",
+    "name": "Unity Ads",
+    "why": "монети за рекламу й показ реклами між сесіями"
+   },
+   {
+    "layer": "економіка",
+    "name": "Unity IAP",
+    "why": "продаж кораблів і пакетів монет"
+   },
+   {
+    "layer": "гра",
+    "name": "Unity Localization",
+    "why": "дві мови: англійська й українська"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "гра": "longhouse",
+   "економіка": "mill",
+   "магазин": "market"
+  }
+ },
+ "magicplagins": {
+  "size": "hamlet",
+  "layers": [
+   "жести",
+   "закляття",
+   "ефекти"
+  ],
+  "nodes": [
+   {
+    "id": "input",
+    "label": "Збір жестів",
+    "tech": "події вводу Paper, подвійні натискання",
+    "layer": "жести",
+    "role": "Жести з того, що справді доходить від клієнта"
+   },
+   {
+    "id": "book",
+    "label": "Книга заклять",
+    "tech": "найдовший шаблон першим",
+    "layer": "закляття",
+    "role": "Розв'язує конфлікти комбо з однаковим початком"
+   },
+   {
+    "id": "mana",
+    "label": "Мана",
+    "tech": "пауза перед відновленням, виснаження",
+    "layer": "закляття",
+    "role": "Обмежує частоту заклять"
+   },
+   {
+    "id": "schools",
+    "label": "Школи вогню й льоду",
+    "tech": "по 12 заклять і форма",
+    "layer": "закляття",
+    "role": "Ривки, ухили, стіни, метеори"
+   },
+   {
+    "id": "fx",
+    "label": "3D-ефекти",
+    "tech": "BlockDisplay, частинки",
+    "layer": "ефекти",
+    "role": "Не псують світ і зникають при зупинці сервера"
+   }
+  ],
+  "edges": [
+   {
+    "from": "input",
+    "to": "book",
+    "label": "буфер останніх жестів"
+   },
+   {
+    "from": "book",
+    "to": "schools",
+    "label": "знайдене закляття"
+   },
+   {
+    "from": "mana",
+    "to": "schools",
+    "label": "чи вистачає мани"
+   },
+   {
+    "from": "schools",
+    "to": "fx",
+    "label": "стіни, стовпи, метеори"
+   }
+  ],
+  "story": [
+   "input",
+   "book",
+   "schools",
+   "fx"
+  ],
+  "entry": "Вхід: жест гравця на звичайному клієнті",
+  "exit": "Гравець бачить бойову магію без клієнтських модів",
+  "squares": [
+   {
+    "layer": "жести",
+    "name": "Paper API",
+    "why": "плагін для звичайного сервера, без клієнтських модів"
+   },
+   {
+    "layer": "ефекти",
+    "name": "Adventure",
+    "why": "смуга боса, рядок дій і градієнтні титри"
+   },
+   {
+    "layer": "закляття",
+    "name": "config.yml",
+    "why": "усі числа балансу перечитуються без перезапуску сервера"
+   }
+  ],
+  "stone": "24 закляття у двох школах — вогню й льоду",
+  "faces": {
+   "жести": "longhouse",
+   "закляття": "hall",
+   "ефекти": "smithy"
+  }
+ },
+ "corp-app-api": {
+  "size": "hamlet",
+  "layers": [
+   "ERP",
+   "бекенд",
+   "клієнти"
+  ],
+  "nodes": [
+   {
+    "id": "erp",
+    "label": "Корпоративна ERP",
+    "tech": "дані працівників",
+    "layer": "ERP",
+    "role": "Об'єкти, цехи, завдання"
+   },
+   {
+    "id": "trips",
+    "label": "Модуль відряджень",
+    "tech": "NestJS, DTO з валідацією",
+    "layer": "бекенд",
+    "role": "Методи ERP як простий REST"
+   },
+   {
+    "id": "tariffs",
+    "label": "Тарифи ШІ-перекладу",
+    "tech": "місячні ліміти в профілі",
+    "layer": "бекенд",
+    "role": "Один облік лімітів для всіх каналів"
+   },
+   {
+    "id": "comments",
+    "label": "Коментарі до новин",
+    "tech": "NestJS, MongoDB",
+    "layer": "бекенд",
+    "role": "Коментарі в корпоративному застосунку"
+   },
+   {
+    "id": "clients",
+    "label": "Застосунок, бот і веб-чат",
+    "tech": "REST",
+    "layer": "клієнти",
+    "role": "Працюють із простим API"
+   }
+  ],
+  "edges": [
+   {
+    "from": "erp",
+    "to": "trips",
+    "label": "об'єкти, цехи, завдання"
+   },
+   {
+    "from": "trips",
+    "to": "clients",
+    "label": "відрядження й сповіщення"
+   },
+   {
+    "from": "tariffs",
+    "to": "clients",
+    "label": "ліміти перекладу"
+   },
+   {
+    "from": "comments",
+    "to": "clients",
+    "label": "коментарі до новин"
+   }
+  ],
+  "story": [
+   "erp",
+   "trips",
+   "clients"
+  ],
+  "entry": "Вхід: дані працівників з корпоративної ERP",
+  "exit": "Застосунок, бот і веб-чат працюють з простим REST і спільними лімітами",
+  "squares": [
+   {
+    "layer": "бекенд",
+    "name": "NestJS",
+    "why": "модульна структура: ядро, інфраструктура, модулі"
+   },
+   {
+    "layer": "бекенд",
+    "name": "MongoDB",
+    "why": "власні сутності застосунку"
+   },
+   {
+    "layer": "бекенд",
+    "name": "Redis, BullMQ",
+    "why": "кеш і черги"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "ERP": "storehouse",
+   "бекенд": "hall",
+   "клієнти": "longhouse"
+  }
+ },
+ "corp-docs": {
+  "size": "hamlet",
+  "layers": [
+   "бекенд",
+   "застосунок"
+  ],
+  "nodes": [
+   {
+    "id": "backend",
+    "label": "Бекенд документів",
+    "tech": "REST",
+    "layer": "бекенд",
+    "role": "Документи й профіль працівника"
+   },
+   {
+    "id": "app",
+    "label": "Застосунок у месенджері",
+    "tech": "React, Mini App",
+    "layer": "застосунок",
+    "role": "PDF і DOCX відкриваються просто на телефоні"
+   },
+   {
+    "id": "filters",
+    "label": "Фільтри й обране",
+    "tech": "компанія групи, дати, тип",
+    "layer": "застосунок",
+    "role": "Швидко знайти потрібний регламент"
+   },
+   {
+    "id": "tests",
+    "label": "Тести знань",
+    "tech": "питання, таймер і бали",
+    "layer": "застосунок",
+    "role": "Перевірка знань без окремої системи навчання"
+   }
+  ],
+  "edges": [
+   {
+    "from": "backend",
+    "to": "app",
+    "label": "документи й профіль"
+   },
+   {
+    "from": "app",
+    "to": "filters",
+    "label": "список документів"
+   },
+   {
+    "from": "app",
+    "to": "tests",
+    "label": "тест за документом"
+   }
+  ],
+  "story": [
+   "backend",
+   "app",
+   "tests"
+  ],
+  "entry": "Вхід: регламенти й профіль працівника",
+  "exit": "Працівник читає регламенти з телефона й проходить тест знань",
+  "squares": [
+   {
+    "layer": "застосунок",
+    "name": "React",
+    "why": "односторінковий застосунок усередині месенджера"
+   },
+   {
+    "layer": "застосунок",
+    "name": "Telegram Mini Apps",
+    "why": "користувач приходить із месенджера без окремого входу"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "бекенд": "storehouse",
+   "застосунок": "longhouse"
+  }
+ },
+ "psp-video-converter": {
+  "size": "hamlet",
+  "layers": [
+   "фільми",
+   "конвертер",
+   "PSP"
+  ],
+  "nodes": [
+   {
+    "id": "films",
+    "label": "Фільми",
+    "tech": "звичайні відеофайли",
+    "layer": "фільми",
+    "role": "Що треба подивитися на PSP"
+   },
+   {
+    "id": "setup",
+    "label": "Вибір доріжок і імен",
+    "tech": "tkinter, ffprobe",
+    "layer": "конвертер",
+    "role": "Українська доріжка наперед; імена, які покаже PSP"
+   },
+   {
+    "id": "pool",
+    "label": "Паралельна черга",
+    "tech": "до трьох фільмів разом",
+    "layer": "конвертер",
+    "role": "Кодер на 480×272 не вантажить усі ядра сам"
+   },
+   {
+    "id": "encode",
+    "label": "Кодування під PSP",
+    "tech": "ffmpeg: H.264 Baseline, 480×272",
+    "layer": "конвертер",
+    "role": "Сирий дріб частоти кадрів і нічого зайвого"
+   },
+   {
+    "id": "psp",
+    "label": "PSP 2000",
+    "tech": "карта пам'яті, тека VIDEO",
+    "layer": "PSP",
+    "role": "Приймає фільм без «пошкоджених даних»"
+   }
+  ],
+  "edges": [
+   {
+    "from": "films",
+    "to": "setup",
+    "label": "доріжки й частота кадрів"
+   },
+   {
+    "from": "setup",
+    "to": "pool",
+    "label": "вибрані фільми"
+   },
+   {
+    "from": "pool",
+    "to": "encode",
+    "label": "до трьох одночасно"
+   },
+   {
+    "from": "encode",
+    "to": "psp",
+    "label": "MP4, який приймає PSP"
+   }
+  ],
+  "story": [
+   "films",
+   "setup",
+   "pool",
+   "encode",
+   "psp"
+  ],
+  "entry": "Вхід: звичайний фільм",
+  "exit": "PSP приймає фільм з українською доріжкою",
+  "squares": [
+   {
+    "layer": "конвертер",
+    "name": "ffmpeg",
+    "why": "кодування під PSP: 480×272, H.264 Baseline, без зайвих потоків"
+   },
+   {
+    "layer": "конвертер",
+    "name": "tkinter",
+    "why": "вікно вибору доріжок і імен"
+   },
+   {
+    "layer": "конвертер",
+    "name": "Python",
+    "why": "лише стандартна бібліотека, запуск через .bat"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "фільми": "storehouse",
+   "конвертер": "smithy",
+   "PSP": "mill"
+  }
+ },
+ "minecraft-translations": {
+  "size": "hamlet",
+  "layers": [
+   "збірка",
+   "переклад",
+   "ресурс-пак"
+  ],
+  "nodes": [
+   {
+    "id": "extract",
+    "label": "Витяг рядків",
+    "tech": "Python: мовні файли з кожного мода",
+    "layer": "збірка",
+    "role": "Збирає англійські рядки всієї збірки"
+   },
+   {
+    "id": "quests",
+    "label": "Квести й книги",
+    "tech": "SNBT без парсера NBT",
+    "layer": "збірка",
+    "role": "Перекладаються лише людські поля"
+   },
+   {
+    "id": "chunks",
+    "label": "Порції тексту",
+    "tech": "до 1 500 символів",
+    "layer": "переклад",
+    "role": "Технічні рядки в модель не йдуть"
+   },
+   {
+    "id": "llm",
+    "label": "Мовна модель",
+    "tech": "хмарна або локальна",
+    "layer": "переклад",
+    "role": "Хмарна — швидко, локальна — безкоштовно"
+   },
+   {
+    "id": "pack",
+    "label": "Ресурс-пак",
+    "tech": "uk_ua.json, zip",
+    "layer": "ресурс-пак",
+    "role": "Готова українська для збірки"
+   }
+  ],
+  "edges": [
+   {
+    "from": "extract",
+    "to": "chunks",
+    "label": "рядки мови"
+   },
+   {
+    "from": "quests",
+    "to": "chunks",
+    "label": "назви, описи, тексти"
+   },
+   {
+    "from": "chunks",
+    "to": "llm",
+    "label": "порції без кодів"
+   },
+   {
+    "from": "llm",
+    "to": "pack",
+    "label": "перекладені рядки"
+   }
+  ],
+  "story": [
+   "extract",
+   "chunks",
+   "llm",
+   "pack"
+  ],
+  "entry": "Вхід: збірка модів Minecraft без української",
+  "exit": "Гравці отримують збірку українською як ресурс-пак",
+  "squares": [
+   {
+    "layer": "збірка",
+    "name": "Python",
+    "why": "інструмент витягує рядки, перекладає й збирає ресурс-пак"
+   },
+   {
+    "layer": "переклад",
+    "name": "customtkinter",
+    "why": "вікно з прогресом, налаштуваннями й вибором ШІ"
+   },
+   {
+    "layer": "переклад",
+    "name": "LLM API",
+    "why": "хмарний переклад: швидко, але платно"
+   },
+   {
+    "layer": "переклад",
+    "name": "Ollama",
+    "why": "локальний переклад: безкоштовно, повільніше"
+   }
+  ],
+  "stone": "6 збірок · ≈207 тис. рядків мови · 26 тис. рядків квестів",
+  "faces": {
+   "збірка": "storehouse",
+   "переклад": "hall",
+   "ресурс-пак": "smithy"
+  }
+ },
+ "cpp-utilities": {
+  "size": "hamlet",
+  "layers": [
+   "переглядач фото",
+   "очищувач"
+  ],
+  "nodes": [
+   {
+    "id": "explorer",
+    "label": "Фото з Провідника",
+    "tech": "запуск із файлом",
+    "layer": "переглядач фото",
+    "role": "Одразу підтягує всі фото з тієї ж теки"
+   },
+   {
+    "id": "viewer",
+    "label": "Переглядач фото",
+    "tech": "C++/CLI, WinForms",
+    "layer": "переглядач фото",
+    "role": "Гарячі клавіші, повний екран, масштаб колесом"
+   },
+   {
+    "id": "scan",
+    "label": "Пошук сміттєвих файлів",
+    "tech": "C++/CLI, категорії",
+    "layer": "очищувач",
+    "role": "Кількість і розмір файлів з прогресом"
+   },
+   {
+    "id": "cleaner",
+    "label": "Видалення вибраного",
+    "tech": "C++/CLI, WinForms",
+    "layer": "очищувач",
+    "role": "Лише вибрані файли й з підтвердженням"
+   }
+  ],
+  "edges": [
+   {
+    "from": "explorer",
+    "to": "viewer",
+    "label": "файл і сусідні фото"
+   },
+   {
+    "from": "scan",
+    "to": "cleaner",
+    "label": "список файлів"
+   }
+  ],
+  "story": [
+   "explorer",
+   "viewer"
+  ],
+  "entry": "Вхід: фото, відкрите з Провідника",
+  "exit": "Фото гортаються гарячими клавішами, а сміття чиститься одним вікном",
+  "squares": [
+   {
+    "layer": "переглядач фото",
+    "name": "C++/CLI",
+    "why": "практика C++ з керованим кодом .NET"
+   },
+   {
+    "layer": "очищувач",
+    "name": "Windows Forms",
+    "why": "вікна утиліт, зібрані дизайнером"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "переглядач фото": "longhouse",
+   "очищувач": "workshop"
+  }
+ },
+ "ads-slayer": {
+  "size": "hamlet",
+  "layers": [
+   "скриня",
+   "паличка",
+   "постріл"
+  ],
+  "nodes": [
+   {
+    "id": "chest",
+    "label": "Скриня",
+    "tech": "зважена рідкість",
+    "layer": "скриня",
+    "role": "Розкидає 9 заклять за ймовірністю рідкості"
+   },
+   {
+    "id": "queue",
+    "label": "Черга заклять",
+    "tech": "циклічна черга палички",
+    "layer": "паличка",
+    "role": "Закляття перетягуються в паличку"
+   },
+   {
+    "id": "amp",
+    "label": "Підсилювачі",
+    "tech": "модифікатори наступного пострілу",
+    "layer": "паличка",
+    "role": "Не стріляють самі, а підсилюють наступне закляття"
+   },
+   {
+    "id": "shot",
+    "label": "Постріл",
+    "tech": "фізика 2D, кулдаун і віддача",
+    "layer": "постріл",
+    "role": "Герой стріляє закляттям із палички"
+   }
+  ],
+  "edges": [
+   {
+    "from": "chest",
+    "to": "queue",
+    "label": "закляття різної рідкості"
+   },
+   {
+    "from": "queue",
+    "to": "shot",
+    "label": "наступне закляття"
+   },
+   {
+    "from": "amp",
+    "to": "shot",
+    "label": "накопичений ефект"
+   }
+  ],
+  "story": [
+   "chest",
+   "queue",
+   "shot"
+  ],
+  "entry": "Вхід: гравець відкриває скриню",
+  "exit": "Герой стріляє закляттями, зібраними в паличку",
+  "squares": [
+   {
+    "layer": "постріл",
+    "name": "Unity 6, URP 2D",
+    "why": "мобільна 2D-гра"
+   },
+   {
+    "layer": "скриня",
+    "name": "AdMob",
+    "why": "рекламний банер, що вмикається в налаштуваннях"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "скриня": "storehouse",
+   "паличка": "smithy",
+   "постріл": "hall"
+  }
+ },
+ "allalive-bot": {
+  "size": "hamlet",
+  "layers": [
+   "чат",
+   "бот",
+   "таблиця"
+  ],
+  "nodes": [
+   {
+    "id": "group",
+    "label": "Група спільноти",
+    "tech": "Telegram",
+    "layer": "чат",
+    "role": "Учасники отримують опитування й відповідають"
+   },
+   {
+    "id": "bot",
+    "label": "Бот опитувань",
+    "tech": "Node.js",
+    "layer": "бот",
+    "role": "Розсилає опитування й стежить за учасниками"
+   },
+   {
+    "id": "db",
+    "label": "Локальна база",
+    "tech": "JSON-файли",
+    "layer": "бот",
+    "role": "Хто що відповів і коли"
+   },
+   {
+    "id": "sheet",
+    "label": "Таблиця координатора",
+    "tech": "Google Sheets API",
+    "layer": "таблиця",
+    "role": "Статистика й деталі, окремі аркуші на групу"
+   }
+  ],
+  "edges": [
+   {
+    "from": "group",
+    "to": "bot",
+    "label": "відповіді й нові учасники"
+   },
+   {
+    "from": "bot",
+    "to": "db",
+    "label": "вибір і час відповіді"
+   },
+   {
+    "from": "db",
+    "to": "sheet",
+    "label": "статистика групи"
+   }
+  ],
+  "story": [
+   "group",
+   "bot",
+   "db",
+   "sheet"
+  ],
+  "entry": "Вхід: відповіді учасників на опитування",
+  "exit": "Координатор бачить у таблиці, хто відповів, а хто мовчить",
+  "squares": [
+   {
+    "layer": "бот",
+    "name": "Telegram Bot API",
+    "why": "неанонімні опитування й адмін-меню на кнопках"
+   },
+   {
+    "layer": "таблиця",
+    "name": "Google Sheets API",
+    "why": "підсумки без ручного підрахунку, окремий аркуш на групу"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "чат": "longhouse",
+   "бот": "workshop",
+   "таблиця": "storehouse"
+  }
+ },
+ "multyversus": {
+  "size": "hamlet",
+  "layers": [
+   "місто",
+   "мережа"
+  ],
+  "nodes": [
+   {
+    "id": "grid",
+    "label": "Сітка міста",
+    "tech": "C#, точки на сітці",
+    "layer": "місто",
+    "role": "Основа процедурного міста"
+   },
+   {
+    "id": "roads",
+    "label": "Дороги з префабів",
+    "tech": "вибір за сусідніми клітинками",
+    "layer": "місто",
+    "role": "Пряма, поворот, Т-подібний, перехрестя, тупик"
+   },
+   {
+    "id": "walks",
+    "label": "Доріжки й сходи",
+    "tech": "переходи між рівнями",
+    "layer": "місто",
+    "role": "Сходи між рівнями й підземелля"
+   },
+   {
+    "id": "invite",
+    "label": "Підключення за кодом",
+    "tech": "Mirror, KCP",
+    "layer": "мережа",
+    "role": "Хост показує код, клієнт його вводить"
+   },
+   {
+    "id": "player",
+    "label": "Мережевий рух гравця",
+    "tech": "Mirror",
+    "layer": "мережа",
+    "role": "Локальні камера й ввід лише у свого гравця"
+   }
+  ],
+  "edges": [
+   {
+    "from": "grid",
+    "to": "roads",
+    "label": "точки міста"
+   },
+   {
+    "from": "roads",
+    "to": "walks",
+    "label": "дорожня мережа"
+   },
+   {
+    "from": "invite",
+    "to": "player",
+    "label": "з'єднання з хостом"
+   }
+  ],
+  "story": [
+   "grid",
+   "roads",
+   "walks"
+  ],
+  "entry": "Вхід: точки на сітці міста",
+  "exit": "Гравці підключаються за кодом і бігають згенерованим містом",
+  "squares": [
+   {
+    "layer": "мережа",
+    "name": "Mirror",
+    "why": "мультиплеєр із транспортом KCP"
+   },
+   {
+    "layer": "місто",
+    "name": "Unity 6, C#",
+    "why": "рушій прототипу"
+   }
+  ],
+  "stone": null,
+  "faces": {
+   "місто": "smithy",
+   "мережа": "boathouse"
+  }
+ }
+}
