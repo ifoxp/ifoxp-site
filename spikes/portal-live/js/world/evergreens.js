@@ -1,6 +1,6 @@
 // The conifers: ten kinds, each grown twice. A tree is first a skeleton (stems, limbs), then dressed for four distances;
 // the furthest is a picture of the nearest, taken from eight sides at start-up and lit anew by the world's sun.
-import { T, G, LIGHT, dress, tex, ground, noise, rng, ss, NOISE, THROUGH } from '../common.js';
+import { T, G, LIGHT, dress, tex, ground, noise, rng, ss, NOISE, THROUGH } from '../common.js'; import { baked, B } from '../bake.js';
 const TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, VIEWS = 8, COLS = 16, TILT = .14;
 
 // ---- the sheet of shoots: 4 x 2 drawings, needle by needle ----
@@ -140,22 +140,31 @@ function materials(low) {
   return M_ = { needles, bark, far, shot, rt, cw, grid: fu.uGrid, models: [], done: false };
 }
 /** Takes the far pictures. Call once after the textures have come, before the first frame; else it happens at the first far tree drawn. */
-export function bakeFar(ren) {
+function takeFar(ren) {
   const m = M_; if (!m || m.done || !m.bark.map.image) return false; m.done = true; const sc = new T.Scene(), cam = new T.Camera(), n = m.models.length * VIEWS, w2 = m.shot.clone(); w2.uniforms.uWood.value = 1; w2.uniforms.tN = m.shot.uniforms.tN; w2.uniforms.tB = m.shot.uniforms.tB; w2.uniforms.tC = m.shot.uniforms.tC; w2.uniforms.uGrid = m.grid; m.rt.setSize(COLS * m.cw, m.grid.value.y * m.cw * 2);
   m.models.forEach((o, i) => o.parts.forEach((g, k) => { const e = new T.InstancedMesh(g, k ? m.shot : w2, VIEWS); for (let v = 0; v < VIEWS; v++) { const c = i * VIEWS + v, an = v / VIEWS * TAU; e.instanceMatrix.array.set([c % COLS, Math.floor(c / COLS), Math.cos(an), Math.sin(an), o.W, o.y0, o.hh, 0], v * 16); } e.frustumCulled = false; sc.add(e); }));
   const old = ren.getRenderTarget(), col = ren.getClearColor(new T.Color()).clone(), al = ren.getClearAlpha(), ac = ren.autoClear, sh = ren.shadowMap.enabled; ren.shadowMap.enabled = false; ren.setClearColor(0, 0); ren.autoClear = true; ren.setRenderTarget(m.rt); ren.render(sc, cam); ren.setRenderTarget(old); ren.setClearColor(col, al); ren.autoClear = ac; ren.shadowMap.enabled = sh; sc.children.forEach((e) => e.dispose()); return n;
 }
+export async function bakeFar(ren) {
+  const m = M_, W = COLS * m.cw, H = m.grid.value.y * m.cw * 2; if (m.done) return; if (!B.data?.items['far#1']) { takeFar(ren); if (B.rec) B.rec.items['far#1'] = { $p: await sheets(ren, m.rt, W, H) }; return; }
+  m.done = true; const im = await Promise.all(B.data.items['far#1'].$p.map((i) => createImageBitmap(new Blob([B.raw(i)], { type: 'image/webp' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))), t = im.map((b) => { const x = new T.Texture(b); x.flipY = false; x.generateMipmaps = false; x.minFilter = x.magFilter = T.NearestFilter; x.needsUpdate = true; return x; });
+  m.rt.setSize(W, H); const q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, blending: T.NoBlending, uniforms: { a: { value: t[0] }, b: { value: t[1] }, c: { value: t[2] } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D a, b, c; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec4 k = texelFetch(c, p, 0); o0 = vec4(min(texelFetch(a, p, 0).rgb, k.r), k.r); o1 = vec4(texelFetch(b, p, 0).rgb, k.g); }' })); q.frustumCulled = false; const sc = new T.Scene(); sc.add(q); const old = ren.getRenderTarget(); ren.setRenderTarget(m.rt); ren.render(sc, new T.Camera()); ren.setRenderTarget(old); q.geometry.dispose(); q.material.dispose(); t.forEach((x) => x.dispose());
+}
+async function sheets(ren, rt, W, H) {
+  const px = [0, 1].map((i) => { const u = new Uint8Array(W * H * 4); ren.readRenderTargetPixels(rt, 0, 0, W, H, u, undefined, i); return u; }), out = []; for (let k = 0; k < 3; k++) { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), d = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const p = (j * W + i) * 4, q = ((H - 1 - j) * W + i) * 4; for (let n = 0; n < 3; n++) d.data[q + n] = k < 2 ? px[k][p + n] : n === 0 ? px[0][p + 3] : px[1][p + 3]; d.data[q + 3] = 255; } x.putImageData(d, 0, 0); const b = await new Promise((r) => c.toBlob(r, 'image/webp', .85)); B.rec.bufs.push(new Uint8Array(await b.arrayBuffer())); out.push(B.rec.bufs.length - 1); } return out;
+}
 
 /** evergreens(low) -> [{ name, H, R, lod: [near, mid, low, far] of [{ geo, mat }], cast }]; flagged and leaning kinds bend towards +x */
-export function evergreens(low = false) {
-  const m = materials(low), out = [], names = Object.keys(KINDS); m.far.onBeforeRender = (r) => { if (!m.done) bakeFar(r); };
+export function evergreens(low = false) { const m = materials(low), r = baked('ever', () => grow_(low), { b: () => m.bark, n: () => m.needles, f: () => m.far }); m.grid.value.y = r.rows; return r.out; }
+function grow_(low) {
+  const m = materials(low), out = [], names = Object.keys(KINDS); m.far.onBeforeRender = (r) => { if (!m.done) takeFar(r); };
   names.forEach((name, i) => { for (let s = 0; s < (low ? 1 : 2); s++) {
     const sk = KINDS[name](rng(i * 97 + s * 13 + 401), s), L = [0, 1, 2].slice(low ? 1 : 0).map((l) => { const w = new Bag(), n = new Bag(); wood(w, sk, l); for (const b of sk.limbs) if (b.leaf) leaves(n, b, l); return [w.geo(), n.geo()]; }); if (low) L.unshift(L[0]);
     const cb = new Bag(); wood(cb, { ...sk, limbs: sk.limbs.filter((b) => b.L > 1.2 && (b.leaf === 'dead' || b.leaf === 'pine')) }, 2, true); for (const b of sk.limbs) if (b.leaf) leaves(cb, b, 2);
     let R = 0, y0 = 0, H = 0; for (const g of L[0]) { const p = g.attributes.position.array; for (let k = 0; k < p.length; k += 3) { const r = Math.hypot(p[k], p[k + 2]); if (r > R) R = r; if (p[k + 1] > H) H = p[k + 1]; } } y0 = -.45 - R * TILT; const W = R * 1.03, hh = (H * Math.cos(TILT) + R * TILT * .5 - y0) * 1.02;
     const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); fg.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); fg.setAttribute('box', new T.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => [m.models.length * VIEWS, W, y0, hh]), 4)); fg.setIndex([0, 1, 2, 0, 2, 3]); m.models.push({ parts: L[0], W, y0, hh });
     out.push({ name: name + (s ? 'B' : 'A'), H, R, lod: [...L.map(([w, n]) => [{ geo: w, mat: m.bark }, { geo: n, mat: m.needles }]), [{ geo: fg, mat: m.far }]], cast: cb.geo() }); } });
-  m.grid.value.y = Math.ceil(m.models.length * VIEWS / COLS); return out;
+  return { out, rows: Math.ceil(m.models.length * VIEWS / COLS) };
 }
 
 export function demo(scene) {

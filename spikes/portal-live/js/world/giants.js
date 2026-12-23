@@ -1,7 +1,16 @@
 // The colossal ruins (geo/*.bin, sculpted by tools/giants.py) and the stone they are of: black, coursed, snow on every
 // ledge, bands of old gold.
-import { T, G, dress, tex } from '../common.js';
-export async function load(name) {
+import { T, G, dress, tex } from '../common.js'; import { baked, B } from '../bake.js';
+const KEEP = { temple: 150e3, king: 105e3, way: 30e3, way2: 24e3, way3: 13e3 };
+/** a ruin: from the baked file, or carved anew from the full sculpture in tools/src */
+export async function load(name, low) { let g = null, S; if (!B.data) { g = await full(name); if (B.rec) { S = (await import('../lib/meshopt_simplifier.js')).MeshoptSimplifier; await S.ready; } } return baked('giant_' + name, () => S ? thin(S, g, KEEP[name] * (low ? .45 : 1)) : g); }
+function thin(S, g, want) {
+  const n = g.attributes.position.count, f = (a, c) => { const o = new Float32Array(n * c), q = ['getX', 'getY', 'getZ']; for (let i = 0; i < n; i++) for (let j = 0; j < c; j++) o[i * c + j] = a[q[j]](i); return o; }, P = f(g.attributes.position, 3), N = f(g.attributes.normal, 3), A = f(g.attributes.ga, 2), at = new Float32Array(n * 5); for (let i = 0; i < n; i++) at.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2], A[i * 2], A[i * 2 + 1]], i * 5);
+  const [I, e] = S.simplifyWithAttributes(new Uint32Array(g.index.array), P, 3, at, 5, [.35, .35, .35, 1.6, .8], null, want * 3, .02, []); console.log('thin', g.index.count / 3, I.length / 3, e.toFixed(5));
+  const re = new Map(), o = []; const J = I.map((v) => { let k = re.get(v); if (k === undefined) { k = o.length; re.set(v, k); o.push(v); } return k; }), q = new T.BufferGeometry(), pick = (a, c) => { const r = new Float32Array(o.length * c); o.forEach((v, i) => { for (let j = 0; j < c; j++) r[i * c + j] = a[v * c + j]; }); return r; };
+  q.setAttribute('position', new T.BufferAttribute(pick(P, 3), 3)); q.setAttribute('normal', new T.BufferAttribute(pick(N, 3), 3)); q.setAttribute('ga', new T.BufferAttribute(Uint8Array.from(pick(A, 2), (x) => Math.round(Math.min(1, Math.max(0, x)) * 255)), 2, true)); q.setIndex(new T.BufferAttribute(new Uint32Array(J), 1)); return q;
+}
+async function full(name) {
   const b = await (await fetch(`geo/${name}.bin`)).arrayBuffer(), h = new DataView(b), nv = h.getUint32(0, true), ni = h.getUint32(4, true), lo = [8, 12, 16].map((o) => h.getFloat32(o, true)), sc = h.getFloat32(20, true), u = new Uint16Array(b, 24, nv * 3), p = new Float32Array(nv * 3); for (let i = 0; i < nv * 3; i++) p[i] = lo[i % 3] + u[i] * sc;
   let o = 24 + nv * 6; o += (4 - (nv * 6) % 4) % 4; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); const n = new T.InterleavedBuffer(new Int8Array(b, o, nv * 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(n, 3, 0, true)); o += nv * 4; const e = new T.InterleavedBuffer(new Uint8Array(b, o, nv * 4), 4); g.setAttribute('ga', new T.InterleavedBufferAttribute(e, 2, 0, true)); o += nv * 4; g.setIndex(new T.BufferAttribute(new Uint32Array(b, o, ni), 1)); return g;
 }

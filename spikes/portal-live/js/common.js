@@ -107,8 +107,9 @@ export function dress(m, o) {
 // Light seen through a leaf or a blade when the sun stands behind it
 export const THROUGH = (k) => `{ vec3 v_ = normalize(vWP - cameraPosition); float b_ = pow(max(dot(v_, uSun), 0.), 4.); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .62, .3) * b_ * ${k}; }`;
 
-export const man = new T.LoadingManager(); const TL = new T.TextureLoader(man);
-export function tex(name, srgb) { const t = TL.load(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 16; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
+export const man = new T.LoadingManager(); const BL = new T.ImageBitmapLoader(man); BL.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });   // unpacked off the main thread
+export function pic(url) { const t = new T.Texture(); t.flipY = false; BL.load(url, (b) => { t.image = b; t.needsUpdate = true; }); return t; }
+export function tex(name, srgb) { const t = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 16; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 export function heightMap() {
   const b = G.uHB.value, n = 512, a = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[j * n + i] = T.DataUtils.toHalfFloat(ground(b.x + (i + .5) / n * b.z, b.y + (j + .5) / n * b.z));
   const t = new T.DataTexture(a, n, n, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; G.uH.value = t;

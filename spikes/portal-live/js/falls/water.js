@@ -15,18 +15,20 @@ export class Gpu {                                          // full-screen passe
 const PER = `float hp(vec2 i, float n){ i = mod(i, n); return h1(i + n * 1.7); }
   float pn(vec2 p, float n){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hp(i, n), hp(i+vec2(1,0), n), f.x), mix(hp(i+vec2(0,1), n), hp(i+vec2(1,1), n), f.x), f.y); }
   float pf(vec2 u, float n, int o){ float a = 0., s = .5, w = 0.; for(int i = 0; i < 6; i++){ if(i >= o) break; a += pn(u * n, n) * s; w += s; n *= 2.; s *= .55; } return a / w; }`;
-export function bake(gpu) {
+export const bake = (gpu) => bakery(gpu).go();
+/** the two sheets of water marks: their programs asked for early, drawn when they are ready */
+export function bakery(gpu) {
   const o = { type: T.UnsignedByteType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 8 }, a = gpu.rt(1024, 1024, o), b = gpu.rt(1024, 1024, o);
   // broad unrest | fine unrest | clots with a blunt head and a drawn-out tail | threads
-  gpu.go(gpu.mat(`${NOISE}${PER} float clot(vec2 u, vec2 n, float sd){ vec2 p = u * n, c = floor(p); float r = 0.; for(int j = -2; j <= 1; j++) for(int i = -1; i <= 1; i++){ vec2 k = c + vec2(i, j), w = mod(k, n) + sd; vec2 o = k + vec2(h1(w + 3.1), h1(w + 7.7)); float a = p.y - o.y; if(a < 0.) continue;
+  const m1 = gpu.mat(`${NOISE}${PER} float clot(vec2 u, vec2 n, float sd){ vec2 p = u * n, c = floor(p); float r = 0.; for(int j = -2; j <= 1; j++) for(int i = -1; i <= 1; i++){ vec2 k = c + vec2(i, j), w = mod(k, n) + sd; vec2 o = k + vec2(h1(w + 3.1), h1(w + 7.7)); float a = p.y - o.y; if(a < 0.) continue;
         float s = .35 + .65 * h1(w + 1.3), wd = (.12 + .4 * s) * (1. - exp(-a * 7.)) * (1. - .35 * a); r = max(r, s * exp(-a * 1.7) * smoothstep(0., .05, a) * smoothstep(1., .25, abs(p.x - o.x + sin(a * 3. + w.x) * .06) / max(wd, .01))); } return r; }
-      void main(){ vec2 w = v + (vec2(pf(v + .3, 8., 4), pf(v.yx + .7, 8., 4)) - .5) * .05; gl_FragColor = vec4(pf(w, 6., 6), pf(w + .5, 40., 4), max(clot(w, vec2(16., 6.), 0.), .8 * clot(w + .37, vec2(37., 13.), 40.)), pf(vec2(v.x, v.y * .12 + pf(v, 8., 3) * .05), 64., 3)); }`), a);
+      void main(){ vec2 w = v + (vec2(pf(v + .3, 8., 4), pf(v.yx + .7, 8., 4)) - .5) * .05; gl_FragColor = vec4(pf(w, 6., 6), pf(w + .5, 40., 4), max(clot(w, vec2(16., 6.), 0.), .8 * clot(w + .37, vec2(37., 13.), 40.)), pf(vec2(v.x, v.y * .12 + pf(v, 8., 3) * .05), 64., 3)); }`);
   // lace of foam | bubbles | small waves (slope x, slope z)
-  gpu.go(gpu.mat(`${NOISE}${PER} vec2 vo(vec2 u, float n){ vec2 p = u * n, c = floor(p); float a = 9., b = 9.; for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){ vec2 k = c + vec2(i, j), w = mod(k, n); vec2 o = k + .15 + .7 * vec2(h1(w + 2.1), h1(w + 5.7)); float d = length(p - o); if(d < a){ b = a; a = d; } else b = min(b, d); } return vec2(a, b); }
+  const m2 = gpu.mat(`${NOISE}${PER} vec2 vo(vec2 u, float n){ vec2 p = u * n, c = floor(p); float a = 9., b = 9.; for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){ vec2 k = c + vec2(i, j), w = mod(k, n); vec2 o = k + .15 + .7 * vec2(h1(w + 2.1), h1(w + 5.7)); float d = length(p - o); if(d < a){ b = a; a = d; } else b = min(b, d); } return vec2(a, b); }
       float hw(vec2 u){ return pf(u, 9., 5) * .7 + .3 * (1. - abs(pf(u + .3, 13., 4) * 2. - 1.)); }
       void main(){ vec2 w = v + (vec2(pf(v, 7., 4), pf(v.yx + .4, 7., 4)) - .5) * .11; vec2 a = vo(w, 14.), b = vo(w + .2, 37.), c = vo(w * 1. + .6, 90.); float l = smoothstep(.20, .0, a.y - a.x) * .9 + smoothstep(.24, .0, b.y - b.x) * .55 + smoothstep(.3, 0., c.y - c.x) * .3; l *= .35 + 1.1 * pf(v + .1, 6., 5);
-        float e = 1. / 1024.; vec2 s = vec2(hw(v + vec2(e, 0.)) - hw(v - vec2(e, 0.)), hw(v + vec2(0., e)) - hw(v - vec2(0., e))) / e * .5; gl_FragColor = vec4(l, smoothstep(.5, .1, c.x) * .6 + smoothstep(.45, .1, b.x) * .4, s * .055 + .5); }`), b);
-  return [a.texture, b.texture];
+        float e = 1. / 1024.; vec2 s = vec2(hw(v + vec2(e, 0.)) - hw(v - vec2(e, 0.)), hw(v + vec2(0., e)) - hw(v - vec2(0., e))) / e * .5; gl_FragColor = vec4(l, smoothstep(.5, .1, c.x) * .6 + smoothstep(.45, .1, b.x) * .4, s * .055 + .5); }`);
+  return { list: [m1, m2], go() { gpu.go(m1, a); gpu.go(m2, b); return [a.texture, b.texture]; } };
 }
 
 // x from, x to, height, foot, push off the edge, base distance out, breaking from the start, streams, layers

@@ -1,6 +1,6 @@
 // Broadleaf trees, dead trees, windfalls and what grows under them. One skeleton per kind, meshed at four distances:
 // near and mid in wood and sprays, low in limbs and boughs, far as a painted board that turns to the eye.
-import { T, G, dress, tex, noise, rng, ground } from '../common.js';
+import { T, G, dress, tex, noise, rng, ground } from '../common.js'; import { baked } from '../bake.js';
 const v3 = (x, y, z) => new T.Vector3(x, y, z), UP = v3(0, 1, 0), mix = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const BIRCH = 0, SILVER = 1, PEEL = 2, DARK = 3, TORN = 4, RINGS = 5, ICE = 6, SOIL = 7;      // skins; 1.4 = silver wood with peeling bark left on 40% of it
 
@@ -214,7 +214,9 @@ export const KINDS = [                                              // name, gro
   ['hollow trunk', hollow, { }, { st: 2 }, { st: 3 }],
   ['leaning dead', leaning, { n: 140 }, { rmin: .012, st: 2, n: 130 }, { nb: 34, st: 3, st0: 3, n: 80, big: 1 }],
 ];
-export function broadleaves(low = false) {
+const IDS = { w: () => woodMat(0, false), W: () => woodMat(0, true), l: () => leafMat(0, false), L: () => leafMat(0, true), f: () => farMat() };
+export const broadleaves = (low = false) => baked('leaf', () => broad_(low), IDS), litter = (low = false) => baked('litter', () => litter_(low), IDS);
+function broad_(low) {
   return KINDS.map(([name, grow, a, b, c], i) => { const t = grow(), [H, R] = size(t), w = R * 2.06, h = H * 1.03; FAR[i] = { name, w, h }; const mid = build(t, 1, b), near = low ? mid : build(t, 0, a); return { name, H, R, lod: [near, mid, build(t, 2, c), [{ geo: farGeo(i, w, h), mat: farMat() }]], cast: name === 'hollow trunk' ? build(t, 2, c)[0].geo : shadow(t, 26, t.c[0]?.lit ? 260 : 90) }; });
 }
 const LITTER = [
@@ -230,7 +232,7 @@ const LITTER = [
   ['reeds', () => tuft(283, 7, 10, 1.35, .34), { n: 10, rows: 3 }, { n: 6 }, 0],
   ['fallen branches', sticks, { ns: (r) => r > .03 ? 4 : 3 }, { nb: 5, st: 3, ns: () => 3 }, 0],
 ];
-export function litter(low = false) {
+function litter_(low) {
   return LITTER.map(([name, grow, a, b, big]) => { const t = grow(), [, R] = size(t), l = build(t, 2, b); return { name, R, lod: [low && !big ? l : build(t, low ? 1 : 0, a), l], cast: t.b.length ? shadow(t, 12, 30, .02) : null, big: !!big }; });
 }
 

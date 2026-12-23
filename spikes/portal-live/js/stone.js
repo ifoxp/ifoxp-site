@@ -1,8 +1,9 @@
 // Hewn stone from code: a rounded box, knocked about by noise, its corners struck off flat. And its material:
 // two photographed rocks on three planes, worn edges, moss, snow that lies on whatever faces up, runes cut into the face.
-import { T, G, dress, tex, noise, rng } from './common.js';
+import { T, G, dress, tex, noise, rng } from './common.js'; import { baked } from './bake.js';
 
-export function block(w, h, d, seed, o = {}) {
+export const block = (w, h, d, seed, o) => baked('block', () => shape(w, h, d, seed, o));
+function shape(w, h, d, seed, o = {}) {
   const R = rng(seed), st = o.step || .075, n = [w, h, d].map((s) => Math.max(3, Math.min(34, Math.round(s / st)))), key = new Map(), P = [], ix = [], hf = [w / 2, h / 2, d / 2], r = o.round ?? .07;
   const vid = (i, j, k) => { const q = i * 10000 + j * 100 + k; let v = key.get(q); if (v === undefined) { v = P.length / 3; key.set(q, v); P.push((i / n[0] - .5) * w, (j / n[1] - .5) * h, (k / n[2] - .5) * d); } return v; };
   const face = (a, b, c, side) => { const m = [0, 0, 0]; for (let i = 0; i < n[a]; i++) for (let j = 0; j < n[b]; j++) { const g = (di, dj) => { m[a] = i + di; m[b] = j + dj; m[c] = side ? n[c] : 0; return vid(m[0], m[1], m[2]); }; const A = g(0, 0), B = g(1, 0), C = g(1, 1), E = g(0, 1); side ? ix.push(A, B, C, A, C, E) : ix.push(A, C, B, A, E, C); } };

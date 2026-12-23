@@ -1,8 +1,8 @@
 // The sky (the owner's own photographed sky and its grade), the light taken from it, the snow, the far ranges, birds.
-import { T, G, SUN, LIGHT, PORTAL, NOISE, dress, tex, ground, noise, fbm, ss, man } from './common.js';
+import { T, G, SUN, LIGHT, PORTAL, NOISE, dress, tex, pic, ground, noise, fbm, ss, man } from './common.js';
 
 export function sky(scene) {
-  const t = new T.TextureLoader(man).load('tex/sky.webp'); t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.anisotropy = 8;
+  const t = pic('tex/sky.webp'); t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.anisotropy = 8;
   const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { ...G, tS: { value: t } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform sampler2D tS; uniform float uT, uRot; uniform vec3 uSun; ${NOISE}
@@ -60,15 +60,15 @@ export function land(scene) {
   const o = new T.Mesh(g, m); o.receiveShadow = true; scene.add(o); const drifts = (list) => { const a = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { const x = pos[i * 3], z = pos[i * 3 + 2]; if (Math.hypot(x - PORTAL.x, z - PORTAL.z) > 11) continue; let m = 0; for (const [cx, cz, r, h] of list) { const d = Math.hypot(x - cx, z - cz) / r; if (d < 2.4) m = Math.max(m, h * Math.exp(-d * d * 1.1) * (1 + .5 * noise(x * 2.4, z * 2.4, 2))); } a[i] = m; } g.setAttribute('mound', new T.BufferAttribute(a, 1)); }; drifts([]);
   ranges(scene); return drifts;
 }
-export function ranges(scene) { const out = [];
+export function ranges(scene, sculpted) { const out = [];
   // the ranges: eroded, lit and hazed beforehand from this very eye (tex/range_*.webp), two layers with room between them
-  for (const [nm, R, o] of [['far', 1900, -7], ['near', 1000, -6]]) {
+  for (const [nm, R, o] of (sculpted ? [['far', 1900, -7]] : [['far', 1900, -7], ['near', 1000, -6]])) {
     const t = tex('range_' + nm); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; const g = new T.SphereGeometry(R, 96, 12, 0, 6.28319, Math.PI / 2 - .36, .43);
     const m = new T.ShaderMaterial({ side: T.BackSide, transparent: true, uniforms: { ...G, tR: { value: t } }, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec3 d; uniform sampler2D tR; uniform float uT, uRot; uniform vec3 uSun; ${NOISE} void main(){ vec3 n = normalize(d); vec2 a = vec2(atan(n.x, -n.z) - uRot, asin(n.y)) * 57.29578; vec2 uv = vec2((a.x + 53.5) / 86., (a.y / 1.38 + 2.) / 16.); if(uv.x < 0. || uv.x > 1.) discard;
         vec4 c = texture2D(tR, uv); if(c.a < .01) discard; c.rgb = c.rgb * c.rgb * 3.; float s = max(dot(n, uSun), 0.); vec3 air = mix(vec3(.12,.20,.255), vec3(.50,.36,.27), pow(s, 5.) * .9) + vec3(.8,.36,.12) * pow(s, 28.) * .35;
         // cloud lying in the valleys, drifting along the walls
-        float m = fb(vec3(a.x * ${nm === 'near' ? '.22' : '.3'} - uT * .006, a.y * .75 + fb(vec2(a.x * .3, uT * .01)) * 1.2, uT * .012)); m = smoothstep(.40, .68, m) * smoothstep(${nm === 'near' ? '6.2, 2.2' : '4.2, 1.2'}, a.y); c.rgb = mix(c.rgb, air * 1.12, m * .72);
+        float m = fb(vec3(a.x * ${nm === 'near' ? '.22' : '.3'} - uT * .006, a.y * .75 + fb(vec2(a.x * .3, uT * .01)) * 1.2, uT * .012)); m = smoothstep(.40, .68, m) * smoothstep(${nm === 'near' ? '6.2, 2.2' : '4.2, 1.2'}, a.y); c.rgb = mix(c.rgb, air * 1.12, ${sculpted ? 'max(m * .72, smoothstep(.17, .09, uv.y))' : 'm * .72'});
         gl_FragColor = vec4(c.rgb, c.a * smoothstep(0., .03, uv.x) * smoothstep(.0, .035, uv.y)); }` });
     const e = new T.Mesh(g, m); e.position.y = 1.62; e.frustumCulled = false; e.renderOrder = o; scene.add(e); out.push(e);
   }

@@ -1,7 +1,7 @@
 // The gorge at the falls: where the land, the water and the rock are. Water level is y = 0; the fall stands to the right,
 // the gorge opens on the left into the valley, where the sun comes from.
 import { T, G, SUN, LIGHT, dir, noise, fbm, ss, rng, setGround, ground, tex } from '../common.js';
-import { block, stoneMat } from '../stone.js';
+import { block, stoneMat } from '../stone.js'; import { baked } from '../bake.js';
 import { pine, spray, fir, inst, barkMat, setMeadow, meadow, ferns, umbels } from '../plants.js';
 import { cliffMat, iceMat, timberMat, trunk, many, geo, brush } from '../midgard.js';
 const R = rng(77), rr = (a, b) => a + (b - a) * R(), v3 = (x, y, z) => new T.Vector3(x, y, z);
@@ -36,7 +36,7 @@ export function land() {
   });
 }
 
-export function gorge(scene) {
+export function gorge(scene) { const { g, tops, L } = baked('gorge', () => {
   const path = new T.CatmullRomCurve3([[-34,-150],[-27,-118],[-19,-88],[-13,-67],[-6.5,-50],[.2,-40.4],[5.36,-33.04],[11,-31],[16.64,-28.96],[22.2,-24.2],[26,-16],[28.4,-6],[30,6],[31,20]].map(([x, z]) => v3(x, 0, z))), Len = path.getLength(), NS = 640, NT = 250, NB = 26;
   let uF = 0, bd = 1e9; for (let i = 0; i <= 3000; i++) { const p = path.getPointAt(i / 3000), d = Math.hypot(p.x - F.p.x, p.z - F.p.z); if (d < bd) { bd = d; uF = i / 3000 * Len; } }
   // columns stand closer where the eye is nearer
@@ -55,9 +55,11 @@ export function gorge(scene) {
       if (f < .06 && kk > .12 && kk < .985 && R() < .55 && !back && rl > -.2 && zf < .4) ice.push([px + n.x * .06, Y, pz + n.z * .06]); } }
   for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + NT + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = geo(P, I), nn = g.attributes.normal, q = (NS * .8 | 0) * (NT + 1) + 90; if (nn.getX(q) * (P[q * 3] - 0) + nn.getZ(q) * (P[q * 3 + 2] - 6) > 0) { for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; g.setIndex(I); g.computeVertexNormals(); }
-  const m = cliffMat(true); m.side = T.DoubleSide; m.shadowSide = T.DoubleSide; const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o);
-  const ig = new T.ConeGeometry(.055, 1, 7, 5); { const p = ig.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 + .25 * Math.sin(y * 26))); p.setZ(i, p.getZ(i) * (1 + .25 * Math.sin(y * 26 + 1))); } ig.computeVertexNormals(); } ig.translate(0, .5, 0); ig.rotateX(Math.PI); const L = [];
+  const L = [];
   for (const p of ice.slice(0, 1500)) for (let k = 0; k < 3; k++) if (rr(0, 1) < .5) { const near = Math.hypot(p[0] - F.p.x, p[2] - F.p.z) < 17 ? 1.7 : 1; L.push([p[0] + rr(-.3, .3), p[1] + .06, p[2] + rr(-.25, .25), [rr(.8, 1.6), rr(.4, 1.5) * rr(.3, 1.1) * near, rr(.8, 1.6)], rr(-.05, .05), 0, rr(-.05, .05)]); }
+  return { g, tops, L }; });
+  const m = cliffMat(true); m.side = T.DoubleSide; m.shadowSide = T.DoubleSide; const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o);
+  const ig = new T.ConeGeometry(.055, 1, 7, 5); { const p = ig.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 + .25 * Math.sin(y * 26))); p.setZ(i, p.getZ(i) * (1 + .25 * Math.sin(y * 26 + 1))); } ig.computeVertexNormals(); } ig.translate(0, .5, 0); ig.rotateX(Math.PI);
   many(scene, ig, iceMat(), L, false); return tops;
 }
 

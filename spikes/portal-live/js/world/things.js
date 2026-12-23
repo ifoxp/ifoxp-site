@@ -1,0 +1,37 @@
+// What hands have made and what the ice has left: the hall and its yard, the way to the gate, fallen masonry, the wreck
+// on the beach, boulders under every slope. Everything is in true metres: a man 1.8, a door 2.4, the hall 11, a spruce 20.
+import { T, ground, fbm, rng, ss } from '../common.js';
+import { S, PO, GATE } from './land.js'; import { V0, HOUSE, STONES } from './place.js'; import { longhouse } from './props.js';
+export const CLEAR = [];                                      // [x, z, r]: no tree stands here
+const v3 = (x, y, z) => new T.Vector3(x, y, z), fromS = (x, z) => Math.hypot(x - S.x, z - S.z);
+const beach = (x, z, dx, dz, y = .7) => { const l = Math.hypot(dx, dz); for (let i = 0; i < 400; i++) { if (ground(x, z) < y) break; x += dx / l * .5; z += dz / l * .5; } return [x, z]; };
+const toEye = (x, z) => Math.atan2(S.x - x, S.z - z);
+export function things(low) {
+  const R = rng(9090), rr = (a, b) => a + (b - a) * R(), L = [];
+  const put = (k, x, z, r = 0, s = 1, o = {}) => { const e = 1.4, y = ground(x, z), f = o.tilt ?? 0, gx = (ground(x + e, z) - ground(x - e, z)) / (2 * e), gz = (ground(x, z + e) - ground(x, z - e)) / (2 * e); L.push({ k: 'p.' + k, x, y: y - (o.sink ?? .1), z, s, r, a: Math.atan(gx * Math.sin(r) + gz * Math.cos(r)) * -f + (o.a || 0), b: Math.atan(gx * Math.cos(r) - gz * Math.sin(r)) * f + (o.b || 0), t: 1 }); if (o.clear) CLEAR.push([x, z, o.clear]); };
+  // the way to the gate: prow posts in pairs, two fire bowls, columns that came down
+  const g = toEye(GATE.x, GATE.z), gp = (f, s) => [GATE.x + Math.sin(g) * f + Math.cos(g) * s, GATE.z + Math.cos(g) * f - Math.sin(g) * s];
+  for (const s of [-1, 1]) { put('lantern', ...gp(6.5, s * 6.2), g, 1); put('prowpost', ...gp(13, s * 5.6), g + (s < 0 ? .3 : -.3), 1); } put('prowpost', ...gp(21, -5.6), g + .5, 1, { b: .22 }); put('drums', ...gp(6, -19), g + .5, .8, { sink: .5, clear: 12 }); put('rune2', ...gp(15, -10), g + .3, 1); put('scree', ...gp(1, 10), 1, 1); put('banner', ...gp(8, 9.5), g - .4, 1);
+  // masonry of the giants, where the wood has not closed over it yet
+  put('wall', 10, 98, .5, 1, { sink: .5, clear: 12 }); put('arch', -66, 58, .75, 1.05, { sink: .6, clear: 14 }); put('drums', -92, 78, 1.9, 1, { sink: .8, clear: 13 }); put('wall', 74, -62, -.4, 1.3, { sink: .7, clear: 14 }); put('arch', 88, -112, -.5, 1.3, { sink: .8, clear: 16 }); put('rune3', 0, 101, .8, 1); put('xpost', -4, 110, toEye(-4, 110) + .3, 1); put('xpost', 26, 118, toEye(26, 118) - .3, 1); put('cairn', -8, 97, .4, 1); put('cairn', 34, 128, .4, 1);
+  // the shore
+  { const [x, z] = beach(-46, 74, -.35, -.94, 1.1); put('wreck', x, z, 1.1, 1.25, { sink: .5, clear: 13 }); const [a, b] = beach(-22, 76, -.2, -.98, .8); put('rowboat', a, b, .5, 1, { sink: .1, clear: 5 }); const [c, d] = beach(-72, 74, -.5, -.87, .9); put('bones', c, d, .3, 1.3, { sink: .5, clear: 10 }); const [e, f] = beach(-26, -40, .4, .9, .7); put('helmet', e, f, .9, 1, { sink: 1.6, clear: 8 }); }
+  // the hall's yard
+  const h = HOUSE, c = Math.cos(h.yaw), s = Math.sin(h.yaw), y = (x, z) => [h.x + (x * c + z * s) * h.k, h.z + (-x * s + z * c) * h.k]; CLEAR.push([h.x, h.z, 14], [...y(0, 14), 9]);
+  put('woodpile', ...y(5.6, 6.2), h.yaw + .8, 1.15, { sink: .15 }); put('chopblock', ...y(4.2, 9.2), h.yaw + .4, 1.1); put('sled', ...y(-3.6, 9.8), h.yaw + .7, 1.15); put('rack', ...y(-7.6, 6.6), h.yaw + .35, 1.15); put('shields', ...y(2.2, 7), h.yaw + .5, 1.15); put('banner', ...y(-5.2, 7.4), h.yaw + .2, 1.2); put('lantern', ...y(1.6, 13), h.yaw, .85); put('xpost', ...y(-6.4, 14), h.yaw + .2, 1);
+  for (let i = 0; i < 7; i++) { const q = -.2 + i * .30, p = y(Math.sin(q) * 12.5 + .5, Math.cos(q) * 13 + 2); if (i !== 1) put(['fence1', 'fence2', 'fence3'][i % 3], ...p, h.yaw + q, 1.1, { tilt: 1 }); } for (let i = 0; i < 4; i++) { const q = -.95 - i * .30; put(['fence3', 'fence1', 'fence2'][i % 3], ...y(Math.sin(q) * 12.5, Math.cos(q) * 13 + 2), h.yaw + q, 1.1, { tilt: 1 }); }
+  put('stag', 20, -44, 2.2, 1.15); put('stag', 44, 60, 1.2, 1.1); put('stag', 24, -52, 2.6, .95);
+  // boulders: thick under steep ground, along the shore, thin in the open; outcrops break through the bare slopes
+  const near = (x, z) => CLEAR.some(([a, b, r]) => Math.hypot(x - a, z - b) < r * .7) || Math.hypot(x - GATE.x, z - GATE.z) < 14 || Math.hypot(x - STONES.x, z - STONES.z) < 10 || Math.hypot(x - h.x, z - h.z) < 19; let n = 0;
+  for (let i = 0; i < 30000 && n < (low ? 190 : 420); i++) { const a = V0.yaw + rr(-.95, .95), d = 20 + Math.pow(R(), 1.35) * 330, x = S.x + Math.sin(a) * d, z = S.z - Math.cos(a) * d, y0 = ground(x, z); if (y0 < .25 || near(x, z)) continue; const e = 7, sl = Math.hypot(ground(x + e, z) - ground(x - e, z), ground(x, z + e) - ground(x, z - e)) / (2 * e), w = fbm(x * .03 + 8, z * .03, 3); const p = ss(.25, .8, sl) * .30 + (y0 < 2 ? .10 : 0) + ss(.15, .4, w) * .16; if (R() > p) continue; n++;
+    const q = R(), big = d > 45, k = sl > .55 && q < .22 && big ? 'outcrop' : q < .30 && big ? 'scree' : q < .42 && big ? 'boulder5' : q < .55 && big ? 'boulder4' : q < .72 ? 'boulder3' : 'boulder2', m = rr(.7, 1.35); put(k, x, z, R() * 6.28, m, { tilt: .7, sink: .25 * m + (k === 'outcrop' ? .7 : 0) }); for (let j = 0; j < 3; j++) if (R() < .7) put(R() < .5 ? 'boulder1' : 'boulder2', x + rr(-5, 5), z + rr(-5, 5), R() * 6.28, rr(.5, 1.1), { tilt: .7, sink: .2 }); }
+  return L;
+}
+export const flames = (P, L) => L.filter((t) => P[t.k.slice(2)]?.flame).map((t) => { const f = P[t.k.slice(2)].flame, p = Array.isArray(f) ? v3(...f) : f.clone(); p.multiplyScalar(t.s).applyEuler(new T.Euler(t.a, t.r, t.b, 'YXZ')); return [v3(t.x + p.x, t.y + p.y - .08, t.z + p.z), t.k === 'p.cairn' ? .16 : .42]; });
+export function hall(scene) {
+  const h = longhouse(), g = h.group; let y = 0; for (const [a, b] of [[0, 0], [5, 6], [-5, 6], [5, -6], [-5, -6]]) y += ground(HOUSE.x + a, HOUSE.z + b) / 5; y = Math.max(y, ground(HOUSE.x + Math.sin(HOUSE.yaw) * 7, HOUSE.z + Math.cos(HOUSE.yaw) * 7) - .2); g.position.set(HOUSE.x, y + .1, HOUSE.z); g.rotation.y = HOUSE.yaw; g.scale.setScalar(HOUSE.k); scene.add(g); g.updateMatrixWorld();
+  // the light it throws on the snow before the door
+  const N = 18, W = 13, P = [], U = [], I = [], c = h.lights[0].clone().applyMatrix4(g.matrixWorld), dx = Math.sin(HOUSE.yaw), dz = Math.cos(HOUSE.yaw); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const u = i / N, v = j / N, a = (u - .5) * W * (.45 + v), b = v * W - 1.4, x = c.x + dz * a + dx * b, z = c.z - dx * a + dz * b; P.push(x, ground(x, z) + .10, z); U.push(u, v); } for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = j * (N + 1) + i; I.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); }
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); q.setIndex(I); const m = new T.Mesh(q, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; void main(){ vec2 p = vec2((u.x - .5) * 2., u.y); float a = smoothstep(1., .1, abs(p.x)) * exp(-p.y * 4.2) * smoothstep(1., .6, p.y); gl_FragColor = vec4(vec3(1., .40, .10) * a * 1.5, 1.); }' })); m.renderOrder = 2; scene.add(m);
+  return h.smoke.clone().applyMatrix4(g.matrixWorld);
+}
