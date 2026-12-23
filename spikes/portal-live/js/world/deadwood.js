@@ -1,6 +1,6 @@
 // Broadleaf trees, dead trees, windfalls and what grows under them. One skeleton per kind, meshed at four distances:
 // near and mid in wood and sprays, low in limbs and boughs, far as a painted board that turns to the eye.
-import { T, G, dress, tex, noise, rng, ground } from '../common.js'; import { baked } from '../bake.js';
+import { T, G, dress, tex, noise, rng, ground, LITE } from '../common.js'; import { baked } from '../bake.js';
 const v3 = (x, y, z) => new T.Vector3(x, y, z), UP = v3(0, 1, 0), mix = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const BIRCH = 0, SILVER = 1, PEEL = 2, DARK = 3, TORN = 4, RINGS = 5, ICE = 6, SOIL = 7;      // skins; 1.4 = silver wood with peeling bark left on 40% of it
 
@@ -30,11 +30,11 @@ export function woodMat(b, still) {                                  // every ba
     glow: `if(kd_ > 5.5 && kd_ < 6.5){ float b_ = pow(max(dot(normalize(vWP - cameraPosition), uSun), 0.), 3.); totalEmissiveRadiance += diffuseColor.rgb * (vec3(.05,.08,.11) + vec3(1.,.66,.4) * b_ * .5); }`, end: B.end('0.') });
 }
 // light that comes through a leaf: strongest looking at the sun, but the sunward side of a crown is always lit from within
-const LIT = `{ vec3 v_ = normalize(vWP - cameraPosition), n_ = inverseTransformDirection(normal, viewMatrix); float b_ = pow(max(dot(v_, uSun), 0.), 3.), s_ = clamp(dot(n_, uSun) * .6 + .55, 0., 1.); vec3 sat_ = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), .001); totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.), sat_, .75 * step(.5, lf_) * smoothstep(.42, .12, sat_.g)) * vec3(1., .88, .55) * lf_ * (b_ * .55 + .10 + .20 * s_); }`;
-const TINT = `{ { float rd = lf_ * smoothstep(.32, .12, diffuseColor.g / max(diffuseColor.r, .001)); diffuseColor.gb *= 1. - .90 * rd; diffuseColor.rgb *= 1. - .16 * lf_ - .14 * rd; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.34,.5,.16))) * vec3(1.15,.95,.7), .20 * lf_ * (1. - rd)); } float q = vn(io_ * .37 + 3.1), q2 = vn(io_ * .11); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(1.08,.82,.55), vec3(1.02,1.12,.95), q), .55 * lf_) * (.84 + .32 * q2); }`;
+const LIT = `{ vec3 v_ = normalize(vWP - cameraPosition), n_ = inverseTransformDirection(normal, viewMatrix); float b_ = max(dot(v_, uSun), 0.), s_ = clamp(dot(n_, uSun) * .6 + .55, 0., 1.); vec3 sat_ = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), .001); totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.), sat_, .75 * step(.5, lf_) * smoothstep(.42, .12, sat_.g)) * vec3(1., .88, .55) * lf_ * (b_ * b_ * b_ * .55 + .10 + .20 * s_); }`;
+const TINT = `{ { float rd = lf_ * smoothstep(.32, .12, diffuseColor.g / max(diffuseColor.r, .001)); diffuseColor.gb *= 1. - .90 * rd; diffuseColor.rgb *= 1. - .16 * lf_ - .14 * rd; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.34,.5,.16))) * vec3(1.15,.95,.7), .20 * lf_ * (1. - rd)); } float q = io_.x, q2 = io_.y; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(1.08,.82,.55), vec3(1.02,1.12,.95), q), .55 * lf_) * (.84 + .32 * q2); }`;
 export function leafMat(b, still) {                                  // sprays, bare twigs, grass
-  const id = (b ? 'b' : '') + (still ? 's' : ''); if (L_[id]) return L_[id]; const B = bake(b), t = tex('leaf', true); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 8; const m = new T.MeshStandardMaterial({ map: t, roughness: .95, side: T.DoubleSide, alphaTest: .1 }); m.alphaToCoverage = true;
-  return L_[id] = dress(m, { key: 'dleaf' + B.k, u: { uSway: { value: still ? 0 : .0009 }, ...B.u }, vPars: 'attribute vec4 aA; uniform float uSway; varying vec4 vA; varying vec2 io_;', v: `vA = aA; io_ = instanceMatrix[3].xz; ${SWAY}`, fPars: `varying vec4 vA; varying vec2 io_; float lf_; ${B.f}`,
+  const id = (b ? 'b' : '') + (still ? 's' : ''); if (L_[id]) return L_[id]; const B = bake(b), t = tex('leaf', true); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = LITE.on ? 2 : 8; const m = new T.MeshStandardMaterial({ map: t, roughness: .95, side: T.DoubleSide, alphaTest: .1 }); m.alphaToCoverage = true;
+  return L_[id] = dress(m, { key: 'dleaf' + B.k, u: { uSway: { value: still ? 0 : .0009 }, ...B.u }, vPars: 'attribute vec4 aA; uniform float uSway; varying vec4 vA; varying vec2 io_;', v: `vA = aA; io_ = vec2(vn(instanceMatrix[3].xz * .37 + 3.1), vn(instanceMatrix[3].xz * .11)); ${SWAY}`, fPars: `varying vec4 vA; varying vec2 io_; float lf_; ${B.f}`,
     color: `
 #undef USE_ALPHATEST
       { vec2 dx = dFdx(vMapUv * vec2(2048., 1024.)), dy = dFdy(vMapUv * vec2(2048., 1024.)); float l = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)))), a = sampledDiffuseColor.a; lf_ = vA.w; float h = fract(vA.y * 91.7);
@@ -46,7 +46,7 @@ const COLS = 16, ROWS = 5, VIEWS = 8;                               // the far s
 export function farMat() {
   if (F_) return F_; const t = tex('far_d', true), n = tex('far_n'); for (const x of [t, n]) { x.wrapS = x.wrapT = T.ClampToEdgeWrapping; x.anisotropy = 1; } const m = new T.MeshStandardMaterial({ map: t, roughness: .95, alphaTest: .1 }); m.alphaToCoverage = true;
   return F_ = dress(m, { key: 'dfar', u: { tF: { value: n } }, vPars: 'attribute vec4 aA; varying vec2 io_; varying vec3 rt_, fw_, up_;',
-    v: `{ io_ = instanceMatrix[3].xz; mat3 I = mat3(instanceMatrix); float s2 = dot(I[1], I[1]); vec3 u = I[1] / sqrt(s2), c = cameraPosition - instanceMatrix[3].xyz; c = normalize(c - u * dot(c, u)); rt_ = cross(u, c); fw_ = c; up_ = u; vec3 lc = c * I;
+    v: `{ io_ = vec2(vn(instanceMatrix[3].xz * .37 + 3.1), vn(instanceMatrix[3].xz * .11)); mat3 I = mat3(instanceMatrix); float s2 = dot(I[1], I[1]); vec3 u = I[1] / sqrt(s2), c = cameraPosition - instanceMatrix[3].xyz; c = normalize(c - u * dot(c, u)); rt_ = cross(u, c); fw_ = c; up_ = u; vec3 lc = c * I;
         float v = mod(floor(atan(lc.x, lc.z) / 6.28318 * ${VIEWS}. + .5) + ${VIEWS}., ${VIEWS}.); transformed = vec3(0., position.y, 0.) + (rt_ * I) / s2 * position.x * sqrt(s2); vMapUv.x += v * ${(1 / COLS).toFixed(6)}; }`,
     fPars: 'varying vec2 io_; varying vec3 rt_, fw_, up_; uniform sampler2D tF; float lf_; vec3 fn_;',
     color: `
@@ -214,7 +214,7 @@ export const KINDS = [                                              // name, gro
   ['hollow trunk', hollow, { }, { st: 2 }, { st: 3 }],
   ['leaning dead', leaning, { n: 140 }, { rmin: .012, st: 2, n: 130 }, { nb: 34, st: 3, st0: 3, n: 80, big: 1 }],
 ];
-const IDS = { w: () => woodMat(0, false), W: () => woodMat(0, true), l: () => leafMat(0, false), L: () => leafMat(0, true), f: () => farMat() };
+export const IDS = { w: () => woodMat(0, false), W: () => woodMat(0, true), l: () => leafMat(0, false), L: () => leafMat(0, true), f: () => farMat() };
 export const broadleaves = (low = false) => baked('leaf', () => broad_(low), IDS), litter = (low = false) => baked('litter', () => litter_(low), IDS);
 function broad_(low) {
   return KINDS.map(([name, grow, a, b, c], i) => { const t = grow(), [H, R] = size(t), w = R * 2.06, h = H * 1.03; FAR[i] = { name, w, h }; const mid = build(t, 1, b), near = low ? mid : build(t, 0, a); return { name, H, R, lod: [near, mid, build(t, 2, c), [{ geo: farGeo(i, w, h), mat: farMat() }]], cast: name === 'hollow trunk' ? build(t, 2, c)[0].geo : shadow(t, 26, t.c[0]?.lit ? 260 : 90) }; });

@@ -58,14 +58,14 @@ export function gorge(scene) { const { g, tops, L } = baked('gorge', () => {
   const L = [];
   for (const p of ice.slice(0, 1500)) for (let k = 0; k < 3; k++) if (rr(0, 1) < .5) { const near = Math.hypot(p[0] - F.p.x, p[2] - F.p.z) < 17 ? 1.7 : 1; L.push([p[0] + rr(-.3, .3), p[1] + .06, p[2] + rr(-.25, .25), [rr(.8, 1.6), rr(.4, 1.5) * rr(.3, 1.1) * near, rr(.8, 1.6)], rr(-.05, .05), 0, rr(-.05, .05)]); }
   return { g, tops, L }; });
-  const m = cliffMat(true); m.side = T.DoubleSide; m.shadowSide = T.DoubleSide; const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o);
+  const m = cliffMat(true); m.side = T.DoubleSide; m.shadowSide = T.DoubleSide; const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = 'gorge'; scene.add(o);
   const ig = new T.ConeGeometry(.055, 1, 7, 5); { const p = ig.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 + .25 * Math.sin(y * 26))); p.setZ(i, p.getZ(i) * (1 + .25 * Math.sin(y * 26 + 1))); } ig.computeVertexNormals(); } ig.translate(0, .5, 0); ig.rotateX(Math.PI);
-  many(scene, ig, iceMat(), L, false); return tops;
+  many(scene, ig, iceMat(), L, false).name = 'ice'; return tops;
 }
 
 export function stones(scene) {
   const wall = cliffMat(true);
-  const add = (x, y, z, w, h, d, i, big) => { const g = block(w, h, d, 700 + i * 3, { chips: 24, chip: Math.min(big ? 7 : 4.5, 2.4 * h), amp: big ? .10 : .05 * Math.max(1, Math.min(2.2, h) * 1.3), round: Math.min(w, h, d) * (big ? .14 : .3), warp: big ? (p) => { const l = p.y / 1.1 + noise(p.x * .5 + i, p.z * .5) * .8, f = l - Math.floor(l), k = 1 + (ss(0, .1, f) * .10 - f * .07) + noise(Math.floor(l) * 3.3, i) * .09 + noise(p.x * 1.1 + i, p.y * .4, p.z * 1.1) * .16; p.x *= k; p.z *= k; } : 0, step: Math.max(.06, w / (big ? 30 : 26)) }), e = new T.Mesh(g, big ? wall : stoneMat({ seed: 700 + i, kind: 3 })); e.position.set(x, y, z); e.rotation.set(rr(-.16, .16), big ? Math.atan2(F.n.x, F.n.z) + rr(-.3, .3) : rr(0, 6), rr(-.16, .16)); e.castShadow = e.receiveShadow = true; scene.add(e); return e; };
+  const add = (x, y, z, w, h, d, i, big) => { const g = block(w, h, d, 700 + i * 3, { chips: 24, chip: Math.min(big ? 7 : 4.5, 2.4 * h), amp: big ? .10 : .05 * Math.max(1, Math.min(2.2, h) * 1.3), round: Math.min(w, h, d) * (big ? .14 : .3), warp: big ? (p) => { const l = p.y / 1.1 + noise(p.x * .5 + i, p.z * .5) * .8, f = l - Math.floor(l), k = 1 + (ss(0, .1, f) * .10 - f * .07) + noise(Math.floor(l) * 3.3, i) * .09 + noise(p.x * 1.1 + i, p.y * .4, p.z * 1.1) * .16; p.x *= k; p.z *= k; } : 0, step: Math.max(.06, w / (big ? 30 : 26)) }), e = new T.Mesh(g, big ? wall : stoneMat({ seed: 700 + i, kind: 3 })); e.position.set(x, y, z); e.rotation.set(rr(-.16, .16), big ? Math.atan2(F.n.x, F.n.z) + rr(-.3, .3) : rr(0, 6), rr(-.16, .16)); e.castShadow = e.receiveShadow = true; e.name = big ? 'gorge' : 'rock'; scene.add(e); return e; };
   ROCKS.forEach(([x, z, w, h, d], i) => add(x, Math.max(-.35, ground(x, z)) + h * .06, z, w, h, d, i));
   PILE.forEach(([x, out, w, h, d, y0], i) => { const p = at(x, out); add(p.x, y0 + h / 2, p.z, w, h, d, 40 + i, true); });
   // teeth in the lip, that split the river before it falls

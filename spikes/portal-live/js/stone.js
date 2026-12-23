@@ -1,8 +1,8 @@
 // Hewn stone from code: a rounded box, knocked about by noise, its corners struck off flat. And its material:
 // two photographed rocks on three planes, worn edges, moss, snow that lies on whatever faces up, runes cut into the face.
-import { T, G, dress, tex, noise, rng } from './common.js'; import { baked } from './bake.js';
+import { T, G, dress, tex, noise, rng } from './common.js'; import { baked, B } from './bake.js';
 
-export const block = (w, h, d, seed, o) => baked('block', () => shape(w, h, d, seed, o));
+export const block = (w, h, d, seed, o) => { const g = baked('block', () => shape(w, h, d, seed, o)); g.userData.id = B.n.block; return g; };   // the number tells lod.js which thinner one is its own
 function shape(w, h, d, seed, o = {}) {
   const R = rng(seed), st = o.step || .075, n = [w, h, d].map((s) => Math.max(3, Math.min(34, Math.round(s / st)))), key = new Map(), P = [], ix = [], hf = [w / 2, h / 2, d / 2], r = o.round ?? .07;
   const vid = (i, j, k) => { const q = i * 10000 + j * 100 + k; let v = key.get(q); if (v === undefined) { v = P.length / 3; key.set(q, v); P.push((i / n[0] - .5) * w, (j / n[1] - .5) * h, (k / n[2] - .5) * d); } return v; };
@@ -21,7 +21,7 @@ function shape(w, h, d, seed, o = {}) {
 }
 
 const cache = {}; const t = (n, s) => cache[n] ||= tex(n, s);
-export const NOSEG = () => Array.from({ length: 8 }, () => new T.Vector4(0, 99, 0, 99));
+export const NOSEG = () => Array.from({ length: 5 }, () => new T.Vector4(0, 99, 0, 99));
 /** o: { seed, segs, rc:[x,y], rs, sigil, off:[x,y], kind: 0 stone | 1 wood | 2 iron | 3 boulder } */
 export function stoneMat(o) {
   const u = { uOff: { value: new T.Vector3(o.seed * 1.37 % 7, o.seed * 2.11 % 5, o.seed * .77 % 9) }, uSeg: { value: o.segs || NOSEG() }, uRc: { value: new T.Vector3(...(o.rc || [0, 0]), o.rs || 1) }, uGlow: { value: 0 }, uSeam: { value: 0 }, uSnow: { value: 1 }, uDoor: { value: new T.Vector3(...(o.off || [0, 0]), 0) }, uPl: { value: o.plank || 0 }, uHalf: { value: o.half || .3 },
@@ -31,7 +31,7 @@ export function stoneMat(o) {
     vPars: 'attribute float edge; varying float vE; varying vec3 vO, vN; uniform float uSnow; uniform vec3 uOff;',
     v: `vE = edge; vO = position; vN = normal; { mat3 m3 = mat3(modelMatrix); vec3 wn = normalize(m3 * normal); vec3 w0 = (modelMatrix * vec4(position, 1.)).xyz;
       float s = smoothstep(.55, .9, wn.y - (1. - uSnow) * .8) * smoothstep(.25, .6, vn(w0.xz * 1.6 + uOff.xy) + .22); transformed += (vec3(0., 1., 0.) * m3) * s * (.045 + .05 * vn(w0.xz * 3.)); }`,
-    fPars: `varying float vE; varying vec3 vO, vN; uniform sampler2D tA, tAn, tB, tBn, tH, tW, tWn; uniform vec3 uOff, uRc, uDoor; uniform vec4 uSeg[8]; uniform float uGlow, uSeam, uSnow, uPl, uHalf; uniform mat3 normalMatrix;
+    fPars: `varying float vE; varying vec3 vO, vN; uniform sampler2D tA, tAn, tB, tBn, tH, tW, tWn; uniform vec3 uOff, uRc, uDoor; uniform vec4 uSeg[5]; uniform float uGlow, uSeam, uSnow, uPl, uHalf; uniform mat3 normalMatrix;
       float cut_, dist_, snow_; vec3 on_;
       vec4 tri(sampler2D t, vec3 p, vec3 w){ return texture2D(t, p.zy) * w.x + texture2D(t, p.xz) * w.y + texture2D(t, p.xy) * w.z; }
       vec3 triN(sampler2D t, vec3 p, vec3 w, vec3 n, float k){ vec3 a = texture2D(t, p.zy).xyz * 2. - 1., b = texture2D(t, p.xz).xyz * 2. - 1., c = texture2D(t, p.xy).xyz * 2. - 1.;
@@ -54,7 +54,7 @@ export function stoneMat(o) {
         return sigil(p + uDoor.xy);
       #endif
       #ifdef RUNES
-        vec2 q = (p - uRc.xy) / uRc.z; float d = 9.; for(int i = 0; i < 8; i++) d = min(d, sg(q, uSeg[i])); return d * uRc.z;
+        vec2 q = (p - uRc.xy) / uRc.z; float d = 9.; for(int i = 0; i < 5; i++) d = min(d, sg(q, uSeg[i])); return d * uRc.z;
       #endif
         return 9.; }`,
     color: `on_ = normalize(vN); vec3 tw_ = pow(abs(on_), vec3(5.)); tw_ /= tw_.x + tw_.y + tw_.z; vec3 op_ = vO * .42 + uOff; vec3 wn_ = inverseTransformDirection(normalize(normalMatrix * on_), viewMatrix); float hh_ = gh(vWP.xz);

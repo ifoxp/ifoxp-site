@@ -4,10 +4,13 @@ import { S, PO, GATE, TEMPLE, KING } from './land.js'; import { load, giantMat }
 import { block, stoneMat, NOSEG } from '../stone.js'; import { Portal } from '../portal.js'; import { cliff, trunk, timberMat, many, geo, twig } from '../midgard.js';
 const v3 = (x, y, z) => new T.Vector3(x, y, z);
 export const D = { x: Math.sin(TEMPLE.yaw), z: Math.cos(TEMPLE.yaw) };                           // from the temple towards the shore
+let GM = null; export function giantMats() { if (GM) return GM;
+  const tm = giantMat({ key: 't', glow: '{ float in_ = smoothstep(27., 14., vO.z) * smoothstep(9., 5., abs(vO.x)) * smoothstep(50., 20., vO.y) * step(12., vO.y) * step(-30., vO.z); totalEmissiveRadiance += vec3(1.,.42,.12) * in_ * (.03 + .55 * exp(-(vO.y - 13.) * .14)) * (.85 + .15 * sin(uT * 3.1) * sin(uT * 2.3)); }' }), km = giantMat({ key: 'k', course: [3.4, 5.2, .03], tint: [.30, .33, .37] }), wm = giantMat({ key: 'w', course: [1.7, 3.1, .07], tint: [.22, .24, .27] });  return GM = { tm, km, wm };
+}
 export async function giants(scene, low) {
   const [t, k, a, b, c] = await Promise.all(['temple', 'king', 'way', 'way2', 'way3'].map((n) => load(n, low))); const all = [];
   const add = (g, m, x, y, z, ry, rx = 0, rz = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.castShadow = o.receiveShadow = true; o.layers.enable(2); scene.add(o); all.push(o); return o; };
-  const tm = giantMat({ key: 't', glow: '{ float in_ = smoothstep(27., 14., vO.z) * smoothstep(9., 5., abs(vO.x)) * smoothstep(50., 20., vO.y) * step(12., vO.y) * step(-30., vO.z); totalEmissiveRadiance += vec3(1.,.42,.12) * in_ * (.03 + .55 * exp(-(vO.y - 13.) * .14)) * (.85 + .15 * sin(uT * 3.1) * sin(uT * 2.3)); }' }), km = giantMat({ key: 'k', course: [3.4, 5.2, .03], tint: [.30, .33, .37] }), wm = giantMat({ key: 'w', course: [1.7, 3.1, .07], tint: [.22, .24, .27] });
+  const { tm, km, wm } = giantMats();
   add(t, tm, TEMPLE.x, 0, TEMPLE.z, TEMPLE.yaw).scale.setScalar(TEMPLE.k); add(k, km, KING.x, 0, KING.z, .42, -.05, .09).scale.setScalar(KING.k);
   // the causeway: seven piers from the temple's door to the shore, where it was struck one is a stump and two hang in the air
   [[a, 0], [a, 1], [b, 0], [c, 0], [b, 1], [a, 0], [a, 1]].forEach(([g, f], i) => { const d = (62 + 12 + i * 24) * TEMPLE.k, x = TEMPLE.x + D.x * d, z = TEMPLE.z + D.z * d; add(g, wm, x, 0, z, TEMPLE.yaw - Math.PI / 2 + (f ? Math.PI : 0)).scale.setScalar(TEMPLE.k); });
@@ -17,7 +20,7 @@ export async function giants(scene, low) {
   for (let i = 0; i < 26; i++) { const d = (62 + 24 * rr(2.6, 4.6)) * TEMPLE.k, o = rr(-10, 10), s = rr(1.2, 4); L[i % 3].push([TEMPLE.x + D.x * d + D.z * o, rr(-.9, .5), TEMPLE.z + D.z * d - D.x * o, s, rr(-.6, .6), rr(0, 6), rr(-.6, .6)]); }
   L.forEach((l, i) => { const o = many(scene, g0[i], stoneMany, l); o.layers.enable(2); all.push(o); }); return all;
 }
-const stoneMany = dress(new T.MeshStandardMaterial({ roughness: .85 }), { key: 'rub', u: { tA: { value: tex('dark_d', true) }, tB: { value: tex('stone_d', true) } }, fPars: 'uniform sampler2D tA, tB;', color: '{ vec3 n = inverseTransformDirection(normalize(vNormal), viewMatrix); vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; vec3 p = vWP * .22; vec3 c = texture2D(tB, p.zy).rgb * w.x + texture2D(tB, p.xz).rgb * w.y + texture2D(tB, p.xy).rgb * w.z; c = vec3(dot(c, vec3(.33))) * vec3(.42,.45,.5) * (.6 + .8 * fb(vWP * .4)); diffuseColor.rgb = mix(c, vec3(.76,.81,.87), smoothstep(.5, .72, n.y + (vn(vWP * 1.7) - .5) * .4)); }' });
+export const stoneMany = dress(new T.MeshStandardMaterial({ roughness: .85 }), { key: 'rub', u: { tA: { value: tex('dark_d', true) }, tB: { value: tex('stone_d', true) } }, fPars: 'uniform sampler2D tA, tB;', color: '{ vec3 n = inverseTransformDirection(normalize(vNormal), viewMatrix); vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; vec3 p = vWP * .22; vec3 c = texture2D(tB, p.zy).rgb * w.x + texture2D(tB, p.xz).rgb * w.y + texture2D(tB, p.xy).rgb * w.z; c = vec3(dot(c, vec3(.33))) * vec3(.42,.45,.5) * (.6 + .8 * fb(vWP * .4)); diffuseColor.rgb = mix(c, vec3(.76,.81,.87), smoothstep(.5, .72, n.y + (vn(vWP * 1.7) - .5) * .4)); }' });
 
 export const V0 = { yaw: -25 * Math.PI / 180, pitch: -.128 };
 // the ledge the eye stands on: broken stones and what is left of an old waymark

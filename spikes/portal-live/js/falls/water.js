@@ -70,7 +70,7 @@ export class Curtains {
       glow: `{ vec3 v_ = normalize(vWP - cameraPosition); float th = 1. - smoothstep(.2, .95, d_); vec3 warm = vec3(1.,.70,.42), cold = vec3(.20,.31,.36);
         float sunk = clamp(vWP.y / 19., 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * f_ * (warm * (.22 + .5 * th) * pow(sunk, .7) * .7 + cold * .34);           // light that comes through from behind and scatters inside
         totalEmissiveRadiance += (1. - f_) * vec3(.05,.16,.15) * .5; }` });
-    m.envMapIntensity = 1.2; const o = new T.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = 2 + (fi === 2 || fi === 4 ? .5 : 0) + l * .1; o.layers.set(1); scene.add(o); this.m.push(o);
+    m.envMapIntensity = 1.2; const o = new T.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 2 + (fi === 2 || fi === 4 ? .5 : 0) + l * .1; o.layers.set(1); scene.add(o); this.m.push(o);
   }
   thin() { this.m.forEach((o, i) => { if (i === 1 || i === 4 || i === 6) o.visible = false; }); }
   // something stands in the falling water: list of [x, half width, height]. What passes there now will be missing below.
@@ -134,6 +134,8 @@ export class Pool {
         vec4 mp = uM * vec4(vWP + vec3(wn_.x * 2.4, 0., wn_.z * 2.4) * clamp(me * .06, .25, 1.6), 1.); vec3 rf = texture2D(tR, clamp(mp.xy / mp.w * .5 + .5, .002, .998)).rgb; float fr = .02 + .98 * pow(1. - nv, 5.); fr = mix(fr, .55, smoothstep(.8, 1., fr) * .5);
         totalEmissiveRadiance += mix(un, rf, fr) * (1. - fo_) ; }` });
     m.envMapIntensity = .35; const o = this.mesh = new T.Mesh(geom, m); o.position.y = 0; o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = 1; o.layers.set(1); scene.add(o);
+    // the card is asked whether any water was seen; while none is, there is nothing to mirror
+    this.wet = 1; this.need = false; const gl = gpu.r.getContext(); let oq = null, st = 0; o.onBeforeRender = () => { if (st === 2 && gl.getQueryParameter(oq, gl.QUERY_RESULT_AVAILABLE)) { const w = gl.getQueryParameter(oq, gl.QUERY_RESULT) ? 1 : 0; if (w && !this.wet) this.need = true; this.wet = w; st = 0; } if (st) return; oq ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, oq); st = 1; }; o.onAfterRender = () => { if (st === 1) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); st = 2; } };
   }
   sim(dt) {
     const g = this.g, sw = (a) => { const t = a[0]; a[0] = a[1]; a[1] = t; };
@@ -143,6 +145,7 @@ export class Pool {
   }
   // the gorge as the water sees it: the eye put under the surface, everything below cut away
   mirror(ren, scene, cam, hide = []) {
+    if (!this.wet) return; this.need = false;
     const c = this.cam; c.fov = cam.fov; c.aspect = cam.aspect; c.near = cam.near; c.far = cam.far; const p = cam.position, d = new T.Vector3(); cam.getWorldDirection(d); c.position.set(p.x, -p.y, p.z); c.up.set(0, -1, 0); c.lookAt(p.x + d.x, -(p.y + d.y), p.z + d.z); c.updateMatrixWorld(); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     this.uM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); const pl = new T.Plane(new T.Vector3(0, 1, 0), .02).applyMatrix4(c.matrixWorldInverse), cp = new T.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = c.projectionMatrix.elements, q = new T.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w;
     const v = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); this.mesh.visible = false; c.layers.enable(1); ren.setRenderTarget(this.mir); ren.clear(); ren.render(scene, c); this.mesh.visible = true; hide.forEach((o, i) => { o.visible = v[i]; });

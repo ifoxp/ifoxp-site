@@ -1,26 +1,28 @@
 // The baked world. Everything that code once shaped (cliffs, stones, trees, props, where each of them stands, the height
-// of the land) is shaped once, by tools/bake.mjs, and kept in geo/world*.bk; the page only unpacks it. Open with ?make to
-// shape it all anew, as the baker does.
-import { T } from './common.js'; import { MeshoptDecoder as D } from './lib/meshopt_decoder.js';
-export const B = { data: null, rec: null, n: {}, blobs: [] };
-const TA = { Float32Array, Uint32Array, Uint16Array, Uint8Array, Int8Array, Int16Array, Int32Array };
-export async function open(url) {
-  if (new URLSearchParams(location.search).has('make')) { B.rec = { items: {}, geos: [], bufs: [new Uint8Array(0)] }; return false; }
-  try { const r = await fetch(url); if (!r.ok) throw 0; const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); await D.ready; const n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); B.data = h; B.buf = b; B.at = 4 + n + (8 - (4 + n) % 8) % 8; B.geo = []; return true; } catch (e) { console.warn('not baked', url); return false; }
+// of the land) is shaped once, by the baker (geo/world*.bk), packed small by tools/pack.mjs (geo/p) and only opened here.
+// Open the page with ?make to shape it all anew, as the baker does.
+import { T } from './common.js'; import { pack, has, NET } from './loader.js';
+export const B = { data: null, rec: null, n: {}, land: [], bytes: 0 };
+const NONE = new Uint8Array(0), gone = function () { this.array = NONE; };
+/** numbers that nobody on the page reads again go to the card and are let go of */
+export function fill(g, q) {
+  for (const k in q.at) { const [a, w, norm, hf] = q.at[k], e = hf ? new T.Float16BufferAttribute(NONE, w) : new T.BufferAttribute(a, w, !!norm); if (hf) { e.array = a; e.count = a.length / w; } e.onUpload(gone); B.bytes += a.byteLength; g.setAttribute(k, e); }
+  const i = new T.BufferAttribute(q.i, 1); i.onUpload(gone); B.bytes += q.i.byteLength; g.setIndex(i); if (q.s) g.boundingSphere = new T.Sphere(new T.Vector3(q.s[0], q.s[1], q.s[2]), q.s[3]); if (q.b) g.boundingBox = new T.Box3(new T.Vector3(...q.b.slice(0, 3)), new T.Vector3(...q.b.slice(3))); return g;
 }
-const raw = B.raw = (i) => { const [o, l] = B.data.bufs[i]; return new Uint8Array(B.buf, B.at + o, l); };
-function geom(i) {
-  if (B.geo[i]) return B.geo[i]; const q = B.data.geos[i], g = B.geo[i] = new T.BufferGeometry();
-  for (const a of q.a) { const n = q.n, c = a.c, u = new Uint8Array(n * a.z); D.decodeVertexBuffer(u, n, a.z, raw(a.b));
-    if (a.k === 'n') g.setAttribute(a.name, new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(u.buffer), 4), 3, 0, true));
-    else if (a.k === 'q') { const s = new Uint16Array(u.buffer), st = a.z / 2, f = new Float32Array(n * c); for (let j = 0; j < c; j++) { const lo = a.lo[j], m = a.m[j]; for (let v = 0, p = j, o = j; v < n; v++, p += st, o += c) f[o] = lo + s[p] * m; } g.setAttribute(a.name, new T.BufferAttribute(f, c)); }
-    else { const s = new TA[a.k](u.buffer), st = a.z / s.BYTES_PER_ELEMENT; let f = s; if (st !== c) { f = new TA[a.k](n * c); for (let v = 0; v < n; v++) for (let j = 0; j < c; j++) f[v * c + j] = s[v * st + j]; } g.setAttribute(a.name, new T.BufferAttribute(f, c, a.nm)); } }
-  if (q.i) { const w = q.n > 65535 ? 4 : 2, u = new Uint8Array(q.ic * w); D.decodeIndexBuffer(u, q.ic, w, raw(q.i)); g.setIndex(new T.BufferAttribute(w === 4 ? new Uint32Array(u.buffer) : new Uint16Array(u.buffer), 1)); }
-  g.boundingSphere = new T.Sphere(new T.Vector3(q.s[0], q.s[1], q.s[2]), q.s[3]); return g;
+export function open(low) {
+  if (new URLSearchParams(location.search).has('make')) { B.rec = { items: {}, geos: [], bufs: [new Uint8Array(0)] }; B.ground = Promise.resolve(); return Promise.resolve(false); }
+  const t = low ? '_low' : ''; B.ground = Promise.all([0, 1, 2].map((i) => pack('land' + i + t))).then((l) => { B.land = l.map((q) => q.fields[0]); }); return shapes(t);
+}
+async function shapes(t) {
+  const [a, b, c] = await Promise.all(['stone', 'wood', 'props'].map((n) => pack(n + t)));
+  B.data = { items: a.h.items }; B.lists = a.lists; B.geo = []; for (const p of [a, b, c]) for (const q of p.geos) { const g = B.geo[q.id] = fill(new T.BufferGeometry(), q); g.userData.gid = q.id; }
+  // what the first look does not need comes after it; till then its coarser sister stands in
+  B.late = null; if (has('late' + t)) { const L = a.h.late; for (const i in L) { const g = B.geo[i] = new T.BufferGeometry(), o = B.geo[L[i]]; g.userData.gid = +i; for (const k in o.attributes) g.setAttribute(k, o.attributes[k]); g.setIndex(o.index); g.boundingSphere = o.boundingSphere; g.boundingBox = o.boundingBox; }
+    B.late = () => pack('late' + t, true).then((p) => p.geos.map((q) => { const g = B.geo[q.id]; return () => { for (const k in g.attributes) g.deleteAttribute(k); fill(g, q); return g; }; })); } return true;
 }
 function revive(v, ids) {
   if (v === null || typeof v !== 'object') return v; if (Array.isArray(v)) return v.map((x) => revive(x, ids));
-  if ('$g' in v) return geom(v.$g); if ('$m' in v) return ids[v.$m](); if ('$v' in v) return new T.Vector3(...v.$v); if ('$t' in v) { const u = raw(v.b); return new TA[v.$t](u.slice().buffer); }
+  if ('$l' in v) return B.lists[v.$l]; if ('$g' in v) return B.geo[v.$g]; if ('$m' in v) return ids[v.$m](); if ('$v' in v) return new T.Vector3(...v.$v);
   const o = {}; for (const k in v) o[k] = revive(v[k], ids); return o;
 }
 /** what make() returns, from the file if it is there. ids: { name: () => material } for the materials it speaks of */

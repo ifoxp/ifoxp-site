@@ -17,21 +17,22 @@ export function sky(scene) {
         c *= 1. + (f - .47) * .3 * fall * smoothstep(-.12, .06, q.y); c += vec3(1., .55, .25) * exp(-r * 14.) * .04;
         c = clamp(c, 0., .985); c = pow(c, vec3(2.2));                       // display -> linear, then back through the tone curve so the final frame shows it as it is
         vec3 A = 2.51 - c * 2.43, B = .03 - c * .59, C = -c * .14; gl_FragColor = vec4((-B + sqrt(max(B*B - 4.*A*C, 0.))) / (2.*A), 1.); }` });
-  const o = new T.Mesh(new T.SphereGeometry(10, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; scene.add(o); return t;
+  const o = new T.Mesh(new T.SphereGeometry(10, 48, 32), m); o.frustumCulled = false; o.renderOrder = 2; scene.add(o); return t;
 }
 
-export async function light(scene, ren) {
-  const im = new Image(); im.src = 'tex/env.png'; await im.decode(); const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+export async function light(scene, ren, im, size = 0) {
+  if (!im) { im = new Image(); im.src = 'tex/env.png'; await im.decode(); } const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
   const p = x.getImageData(0, 0, 512, 256).data, W = 256, H = 128, o = new Float32Array(W * H * 4);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const ph = ((i + .5) / W - .5) * 2 * Math.PI, el = ((j + .5) / H - .5) * Math.PI, yaw = Math.atan2(Math.cos(ph), -Math.sin(ph));
     const u = Math.min(511, (yaw / (2 * Math.PI) + .5) * 512 | 0), v = Math.min(255, (.5 - Math.max(el, .03) / Math.PI) * 256 | 0), k = (v * 512 + u) * 4, q = (j * W + i) * 4;
     const dn = ss(.02, -.12, el); [.40, .47, .58].forEach((g, a) => { const s = Math.min((p[k + a] / 255) ** 2 * 8, 3.2) * [.9, 1, 1.08][a]; o[q + a] = s * (1 - dn) + g * dn; }); o[q + 3] = 1;
   }
-  const d = new T.DataTexture(o, W, H, T.RGBAFormat, T.FloatType); d.mapping = T.EquirectangularReflectionMapping; d.minFilter = d.magFilter = T.LinearFilter; d.needsUpdate = true;
+  const d = new T.DataTexture(Uint16Array.from(o, T.DataUtils.toHalfFloat), W, H, T.RGBAFormat, T.HalfFloatType); d.mapping = T.EquirectangularReflectionMapping; d.minFilter = d.magFilter = T.LinearFilter; d.needsUpdate = true;
   const g = new T.PMREMGenerator(ren); scene.environment = g.fromEquirectangular(d).texture; scene.environmentIntensity = .215;
   const s = new T.DirectionalLight(new T.Color(1, .62, .30), 8.5), q = new T.Vector3(0, 0, -15); s.position.copy(LIGHT).multiplyScalar(80).add(q); s.target.position.copy(q); s.castShadow = true;
-  Object.assign(s.shadow.camera, { left: -46, right: 30, top: 30, bottom: -22, near: 5, far: 170 }); s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -.0004; s.shadow.normalBias = .05; s.shadow.radius = 3; scene.add(s, s.target); return s;
+  Object.assign(s.shadow.camera, { left: -46, right: 30, top: 30, bottom: -22, near: 5, far: 170 }); s.shadow.mapSize.set(size || 4096, size || 4096); s.shadow.bias = -.0004; s.shadow.normalBias = .05; s.shadow.radius = 3; scene.add(s, s.target);
+  if (size) s.shadow.map = new T.WebGLRenderTarget(size, size, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture: new T.DepthTexture(size, size, T.UnsignedShortType) }); return s;          // depth in two bytes: only for the sorting, what is read is the colour
 }
 
 export function land(scene) {

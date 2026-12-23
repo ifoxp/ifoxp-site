@@ -109,6 +109,6 @@ export class Portal {
 function strap(l, seed) {                              // a forged strap with a spear end and three studs
   const parts = [block(l, .17, .06, seed, { step: .05, round: .02, chips: 6, chip: .12, amp: .006, warp: (p) => { const e = Math.abs(p.x) / (l / 2); p.y *= e > .8 ? 1 + (e - .8) * 1.6 - Math.max(0, e - .9) * 9 : 1; } })];
   for (const x of [-.4, 0, .4]) { const g = new T.SphereGeometry(.05, 12, 8); g.scale(1, 1, .7); g.translate(x * l * .9, 0, .035); const n = g.attributes.position.count; g.setAttribute('edge', new T.Float32BufferAttribute(new Float32Array(n).fill(.8), 1)); parts.push(g); }
-  const P = [], N = [], E = [], I = []; for (const g of parts) { const b = P.length / 3; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); E.push(...g.attributes.edge.array); for (const i of g.index.array) I.push(i + b); }
+  const P = [], N = [], E = [], I = []; for (const g of parts) { const b = P.length / 3; const a = g.attributes; for (let i = 0; i < a.position.count; i++) { P.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); N.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); E.push(a.edge.getX(i)); } for (const i of g.index.array) I.push(i + b); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('edge', new T.Float32BufferAttribute(E, 1)); g.setIndex(I); return g;
 }

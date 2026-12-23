@@ -1,6 +1,7 @@
 // Shared by everything: the sun, the clock, noise (JS and GLSL), the air (fog coloured by the sky behind it), and
 // dress(), which patches three's standard material without losing its shadows, sky light and lamps.
 import * as T from '../lib/three.module.min.js';
+import { picture } from './loader.js';
 export { T };
 const D = Math.PI / 180;
 export const dir = (yaw, el) => new T.Vector3(Math.sin(yaw * D) * Math.cos(el * D), Math.sin(el * D), -Math.cos(yaw * D) * Math.cos(el * D));
@@ -75,11 +76,12 @@ vec2 wind(vec2 p, float ph){ float g = vn(p * .09 + vec2(-uT * .55, uT * .12)); 
   float a = g * .9 + .16 + .12 * sin(uT * 2.6 + ph + p.x * .7) * (g + .3); return vec2(a, .35 * a * sin(uT * 1.3 + ph * 2. + p.y * .5)) * uGust; }
 vec2 push(vec3 p){ vec2 d = p.xz - uHit.xz; float a = exp(-dot(d, d) * .9) * step(-50., uHit.y); vec2 o = normalize(d + 1e-4) * a * .8;
   vec2 e = p.xz - uWave.xy; float r = length(e); return o + normalize(e + 1e-4) * uWave.w * exp(-pow((r - uWave.z) * .8, 2.)) * 1.5; }
-vec3 airCol(vec3 d){ float s = max(dot(normalize(d), uSun), 0.); if(uFg.w > 0.) return mix(vec3(.135,.225,.30), vec3(.47,.35,.28), pow(s, 17.) * .85) + vec3(.8,.36,.12) * pow(s, 34.) * .35; return mix(vec3(.105,.185,.235), vec3(.46,.33,.25), pow(s, 5.) * .9) + vec3(.8,.36,.12) * pow(s, 28.) * .35; }
-vec3 air(vec3 c, vec3 wp){ vec3 v = wp - cameraPosition; float d = length(v); float low = exp(-max(wp.y + 3.5, 0.) * .16);
-  float f = 1. - exp(-max(d - 9., 0.) * (.0036 + .0105 * low) * uAir); c = mix(c, airCol(v), clamp(f, 0., d > 450. ? .60 : .97));
+vec3 airS(float s){ float a = s * s, b = a * a, e = b * b; if(uFg.w > 0.){ float p = e * e * s; return mix(vec3(.135,.225,.30), vec3(.47,.35,.28), p * .85) + vec3(.8,.36,.12) * (p * p * .35); } return mix(vec3(.105,.185,.235), vec3(.46,.33,.25), b * s * .9) + vec3(.8,.36,.12) * (e * e * e * b * .35); }
+vec3 airCol(vec3 d){ return airS(max(dot(normalize(d), uSun), 0.)); }
+vec3 air(vec3 c, vec3 wp){ vec3 v = wp - cameraPosition; float d = length(v), s = max(dot(v, uSun) / d, 0.); float low = exp(-max(wp.y + 3.5, 0.) * .16); vec3 A = airS(s);
+  float f = 1. - exp(-max(d - 9., 0.) * (.0036 + .0105 * low) * uAir); c = mix(c, A, clamp(f, 0., d > 450. ? .60 : .97));
   // mist that lies on the water: thick at the bottom, thin above, in drifting banks
-  if(uFg.x > 0.){ float a = max(cameraPosition.y, 0.) / uFg.y, b = max(wp.y, 0.) / uFg.y, e = b - a; float k = abs(e) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / e; float n = .35 + 1.3 * smoothstep(.3, .75, fb(vec3(wp.xz * .009 + vec2(uT * .012, 0.), wp.y * .03 + uT * .01))); float m = 1. - exp(-uFg.x * max(d - uFg.z, 0.) * k * n); vec3 mc = airCol(v) * 1.15 + vec3(.05,.065,.08) + vec3(1.,.55,.26) * pow(max(dot(normalize(v), uSun), 0.), 9.) * .55; c = mix(c, mc, clamp(m, 0., .96)); } return c; }
+  if(uFg.x > 0. && d > uFg.z){ float a = max(cameraPosition.y, 0.) / uFg.y, b = max(wp.y, 0.) / uFg.y, e = b - a; float k = abs(e) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / e; float n = .35 + 1.3 * smoothstep(.3, .75, fb(vec3(wp.xz * .009 + vec2(uT * .012, 0.), wp.y * .03 + uT * .01))); float m = 1. - exp(-uFg.x * max(d - uFg.z, 0.) * k * n); float s2 = s * s, s4 = s2 * s2; vec3 mc = A * 1.15 + vec3(.05,.065,.08) + vec3(1.,.55,.26) * (s4 * s4 * s * .55); c = mix(c, mc, clamp(m, 0., .96)); } return c; }
 `;
 T.ShaderChunk.fog_pars_vertex = 'varying vec3 vWP;';
 T.ShaderChunk.fog_vertex = `{ vec4 wp_ = vec4(transformed, 1.);
@@ -122,11 +124,22 @@ export function dress(m, o) {
   m.customProgramCacheKey = () => o.key; return m;
 }
 // Light seen through a leaf or a blade when the sun stands behind it
-export const THROUGH = (k) => `{ vec3 v_ = normalize(vWP - cameraPosition); float b_ = pow(max(dot(v_, uSun), 0.), 4.); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .62, .3) * b_ * ${k}; }`;
+export const THROUGH = (k) => `{ vec3 v_ = normalize(vWP - cameraPosition); float b_ = max(dot(v_, uSun), 0.); b_ *= b_; totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .62, .3) * (b_ * b_ * ${k}); }`;
 
 export const man = new T.LoadingManager(); const BL = new T.ImageBitmapLoader(man); BL.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });   // unpacked off the main thread
-export function pic(url) { const t = new T.Texture(); t.flipY = false; BL.load(url, (b) => { t.image = b; t.needsUpdate = true; }); return t; }
-export function tex(name, srgb) { const t = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LITE.on ? LITE.a : 16; TX.push(t); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
+// The page of the world wears the packed pictures (tex/p): each is sent for once it is known what the card is (dressUp), the
+// great ones at half their size first and whole when there is time (finer). A picture lives on the card alone.
+const PACKED = typeof document !== 'undefined' && 'packed' in document.documentElement.dataset, asked = []; let ren_ = null;
+const wear = (t, b) => { const { width, height } = b; t.image = b; t.onUpdate = () => { t.onUpdate = null; b.close?.(); t.source.data = { width, height }; }; t.needsUpdate = true; ren_.initTexture(t); };
+const send = (e) => e.p = picture(e.n).then((b) => wear(e.t, b)), late_ = (n) => { const t = new T.Texture(); t.flipY = false; if (n === 'stone_h') t.format = T.RedFormat; const e = { n, t }; asked.push(e); if (ren_) send(e); return t; };
+export function dressUp(ren) { ren_ = ren; asked.forEach(send); }
+/** when every picture asked for so far has come */
+export const dressed = () => Promise.all(asked.map((e) => e.p));
+/** the whole size of these, one after another, whenever ok() lets */
+export async function finer(names, ok) { for (const n of names) for (const e of asked.filter((a) => a.n === n)) { const b = await picture(n + '+', true); await ok(); e.t.dispose(); wear(e.t, b); } }
+export function pic(url) { if (PACKED) return late_(url.replace(/^tex\/|\.webp$/g, '')); const t = new T.Texture(); t.flipY = false; BL.load(url, (b) => { t.image = b; t.needsUpdate = true; }); return t; }
+const TC = {};   // one copy of a picture, however many materials ask for it
+export function tex(name, srgb) { const k_ = name + (srgb ? '+' : ''); if (TC[k_]) return TC[k_]; const t = TC[k_] = pic(`tex/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LITE.on ? LITE.a : 16; TX.push(t); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 export function heightMap() {
   const b = G.uHB.value, n = 512, a = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[j * n + i] = T.DataUtils.toHalfFloat(ground(b.x + (i + .5) / n * b.z, b.y + (j + .5) / n * b.z));
   const t = new T.DataTexture(a, n, n, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; G.uH.value = t;

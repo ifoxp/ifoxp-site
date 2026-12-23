@@ -1,0 +1,21 @@
+// What stands far away is drawn from thinner shapes (geo/far.bk, shaped by tools/far.html): the whole gorge as one piece,
+// its boulders, the bluff over the gate. Each differs from the full one by less than a point of the picture from where it
+// takes over. Fetched once the world is on the screen.
+import F from '../files.js'; import { T, LITE } from '../common.js'; import { join } from './pack.js'; import { MeshoptDecoder as D } from '../lib/meshopt_decoder.js';
+const L = [], P = new T.Vector3(); let asked = 0;
+async function load(scene) {
+  const b = await new Response((await fetch(F.far[0])).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), at = 4 + Math.ceil(n / 4) * 4; await D.ready;
+  const raw = ([o, l]) => new Uint8Array(b, at + o, l), S = new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))).map((q) => { const p = new Uint8Array(q.n * 8), m = new Uint8Array(q.n * 4), i = new Uint8Array(q.ic * q.w), g = new T.BufferGeometry(); D.decodeVertexBuffer(p, q.n, 8, raw(q.b[0])); D.decodeVertexBuffer(m, q.n, 4, raw(q.b[1])); D.decodeIndexBuffer(i, q.ic, q.w, raw(q.b[2]));
+    const u = new Uint16Array(p.buffer), f = new Float32Array(q.n * 3); for (let v = 0; v < q.n; v++) for (let j = 0; j < 3; j++) f[v * 3 + j] = q.lo[j] + u[v * 4 + j] * q.sc[j]; const nb = new T.InterleavedBuffer(new Int8Array(m.buffer), 4); g.setAttribute('position', new T.BufferAttribute(f, 3)); g.setAttribute('normal', new T.InterleavedBufferAttribute(nb, 3, 0, true)); if (q.name[0] === 'b' && q.name !== 'bluff') g.setAttribute('edge', new T.InterleavedBufferAttribute(nb, 1, 3, true)); g.setIndex(new T.BufferAttribute(q.w === 4 ? new Uint32Array(i.buffer) : new Uint16Array(i.buffer), 1)); return [q.name, g]; }));
+  const all = [], ice = [], of = (k) => S.get(k), v = new T.Vector3(), swap = (o, g, d) => { const g0 = o.geometry, r = g0.boundingSphere.radius; L.push({ at: () => { const e = o.matrixWorld.elements; return v.set(e[12], e[13], e[14]).distanceTo(P) - r; }, d, set: (far) => { o.geometry = far ? g : g0; } }); };
+  scene.updateMatrixWorld(); scene.traverse((o) => { if (o.name === 'gorge') return all.push(o); if (o.name === 'ice') return ice.push(o); if (!o.isMesh) return; const pk = o.userData.pack;
+    if (pk) { let r = 0; const t = pk.l.map((e) => { const h = of('b' + e.geometry.userData.id); r = Math.max(r, e.geometry.boundingSphere.radius); return { geometry: h || e.geometry, matrixWorld: e.matrixWorld, h }; }); if (!t.some((e) => e.h)) return; const g0 = o.geometry, g = join(t, pk.world), s = g0.boundingSphere; g.boundingSphere = s; L.push({ at: () => s.center.distanceTo(P) - s.radius, d: r * 28, set: (far) => { o.geometry = far ? g : g0; } }); return; }
+    const g = of('b' + o.geometry.userData.id); if (o.isInstancedMesh) { if (g) { const g0 = o.geometry, b = new T.Box3().setFromObject(o); L.push({ at: () => b.distanceToPoint(P), d: g0.boundingSphere.radius * 28 * 4, set: (far) => { o.geometry = far ? g : g0; } }); } return; }
+    if (g) swap(o, g, o.geometry.boundingSphere.radius * 28); else if (o.material.customProgramCacheKey?.() === 'cliffb') { const g0 = o.geometry, b = new T.Box3().setFromObject(o); L.push({ at: () => b.distanceToPoint(P), d: 86, set: (far) => { o.geometry = far ? of('bluff') : g0; } }); } });
+  { const o = new T.Mesh(of('gorge'), all[0].material); o.castShadow = o.receiveShadow = true; o.layers.enable(2); o.visible = false; scene.add(o); const b = new T.Box3().setFromObject(o), at = () => b.distanceToPoint(P), thin = new T.ConeGeometry(.05, 1, 3, 1, true).translate(0, .5, 0).rotateX(Math.PI); L.push({ at, d: 142, set: (far) => { o.visible = far; all.forEach((e) => { e.visible = !far; }); } }); ice.forEach((e) => { const g0 = e.geometry; L.push({ at, d: 110, set: (far) => { e.geometry = far ? thin : g0; } }); }); }
+}
+/** call each frame with where the eye is */
+export function lods(p, scene) {
+  P.copy(p); if (!asked) { asked = 1; setTimeout(() => load(scene).catch((e) => console.warn('far', e)), 1200); } const k = LITE.on ? .6 : Math.max(1, Math.min(2, innerHeight * Math.min(devicePixelRatio, 2) / 1080));   // a small picture hides more
+  for (const l of L) { const far = l.at() > l.d * k * (l.on ? .96 : 1.04); if (far !== !!l.on) { l.on = far; l.set(far); } }
+}

@@ -182,7 +182,7 @@ function stag(k) {                                             // only for far o
   T_([[-.98, 1.18, 0], [-1.06, 1.08, 0], [-1.05, .98, 0]], [.05, .045, .015], 4, { col: [1, .85, .7] });
 }
 /** props(low): every kind as { R, lod: [near, low], cast, flame? }, ready for InstancedMesh. */
-const IDS = { s: () => mats().s, w: () => mats().w, m: () => mats().m };
+export const IDS = { s: () => mats().s, w: () => mats().w, m: () => mats().m };
 export const props = (low = false, only) => only ? shapes(low, only) : baked('props', () => shapes(low), IDS);
 function shapes(low, only) {
   const out = {}; for (const [n, f] of Object.entries(LIST)) { if (only && !only.includes(n)) continue; const t0 = performance.now(), A = new Kit(0, low ? .62 : 1), r = f(A), t1 = performance.now(), B = new Kit(1), _ = f(B), t2 = performance.now(), e = Array.isArray(r) ? r : [r]; out[n] = { R: e[0], lod: [A.parts(), B.parts()], cast: true, tris: [A.tris, B.tris, t1 - t0 | 0, t2 - t1 | 0] }; if (e[1]) out[n].flame = e[1]; } return out;
