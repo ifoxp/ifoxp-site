@@ -14,23 +14,86 @@
   #snd i { display: flex; align-items: center; gap: 2px; height: 16px; } #snd i b { width: 2px; height: 3px; background: currentColor; } #snd.on i b { animation: s 1s ease-in-out infinite alternate; background: #8fd0ff; } #snd i b:nth-child(2) { animation-delay: -.45s; } #snd i b:nth-child(3) { animation-delay: -.8s; } #snd i b:nth-child(4) { animation-delay: -.25s; } @keyframes s { to { height: 15px; } } @media (prefers-reduced-motion: reduce) { #snd.on i b { animation: none; height: 10px; } }
   #snd .n, #snd.on .y { display: none; } #snd.on .n { display: inline; } .was #snd { visibility: hidden; } @media (max-width: 600px) { #hint { bottom: 84px; } #snd { right: 50%; translate: 50% 0; } }
   :focus-visible { outline: 2px solid #ffc46b; outline-offset: 3px; }
-  #shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(90deg, #06101a96 0, #06101a5c 26%, #06101a00 46%); opacity: 0; transition: opacity 1.8s; } .on #shade { opacity: 1; }
-  main { position: fixed; left: clamp(20px, 5vw, 96px); top: 50%; translate: 0 -50%; width: min(430px, 36vw); opacity: 0; transition: opacity 1.4s .5s; text-shadow: 0 1px 12px #06101acc, 0 0 2px #06101a99; } .on main { opacity: 1; } .fail main, .fail #shade { display: none; }
-  h1 { font: 500 clamp(30px, 2.9vw, 52px)/1.06 'Alegreya SC', serif; margin: 0 0 22px; text-wrap: balance; }
-  #games { list-style: none; margin: 0; padding: 0; } #games button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; width: 100%; padding: 13px 0 14px; border-top: 1px solid #ffffff26; transition: opacity .35s, border-color .35s; }
-  #games li:last-child button { border-bottom: 1px solid #ffffff26; } #games b { font: 500 23px/1.2 'Alegreya SC', serif; transition: color .35s; } #games span { grid-column: 1; color: #cfd3d3; font-size: 14.5px; line-height: 1.45; } #games em { font-style: normal; font-size: 14px; color: #a9c4d2; align-self: baseline; white-space: nowrap; }
-  .calling #games button:not([aria-pressed=true]) { opacity: .66; } #games button[aria-pressed=true] { border-color: #9fd8ff; } #games button[aria-pressed=true] b { color: #bfe6ff; } #games button:focus-visible { outline: 2px solid #ffc46b; outline-offset: 4px; }
-  @media (max-width: 760px) { main { top: auto; bottom: 84px; left: 16px; right: 16px; width: auto; translate: none; } h1 { font-size: 27px; margin-bottom: 12px; } #games { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } #games li { flex: none; } #games button { border: 1px solid #ffffff3a; border-radius: 3px; padding: 11px 15px; background: #0a1017a8; } #games li:last-child button { border-color: #ffffff3a; } #games span, #games em { display: none; } #games b { font-size: 18px; } #shade { background: linear-gradient(0deg, #06101ad0 0, #06101a00 44%); } }
-  .tag { position: fixed; left: 0; top: 0; z-index: 2; opacity: 0; transition: opacity 1.2s 1.2s; cursor: default; } .on .tag { opacity: 1; } .tag > span { position: absolute; translate: -50% calc(-100% - 26px); white-space: nowrap; font: 500 19px/1.15 'Alegreya SC', serif; text-shadow: 0 1px 12px #06101a, 0 0 4px #06101a, 0 0 22px #06101a; padding: 8px 10px; } .tag::before { content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 24px; background: linear-gradient(#ece6dacc, #ece6da00); } .tag:hover > span { color: #bfe6ff; }
+  #shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(90deg, #06101ab8 0, #06101a96 22%, #06101a52 34%, #06101a00 52%); opacity: 0; transition: opacity 1.8s; } .on #shade { opacity: 1; }
+  #shade { transition: opacity 1.4s; } body[data-at=summit] #shade, body[data-at=way] #shade { opacity: 0; }
+  main section { position: fixed; left: clamp(20px, 5vw, 96px); top: 50%; translate: 0 calc(-50% + 14px); width: min(440px, 37vw); max-height: calc(100dvh - 170px); overflow-y: auto; scrollbar-width: none; opacity: 0; visibility: hidden; transition: opacity .35s, translate .35s, visibility 0s .35s; text-shadow: 0 1px 12px #06101acc, 0 0 2px #06101a99; }
+  main section.here { opacity: 1; visibility: visible; translate: 0 -50%; transition: opacity .9s, translate 1.1s cubic-bezier(.2,.7,.2,1), visibility 0s; } .fail main, .fail #shade, .fail #nav { display: none; }
+  h1 { font: 500 clamp(30px, 2.9vw, 52px)/1.06 'Alegreya SC', serif; margin: 0 0 14px; text-wrap: balance; outline: none; } main p { margin: 0 0 20px; color: #dfe1de; text-wrap: pretty; } main p.after { margin: 16px 0 0; color: #cfd3d3; font-size: 14.5px; }
+  .rows { list-style: none; margin: 0; padding: 0; } .rows li > * { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; width: 100%; padding: 12px 0 13px; border-top: 1px solid #ffffff26; transition: opacity .35s, border-color .35s; } .rows li:last-child > * { border-bottom: 1px solid #ffffff26; }
+  .rows b { font: 500 22px/1.2 'Alegreya SC', serif; transition: color .35s; } .rows span { grid-column: 1 / -1; color: #cfd3d3; font-size: 14.5px; line-height: 1.45; } .rows em { font-style: normal; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #f3dcae; align-self: baseline; white-space: nowrap; }
+  .rows button[data-fig] { cursor: pointer; } .calling .rows button:not([aria-pressed=true]) { opacity: .66; } .rows button[aria-pressed=true], section[data-for=stones] li:hover > div { border-color: #9fd8ff; } .rows button[aria-pressed=true] b, section[data-for=stones] li:hover b { color: #bfe6ff; } .rows button:focus-visible { outline: 2px solid #ffc46b; outline-offset: 2px; }
+  main a { color: #cfe9fb; text-underline-offset: 4px; text-decoration-color: #cfe9fb66; } main a:hover { text-decoration-color: currentColor; } #copy { all: unset; cursor: pointer; font-size: 14px; color: #f3dcae; padding: 4px 0; } #copy:hover { color: #fff; } #copy:focus-visible { outline: 2px solid #ffc46b; outline-offset: 3px; }
+  #nav { position: fixed; z-index: 3; left: calc(clamp(20px, 5vw, 96px) - 12px); right: 12px; top: max(18px, env(safe-area-inset-top)); display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; opacity: 1; transition: opacity .6s, visibility 0s; } body[data-at=summit] #nav { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+  #nav button { all: unset; cursor: pointer; flex: none; padding: 11px 12px; font: 500 18px/1.2 'Alegreya SC', serif; color: #dfe1de; text-shadow: 0 1px 10px #06101a, 0 0 3px #06101a; } #nav button:hover { color: #bfe6ff; } #nav button[aria-current] { color: #fff; text-decoration: underline 1px; text-underline-offset: 7px; } #nav button:focus-visible { outline: 2px solid #ffc46b; outline-offset: -2px; } #nav button:first-child { margin-right: 14px; }
+  @media (max-width: 760px) { main section { top: auto; bottom: 20px; left: 16px; right: 16px; width: auto; translate: 0 14px; } main section.here { translate: none; } h1 { font-size: 27px; margin-bottom: 8px; } main p { font-size: 14.5px; margin-bottom: 14px; } main p.after { display: none; } .rows { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; scroll-padding: 16px; } .rows li { flex: none; width: min(272px, 76vw); display: grid; scroll-snap-align: start; } .rows li > *, .rows li:last-child > * { border: 1px solid #ffffff3a; border-radius: 3px; padding: 12px 14px; background: #0a1017a8; align-content: start; } .rows b { font-size: 19px; } .rows span { font-size: 14px; } #shade { background: linear-gradient(0deg, #06101ad8 0, #06101a8c 34%, #06101a00 58%); } #nav { left: 4px; } #nav button { font-size: 16px; padding: 12px 10px; } #nav button:first-child { position: sticky; left: 0; margin-right: 4px; background: #0e151d; border-radius: 3px; } }
+  .cut #c { opacity: 0; transition: opacity .4s; }
+  .tag { position: fixed; left: 0; top: 0; z-index: 2; opacity: 0; transition: opacity .35s, visibility 0s .35s; cursor: pointer; border: 0; background: none; color: inherit; width: 0; height: 0; visibility: hidden; } .on[data-at=summit] .tag { opacity: 1; visibility: visible; transition: opacity 1.2s .4s, visibility 0s; } .tag:focus-visible { outline: none; } .tag:focus-visible > span { outline: 2px solid #ffc46b; } .tag > span { position: absolute; translate: -50% calc(-100% - 26px); white-space: nowrap; font: 500 19px/1.15 'Alegreya SC', serif; text-shadow: 0 1px 12px #06101a, 0 0 4px #06101a, 0 0 22px #06101a; padding: 12px 16px; margin-bottom: -4px; } .tag::before { content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 24px; background: linear-gradient(#ece6dacc, #ece6da00); } .tag:hover > span { color: #bfe6ff; }
   @media (max-width: 760px) { .tag > span { font-size: 15px; } }
 </style></head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
-<div class="tag" data-at="stones"><span>Робота · ШІ</span></div>
-<div class="tag" data-at="temple"><span>Системи</span></div>
-<div class="tag" data-at="falls"><span>Ігри</span></div>
-<div class="tag" data-at="portal"><span>Стек</span></div>
-<div class="tag" data-at="house"><span>Контакти</span></div>
+<button type="button" class="tag" data-at="stones"><span>Робота · ШІ</span></button>
+<button type="button" class="tag" data-at="temple"><span>Системи</span></button>
+<button type="button" class="tag" data-at="falls"><span>Ігри</span></button>
+<button type="button" class="tag" data-at="portal"><span>Стек</span></button>
+<button type="button" class="tag" data-at="house"><span>Контакти</span></button>
+<div id="shade"></div>
+<nav id="nav" aria-label="Місця"><button type="button" data-to="summit">← Вершина</button><button type="button" data-to="stones">Робота · ШІ</button><button type="button" data-to="temple">Системи</button><button type="button" data-to="falls">Ігри</button><button type="button" data-to="portal">Стек</button><button type="button" data-to="house">Контакти</button></nav>
+<main>
+  <section data-for="stones">
+    <h1 tabindex="-1">ШІ в процесах інженерної компанії</h1>
+    <p>Не демо, а інструменти, якими люди користуються щодня: від корпоративного чату до розрахунків ліній електропередачі. Більшість — мої від архітектури до продакшну.</p>
+    <ul class="rows">
+      <li><div><b>Платформа ШІ-агентів</b><em>≈600</em><span>Широкий API над корпоративним чатом: агенти, вбудовані в процеси компанії. 14 місяців у продакшні.</span></div></li>
+      <li><div><b>Планування замість Jira</b><em>≈50</em><span>Дошка для 4 відділів з двобічною синхронізацією з корпоративною ERP, підписані вебхуки, ≈160 тестів.</span></div></li>
+      <li><div><b>Розрахункові томи</b><em>4 год → 2 хв</em><span>Том підстанції за стандартами збирається сам; нові шаблони інженери додають без мене.</span></div></li>
+      <li><div><b>Лінії електропередачі</b><em>дні → 1 клік</em><span>Розрахунок провисання проводів (≈15 інженерів) і плагін AutoCAD, що будує профіль траси з опорами й лініями провисання (≈10 проєктувальників).</span></div></li>
+      <li><div><b>Дослідницький помічник</b><em>≈100</em><span>Мультиагентна система: висуває гіпотези, влаштовує їм турнір (Elo) і показує кожен крок міркувань; режими швидкої й глибокої відповіді.</span></div></li>
+    </ul>
+  </section>
+  <section data-for="temple">
+    <h1 tabindex="-1">Складне, доведене до релізу</h1>
+    <p>Рекомпіляція, шифрування, мережі, залізо. Проєктую систему, ставлю задачі ШІ-агентам там, де одна людина не впоралася б, перевіряю й випускаю — і можу пояснити будь-який рядок.</p>
+    <ul class="rows">
+      <li><div><b>NFS у браузері</b><em>5 ігор</em><span>Класичні гонки 2000-х у Chrome і на телефоні: статичний переклад x86 → C → WebAssembly, Direct3D 9 на WebGPU, сервер на Rust. 617 комітів за місяць.</span></div></li>
+      <li><div><b>Kermo</b><em>57 тис. рядків</em><span>Пульт для ПК у телефоні: Rust, наскрізне шифрування Noise, P2P через QUIC, Windows і Android, ≈316 тестів, 108 завантажень релізів.</span></div></li>
+      <li><div><b>Silica</b><em>55 мов</em><span>Відкрита програма для Windows про залізо й стабільність; SMART читає напряму з диска.</span></div></li>
+      <li><div><b>Панель домашнього сервера</b><em>≈2500 тестів</em><span>FastAPI і SvelteKit, вхід за passkey, ШІ-агенти з білим списком дій.</span></div></li>
+    </ul>
+  </section>
+  <section data-for="falls">
+    <h1 tabindex="-1">Ігри, доведені до гравця</h1>
+    <p>Почав з Unity й гейм-джемів — і досі роблю ігри: моди з релізами, ШІ, що вчиться їздити, картриджі для ПК.</p>
+    <ul class="rows">
+      <li><button type="button" data-fig="leyfall" aria-pressed="false"><b>Leyfall</b><em>112 заклять</em><span>Магічний мод для Minecraft: сім шкіл магії, сюжет із трьома фіналами, 690 тестів. Бета, скоро на CurseForge.</span></button></li>
+      <li><button type="button" data-fig="race" aria-pressed="false"><b>ai_racing</b><em>PPO</em><span>ШІ сам вчиться проходити трасу, яку гра щоразу генерує заново.</span></button></li>
+      <li><button type="button" data-fig="nfc" aria-pressed="false"><b>NFC-Console</b><em>1 дотик</em><span>Кладеш картридж на зчитувач — гра зі Steam запускається. Власна прошивка Raspberry Pi Pico.</span></button></li>
+      <li><button type="button" data-fig="quick" aria-pressed="false"><b>QuickStack</b><em>10 релізів</em><span>Закінчений мод на CurseForge: Fabric і NeoForge, 26 мов.</span></button></li>
+      <li><button type="button" data-fig="jams" aria-pressed="false"><b>Гейм-джеми</b><em>7 / 163 · 3 / 46</em><span>Капітан команди: Global Game Jam 2025 — 7 місце з ≈163 учасників; червневий джем 2025 — 3 місце з 46.</span></button></li>
+    </ul>
+  </section>
+  <section data-for="portal">
+    <h1 tabindex="-1">Стек</h1>
+    <ul class="rows">
+      <li><div class="k"><b>Мови</b><span>Python · TypeScript / JavaScript · Rust · C# · C · Java</span></div></li>
+      <li><div class="k"><b>Бекенд і веб</b><span>FastAPI · Node.js / Express · SvelteKit · PostgreSQL · Docker · CI</span></div></li>
+      <li><div class="k"><b>Системне</b><span>WebAssembly · WebGPU · QUIC · Noise · Tauri · .NET / AutoCAD API</span></div></li>
+      <li><div class="k"><b>ШІ</b><span>Claude · Gemini · GPT · мультиагентні системи · агенти з інструментами</span></div></li>
+      <li><div class="k"><b>Ще</b><span>Blender, Unity, моди для Minecraft</span></div></li>
+    </ul>
+    <p class="after">Освіта — ВНТУ, Інженерія програмного забезпечення, бакалавр.</p>
+  </section>
+  <section data-for="house">
+    <h1 tabindex="-1">Відкритий до пропозицій</h1>
+    <p>Працюю в Kness Group і відкритий до цікавих проєктів, підробітку й пропозицій. Напишіть — відповім.</p>
+    <ul class="rows">
+      <li><div><b>Пошта</b><button type="button" id="copy" data-v="ifoxps@gmail.com">Скопіювати</button><span><a id="mail" href="mailto:ifoxps@gmail.com">ifoxps@gmail.com</a></span></div></li>
+      <li><div class="k"><b>Телефони</b><span><a href="tel:+380632761594">063 276 15 94</a> · <a href="tel:+380996125823">099 612 58 23</a></span></div></li>
+      <li><div class="k"><b>GitHub</b><span><a href="https://github.com/ifoxp">github.com/ifoxp</a></span></div></li>
+    </ul>
+    <p class="after">Хобі: гітара, книжки, шахи, відеомонтаж</p>
+  </section>
+</main>
 <div id="load"><b>Відкриваю Мідгард</b><span><i></i></span></div>
 <script type="module" src="js/world/main.js"></script>
 </body></html>
