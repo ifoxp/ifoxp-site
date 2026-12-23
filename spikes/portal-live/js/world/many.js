@@ -6,17 +6,17 @@ export class Many {
   /** kinds: { name: { H|R, lod: [[{geo, mat}], ...], cast } }; list: [{ k: name, x, y, z, s, r, a, b, t }] */
   constructor(scene, kinds, list, { at = [4.4, 9.5, 21], cull = 700, edge = 1 } = {}) {
     this.fr = new T.Frustum(); this.pm = new T.Matrix4(); this.last = new T.Vector3(1e9); this.ld = new T.Vector3(); this.at = at; this.cull = cull; this.edge = edge; this.sets = []; const by = {}; for (const t of list) (by[t.k] ||= []).push(t);
-    for (const name in by) { const K = kinds[name], l = by[name]; if (!K) { console.warn('no kind', name); continue; } const S = K.H || K.R * 1.4, n = l.length;
+    for (const name in by) { const K = kinds[name], l = by[name]; if (!K) { console.warn('no kind', name); continue; } const S = K.H || Math.max(.6, K.R * 1.2), n = l.length;
       const mk = (g, m, lay, count = 0) => { const o = new T.InstancedMesh(g, m, n); o.count = count; o.frustumCulled = false; o.castShadow = lay === 2; o.receiveShadow = true; o.layers.set(lay); o.userData.many = 1; if (!count) o.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(o); return o; };
       for (const t of l) { t.m = new T.Matrix4().compose(V.set(t.x, t.y, t.z), Q.setFromEuler(E.set(t.a || 0, t.r || 0, t.b || 0, 'YXZ')), W.set(t.s, t.s * (t.t || 1), t.s)); t.H = S * t.s; t.l = -1; }
-      const lod = K.lod.map((ps) => ps.map((p) => mk(p.geo, p.mat, 0))); if (K.cast) { const c = mk(K.cast, lod[0][0].material, 2, n); l.forEach((t, j) => c.setMatrixAt(j, t.m)); }
-      this.sets.push({ name, l, lod, S, R: K.R || S * .3 }); }
+      const lod = K.lod.map((ps) => ps.map((p) => mk(p.geo, p.mat, 0))); if (K.cast) { const c = mk(K.cast, K.castMat || lod[0][0].material, 2, n); l.forEach((t, j) => c.setMatrixAt(j, t.m)); }
+      this.sets.push({ name, l, lod, S, at: K.at || at, cull: K.cull || cull, R: K.R || S * .3 }); }
   }
   each(f) { this.sets.forEach((s) => s.lod.forEach((ps) => ps.forEach(f))); }
   update(cam, force) {
     cam.getWorldDirection(V); if (!force && this.last.distanceToSquared(cam.position) < .8 && this.ld.dot(V) > .9995 && this.f0 === cam.fov) return; this.last.copy(cam.position); this.ld.copy(V); this.f0 = cam.fov; this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
-    const c = cam.position, sp = new T.Sphere(), z = Math.tan(21.25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360), A = this.at;
-    for (const s of this.sets) { const L = s.lod.length, n = new Array(L).fill(0); for (const t of s.l) { sp.center.set(t.x, t.y + t.H * .45, t.z); sp.radius = t.H * .6 + s.R * t.s; if (!this.fr.intersectsSphere(sp)) continue; const q = Math.hypot(t.x - c.x, t.y + t.H * .4 - c.y, t.z - c.z) / z / t.H / this.edge; if (q > this.cull) continue; let k = 0; while (k < L - 1 && q > A[k] * (t.l > k ? .93 : 1.04)) k++; t.l = k; const i = n[k]++ * 16; for (const o of s.lod[k]) t.m.toArray(o.instanceMatrix.array, i); }
+    const c = cam.position, sp = new T.Sphere(), z = Math.tan(21.25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360);
+    for (const s of this.sets) { const L = s.lod.length, n = new Array(L).fill(0); for (const t of s.l) { sp.center.set(t.x, t.y + t.H * .45, t.z); sp.radius = t.H * .6 + s.R * t.s; if (!this.fr.intersectsSphere(sp)) continue; const q = Math.hypot(t.x - c.x, t.y + t.H * .4 - c.y, t.z - c.z) / z / t.H / this.edge; if (q > s.cull) continue; const A = s.at; let k = 0; while (k < L - 1 && q > A[k] * (t.l > k ? .93 : 1.04)) k++; t.l = k; const i = n[k]++ * 16; for (const o of s.lod[k]) t.m.toArray(o.instanceMatrix.array, i); }
       s.lod.forEach((ps, k) => ps.forEach((o) => { o.count = n[k]; o.visible = n[k] > 0; o.instanceMatrix.clearUpdateRanges(); if (n[k]) { o.instanceMatrix.addUpdateRange(0, n[k] * 16); o.instanceMatrix.needsUpdate = true; } })); }
   }
 }

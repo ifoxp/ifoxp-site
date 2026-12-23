@@ -51,6 +51,20 @@ float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 float fb(vec2 p){ float a = 0., s = .5; for(int i=0;i<4;i++){ a += vn(p)*s; p = p*2.03+17.; s *= .5; } return a; }
 float fb(vec3 p){ float a = 0., s = .5; for(int i=0;i<3;i++){ a += vn(p)*s; p = p*2.03+17.; s *= .5; } return a; }
 `;
+// The same noise read from two small textures instead of being worked out: one fetch in place of eight hashes. What is
+// looked at from close by (drifts, their slopes) keeps the exact one: vx, fx.
+const NOISET = /* glsl */`
+uniform sampler2D uN2; uniform highp sampler3D uN3;
+float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float h1(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float vx(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }
+float fx(vec2 p){ float a = 0., s = .5; for(int i=0;i<4;i++){ a += vx(p)*s; p = p*2.03+17.; s *= .5; } return a; }
+float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return textureLod(uN2, (i + f + .5) / 256., 0.).r; }
+float vn(vec3 p){ vec3 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return textureLod(uN3, (i + f + .5) / 32., 0.).r; }
+float fb(vec2 p){ vec4 a = vec4(vn(p), vn(p*2.03+17.), vn(p*4.1209+51.51), vn(p*8.365+121.57)); return dot(a, vec4(.5,.25,.125,.0625)); }
+float fb(vec3 p){ return dot(vec3(vn(p), vn(p*2.03+17.), vn(p*4.1209+51.51)), vec3(.5,.25,.125)); }
+`;
+{ const R = rng(20), a = new Uint8Array(65536).map(() => R() * 256), b = new Uint8Array(32768).map(() => R() * 256), s = (t) => { t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.format = T.RedFormat; t.unpackAlignment = 1; t.needsUpdate = true; return t; }; G.uN2 = { value: s(new T.DataTexture(a, 256, 256)) }; G.uN3 = { value: s(new T.Data3DTexture(b, 32, 32, 32)) }; }
 const SHARED = /* glsl */`
 uniform float uT, uGust, uPow, uOpen, uMound, uPool, uAir; uniform vec3 uSun, uHit, uHB; uniform vec4 uWave, uFg; uniform sampler2D uH;
 const vec3 RUNE = vec3(.16, .52, 1.);
@@ -80,10 +94,10 @@ export function dress(m, o) {
   m.fog = true;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, G, o.u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${NOISE}${SHARED}\n${o.vPars || ''}`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${NOISET}${SHARED}\n${o.vPars || ''}`);
     if (o.vn) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vn}`);
     if (o.v) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.v}`);
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;\n${NOISE}${SHARED}\n${o.fPars || ''}`);
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;\n${NOISET}${SHARED}\n${o.fPars || ''}`);
     const at = (k, c) => { if (c) f = f.replace(`#include <${k}>`, `#include <${k}>\n${c}`); };
     at('map_fragment', o.color); at('roughnessmap_fragment', o.rough); at('metalnessmap_fragment', o.metal); at('normal_fragment_maps', o.normal); at('emissivemap_fragment', o.glow); at('opaque_fragment', o.end);
     s.fragmentShader = f;

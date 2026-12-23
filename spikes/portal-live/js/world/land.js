@@ -63,7 +63,7 @@ export class Land {
       fPars: `uniform sampler2D tA, tB, tC, tN, tE, tEn, tR, tRn; uniform vec4 uMs[3]; uniform vec3 uNo; vec4 hd_; vec3 wn0, wn1; float rk_, sn_; float ii(vec4 m, vec2 p){ vec2 q = min(p - m.xy, m.xy + m.z - p); return min(q.x, q.y); }
         vec4 hm(vec2 p){ vec4 b = texture2D(tB, (p - uMs[1].xy) / uMs[1].z), c = texture2D(tC, (p - uMs[2].xy) / uMs[2].z), a = texture2D(tA, (p - uMs[0].xy) / uMs[0].z); return mix(mix(c, b, smoothstep(0., 60., ii(uMs[1], p))), a, smoothstep(0., 12., ii(uMs[0], p))); }
         vec3 T3(sampler2D t, vec3 p, vec3 w){ return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z; } vec3 N3_(sampler2D t, vec3 p, vec3 w, vec3 n, float k){ vec3 a = texture2D(t, p.zy).xyz * 2. - 1., b = texture2D(t, p.xz).xyz * 2. - 1., c = texture2D(t, p.xy).xyz * 2. - 1.; return normalize(n + (vec3(0., a.y, a.x) * w.x + vec3(b.x, 0., b.y) * w.y + vec3(c.x, c.y, 0.) * w.z) * k); }
-        float drift(vec2 p){ vec2 q = vec2(p.x * .55 + p.y * .25, p.y * 1.9 - p.x * .5); float a = fb(q * 1.1 + fb(p * .4) * 2.); return a * .11 + vn(p * vec2(3., 7.)) * .012; }`,
+        float drift(vec2 p){ vec2 q = vec2(p.x * .55 + p.y * .25, p.y * 1.9 - p.x * .5); float a = fx(q * 1.1 + fx(p * .4) * 2.); return a * .11 + vx(p * vec2(3., 7.)) * .012; }`,
       color: `if(ii(uMs[2], vWP.xz) < 12. || uNo.z > 0. && distance(vWP.xz, uNo.xy) < uNo.z) discard; vec2 P_ = vWP.xz; hd_ = hm(P_); wn0 = normalize(vec3(hd_.y, sqrt(max(.02, 1. - dot(hd_.yz, hd_.yz))), hd_.z)); float D_ = distance(vWP, cameraPosition), near_ = smoothstep(46., 9., D_);
         vec3 w3 = pow(abs(wn0), vec3(4.)); w3 /= w3.x + w3.y + w3.z; vec3 rp = vWP * vec3(.16, .21, .16) * mix(1., .33, smoothstep(90., 260., D_)); 
         float fr_ = smoothstep(90., 260., D_); rk_ = smoothstep(mix(.80, .93, fr_), mix(.62, .80, fr_), wn0.y + (fb(vWP * vec3(.22, .5, .22)) - .5) * .30 + (fb(vWP * vec3(.05, .09, .05) + 4.) - .5) * .34 * fr_ + (vn(vWP.xz * 2.3) - .5) * .10);
@@ -79,7 +79,7 @@ export class Land {
       rough: 'roughnessFactor = mix(roughnessFactor, .28, wet_);', glow: `{ vec3 v_ = normalize(vWP - cameraPosition); totalEmissiveRadiance += vec3(.04,.09,.13) * (.35 + .65 * max(-dot(wn1, v_), 0.)) * near_ * .5 * sn_; vec2 c_ = vWP.xz * 62.; vec2 id = floor(c_); float r_ = h1(id); vec3 f_ = normalize(vec3(h1(id + 3.) - .5, .55, h1(id + 7.) - .5)); float s_ = pow(max(dot(reflect(v_, f_), uSun), 0.), 90.) * step(.93, r_) * smoothstep(.45, .1, length(fract(c_) - .5)); totalEmissiveRadiance += vec3(1.,.72,.45) * s_ * 5. * sn_ * smoothstep(17., 4., D_); }` });
     // the hills' own shadows come from the map, on top of what the shadow camera sees
     const was = m.onBeforeCompile; m.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= hd_.w;')); };
-    const o = this.o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; this.no = u.uNo; scene.add(o);
+    const o = this.o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 1; this.no = u.uNo; scene.add(o);
   }
   follow(p) { this.eye.value.copy(p); }
 }
